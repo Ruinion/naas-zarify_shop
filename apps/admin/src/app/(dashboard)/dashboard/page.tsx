@@ -1,0 +1,292 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Card, Col, Row, Segmented, Space, Table, Progress,
+  Skeleton, Empty, Typography, Badge,
+} from 'antd';
+import {
+  RiseOutlined, ShoppingOutlined, TeamOutlined,
+  UserAddOutlined, TrophyOutlined,
+} from '@ant-design/icons';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip, Legend, ResponsiveContainer,
+} from 'recharts';
+import { apiGet } from '@/lib/api';
+
+const { Text } = Typography;
+
+type Period = 'day' | 'week' | 'month';
+
+interface TopProduct {
+  productId: string;
+  name: string;
+  totalSold: number;
+  revenue: number;
+}
+
+interface Metrics {
+  period: Period;
+  since: string;
+  revenue: number;
+  ordersCount: number;
+  uniqueBuyers: number;
+  newBuyers: number;
+  topProducts: TopProduct[];
+}
+
+const PERIOD_LABELS: Record<Period, string> = {
+  day: 'Сегодня',
+  week: 'Неделя',
+  month: 'Месяц',
+};
+
+const fmtNum = (n: number) =>
+  new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(n);
+
+const fmtRub = (n: number) =>
+  new Intl.NumberFormat('ru-RU', {
+    style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
+  }).format(n);
+
+export default function DashboardPage() {
+  const [period, setPeriod] = useState<Period>('week');
+  const [data, setData] = useState<Metrics | null>(null);
+  const [allData, setAllData] = useState<Record<Period, Metrics | null>>({
+    day: null, week: null, month: null,
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Fetch selected period (with cache)
+  useEffect(() => {
+    let cancelled = false;
+    if (allData[period]) {
+      setData(allData[period]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    apiGet<Metrics>(`/dashboard?period=${period}`)
+      .then((d) => {
+        if (cancelled) return;
+        setData(d);
+        setAllData((prev) => ({ ...prev, [period]: d }));
+      })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [period]);
+
+  // Pre-fetch all three periods for the comparison chart
+  useEffect(() => {
+    (['day', 'week', 'month'] as Period[]).forEach((p) => {
+      apiGet<Metrics>(`/dashboard?period=${p}`)
+        .then((d) => setAllData((prev) => ({ ...prev, [p]: d })))
+        .catch(() => {});
+    });
+  }, []);
+
+  const chartData = [
+    {
+      name: 'Выручка (тыс. ₽)',
+      Сегодня: allData.day  ? +(allData.day.revenue  / 1000).toFixed(1) : 0,
+      Неделя:  allData.week ? +(allData.week.revenue  / 1000).toFixed(1) : 0,
+      Месяц:   allData.month? +(allData.month.revenue / 1000).toFixed(1) : 0,
+    },
+    {
+      name: 'Заказы',
+      Сегодня: allData.day?.ordersCount  ?? 0,
+      Неделя:  allData.week?.ordersCount  ?? 0,
+      Месяц:   allData.month?.ordersCount ?? 0,
+    },
+    {
+      name: 'Покупатели',
+      Сегодня: allData.day?.uniqueBuyers  ?? 0,
+      Неделя:  allData.week?.uniqueBuyers  ?? 0,
+      Месяц:   allData.month?.uniqueBuyers ?? 0,
+    },
+    {
+      name: 'Новые',
+      Сегодня: allData.day?.newBuyers  ?? 0,
+      Неделя:  allData.week?.newBuyers  ?? 0,
+      Месяц:   allData.month?.newBuyers ?? 0,
+    },
+  ];
+
+  const maxRevenue = data?.topProducts[0]?.revenue ?? 1;
+
+  const topColumns = [
+    {
+      title: '#',
+      width: 44,
+      render: (_: unknown, __: unknown, i: number) => (
+        <Badge
+          count={i + 1}
+          style={{
+            backgroundColor:
+              i === 0 ? '#FF6A00' : i === 1 ? '#8c8c8c' : i === 2 ? '#cd7f32' : '#d9d9d9',
+            color: i > 2 ? '#555' : '#fff',
+            boxShadow: 'none',
+          }}
+        />
+      ),
+    },
+    { title: 'Товар', dataIndex: 'name', ellipsis: true },
+    {
+      title: 'Продано, шт',
+      dataIndex: 'totalSold',
+      width: 110,
+      align: 'right' as const,
+      render: (v: number) => fmtNum(v),
+    },
+    {
+      title: 'Выручка',
+      dataIndex: 'revenue',
+      width: 200,
+      render: (v: number) => (
+        <Space direction="vertical" size={2} style={{ width: '100%' }}>
+          <Text style={{ color: '#CC0C39', fontWeight: 600, fontSize: 13 }}>
+            {fmtRub(v)}
+          </Text>
+          <Progress
+            percent={Math.round((v / maxRevenue) * 100)}
+            showInfo={false}
+            strokeColor="#FF6A00"
+            size="small"
+          />
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="page-header">
+        <h1>Аналитика</h1>
+        <Segmented
+          value={period}
+          onChange={(v) => setPeriod(v as Period)}
+          options={[
+            { label: 'Сегодня', value: 'day' },
+            { label: 'Неделя',  value: 'week' },
+            { label: 'Месяц',   value: 'month' },
+          ]}
+          size="large"
+        />
+      </div>
+
+      {/* KPI stat cards */}
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        {([
+          { title: 'Выручка',          value: fmtRub(data?.revenue ?? 0),      icon: <RiseOutlined />,       color: '#CC0C39', bg: '#FFF0F0' },
+          { title: 'Заказов',          value: fmtNum(data?.ordersCount ?? 0),  icon: <ShoppingOutlined />,   color: '#FF6A00', bg: '#FFF7E6' },
+          { title: 'Покупателей',      value: fmtNum(data?.uniqueBuyers ?? 0), icon: <TeamOutlined />,       color: '#1890FF', bg: '#E6F7FF' },
+          { title: 'Новые покупатели', value: fmtNum(data?.newBuyers ?? 0),    icon: <UserAddOutlined />,    color: '#52C41A', bg: '#F6FFED' },
+        ] as { title: string; value: string; icon: React.ReactNode; color: string; bg: string }[]).map(
+          ({ title, value, icon, color, bg }) => (
+            <Col xs={24} sm={12} xl={6} key={title}>
+              <Card
+                style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+                styles={{ body: { padding: '20px 24px' } }}
+              >
+                {loading ? (
+                  <Skeleton active paragraph={false} title={{ width: 130 }} />
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <div style={{
+                      width: 48, height: 48, borderRadius: 12,
+                      background: bg, color,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: 22, flexShrink: 0,
+                    }}>
+                      {icon}
+                    </div>
+                    <div>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{title}</Text>
+                      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: '#1A1A1A' }}>
+                        {value}
+                      </div>
+                      <Text type="secondary" style={{ fontSize: 11 }}>
+                        {PERIOD_LABELS[period].toLowerCase()}
+                      </Text>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            </Col>
+          )
+        )}
+      </Row>
+
+      {/* Chart + Top 5 */}
+      <Row gutter={[16, 16]}>
+        {/* Grouped bar chart: day / week / month comparison */}
+        <Col xs={24} xl={14}>
+          <Card
+            title="Сравнение периодов"
+            style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+            styles={{ body: { padding: '16px 20px' } }}
+          >
+            {Object.values(allData).every((d) => d === null) ? (
+              <Skeleton active paragraph={{ rows: 7 }} />
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F5F5F5" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#666' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#999' }} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: 8, border: '1px solid #F0F0F0', fontSize: 13 }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                  <Bar dataKey="Сегодня" fill="#FFD591" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Неделя"  fill="#FF8533" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Месяц"   fill="#CC0C39" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </Card>
+        </Col>
+
+        {/* Top 5 products */}
+        <Col xs={24} xl={10}>
+          <Card
+            title={
+              <Space>
+                <TrophyOutlined style={{ color: '#FF6A00' }} />
+                Топ-5 товаров
+                <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+                  · {PERIOD_LABELS[period].toLowerCase()}
+                </Text>
+              </Space>
+            }
+            style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+            styles={{ body: { padding: '0 0 8px' } }}
+          >
+            {loading ? (
+              <div style={{ padding: '0 20px' }}>
+                <Skeleton active paragraph={{ rows: 5 }} />
+              </div>
+            ) : !data?.topProducts.length ? (
+              <Empty
+                description="Нет продаж за период"
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                style={{ padding: '24px 0' }}
+              />
+            ) : (
+              <Table
+                dataSource={data.topProducts}
+                columns={topColumns}
+                rowKey="productId"
+                pagination={false}
+                size="small"
+              />
+            )}
+          </Card>
+        </Col>
+      </Row>
+    </div>
+  );
+}

@@ -1,0 +1,73 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
+import { HealthModule } from './modules/health/health.module';
+import { PrismaModule } from './modules/prisma/prisma.module';
+import { RedisModule } from './modules/redis/redis.module';
+import { StorageModule } from './modules/storage/storage.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { ProfileModule } from './modules/profile/profile.module';
+import { AddressesModule } from './modules/addresses/addresses.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { SubcategoriesModule } from './modules/subcategories/subcategories.module';
+import { ProductsModule } from './modules/products/products.module';
+import { BannersModule } from './modules/banners/banners.module';
+import { CartModule } from './modules/cart/cart.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { CurrencyModule } from './modules/currency/currency.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+
+@Module({
+  imports: [
+    // ─── Configuration (.env) ───
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env'],
+    }),
+
+    // ─── Pino structured logging ───
+    LoggerModule.forRoot({
+      pinoHttp: {
+        transport:
+          process.env.NODE_ENV !== 'production'
+            ? { target: 'pino-pretty', options: { colorize: true, singleLine: true } }
+            : undefined,
+        level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+      },
+    }),
+
+    // ─── Infrastructure (global) ───
+    PrismaModule,
+    RedisModule,
+    StorageModule,
+
+    // ─── Feature modules ───
+    HealthModule,
+
+    // Sprint 2: Auth & Profile
+    AuthModule,
+    ProfileModule,
+    AddressesModule,
+
+    // Sprint 3: Catalog & Products
+    CategoriesModule,
+    SubcategoriesModule,
+    ProductsModule,
+    BannersModule,
+
+    // Sprint 4: Commerce & Communication
+    CartModule,
+    DeliveryModule,
+    NotificationsModule,
+    OrdersModule,
+    PaymentsModule,
+    ChatModule,
+    CurrencyModule,
+    DashboardModule,
+  ],
+})
+export class AppModule {}

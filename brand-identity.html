@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zarify — Brand Identity Variations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@400;500;700&family=Montserrat:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #F0F0F0;
+    font-family: 'Inter', sans-serif;
+    padding: 48px 32px;
+    min-height: 100vh;
+  }
+
+  .page-title {
+    text-align: center;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 8px;
+  }
+
+  .page-subtitle {
+    text-align: center;
+    font-family: 'Inter', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: #1A1A1A;
+    margin-bottom: 48px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .card {
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.10);
+    background: #fff;
+  }
+
+  .card-header {
+    padding: 36px 36px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .variation-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+
+  .logo-treatment { margin-bottom: 16px; }
+
+  .tagline {
+    font-size: 13px;
+    font-weight: 400;
+    opacity: 0.65;
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  .card-body { padding: 0 36px 32px; }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.4;
+    margin-bottom: 10px;
+    margin-top: 22px;
+  }
+
+  .palette { display: flex; gap: 8px; }
+
+  .swatch { flex: 1; height: 40px; border-radius: 10px; }
+  .swatch-label { font-size: 9px; font-weight: 600; margin-top: 4px; text-align: center; opacity: 0.5; }
+  .swatch-wrap { flex: 1; }
+
+  .type-row { display: flex; gap: 16px; }
+
+  .type-block {
+    flex: 1;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #F8F8F8;
+  }
+
+  .type-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.4;
+    margin-bottom: 4px;
+  }
+
+  .components {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+  }
+
+  .btn-secondary {
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 2px solid;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  .price-tag {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .badge-chip {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .keywords { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .keyword {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #F0F0F0;
+    color: #555;
+  }
+
+  .divider {
+    height: 1px;
+    background: rgba(0,0,0,0.06);
+    margin: 18px 0 0;
+  }
+
+  .mini-product {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #F8F8F8;
+    margin-top: 4px;
+  }
+
+  .mini-product-img {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .mini-product-name {
+    font-size: 12px;
+    font-weight: 600;
+    flex: 1;
+  }
+
+  /* ── V1: URBAN INDIGO ── */
+  .v1 .card-header { background: linear-gradient(135deg,#2D1B69 0%,#4C1D95 60%,#6D28D9 100%); color:#fff; }
+  .v1 .variation-badge { background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.25); }
+  .v1 .logo-text { font-family:'Plus Jakarta Sans',sans-serif; font-size:44px; font-weight:800; letter-spacing:-0.03em; color:#fff; line-height:1; }
+  .v1 .logo-text span { color:#F59E0B; }
+  .v1 .tagline { color:rgba(255,255,255,0.7); }
+  .v1 .btn-primary { background:#2D1B69; color:#fff; }
+  .v1 .btn-secondary { border-color:#2D1B69; color:#2D1B69; }
+  .v1 .price-tag { background:#2D1B69; color:#F59E0B; }
+  .v1 .badge-chip { background:#EDE9FE; color:#4C1D95; }
+  .v1 .type-heading { font-family:'Plus Jakarta Sans',sans-serif; font-size:20px; font-weight:800; color:#2D1B69; }
+  .v1 .type-body { font-family:'Inter',sans-serif; font-size:13px; color:#374151; line-height:1.6; }
+  .v1 .ha1 { position:absolute; width:180px; height:180px; border-radius:50%; background:rgba(245,158,11,0.12); right:-40px; top:-40px; }
+  .v1 .ha2 { position:absolute; width:100px; height:100px; border-radius:50%; background:rgba(255,255,255,0.06); right:60px; bottom:-20px; }
+
+  /* ── V2: FRESH EMERALD ── */
+  .v2 .card-header { background:#F0FDF4; border-bottom:1px solid #DCFCE7; }
+  .v2 .variation-badge { background:#DCFCE7; color:#059669; border:1px solid #A7F3D0; }
+  .v2 .logo-text { font-family:'DM Sans',sans-serif; font-size:44px; font-weight:700; color:#059669; line-height:1; letter-spacing:-0.02em; }
+  .v2 .logo-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#F97316; margin-left:2px; vertical-align:super; }
+  .v2 .tagline { color:#6B7280; }
+  .v2 .btn-primary { background:#059669; color:#fff; }
+  .v2 .btn-secondary { border-color:#059669; color:#059669; }
+  .v2 .price-tag { background:#F97316; color:#fff; }
+  .v2 .badge-chip { background:#DCFCE7; color:#059669; }
+  .v2 .type-heading { font-family:'DM Sans',sans-serif; font-size:20px; font-weight:700; color:#111827; }
+  .v2 .type-body { font-family:'DM Sans',sans-serif; font-size:13px; color:#4B5563; line-height:1.6; }
+
+  /* ── V3: OBSIDIAN GOLD ── */
+  .v3 .card-header { background:#0A0A0A; color:#fff; }
+  .v3 .variation-badge { background:rgba(212,175,55,0.15); color:#D4AF37; border:1px solid rgba(212,175,55,0.3); }
+  .v3 .logo-text { font-family:'Playfair Display',serif; font-size:44px; font-weight:700; color:#fff; letter-spacing:0.04em; line-height:1; }
+  .v3 .logo-line { display:block; width:48px; height:2px; background:linear-gradient(90deg,#D4AF37,#F5E27A); margin:12px 0 10px; }
+  .v3 .tagline { color:rgba(255,255,255,0.45); font-style:italic; }
+  .v3 .btn-primary { background:linear-gradient(135deg,#D4AF37,#F5E27A); color:#0A0A0A; }
+  .v3 .btn-secondary { border-color:#D4AF37; color:#D4AF37; }
+  .v3 .price-tag { background:#D4AF37; color:#0A0A0A; }
+  .v3 .badge-chip { background:rgba(212,175,55,0.1); color:#D4AF37; border:1px solid rgba(212,175,55,0.25); }
+  .v3 .type-heading { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; color:#0A0A0A; }
+  .v3 .type-body { font-family:'Inter',sans-serif; font-size:13px; color:#374151; line-height:1.6; font-weight:300; }
+  .v3 .header-grid {
+    position:absolute; inset:0;
+    background-image:
+      repeating-linear-gradient(90deg,rgba(212,175,55,0.04) 0px,rgba(212,175,55,0.04) 1px,transparent 1px,transparent 40px),
+      repeating-linear-gradient(0deg,rgba(212,175,55,0.04) 0px,rgba(212,175,55,0.04) 1px,transparent 1px,transparent 40px);
+    pointer-events:none;
+  }
+
+  /* ── V4: ELECTRIC CORAL ── */
+  .v4 .card-header { background:linear-gradient(150deg,#FF3D57 0%,#FF6B35 100%); color:#fff; }
+  .v4 .variation-badge { background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.3); }
+  .v4 .logo-text { font-family:'Montserrat',sans-serif; font-size:44px; font-weight:800; color:#fff; letter-spacing:-0.02em; line-height:1; text-transform:uppercase; }
+  .v4 .logo-sub { font-family:'Montserrat',sans-serif; font-size:11px; font-weight:700; letter-spacing:0.22em; text-transform:uppercase; color:rgba(255,255,255,0.7); margin-top:4px; }
+  .v4 .tagline { color:rgba(255,255,255,0.75); margin-top:8px; }
+  .v4 .btn-primary { background:#FF3D57; color:#fff; }
+  .v4 .btn-secondary { border-color:#FF3D57; color:#FF3D57; }
+  .v4 .price-tag { background:#FBBF24; color:#1A1A1A; }
+  .v4 .badge-chip { background:#FFF0F0; color:#FF3D57; }
+  .v4 .type-heading { font-family:'Montserrat',sans-serif; font-size:20px; font-weight:800; color:#1A1A1A; text-transform:uppercase; }
+  .v4 .type-body { font-family:'Montserrat',sans-serif; font-size:13px; color:#374151; line-height:1.6; }
+  .v4 .hb1 { position:absolute; width:200px; height:200px; border-radius:50%; background:rgba(255,255,255,0.08); right:-60px; top:-60px; }
+  .v4 .hb2 { position:absolute; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,0.06); left:40%; bottom:-50px; }
+
+  footer { text-align:center; margin-top:48px; font-size:12px; color:#AAA; letter-spacing:0.05em; }
+</style>
+</head>
+<body>
+
+<p class="page-title">Zarify Shop — Brand Exploration 2026</p>
+<p class="page-subtitle">4 Brand Identity Directions</p>
+
+<div class="grid">
+
+  <!-- CARD 1: URBAN INDIGO -->
+  <div class="card v1">
+    <div class="card-header">
+      <div class="ha1"></div>
+      <div class="ha2"></div>
+      <div class="variation-badge">✦ Direction 01 — Urban Indigo</div>
+      <div class="logo-treatment">
+        <div class="logo-text">Zarify<span>.</span></div>
+        <div class="tagline">Premium Wholesale Fashion — Confidence in Every Drop</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="section-label">Color Palette</div>
+      <div class="palette">
+        <div class="swatch-wrap"><div class="swatch" style="background:#2D1B69;"></div><div class="swatch-label">#2D1B69</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#6D28D9;"></div><div class="swatch-label">#6D28D9</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#F59E0B;"></div><div class="swatch-label">#F59E0B</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#FAFAF9;border:1px solid #E5E7EB;"></div><div class="swatch-label">#FAFAF9</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#1C1917;"></div><div class="swatch-label">#1C1917</div></div>
+      </div>
+      <div class="section-label">Typography</div>
+      <div class="type-row">
+        <div class="type-block"><div class="type-label">Display</div><div class="type-heading">Plus Jakarta Sans</div></div>
+        <div class="type-block"><div class="type-label">Body</div><div class="type-body">Inter — Clear, readable, trustworthy</div></div>
+      </div>
+      <div class="section-label">Components</div>
+      <div class="components">
+        <button class="btn-primary" style="font-family:'Plus Jakarta Sans',sans-serif;">Shop Now</button>
+        <button class="btn-secondary" style="font-family:'Plus Jakarta Sans',sans-serif;">View Catalog</button>
+        <div class="price-tag" style="font-family:'Plus Jakarta Sans',sans-serif;">₸ 12,500</div>
+        <div class="badge-chip">Wholesale</div>
+      </div>
+      <div class="section-label">Sample Item</div>
+      <div class="mini-product">
+        <div class="mini-product-img" style="background:linear-gradient(135deg,#6D28D9,#2D1B69);"></div>
+        <div class="mini-product-name" style="font-family:'Plus Jakarta Sans',sans-serif;color:#1C1917;">Women's Blazer Set</div>
+        <div class="price-tag" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;">₸ 8,900</div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-label">Brand Personality</div>
+      <div class="keywords">
+        <span class="keyword">Bold</span><span class="keyword">Trustworthy</span>
+        <span class="keyword">Modern</span><span class="keyword">Premium B2B</span><span class="keyword">Confident</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 2: FRESH EMERALD -->
+  <div class="card v2">
+    <div class="card-header">
+      <div class="variation-badge">🌿 Direction 02 — Fresh Emerald</div>
+      <div class="logo-treatment">
+        <div class="logo-text">zarify<span class="logo-dot"></span></div>
+        <div class="tagline">Fresh Wholesale Finds — Quality You Can Feel</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="section-label">Color Palette</div>
+      <div class="palette">
+        <div class="swatch-wrap"><div class="swatch" style="background:#059669;"></div><div class="swatch-label">#059669</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#10B981;"></div><div class="swatch-label">#10B981</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#F97316;"></div><div class="swatch-label">#F97316</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#F0FDF4;border:1px solid #DCFCE7;"></div><div class="swatch-label">#F0FDF4</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#0F172A;"></div><div class="swatch-label">#0F172A</div></div>
+      </div>
+      <div class="section-label">Typography</div>
+      <div class="type-row">
+        <div class="type-block"><div class="type-label">Display + Body</div><div class="type-heading">DM Sans</div></div>
+        <div class="type-block"><div class="type-label">Character</div><div class="type-body">Rounded, approachable — works great on mobile</div></div>
+      </div>
+      <div class="section-label">Components</div>
+      <div class="components">
+        <button class="btn-primary" style="font-family:'DM Sans',sans-serif;border-radius:50px;">Shop Now</button>
+        <button class="btn-secondary" style="font-family:'DM Sans',sans-serif;border-radius:50px;">View Catalog</button>
+        <div class="price-tag" style="font-family:'DM Sans',sans-serif;border-radius:50px;">₸ 12,500</div>
+        <div class="badge-chip">Wholesale</div>
+      </div>
+      <div class="section-label">Sample Item</div>
+      <div class="mini-product">
+        <div class="mini-product-img" style="background:linear-gradient(135deg,#10B981,#059669);"></div>
+        <div class="mini-product-name" style="font-family:'DM Sans',sans-serif;color:#0F172A;">Summer Dress Collection</div>
+        <div class="price-tag" style="font-family:'DM Sans',sans-serif;font-size:13px;border-radius:50px;">₸ 4,200</div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-label">Brand Personality</div>
+      <div class="keywords">
+        <span class="keyword">Fresh</span><span class="keyword">Accessible</span>
+        <span class="keyword">Friendly</span><span class="keyword">Reliable</span><span class="keyword">Mobile-First</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 3: OBSIDIAN GOLD -->
+  <div class="card v3">
+    <div class="card-header">
+      <div class="header-grid"></div>
+      <div class="variation-badge">◈ Direction 03 — Obsidian Gold</div>
+      <div class="logo-treatment" style="position:relative;z-index:1;">
+        <div class="logo-text">ZARIFY</div>
+        <div class="logo-line"></div>
+        <div class="tagline">Wholesale Atelier — Where Fashion Meets Volume</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="section-label">Color Palette</div>
+      <div class="palette">
+        <div class="swatch-wrap"><div class="swatch" style="background:#0A0A0A;"></div><div class="swatch-label">#0A0A0A</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#D4AF37;"></div><div class="swatch-label">#D4AF37</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#F5E27A;"></div><div class="swatch-label">#F5E27A</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#FAFAFA;border:1px solid #E5E7EB;"></div><div class="swatch-label">#FAFAFA</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#9CA3AF;"></div><div class="swatch-label">#9CA3AF</div></div>
+      </div>
+      <div class="section-label">Typography</div>
+      <div class="type-row">
+        <div class="type-block"><div class="type-label">Display</div><div class="type-heading">Playfair Display</div></div>
+        <div class="type-block"><div class="type-label">Body</div><div class="type-body" style="font-weight:300;">Inter Light — refined and minimal</div></div>
+      </div>
+      <div class="section-label">Components</div>
+      <div class="components">
+        <button class="btn-primary" style="font-family:'Playfair Display',serif;letter-spacing:0.08em;border-radius:6px;">Shop Now</button>
+        <button class="btn-secondary" style="font-family:'Inter',sans-serif;font-size:12px;border-radius:6px;">View Catalog</button>
+        <div class="price-tag" style="font-family:'Playfair Display',serif;border-radius:6px;">₸ 12,500</div>
+        <div class="badge-chip">Premium</div>
+      </div>
+      <div class="section-label">Sample Item</div>
+      <div class="mini-product">
+        <div class="mini-product-img" style="background:linear-gradient(135deg,#2A2A2A,#0A0A0A);"></div>
+        <div class="mini-product-name" style="font-family:'Playfair Display',serif;color:#0A0A0A;">Cashmere Coat — Black</div>
+        <div class="price-tag" style="font-family:'Playfair Display',serif;font-size:13px;border-radius:6px;">₸ 29,000</div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-label">Brand Personality</div>
+      <div class="keywords">
+        <span class="keyword">Luxury</span><span class="keyword">Exclusive</span>
+        <span class="keyword">Sophisticated</span><span class="keyword">High-End</span><span class="keyword">Atelier</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 4: ELECTRIC CORAL -->
+  <div class="card v4">
+    <div class="card-header">
+      <div class="hb1"></div>
+      <div class="hb2"></div>
+      <div class="variation-badge">⚡ Direction 04 — Electric Coral</div>
+      <div class="logo-treatment" style="position:relative;z-index:1;">
+        <div class="logo-text">ZARIFY</div>
+        <div class="logo-sub">Wholesale · Fashion · Fast</div>
+        <div class="tagline">Best Deals, Best Styles — Every Day</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="section-label">Color Palette</div>
+      <div class="palette">
+        <div class="swatch-wrap"><div class="swatch" style="background:#FF3D57;"></div><div class="swatch-label">#FF3D57</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#FF6B35;"></div><div class="swatch-label">#FF6B35</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#FBBF24;"></div><div class="swatch-label">#FBBF24</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#FFF8F6;border:1px solid #FFE4DE;"></div><div class="swatch-label">#FFF8F6</div></div>
+        <div class="swatch-wrap"><div class="swatch" style="background:#1A1A1A;"></div><div class="swatch-label">#1A1A1A</div></div>
+      </div>
+      <div class="section-label">Typography</div>
+      <div class="type-row">
+        <div class="type-block"><div class="type-label">Display + Body</div><div class="type-heading">Montserrat</div></div>
+        <div class="type-block"><div class="type-label">Character</div><div class="type-body">Bold, energetic — strong on sale banners</div></div>
+      </div>
+      <div class="section-label">Components</div>
+      <div class="components">
+        <button class="btn-primary" style="font-family:'Montserrat',sans-serif;font-weight:700;border-radius:8px;text-transform:uppercase;font-size:12px;letter-spacing:0.05em;">Shop Now</button>
+        <button class="btn-secondary" style="font-family:'Montserrat',sans-serif;font-size:12px;border-radius:8px;text-transform:uppercase;letter-spacing:0.05em;">Catalog</button>
+        <div class="price-tag" style="font-family:'Montserrat',sans-serif;border-radius:8px;">₸ 12,500</div>
+        <div class="badge-chip" style="font-size:10px;font-weight:700;">🔥 HOT DEAL</div>
+      </div>
+      <div class="section-label">Sample Item</div>
+      <div class="mini-product">
+        <div class="mini-product-img" style="background:linear-gradient(135deg,#FF6B35,#FF3D57);"></div>
+        <div class="mini-product-name" style="font-family:'Montserrat',sans-serif;font-weight:700;color:#1A1A1A;text-transform:uppercase;font-size:11px;letter-spacing:0.03em;">Sporty Jogger Set</div>
+        <div class="price-tag" style="font-family:'Montserrat',sans-serif;font-size:13px;border-radius:8px;">₸ 3,600</div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-label">Brand Personality</div>
+      <div class="keywords">
+        <span class="keyword">Energetic</span><span class="keyword">Deal-Focused</span>
+        <span class="keyword">Fast</span><span class="keyword">Exciting</span><span class="keyword">High Volume</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>Zarify Shop · Brand Identity Exploration · 2026</footer>
+
+</body>
+</html>

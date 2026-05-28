@@ -1,0 +1,132 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  IsArray, IsBoolean, IsDecimal, IsInt, IsNotEmpty, IsNumber,
+  IsOptional, IsString, Min, ValidateNested, ArrayMaxSize,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+
+// ─── Price tier (inline) ───
+
+export class PriceTierDto {
+  @ApiProperty({ example: 100, description: 'Minimum quantity for this price tier' })
+  @IsInt()
+  @Min(1)
+  minQty: number;
+
+  @ApiProperty({ example: 85.5, description: 'Price per unit at this tier' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  price: number;
+}
+
+// ─── Create product ───
+
+export class CreateProductDto {
+  @ApiProperty({ example: 'sub-cat-1-1' })
+  @IsString()
+  @IsNotEmpty()
+  subcategoryId: string;
+
+  @ApiProperty({ example: 'Чехол для телефона' })
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @ApiPropertyOptional({ example: 'Силиконовый чехол с защитой камеры' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ example: 'ZS-0001' })
+  @IsString()
+  @IsNotEmpty()
+  sku: string;
+
+  @ApiPropertyOptional({ example: ['чехол', 'телефон', 'защита'] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  keywords?: string[];
+
+  @ApiProperty({ example: 50, description: 'Minimum order quantity' })
+  @IsInt()
+  @Min(1)
+  minOrderQty: number;
+
+  @ApiProperty({ example: 150.00, description: 'Base price per unit' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  basePrice: number;
+
+  @ApiPropertyOptional({ example: 5000 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  stock?: number;
+
+  @ApiPropertyOptional({ example: 0.15, description: 'Weight in kg' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  weightKg?: number;
+
+  @ApiPropertyOptional({ example: 0.002, description: 'Volume in cubic meters' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 })
+  volumeM3?: number;
+
+  @ApiPropertyOptional({ type: [PriceTierDto], description: 'Up to 5 price tiers' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => PriceTierDto)
+  priceTiers?: PriceTierDto[];
+}
+
+// ─── Update product ───
+
+export class UpdateProductDto extends PartialType(CreateProductDto) {
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+// ─── Query products (search, filter, pagination) ───
+
+export class QueryProductsDto {
+  @ApiPropertyOptional({ description: 'Full-text search query' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by category ID' })
+  @IsOptional()
+  @IsString()
+  categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by subcategory ID' })
+  @IsOptional()
+  @IsString()
+  subcategoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Show only active products', default: true })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Page number', default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ description: 'Items per page', default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  pageSize?: number;
+}

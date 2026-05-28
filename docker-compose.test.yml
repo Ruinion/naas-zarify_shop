@@ -1,0 +1,34 @@
+version: "3.9"
+
+# Isolated test environment — separate DB, no persistent volumes
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: zarify-postgres-test
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: zarify_test
+      POSTGRES_PASSWORD: test_secret
+      POSTGRES_DB: zarify_test_db
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zarify_test"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+
+  redis-test:
+    image: redis:7-alpine
+    container_name: zarify-redis-test
+    ports:
+      - "6380:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
