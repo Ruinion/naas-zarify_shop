@@ -9,9 +9,11 @@ import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
-import { addressApi, deliveryApi, ordersApi, type Address, type DeliveryTariff } from '@/lib/api';
+import { addressApi, deliveryApi, ordersApi, cartApi, type Address, type DeliveryTariff } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 export default function CheckoutPage() {
+  const { t, formatPrice } = useI18n();
   const router = useRouter();
   const { items, total, clearCart } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -44,7 +46,8 @@ export default function CheckoutPage() {
 
   const cartTotal = total();
   const selectedDelivery = tariffs.find((t) => t.id === selectedTariff);
-  const grandTotal = cartTotal + (selectedDelivery?.price ?? 0);
+  const deliveryFee = selectedDelivery ? Number(selectedDelivery.fixedFee) : 0;
+  const grandTotal = cartTotal + deliveryFee;
 
   const handleAddAddress = async () => {
     if (!newAddr.city || !newAddr.street || !newAddr.building) return;
@@ -55,23 +58,33 @@ export default function CheckoutPage() {
       setShowNewAddress(false);
       setNewAddr({ label: '', city: '', street: '', building: '', apartment: '' });
     } catch {
-      setError('Failed to add address');
+      setError(t('checkout.failedAdd'));
     }
   };
 
   const handleSubmit = async () => {
     if (!selectedAddress || !selectedTariff) {
-      setError('Please select an address and delivery method');
+      setError(t('checkout.selectBoth'));
       return;
     }
     setIsSubmitting(true);
     setError('');
     try {
-      await ordersApi.create({ addressId: selectedAddress, deliveryTariffId: selectedTariff });
+      const tariff = tariffs.find((t) => t.id === selectedTariff);
+      if (!tariff) {
+        setError(t('checkout.selectBoth'));
+        return;
+      }
+      // Sync local cart to server: clear first, then add all items
+      await cartApi.clear();
+      for (const item of items) {
+        await cartApi.addItem(item.productId, item.quantity);
+      }
+      await ordersApi.create({ addressId: selectedAddress, country: tariff.country, deliveryType: tariff.deliveryType });
       clearCart();
       setSuccess(true);
     } catch {
-      setError('Failed to place order. Please try again.');
+      setError(t('checkout.failedOrder'));
     } finally {
       setIsSubmitting(false);
     }
@@ -86,12 +99,12 @@ export default function CheckoutPage() {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <CheckCircle className="mb-4 h-16 w-16 text-success" />
-        <h2 className="font-display text-2xl font-medium text-cream">Order placed!</h2>
-        <p className="mt-2 text-cream/40">Your order has been submitted successfully.</p>
+        <h2 className="font-display text-2xl font-medium text-cream">{t('checkout.orderPlaced')}</h2>
+        <p className="mt-2 text-cream/40">{t('checkout.orderSuccess')}</p>
         <div className="mt-6 flex gap-3">
-          <Button onClick={() => router.push('/orders')}>View Orders</Button>
+          <Button onClick={() => router.push('/orders')}>{t('checkout.viewOrders')}</Button>
           <Button variant="outline" onClick={() => router.push('/catalog')}>
-            Continue Shopping
+            {t('checkout.continueShopping')}
           </Button>
         </div>
       </div>
@@ -100,7 +113,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="mb-8 font-display text-2xl font-medium text-cream">Checkout</h1>
+      <h1 className="mb-8 font-display text-2xl font-medium text-cream">{t('checkout.title')}</h1>
 
       {error && (
         <div className="mb-6 rounded-lg bg-error/10 px-4 py-3 text-sm text-error">{error}</div>
@@ -111,7 +124,7 @@ export default function CheckoutPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <MapPin className="h-5 w-5 text-primary" /> Delivery Address
+                <MapPin className="h-5 w-5 text-primary" /> {t('checkout.deliveryAddress')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -132,10 +145,10 @@ export default function CheckoutPage() {
                     className="mt-1 accent-[#D4AF37]"
                   />
                   <div>
-                    <p className="text-sm font-semibold text-cream">{addr.label || 'Address'}</p>
+                    <p className="text-sm font-semibold text-cream">{addr.label || t('profile.label')}</p>
                     <p className="text-sm text-cream/40">
                       {addr.city}, {addr.street}, {addr.building}
-                      {addr.apartment ? `, apt. ${addr.apartment}` : ''}
+                      {addr.apartment ? `, ${t('profile.apartment').toLowerCase()} ${addr.apartment}` : ''}
                     </p>
                   </div>
                 </label>
@@ -145,31 +158,31 @@ export default function CheckoutPage() {
                 <div className="space-y-3 rounded-lg border border-dashed border-primary/20 p-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>Label</Label>
-                      <Input placeholder="Home, Office..." value={newAddr.label} onChange={(e) => setNewAddr((p) => ({ ...p, label: e.target.value }))} />
+                      <Label>{t('profile.label')}</Label>
+                      <Input placeholder={t('checkout.labelPlaceholder')} value={newAddr.label} onChange={(e) => setNewAddr((p) => ({ ...p, label: e.target.value }))} />
                     </div>
                     <div>
-                      <Label>City</Label>
-                      <Input placeholder="Moscow" value={newAddr.city} onChange={(e) => setNewAddr((p) => ({ ...p, city: e.target.value }))} required />
+                      <Label>{t('profile.city')}</Label>
+                      <Input placeholder={t('checkout.cityPlaceholder')} value={newAddr.city} onChange={(e) => setNewAddr((p) => ({ ...p, city: e.target.value }))} required />
                     </div>
                   </div>
                   <div>
-                    <Label>Street</Label>
-                    <Input placeholder="Tverskaya st." value={newAddr.street} onChange={(e) => setNewAddr((p) => ({ ...p, street: e.target.value }))} required />
+                    <Label>{t('profile.street')}</Label>
+                    <Input placeholder={t('checkout.streetPlaceholder')} value={newAddr.street} onChange={(e) => setNewAddr((p) => ({ ...p, street: e.target.value }))} required />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>Building</Label>
+                      <Label>{t('profile.building')}</Label>
                       <Input placeholder="12" value={newAddr.building} onChange={(e) => setNewAddr((p) => ({ ...p, building: e.target.value }))} required />
                     </div>
                     <div>
-                      <Label>Apartment</Label>
+                      <Label>{t('profile.apartment')}</Label>
                       <Input placeholder="5A" value={newAddr.apartment} onChange={(e) => setNewAddr((p) => ({ ...p, apartment: e.target.value }))} />
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={handleAddAddress}>Save Address</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setShowNewAddress(false)}>Cancel</Button>
+                    <Button size="sm" onClick={handleAddAddress}>{t('checkout.saveAddress')}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setShowNewAddress(false)}>{t('profile.cancel')}</Button>
                   </div>
                 </div>
               ) : (
@@ -177,7 +190,7 @@ export default function CheckoutPage() {
                   className="w-full rounded-lg border-2 border-dashed border-primary/15 py-3 text-[11px] font-medium uppercase tracking-wider text-cream/40 hover:border-primary hover:text-primary transition-colors"
                   onClick={() => setShowNewAddress(true)}
                 >
-                  + Add new address
+                  {t('checkout.addNew')}
                 </button>
               )}
             </CardContent>
@@ -186,7 +199,7 @@ export default function CheckoutPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <Truck className="h-5 w-5 text-primary" /> Delivery Method
+                <Truck className="h-5 w-5 text-primary" /> {t('checkout.deliveryMethod')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -202,11 +215,11 @@ export default function CheckoutPage() {
                   <div className="flex items-center gap-3">
                     <input type="radio" name="tariff" checked={selectedTariff === tariff.id} onChange={() => setSelectedTariff(tariff.id)} className="accent-[#D4AF37]" />
                     <div>
-                      <p className="text-sm font-semibold text-cream">{tariff.name}</p>
-                      <p className="text-xs text-cream/40">~{tariff.estimatedDays} business days</p>
+                      <p className="text-sm font-semibold text-cream">{tariff.country} — {tariff.deliveryType}</p>
+                      <p className="text-xs text-cream/40">{Number(tariff.ratePerKg)}/kg · {Number(tariff.ratePerM3)}/m³</p>
                     </div>
                   </div>
-                  <span className="font-display text-sm font-medium text-cream">${tariff.price.toFixed(2)}</span>
+                  <span className="font-display text-sm font-medium text-cream">{formatPrice(tariff.fixedFee)}</span>
                 </label>
               ))}
             </CardContent>
@@ -214,31 +227,31 @@ export default function CheckoutPage() {
         </div>
 
         <div className="h-fit rounded-xl border border-primary/10 bg-surface p-6">
-          <h2 className="font-display text-lg font-medium text-cream">Summary</h2>
+          <h2 className="font-display text-lg font-medium text-cream">{t('checkout.summary')}</h2>
           <div className="mt-4 space-y-2 text-sm">
             {items.map((item) => (
               <div key={item.productId} className="flex justify-between">
                 <span className="truncate text-cream/50">{item.product.name} x{item.quantity}</span>
-                <span className="shrink-0 font-medium text-cream">${(item.product.price * item.quantity).toFixed(2)}</span>
+                <span className="shrink-0 font-medium text-cream">{formatPrice(item.product.price * item.quantity)}</span>
               </div>
             ))}
           </div>
           <div className="mt-4 space-y-2 border-t border-primary/5 pt-4 text-sm">
             <div className="flex justify-between">
-              <span className="text-cream/40">Subtotal</span>
-              <span className="font-semibold text-cream">${cartTotal.toFixed(2)}</span>
+              <span className="text-cream/40">{t('checkout.subtotal')}</span>
+              <span className="font-semibold text-cream">{formatPrice(cartTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-cream/40">Delivery</span>
-              <span className="font-semibold text-cream">${(selectedDelivery?.price ?? 0).toFixed(2)}</span>
+              <span className="text-cream/40">{t('checkout.delivery')}</span>
+              <span className="font-semibold text-cream">{formatPrice(deliveryFee)}</span>
             </div>
           </div>
           <div className="mt-4 flex justify-between border-t border-primary/10 pt-4">
-            <span className="text-base font-bold text-cream">Total</span>
-            <span className="font-display text-xl font-medium text-primary">${grandTotal.toFixed(2)}</span>
+            <span className="text-base font-bold text-cream">{t('checkout.total')}</span>
+            <span className="font-display text-xl font-medium text-primary">{formatPrice(grandTotal)}</span>
           </div>
           <Button className="mt-6 w-full" size="lg" disabled={isSubmitting || !selectedAddress || !selectedTariff} onClick={handleSubmit}>
-            {isSubmitting ? 'Placing order...' : 'Place Order'}
+            {isSubmitting ? t('checkout.placing') : t('checkout.placeOrder')}
           </Button>
         </div>
       </div>

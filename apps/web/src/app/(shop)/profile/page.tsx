@@ -9,8 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuthStore();
 
@@ -79,34 +81,34 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <h1 className="mb-8 font-display text-2xl font-medium text-cream">My Profile</h1>
+      <h1 className="mb-8 font-display text-2xl font-medium text-cream">{t('profile.title')}</h1>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <User className="h-5 w-5 text-primary" /> Account Info
+            <User className="h-5 w-5 text-primary" /> {t('profile.accountInfo')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">Name</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">{t('profile.name')}</p>
               <p className="mt-0.5 text-sm font-semibold text-cream">
-                {user?.firstName} {user?.lastName}
+                {user?.fullName || '—'}
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">Phone</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">{t('profile.phone')}</p>
               <p className="mt-0.5 text-sm font-semibold text-cream">{user?.phone}</p>
             </div>
             {user?.email && (
               <div>
-                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">Email</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">{t('profile.email')}</p>
                 <p className="mt-0.5 text-sm font-semibold text-cream">{user.email}</p>
               </div>
             )}
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">Role</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-cream/40">{t('profile.role')}</p>
               <p className="mt-0.5 text-sm font-semibold capitalize text-cream">{user?.role?.toLowerCase()}</p>
             </div>
           </div>
@@ -117,11 +119,11 @@ export default function ProfilePage() {
         <CardHeader>
           <CardTitle className="flex items-center justify-between text-lg">
             <span className="flex items-center gap-2">
-              <MapPin className="h-5 w-5 text-primary" /> Addresses
+              <MapPin className="h-5 w-5 text-primary" /> {t('profile.addresses')}
             </span>
             {!showNew && (
               <Button size="sm" variant="ghost" onClick={() => setShowNew(true)}>
-                <Plus className="mr-1 h-4 w-4" /> Add
+                <Plus className="mr-1 h-4 w-4" /> {t('profile.add')}
               </Button>
             )}
           </CardTitle>
@@ -151,13 +153,13 @@ export default function ProfilePage() {
           ))}
 
           {addresses.length === 0 && !showNew && (
-            <p className="py-4 text-center text-sm text-cream/30">No saved addresses</p>
+            <p className="py-4 text-center text-sm text-cream/30">{t('profile.noAddresses')}</p>
           )}
 
           {showNew && (
             <div className="space-y-3 rounded-lg border border-dashed border-primary/20 p-4">
               <p className="text-sm font-semibold text-cream/70">
-                {editingId ? 'Edit Address' : 'New Address'}
+                {editingId ? t('profile.editAddress') : t('profile.newAddress')}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -208,10 +210,10 @@ export default function ProfilePage() {
               </div>
               <div className="flex gap-2">
                 <Button size="sm" onClick={handleSave}>
-                  {editingId ? 'Update' : 'Save'}
+                  {editingId ? t('profile.update') : t('profile.save')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={resetForm}>
-                  Cancel
+                  {t('profile.cancel')}
                 </Button>
               </div>
             </div>
@@ -221,7 +223,7 @@ export default function ProfilePage() {
 
       <div className="mt-8">
         <Button variant="outline" className="w-full gap-2" onClick={handleLogout}>
-          <LogOut className="h-4 w-4" /> Sign Out
+          <LogOut className="h-4 w-4" /> {t('profile.signOut')}
         </Button>
       </div>
     </div>

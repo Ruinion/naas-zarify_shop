@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/lib/api';
 import { setTokens } from '@/lib/auth';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
   },
-  logo: { fontSize: 36, fontWeight: 'bold', color: COLORS.primary, letterSpacing: 4 },
+  logo: { fontSize: 36, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
   subtitle: { fontSize: 12, color: 'rgba(212,175,55,0.6)', marginTop: 8, letterSpacing: 2, textTransform: 'uppercase' },
   form: { padding: 24, gap: 16 },
   input: {

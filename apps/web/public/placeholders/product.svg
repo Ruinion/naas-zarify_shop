@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="0.8" fill="#EDE8DC"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="300" fill="#F5F2E8"/>
+  <rect width="400" height="300" fill="url(#dots)"/>
+  <!-- Corner brackets -->
+  <path d="M14 10 L10 10 L10 14" fill="none" stroke="#D4AF37" stroke-width="1.5"/>
+  <path d="M386 10 L390 10 L390 14" fill="none" stroke="#D4AF37" stroke-width="1.5"/>
+  <path d="M14 290 L10 290 L10 286" fill="none" stroke="#D4AF37" stroke-width="1.5"/>
+  <path d="M386 290 L390 290 L390 286" fill="none" stroke="#D4AF37" stroke-width="1.5"/>
+  <!-- Box body -->
+  <rect x="153" y="102" width="94" height="78" rx="2" fill="#FAFAF8" stroke="#D4AF37" stroke-width="1.5"/>
+  <!-- Box lid -->
+  <rect x="145" y="80" width="110" height="26" rx="2" fill="#FAFAF8" stroke="#D4AF37" stroke-width="1.5"/>
+  <!-- Ribbon vertical (body) -->
+  <rect x="196" y="102" width="8" height="78" fill="#D4AF37" opacity="0.18"/>
+  <!-- Ribbon horizontal (body) -->
+  <rect x="153" y="137" width="94" height="8" fill="#D4AF37" opacity="0.18"/>
+  <!-- Ribbon on lid -->
+  <rect x="196" y="80" width="8" height="26" fill="#D4AF37" opacity="0.30"/>
+  <!-- Bow left petal -->
+  <path d="M200 84 C195 70 178 68 176 80 C174 90 192 90 200 84" fill="#D4AF37" opacity="0.75"/>
+  <!-- Bow right petal -->
+  <path d="M200 84 C205 70 222 68 224 80 C226 90 208 90 200 84" fill="#D4AF37" opacity="0.75"/>
+  <!-- Bow knot -->
+  <ellipse cx="200" cy="84" rx="5" ry="4" fill="#D4AF37"/>
+  <!-- Label -->
+  <text x="200" y="216" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#BDBDBD" text-anchor="middle" letter-spacing="3">NO IMAGE AVAILABLE</text>
+  <!-- Divider -->
+  <line x1="156" y1="227" x2="244" y2="227" stroke="#D4AF37" stroke-width="0.6" opacity="0.5"/>
+  <!-- Brand -->
+  <text x="200" y="242" font-family="Georgia,'Times New Roman',serif" font-size="7.5" fill="#D4AF37" text-anchor="middle" letter-spacing="5" opacity="0.65">ZARIFY</text>
+</svg>

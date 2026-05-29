@@ -1,30 +1,31 @@
 import type { ThemeConfig } from 'antd';
 
 /**
- * Zarify Shop Design System — Alibaba-inspired B2B wholesale theme
+ * Zarify Shop Design System — 3A Dark + Gold Premium Theme
  *
- * Brand palette:
- *   Primary Orange: #FF6A00 (Alibaba signature)
- *   Dark Orange:    #E55D00 (hover/active)
- *   Light Orange:   #FFF7E6 (backgrounds)
- *   Success Green:  #52C41A (verified, in-stock)
- *   Warning Amber:  #FAAD14 (low stock, pending)
- *   Error Red:      #FF4D4F (out of stock, cancelled)
- *   Price Red:      #CC0C39 (price display — Alibaba uses red for prices)
- *   Text Primary:   #1A1A1A
- *   Text Secondary: #666666
- *   Text Tertiary:  #999999
- *   Border:         #E8E8E8
- *   Background:     #F5F5F5
+ * Brand palette (matches buyer storefront):
+ *   Background:     #0A0A0A (deep black)
+ *   Surface:        #111111 (card surfaces)
+ *   Elevated:       #1A1A1A (elevated panels, inputs)
+ *   Gold Primary:   #D4AF37 (brand gold)
+ *   Gold Hover:     #E5C766 (lighter gold)
+ *   Gold Active:    #B8962E (darker gold)
+ *   Cream Text:     #F5F2E8 (primary text)
+ *   Muted Text:     #A09880 (secondary text)
+ *   Dim Text:       #6B6355 (tertiary text)
+ *   Border:         #2A2520 (subtle border)
+ *   Success:        #4ADE80
+ *   Warning:        #FBBF24
+ *   Error:          #F87171
  */
 
 export const theme: ThemeConfig = {
   token: {
     // ─── Brand ───
-    colorPrimary: '#FF6A00',
-    colorLink: '#FF6A00',
-    colorLinkHover: '#E55D00',
-    colorLinkActive: '#CC5200',
+    colorPrimary: '#D4AF37',
+    colorLink: '#D4AF37',
+    colorLinkHover: '#E5C766',
+    colorLinkActive: '#B8962E',
 
     // ─── Typography ───
     fontFamily:
@@ -47,82 +48,149 @@ export const theme: ThemeConfig = {
     paddingXS: 8,
 
     // ─── Colors ───
-    colorSuccess: '#52C41A',
-    colorWarning: '#FAAD14',
-    colorError: '#FF4D4F',
-    colorInfo: '#1890FF',
+    colorSuccess: '#4ADE80',
+    colorWarning: '#FBBF24',
+    colorError: '#F87171',
+    colorInfo: '#60A5FA',
 
-    colorBgContainer: '#FFFFFF',
-    colorBgLayout: '#F5F5F5',
-    colorBgElevated: '#FFFFFF',
+    colorBgContainer: '#111111',
+    colorBgLayout: '#0A0A0A',
+    colorBgElevated: '#1A1A1A',
+    colorBgSpotlight: '#2A2520',
 
-    colorBorder: '#E8E8E8',
-    colorBorderSecondary: '#F0F0F0',
+    colorBorder: '#2A2520',
+    colorBorderSecondary: '#1F1B17',
 
-    colorText: '#1A1A1A',
-    colorTextSecondary: '#666666',
-    colorTextTertiary: '#999999',
-    colorTextQuaternary: '#BFBFBF',
+    colorText: '#F5F2E8',
+    colorTextSecondary: '#A09880',
+    colorTextTertiary: '#6B6355',
+    colorTextQuaternary: '#4A4238',
 
     // ─── Shadows ───
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-    boxShadowSecondary: '0 4px 16px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',
+    boxShadowSecondary: '0 4px 16px rgba(0, 0, 0, 0.4)',
+
+    // ─── Fill ───
+    colorFillSecondary: 'rgba(212, 175, 55, 0.06)',
+    colorFillTertiary: 'rgba(212, 175, 55, 0.04)',
+    colorFillQuaternary: 'rgba(212, 175, 55, 0.02)',
   },
   components: {
     Button: {
-      colorPrimary: '#FF6A00',
-      colorPrimaryHover: '#FF8533',
-      colorPrimaryActive: '#E55D00',
+      colorPrimary: '#D4AF37',
+      colorPrimaryHover: '#E5C766',
+      colorPrimaryActive: '#B8962E',
       borderRadius: 4,
       controlHeight: 40,
       fontWeight: 500,
+      defaultBg: '#1A1A1A',
+      defaultColor: '#F5F2E8',
+      defaultBorderColor: '#2A2520',
     },
     Table: {
-      headerBg: '#FAFAFA',
-      headerColor: '#666666',
-      headerSortActiveBg: '#FFF7E6',
-      rowHoverBg: '#FFF7E6',
-      borderColor: '#F0F0F0',
+      headerBg: '#151210',
+      headerColor: '#A09880',
+      headerSortActiveBg: '#1A1510',
+      rowHoverBg: 'rgba(212, 175, 55, 0.06)',
+      borderColor: '#1F1B17',
       cellPaddingBlock: 12,
       cellPaddingInline: 16,
+      colorBgContainer: '#111111',
     },
     Card: {
       borderRadiusLG: 8,
       paddingLG: 20,
+      colorBgContainer: '#111111',
+      colorBorderSecondary: '#2A2520',
     },
     Input: {
       controlHeight: 40,
       borderRadius: 4,
-      activeBorderColor: '#FF6A00',
-      hoverBorderColor: '#FF8533',
+      activeBorderColor: '#D4AF37',
+      hoverBorderColor: '#E5C766',
+      colorBgContainer: '#1A1A1A',
+      colorBorder: '#2A2520',
+      colorText: '#F5F2E8',
+      colorTextPlaceholder: '#6B6355',
     },
     Select: {
       controlHeight: 40,
       borderRadius: 4,
+      colorBgContainer: '#1A1A1A',
+      colorBorder: '#2A2520',
+      colorText: '#F5F2E8',
+      optionSelectedBg: 'rgba(212, 175, 55, 0.12)',
     },
     Menu: {
-      itemSelectedBg: '#FFF7E6',
-      itemSelectedColor: '#FF6A00',
-      itemHoverBg: '#FFF7E6',
-      itemActiveBg: '#FFE7CC',
+      itemSelectedBg: 'rgba(212, 175, 55, 0.12)',
+      itemSelectedColor: '#D4AF37',
+      itemHoverBg: 'rgba(212, 175, 55, 0.06)',
+      itemActiveBg: 'rgba(212, 175, 55, 0.15)',
+      itemColor: '#A09880',
+      darkItemBg: '#0A0A0A',
+      darkItemSelectedBg: 'rgba(212, 175, 55, 0.12)',
+      darkItemSelectedColor: '#D4AF37',
+      darkItemHoverBg: 'rgba(212, 175, 55, 0.06)',
+      darkItemColor: '#A09880',
+      darkSubMenuItemBg: '#0A0A0A',
     },
     Tag: {
       borderRadiusSM: 4,
     },
     Modal: {
       borderRadiusLG: 12,
+      contentBg: '#111111',
+      headerBg: '#111111',
+      colorText: '#F5F2E8',
     },
     Tabs: {
-      inkBarColor: '#FF6A00',
-      itemSelectedColor: '#FF6A00',
-      itemHoverColor: '#FF8533',
+      inkBarColor: '#D4AF37',
+      itemSelectedColor: '#D4AF37',
+      itemHoverColor: '#E5C766',
+      itemColor: '#A09880',
     },
     Badge: {
-      colorBgContainer: '#FF4D4F',
+      colorBgContainer: '#F87171',
     },
     Statistic: {
       titleFontSize: 13,
       contentFontSize: 28,
+    },
+    Layout: {
+      siderBg: '#0A0A0A',
+      headerBg: '#0A0A0A',
+      bodyBg: '#0A0A0A',
+      triggerBg: '#1A1A1A',
+      triggerColor: '#D4AF37',
+    },
+    Dropdown: {
+      colorBgElevated: '#1A1A1A',
+      controlItemBgHover: 'rgba(212, 175, 55, 0.06)',
+    },
+    Popover: {
+      colorBgElevated: '#1A1A1A',
+    },
+    Tooltip: {
+      colorBgSpotlight: '#1A1A1A',
+      colorTextLightSolid: '#F5F2E8',
+    },
+    Form: {
+      labelColor: '#A09880',
+    },
+    Pagination: {
+      itemBg: '#1A1A1A',
+      itemActiveBg: '#D4AF37',
+    },
+    DatePicker: {
+      colorBgContainer: '#1A1A1A',
+      colorBgElevated: '#1A1A1A',
+    },
+    Switch: {
+      colorPrimary: '#D4AF37',
+      colorPrimaryHover: '#E5C766',
+    },
+    Drawer: {
+      colorBgElevated: '#111111',
     },
   },
 };
@@ -130,47 +198,53 @@ export const theme: ThemeConfig = {
 // ─── Semantic color tokens for custom components ───
 export const colors = {
   brand: {
-    primary: '#FF6A00',
-    primaryHover: '#FF8533',
-    primaryActive: '#E55D00',
-    primaryBg: '#FFF7E6',
-    primaryBorder: '#FFD591',
+    primary: '#D4AF37',
+    primaryHover: '#E5C766',
+    primaryActive: '#B8962E',
+    primaryBg: 'rgba(212, 175, 55, 0.08)',
+    primaryBorder: '#3D3425',
+  },
+  surface: {
+    base: '#0A0A0A',
+    card: '#111111',
+    elevated: '#1A1A1A',
+    overlay: '#222222',
   },
   price: {
-    main: '#CC0C39',       // Alibaba-style red price
-    discount: '#FF4D4F',   // Sale price
-    original: '#999999',   // Strikethrough price
-    tier: '#FF6A00',       // Tier pricing highlight
-    tierBg: '#FFF7E6',     // Tier pricing background
+    main: '#D4AF37',
+    discount: '#F87171',
+    original: '#6B6355',
+    tier: '#D4AF37',
+    tierBg: 'rgba(212, 175, 55, 0.08)',
   },
   status: {
-    new: '#1890FF',
-    paid: '#52C41A',
-    processing: '#FAAD14',
-    shipped: '#13C2C2',
-    delivered: '#52C41A',
-    cancelled: '#FF4D4F',
+    new: '#60A5FA',
+    paid: '#4ADE80',
+    processing: '#FBBF24',
+    shipped: '#2DD4BF',
+    delivered: '#4ADE80',
+    cancelled: '#F87171',
   },
   stock: {
-    inStock: '#52C41A',
-    lowStock: '#FAAD14',
-    outOfStock: '#FF4D4F',
+    inStock: '#4ADE80',
+    lowStock: '#FBBF24',
+    outOfStock: '#F87171',
   },
   badge: {
-    verified: '#52C41A',
-    topSupplier: '#FF6A00',
-    new: '#1890FF',
+    verified: '#4ADE80',
+    topSupplier: '#D4AF37',
+    new: '#60A5FA',
   },
 } as const;
 
 // ─── Status config for order management ───
 export const ORDER_STATUS = {
-  NEW:        { color: '#1890FF', bg: '#E6F7FF', label: 'Новый',       icon: '🆕' },
-  PAID:       { color: '#52C41A', bg: '#F6FFED', label: 'Оплачен',     icon: '✅' },
-  PROCESSING: { color: '#FAAD14', bg: '#FFFBE6', label: 'В обработке', icon: '⚙️' },
-  SHIPPED:    { color: '#13C2C2', bg: '#E6FFFB', label: 'Отправлен',   icon: '🚚' },
-  DELIVERED:  { color: '#52C41A', bg: '#F6FFED', label: 'Доставлен',   icon: '📦' },
-  CANCELLED:  { color: '#FF4D4F', bg: '#FFF2F0', label: 'Отменён',     icon: '❌' },
+  NEW:        { color: '#60A5FA', bg: 'rgba(96, 165, 250, 0.12)',  label: 'Новый',       icon: '🆕' },
+  PAID:       { color: '#4ADE80', bg: 'rgba(74, 222, 128, 0.12)',  label: 'Оплачен',     icon: '✅' },
+  PROCESSING: { color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.12)',  label: 'В обработке', icon: '⚙️' },
+  SHIPPED:    { color: '#2DD4BF', bg: 'rgba(45, 212, 191, 0.12)',  label: 'Отправлен',   icon: '🚚' },
+  DELIVERED:  { color: '#4ADE80', bg: 'rgba(74, 222, 128, 0.12)',  label: 'Доставлен',   icon: '📦' },
+  CANCELLED:  { color: '#F87171', bg: 'rgba(248, 113, 113, 0.12)', label: 'Отменён',     icon: '❌' },
 } as const;
 
 export const COUNTRY_CONFIG = {

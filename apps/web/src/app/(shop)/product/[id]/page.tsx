@@ -7,8 +7,10 @@ import { ArrowLeft, ShoppingCart, Minus, Plus, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart';
 import { productsApi, type Product } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 export default function ProductDetailPage() {
+  const { t, formatPrice } = useI18n();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
@@ -48,9 +50,9 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-center">
-        <h2 className="font-display text-xl font-medium text-cream/70">Product not found</h2>
+        <h2 className="font-display text-xl font-medium text-cream/70">{t('product.notFound')}</h2>
         <Button variant="outline" className="mt-4" onClick={() => router.push('/catalog')}>
-          Back to catalog
+          {t('product.backToCatalog')}
         </Button>
       </div>
     );
@@ -65,7 +67,7 @@ export default function ProductDetailPage() {
         onClick={() => router.back()}
         className="mb-6 inline-flex items-center gap-1 text-sm text-cream/40 hover:text-primary transition-colors"
       >
-        <ArrowLeft className="h-4 w-4" /> Back
+        <ArrowLeft className="h-4 w-4" /> {t('product.back')}
       </button>
 
       <div className="grid gap-10 md:grid-cols-2">
@@ -125,23 +127,23 @@ export default function ProductDetailPage() {
                 ))}
               </div>
               <span className="text-sm text-cream/40">
-                {product.rating.toFixed(1)} ({product.reviewCount} reviews)
+                {product.rating.toFixed(1)} ({product.reviewCount} {t('product.reviews')})
               </span>
             </div>
           )}
 
           <p className="font-display text-3xl font-medium text-primary">
-            ${product.price.toFixed(2)}
+            {formatPrice(product.price)}
           </p>
 
           {product.priceTiers && product.priceTiers.length > 0 && (
             <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">Volume pricing</p>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">{t('product.volumePricing')}</p>
               <div className="space-y-1">
                 {product.priceTiers.map((tier, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-cream/50">{tier.minQty}+ units</span>
-                    <span className="font-semibold text-cream">${tier.price.toFixed(2)}</span>
+                    <span className="text-cream/50">{tier.minQty}+ {t('product.units')}</span>
+                    <span className="font-semibold text-cream">{formatPrice(tier.price)}</span>
                   </div>
                 ))}
               </div>
@@ -179,13 +181,13 @@ export default function ProductDetailPage() {
               }}
             >
               <ShoppingCart className="h-5 w-5" />
-              {inStock ? 'Add to Cart' : 'Out of Stock'}
+              {inStock ? t('product.addToCart') : t('product.outOfStock')}
             </Button>
           </div>
 
           <p className="text-xs text-cream/25">
-            {inStock ? `${product.stock} in stock` : 'Currently unavailable'}
-            {minQty > 1 && ` · Min. order: ${minQty} units`}
+            {inStock ? `${product.stock} ${t('product.inStock')}` : t('product.unavailable')}
+            {minQty > 1 && ` · ${t('product.minOrder')} ${minQty} ${t('product.units')}`}
           </p>
         </div>
       </div>

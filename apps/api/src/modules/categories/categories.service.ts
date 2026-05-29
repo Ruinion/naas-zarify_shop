@@ -71,7 +71,26 @@ export class CategoriesService {
   }
 
   async remove(id: string) {
-    await this.findOne(id);
+    const category = await this.findOne(id);
+
+    const subIds = category.subcategories.map((s: { id: string }) => s.id);
+    if (subIds.length > 0) {
+      const productIds = (
+        await this.prisma.product.findMany({
+          where: { subcategoryId: { in: subIds } },
+          select: { id: true },
+        })
+      ).map((p) => p.id);
+
+      if (productIds.length > 0) {
+        // Remove FK dependents that have no cascade
+        await this.prisma.cartItem.deleteMany({ where: { productId: { in: productIds } } });
+        await this.prisma.orderItem.deleteMany({ where: { productId: { in: productIds } } });
+        await this.prisma.product.deleteMany({ where: { subcategoryId: { in: subIds } } });
+      }
+    }
+
+    // Subcategories cascade from category, so just delete the category
     await this.prisma.category.delete({ where: { id } });
     return { deleted: true };
   }

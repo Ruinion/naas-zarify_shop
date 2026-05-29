@@ -69,11 +69,6 @@ export class CartService {
         `Minimum order quantity is ${product.minOrderQty}`,
       );
     }
-    if (dto.quantity % product.minOrderQty !== 0) {
-      throw new BadRequestException(
-        `Quantity must be a multiple of ${product.minOrderQty}`,
-      );
-    }
 
     // Upsert: if product already in cart, sum quantities
     const existing = await this.prisma.cartItem.findUnique({
@@ -105,11 +100,6 @@ export class CartService {
     if (dto.quantity < item.product.minOrderQty) {
       throw new BadRequestException(
         `Minimum order quantity is ${item.product.minOrderQty}`,
-      );
-    }
-    if (dto.quantity % item.product.minOrderQty !== 0) {
-      throw new BadRequestException(
-        `Quantity must be a multiple of ${item.product.minOrderQty}`,
       );
     }
 

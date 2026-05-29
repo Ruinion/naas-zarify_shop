@@ -19,7 +19,7 @@ import {
   canUseBiometrics,
   authenticateWithBiometrics,
 } from '@/lib/auth';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
   },
-  logo: { fontSize: 40, fontWeight: 'bold', color: COLORS.primary, letterSpacing: 4 },
+  logo: { fontSize: 40, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
   subtitle: { fontSize: 12, color: 'rgba(212,175,55,0.6)', marginTop: 8, letterSpacing: 2, textTransform: 'uppercase' },
   form: { flex: 1, padding: 24, gap: 16 },
   input: {

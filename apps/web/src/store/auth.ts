@@ -5,8 +5,8 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (phone: string, password: string) => Promise<void>;
-  register: (dto: { phone: string; password: string; firstName: string; lastName: string }) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (dto: { email: string; password: string; fullName?: string; phone?: string }) => Promise<void>;
   logout: () => void;
   loadUser: () => Promise<void>;
 }
@@ -16,10 +16,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   isLoading: false,
   isAuthenticated: false,
 
-  login: async (phone, password) => {
+  login: async (email, password) => {
     set({ isLoading: true });
     try {
-      const tokens = await authApi.login(phone, password);
+      const tokens = await authApi.login(email, password);
       setTokens(tokens);
       const user = await authApi.me();
       set({ user, isAuthenticated: true, isLoading: false });

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart';
+import { useI18n } from '@/lib/i18n';
 import type { Product } from '@/lib/api';
 
 interface ProductCardProps {
@@ -12,6 +13,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const { t, formatPrice } = useI18n();
   const addItem = useCartStore((s) => s.addItem);
   const inStock = product.stock > 0;
   const imageUrl = product.images?.[0];
@@ -29,14 +31,17 @@ export function ProductCard({ product }: ProductCardProps) {
               className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-cream/15">
-              <ShoppingCart className="h-12 w-12" />
-            </div>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/placeholders/product.svg"
+              alt="No image available"
+              className="h-full w-full object-cover opacity-80"
+            />
           )}
           {!inStock && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60">
               <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-cream/70">
-                Out of stock
+                {t('product.outOfStock')}
               </span>
             </div>
           )}
@@ -57,7 +62,7 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
           <div>
             <span className="font-display text-lg font-medium text-primary">
-              ${product.price.toFixed(2)}
+              {formatPrice(product.price)}
             </span>
             {product.minOrderQty && product.minOrderQty > 1 && (
               <span className="ml-1 text-xs text-cream/25">

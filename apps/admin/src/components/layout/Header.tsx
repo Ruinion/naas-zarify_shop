@@ -78,7 +78,7 @@ export default function Header() {
     <div style={{ width: 360 }}>
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        padding: '8px 0', marginBottom: 8, borderBottom: '1px solid #f0f0f0',
+        padding: '8px 0', marginBottom: 8, borderBottom: '1px solid #1F1B17',
       }}>
         <Text strong>Уведомления</Text>
         {unreadCount > 0 && (
@@ -100,7 +100,7 @@ export default function Header() {
               style={{
                 padding: '8px 4px',
                 cursor: item.isRead ? 'default' : 'pointer',
-                background: item.isRead ? undefined : '#f6ffed',
+                background: item.isRead ? undefined : 'rgba(212, 175, 55, 0.08)',
                 borderRadius: 4,
               }}
             >
@@ -108,9 +108,9 @@ export default function Header() {
                 title={<Text style={{ fontSize: 13 }}>{item.title}</Text>}
                 description={
                   <div>
-                    <Text style={{ fontSize: 12, color: '#666' }}>{item.body}</Text>
+                    <Text style={{ fontSize: 12, color: '#A09880' }}>{item.body}</Text>
                     <br />
-                    <Text style={{ fontSize: 11, color: '#bbb' }}>{formatTime(item.createdAt)}</Text>
+                    <Text style={{ fontSize: 11, color: '#6B6355' }}>{formatTime(item.createdAt)}</Text>
                   </div>
                 }
               />
@@ -147,12 +147,12 @@ export default function Header() {
   return (
     <AntHeader
       style={{
-        background: '#fff',
+        background: '#0A0A0A',
         padding: '0 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'flex-end',
-        borderBottom: '1px solid #f0f0f0',
+        borderBottom: '1px solid #1F1B17',
         height: 64,
       }}
     >

@@ -1,35 +1,36 @@
 /* ═══════════════════════════════════════════════════════════
-   Zarify Shop — Alibaba-inspired B2B Wholesale Design System
-   Primary: #FF6A00 (Orange) | Prices: #CC0C39 (Red)
+   Zarify Shop — 3A Dark + Gold Premium Design System
+   Primary: #D4AF37 (Gold) | Background: #0A0A0A (Black)
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --brand-primary: #FF6A00;
-  --brand-primary-hover: #FF8533;
-  --brand-primary-active: #E55D00;
-  --brand-primary-bg: #FFF7E6;
-  --brand-primary-border: #FFD591;
+  --brand-primary: #D4AF37;
+  --brand-primary-hover: #E5C766;
+  --brand-primary-active: #B8962E;
+  --brand-primary-bg: rgba(212, 175, 55, 0.08);
+  --brand-primary-border: #3D3425;
 
-  --price-color: #CC0C39;
-  --price-discount: #FF4D4F;
-  --price-original: #999;
+  --price-color: #D4AF37;
+  --price-discount: #F87171;
+  --price-original: #6B6355;
 
-  --text-primary: #1A1A1A;
-  --text-secondary: #666;
-  --text-tertiary: #999;
+  --text-primary: #F5F2E8;
+  --text-secondary: #A09880;
+  --text-tertiary: #6B6355;
 
-  --bg-page: #F5F5F5;
-  --bg-card: #FFFFFF;
-  --border-color: #E8E8E8;
-  --border-light: #F0F0F0;
+  --bg-page: #0A0A0A;
+  --bg-card: #111111;
+  --bg-elevated: #1A1A1A;
+  --border-color: #2A2520;
+  --border-light: #1F1B17;
 
   --sidebar-width: 240px;
   --header-height: 64px;
 
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.08);
-  --shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -61,7 +62,7 @@ body {
   color: var(--text-primary);
 }
 
-/* ─── Alibaba-style card with hover lift ─── */
+/* ─── Card with hover lift ─── */
 .card-hover {
   transition: box-shadow 0.2s, transform 0.2s;
   cursor: pointer;
@@ -71,7 +72,7 @@ body {
   transform: translateY(-2px);
 }
 
-/* ─── Price display (Alibaba red) ─── */
+/* ─── Price display (Gold) ─── */
 .price-main {
   color: var(--price-color);
   font-weight: 700;
@@ -104,7 +105,7 @@ body {
   font-weight: 400;
 }
 
-/* ─── MOQ / Tier badges (Alibaba style) ─── */
+/* ─── MOQ / Tier badges ─── */
 .moq-badge {
   display: inline-flex;
   align-items: center;
@@ -125,7 +126,7 @@ body {
   margin: 8px 0;
 }
 .tier-table th {
-  background: #FAFAFA;
+  background: #151210;
   padding: 6px 12px;
   text-align: left;
   font-weight: 500;
@@ -170,7 +171,7 @@ body {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  background: #F8F8F8;
+  background: #1A1A1A;
 }
 
 .product-card-body {
@@ -235,17 +236,17 @@ body {
   font-weight: 500;
   margin-top: 8px;
 }
-.stat-card-trend.up { color: #52C41A; }
-.stat-card-trend.down { color: #FF4D4F; }
+.stat-card-trend.up { color: #4ADE80; }
+.stat-card-trend.down { color: #F87171; }
 
-/* ─── Search bar (Alibaba style) ─── */
+/* ─── Search bar ─── */
 .search-bar {
   display: flex;
   align-items: stretch;
   border: 2px solid var(--brand-primary);
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: #fff;
+  background: var(--bg-elevated);
 }
 .search-bar input {
   flex: 1;
@@ -253,10 +254,15 @@ body {
   outline: none;
   padding: 8px 16px;
   font-size: 14px;
+  background: transparent;
+  color: var(--text-primary);
+}
+.search-bar input::placeholder {
+  color: var(--text-tertiary);
 }
 .search-bar button {
   background: var(--brand-primary);
-  color: #fff;
+  color: #0A0A0A;
   border: none;
   padding: 8px 24px;
   font-weight: 500;
@@ -278,11 +284,11 @@ body {
 }
 .chat-bubble.outgoing {
   background: var(--brand-primary);
-  color: #fff;
+  color: #0A0A0A;
   border-bottom-right-radius: 4px;
 }
 .chat-bubble.incoming {
-  background: #F0F0F0;
+  background: var(--bg-elevated);
   color: var(--text-primary);
   border-bottom-left-radius: 4px;
 }
@@ -315,9 +321,15 @@ body {
   color: var(--text-tertiary);
 }
 
-/* ─── Ant Design overrides ─── */
+/* ─── Ant Design dark overrides ─── */
 .ant-layout-sider {
-  box-shadow: var(--shadow-sm) !important;
+  background: var(--bg-page) !important;
+  box-shadow: 1px 0 0 var(--border-light) !important;
+}
+
+.ant-layout-header {
+  background: var(--bg-page) !important;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .ant-table-wrapper {
@@ -335,6 +347,8 @@ body {
 
 .ant-btn-primary {
   box-shadow: none !important;
+  color: #0A0A0A !important;
+  font-weight: 600;
 }
 
 .ant-card {
@@ -348,6 +362,27 @@ body {
 
 .ant-drawer-header {
   border-bottom: 1px solid var(--border-light) !important;
+}
+
+/* Gold text on primary buttons for contrast */
+.ant-btn-primary:not(:disabled) {
+  color: #0A0A0A !important;
+}
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-page);
+}
+::-webkit-scrollbar-thumb {
+  background: #2A2520;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3D3425;
 }
 
 /* ─── Utility ─── */

@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { productsApi, reviewsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
 import { ImageGallery } from '@/components/ImageGallery';
 import { QuantitySelector } from '@/components/QuantitySelector';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
@@ -237,9 +237,9 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 12 },
 
   // Product info
-  name: { fontSize: 20, fontWeight: 'bold', color: COLORS.gray800 },
+  name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  price: { fontSize: 28, fontWeight: 'bold', color: COLORS.primary },
+  price: { fontSize: 28, fontFamily: FONTS.serifBold, color: COLORS.primary },
   stockLabel: { fontSize: 13, fontWeight: '600', color: COLORS.success },
   outOfStock: { color: COLORS.error },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

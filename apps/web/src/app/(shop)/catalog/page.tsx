@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { productsApi, categoriesApi, type Product, type Category } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 export default function CatalogPage() {
+  const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [total, setTotal] = useState(0);
@@ -55,14 +57,14 @@ export default function CatalogPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-medium text-cream">Product Catalog</h1>
-          <p className="mt-1 text-sm text-cream/40">{total} products available</p>
+          <h1 className="font-display text-2xl font-medium text-cream">{t('catalog.title')}</h1>
+          <p className="mt-1 text-sm text-cream/40">{total} {t('catalog.products')}</p>
         </div>
         <form onSubmit={handleSearch} className="flex gap-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/25" />
             <Input
-              placeholder="Search products..."
+              placeholder={t('catalog.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-64 pl-9"
@@ -83,7 +85,7 @@ export default function CatalogPage() {
           }`}
           onClick={() => { setActiveCategory(null); setPage(1); }}
         >
-          All
+          {t('catalog.all')}
         </button>
         {categories.map((cat) => (
           <button
@@ -116,8 +118,8 @@ export default function CatalogPage() {
       ) : products.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Search className="mb-4 h-12 w-12 text-cream/15" />
-          <h2 className="font-display text-lg font-medium text-cream/70">No products found</h2>
-          <p className="mt-1 text-sm text-cream/40">Try a different search or category</p>
+          <h2 className="font-display text-lg font-medium text-cream/70">{t('catalog.noProducts')}</h2>
+          <p className="mt-1 text-sm text-cream/40">{t('catalog.tryDifferent')}</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -135,10 +137,10 @@ export default function CatalogPage() {
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
           >
-            Previous
+            {t('catalog.previous')}
           </Button>
           <span className="px-4 text-sm text-cream/50">
-            Page {page} of {totalPages}
+            {t('catalog.page')} {page} {t('catalog.of')} {totalPages}
           </span>
           <Button
             variant="outline"
@@ -146,7 +148,7 @@ export default function CatalogPage() {
             disabled={page >= totalPages}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {t('catalog.next')}
           </Button>
         </div>
       )}

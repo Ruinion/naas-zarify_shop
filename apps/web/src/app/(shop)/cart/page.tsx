@@ -6,8 +6,10 @@ import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
+import { useI18n } from '@/lib/i18n';
 
 export default function CartPage() {
+  const { t, formatPrice } = useI18n();
   const { items, updateQuantity, removeItem, total } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
@@ -15,10 +17,10 @@ export default function CartPage() {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <ShoppingBag className="mb-4 h-16 w-16 text-cream/15" />
-        <h2 className="font-display text-xl font-medium text-cream/70">Your cart is empty</h2>
-        <p className="mt-2 text-sm text-cream/40">Browse the catalog to add products</p>
+        <h2 className="font-display text-xl font-medium text-cream/70">{t('cart.empty')}</h2>
+        <p className="mt-2 text-sm text-cream/40">{t('cart.emptyDesc')}</p>
         <Link href="/catalog">
-          <Button className="mt-6">Browse Catalog</Button>
+          <Button className="mt-6">{t('cart.browseCatalog')}</Button>
         </Link>
       </div>
     );
@@ -28,7 +30,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="mb-8 font-display text-2xl font-medium text-cream">Shopping Cart</h1>
+      <h1 className="mb-8 font-display text-2xl font-medium text-cream">{t('cart.title')}</h1>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
@@ -82,7 +84,7 @@ export default function CartPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-display text-sm font-medium text-primary">
-                        ${(item.product.price * item.quantity).toFixed(2)}
+                        {formatPrice(item.product.price * item.quantity)}
                       </span>
                       <button
                         className="text-cream/25 hover:text-error transition-colors"
@@ -99,36 +101,36 @@ export default function CartPage() {
         </div>
 
         <div className="h-fit rounded-xl border border-primary/10 bg-surface p-6">
-          <h2 className="font-display text-lg font-medium text-cream">Order Summary</h2>
+          <h2 className="font-display text-lg font-medium text-cream">{t('cart.orderSummary')}</h2>
           <div className="mt-4 space-y-3 border-t border-primary/5 pt-4">
             <div className="flex justify-between text-sm">
-              <span className="text-cream/40">Subtotal ({items.length} items)</span>
-              <span className="font-semibold text-cream">${cartTotal.toFixed(2)}</span>
+              <span className="text-cream/40">{t('cart.subtotal')} ({items.length} {t('cart.items')})</span>
+              <span className="font-semibold text-cream">{formatPrice(cartTotal)}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-cream/40">Shipping</span>
-              <span className="text-cream/40">Calculated at checkout</span>
+              <span className="text-cream/40">{t('cart.shipping')}</span>
+              <span className="text-cream/40">{t('cart.shippingCalc')}</span>
             </div>
           </div>
           <div className="mt-4 flex justify-between border-t border-primary/10 pt-4">
-            <span className="text-base font-bold text-cream">Total</span>
-            <span className="font-display text-xl font-medium text-primary">${cartTotal.toFixed(2)}</span>
+            <span className="text-base font-bold text-cream">{t('cart.total')}</span>
+            <span className="font-display text-xl font-medium text-primary">{formatPrice(cartTotal)}</span>
           </div>
           {isAuthenticated ? (
             <Link href="/checkout">
               <Button className="mt-6 w-full" size="lg">
-                Proceed to Checkout
+                {t('cart.checkout')}
               </Button>
             </Link>
           ) : (
             <div className="mt-6 space-y-2">
               <Link href="/login">
                 <Button className="w-full" size="lg">
-                  Sign in to Checkout
+                  {t('cart.signInCheckout')}
                 </Button>
               </Link>
               <p className="text-center text-xs text-cream/25">
-                You need an account to place orders
+                {t('cart.needAccount')}
               </p>
             </div>
           )}

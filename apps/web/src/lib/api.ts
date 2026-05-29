@@ -92,11 +92,13 @@ export interface AuthTokens {
 
 export interface User {
   id: string;
-  phone: string;
-  firstName: string;
-  lastName: string;
+  email: string;
   role: string;
-  email?: string;
+  fullName?: string;
+  companyName?: string;
+  phone?: string;
+  language?: string;
+  currency?: string;
 }
 
 export interface Product {
@@ -136,34 +138,51 @@ export interface Address {
   zip?: string;
 }
 
+export interface OrderItem {
+  id: string;
+  productId: string;
+  name: string;
+  sku: string;
+  quantity: number;
+  unitPrice: string;
+  total: string;
+}
+
 export interface Order {
   id: string;
+  orderNumber: string;
   status: string;
-  total: number;
+  subtotal: string;
+  deliveryCost: string;
+  total: string;
   createdAt: string;
-  items: { productId: string; quantity: number; price: number; product?: Product }[];
+  items: OrderItem[];
 }
 
 export interface DeliveryTariff {
   id: string;
-  name: string;
-  price: number;
-  estimatedDays: number;
+  country: string;
+  deliveryType: string;
+  ratePerKg: string;
+  ratePerM3: string;
+  fixedFee: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // API functions
 
 export const authApi = {
-  login: async (phone: string, password: string): Promise<AuthTokens> => {
-    const res = await api.post<AuthTokens>('/auth/login', { phone, password });
+  login: async (email: string, password: string): Promise<AuthTokens> => {
+    const res = await api.post<AuthTokens>('/auth/login', { email, password });
     return res.data;
   },
-  register: async (dto: { phone: string; password: string; firstName: string; lastName: string }): Promise<AuthTokens> => {
+  register: async (dto: { email: string; password: string; fullName?: string; phone?: string; companyName?: string }): Promise<AuthTokens> => {
     const res = await api.post<AuthTokens>('/auth/register', dto);
     return res.data;
   },
   me: async (): Promise<User> => {
-    const res = await api.get<User>('/auth/me');
+    const res = await api.get<User>('/profile');
     return res.data;
   },
 };
@@ -224,15 +243,18 @@ export const cartApi = {
     return Array.isArray(res.data) ? res.data : [];
   },
   addItem: async (productId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.post<CartItem>('/cart/items', { productId, quantity });
+    const res = await api.post<CartItem>('/cart', { productId, quantity });
     return res.data;
   },
   updateItem: async (itemId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.patch<CartItem>(`/cart/items/${itemId}`, { quantity });
+    const res = await api.patch<CartItem>(`/cart/${itemId}`, { quantity });
     return res.data;
   },
   removeItem: async (itemId: string): Promise<void> => {
-    await api.delete(`/cart/items/${itemId}`);
+    await api.delete(`/cart/${itemId}`);
+  },
+  clear: async (): Promise<void> => {
+    await api.delete('/cart');
   },
 };
 
@@ -245,7 +267,7 @@ export const ordersApi = {
     const res = await api.get<Order>(`/orders/${id}`);
     return res.data;
   },
-  create: async (dto: { addressId: string; deliveryTariffId: string }): Promise<Order> => {
+  create: async (dto: { addressId: string; country: string; deliveryType: string }): Promise<Order> => {
     const res = await api.post<Order>('/orders', dto);
     return res.data;
   },
@@ -253,19 +275,19 @@ export const ordersApi = {
 
 export const addressApi = {
   list: async (): Promise<Address[]> => {
-    const res = await api.get<Address[]>('/users/addresses');
+    const res = await api.get<Address[]>('/addresses');
     return Array.isArray(res.data) ? res.data : [];
   },
   create: async (dto: Omit<Address, 'id'>): Promise<Address> => {
-    const res = await api.post<Address>('/users/addresses', dto);
+    const res = await api.post<Address>('/addresses', dto);
     return res.data;
   },
   update: async (id: string, dto: Partial<Address>): Promise<Address> => {
-    const res = await api.patch<Address>(`/users/addresses/${id}`, dto);
+    const res = await api.patch<Address>(`/addresses/${id}`, dto);
     return res.data;
   },
   remove: async (id: string): Promise<void> => {
-    await api.delete(`/users/addresses/${id}`);
+    await api.delete(`/addresses/${id}`);
   },
 };
 

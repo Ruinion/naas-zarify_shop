@@ -8,12 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { useI18n } from '@/lib/i18n';
 
 export default function RegisterPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
-  const [form, setForm] = useState({ phone: '', password: '', firstName: '', lastName: '' });
+  const [form, setForm] = useState({ email: '', password: '', fullName: '', phone: '' });
   const [error, setError] = useState('');
 
   const update = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -22,15 +24,15 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (form.password.length < 8) {
+      setError(t('auth.passwordMin'));
       return;
     }
     try {
-      await register(form);
+      await register({ email: form.email, password: form.password, fullName: form.fullName || undefined, phone: form.phone || undefined });
       router.push('/catalog');
     } catch {
-      setError('Registration failed. Phone may already be in use.');
+      setError(t('auth.registerError'));
     }
   };
 
@@ -41,8 +43,8 @@ export default function RegisterPage() {
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-gold-light">
             <span className="font-display text-2xl font-medium text-surface-deep">Z</span>
           </div>
-          <CardTitle className="text-2xl">Create account</CardTitle>
-          <CardDescription>Join Zarify to start ordering wholesale</CardDescription>
+          <CardTitle className="text-2xl">{t('auth.registerTitle')}</CardTitle>
+          <CardDescription>{t('auth.registerDesc')}</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
@@ -51,33 +53,31 @@ export default function RegisterPage() {
                 {error}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First name</Label>
-                <Input id="firstName" placeholder="Ivan" value={form.firstName} onChange={update('firstName')} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last name</Label>
-                <Input id="lastName" placeholder="Petrov" value={form.lastName} onChange={update('lastName')} required />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="fullName">{t('auth.fullName')}</Label>
+              <Input id="fullName" placeholder="Ivan Petrov" value={form.fullName} onChange={update('fullName')} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone number</Label>
-              <Input id="phone" type="tel" placeholder="+7 (999) 123-45-67" value={form.phone} onChange={update('phone')} required />
+              <Label htmlFor="email">{t('auth.email')}</Label>
+              <Input id="email" type="email" placeholder="buyer@zarify.test" value={form.email} onChange={update('email')} required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="phone">{t('auth.phone')}</Label>
+              <Input id="phone" type="tel" placeholder="+7 (999) 123-45-67" value={form.phone} onChange={update('phone')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">{t('auth.password')}</Label>
               <Input id="password" type="password" placeholder="Min. 6 characters" value={form.password} onChange={update('password')} required />
             </div>
           </CardContent>
           <CardFooter className="flex-col gap-4">
             <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-              {isLoading ? 'Creating account...' : 'Create Account'}
+              {isLoading ? t('auth.creatingAccount') : t('auth.createAccount')}
             </Button>
             <p className="text-sm text-cream/40">
-              Already have an account?{' '}
+              {t('auth.haveAccount')}{' '}
               <Link href="/login" className="font-semibold text-primary hover:text-primary-light">
-                Sign in
+                {t('auth.login')}
               </Link>
             </p>
           </CardFooter>

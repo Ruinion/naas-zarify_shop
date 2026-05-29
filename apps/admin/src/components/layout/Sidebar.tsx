@@ -52,10 +52,10 @@ export default function Sidebar() {
         left: 0,
         top: 0,
         bottom: 0,
-        background: '#fff',
-        borderRight: '1px solid #F0F0F0',
+        background: '#0A0A0A',
+        borderRight: '1px solid #1F1B17',
       }}
-      theme="light"
+      theme="dark"
     >
       {/* Logo */}
       <div
@@ -67,22 +67,22 @@ export default function Sidebar() {
           padding: '0 20px',
           gap: 10,
           cursor: 'pointer',
-          borderBottom: '1px solid #F0F0F0',
+          borderBottom: '1px solid #1F1B17',
         }}
       >
         <div style={{
           width: 36, height: 36, borderRadius: 8,
-          background: 'linear-gradient(135deg, #FF6A00 0%, #FF8533 100%)',
+          background: 'linear-gradient(135deg, #D4AF37 0%, #E5C766 100%)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           flexShrink: 0,
         }}>
-          <ShopOutlined style={{ fontSize: 20, color: '#fff' }} />
+          <ShopOutlined style={{ fontSize: 20, color: '#0A0A0A' }} />
         </div>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2, color: '#1A1A1A' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2, color: '#F5F2E8' }}>
             Zarify
           </div>
-          <div style={{ fontSize: 11, color: '#999', lineHeight: 1 }}>wholesale</div>
+          <div style={{ fontSize: 11, color: '#6B6355', lineHeight: 1 }}>wholesale</div>
         </div>
       </div>
 
@@ -106,13 +106,13 @@ export default function Sidebar() {
         left: 0,
         right: 0,
         padding: '12px 20px',
-        borderTop: '1px solid #F0F0F0',
-        background: '#FAFAFA',
+        borderTop: '1px solid #1F1B17',
+        background: '#111111',
       }}>
-        <Text style={{ fontSize: 12, color: '#999', display: 'block' }}>
+        <Text style={{ fontSize: 12, color: '#6B6355', display: 'block' }}>
           {user?.role === 'OWNER' ? '👑 Владелец' : '🔧 Менеджер'}
         </Text>
-        <Text ellipsis style={{ fontSize: 13, color: '#666' }}>
+        <Text ellipsis style={{ fontSize: 13, color: '#A09880' }}>
           {user?.fullName || user?.email}
         </Text>
       </div>

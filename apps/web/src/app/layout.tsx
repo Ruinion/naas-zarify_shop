@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
-import { Inter, Playfair_Display } from 'next/font/google';
+import { Inter, EB_Garamond } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { I18nProvider } from '@/lib/i18n';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' });
-const playfair = Playfair_Display({ subsets: ['latin', 'cyrillic'], variable: '--font-display' });
+const ebGaramond = EB_Garamond({
+  subsets: ['latin', 'latin-ext', 'cyrillic'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-display',
+});
 
 export const metadata: Metadata = {
   title: 'Zarify — Wholesale Atelier',
@@ -14,11 +19,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${inter.variable} ${ebGaramond.variable}`}>
       <body className="flex min-h-screen flex-col bg-surface-deep font-sans text-cream antialiased">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <I18nProvider>
+          <Header />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </I18nProvider>
       </body>
     </html>
   );

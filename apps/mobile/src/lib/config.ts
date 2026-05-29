@@ -6,6 +6,14 @@ export const CONFIG = {
   QUERY_STALE_TIME: 5 * 60 * 1000,
 } as const;
 
+export const FONTS = {
+  serif:          'EBGaramond_400Regular',
+  serifMedium:    'EBGaramond_500Medium',
+  serifSemiBold:  'EBGaramond_600SemiBold',
+  serifBold:      'EBGaramond_700Bold',
+  serifExtraBold: 'EBGaramond_800ExtraBold',
+} as const;
+
 export const COLORS = {
   primary: '#D4AF37',       // 22k gold
   primaryLight: '#E8C84D',

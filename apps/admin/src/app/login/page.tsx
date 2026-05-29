@@ -33,14 +33,15 @@ export default function LoginPage() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: '#F5F5F5',
+      background: '#0A0A0A',
     }}>
       <Card
         style={{
           width: 420,
           borderRadius: 12,
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
-          border: 'none',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+          border: '1px solid #1F1B17',
+          background: '#111111',
         }}
         styles={{ body: { padding: '40px 32px 32px' } }}
       >
@@ -48,14 +49,14 @@ export default function LoginPage() {
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div style={{
             width: 56, height: 56, borderRadius: 12,
-            background: 'linear-gradient(135deg, #FF6A00 0%, #FF8533 100%)',
+            background: 'linear-gradient(135deg, #D4AF37 0%, #E5C766 100%)',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             marginBottom: 16,
           }}>
-            <ShopOutlined style={{ fontSize: 28, color: '#fff' }} />
+            <ShopOutlined style={{ fontSize: 28, color: '#0A0A0A' }} />
           </div>
-          <Title level={3} style={{ margin: 0, fontWeight: 700 }}>Zarify Shop</Title>
-          <Text type="secondary" style={{ fontSize: 14 }}>Панель управления</Text>
+          <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#F5F2E8' }}>Zarify Shop</Title>
+          <Text style={{ fontSize: 14, color: '#A09880' }}>Панель управления</Text>
         </div>
 
         <Form layout="vertical" onFinish={onFinish} size="large">
@@ -67,7 +68,7 @@ export default function LoginPage() {
             ]}
           >
             <Input
-              prefix={<MailOutlined style={{ color: '#bbb' }} />}
+              prefix={<MailOutlined style={{ color: '#6B6355' }} />}
               placeholder="Email"
               style={{ borderRadius: 4 }}
             />
@@ -78,7 +79,7 @@ export default function LoginPage() {
             rules={[{ required: true, message: 'Введите пароль' }]}
           >
             <Input.Password
-              prefix={<LockOutlined style={{ color: '#bbb' }} />}
+              prefix={<LockOutlined style={{ color: '#6B6355' }} />}
               placeholder="Пароль"
               style={{ borderRadius: 4 }}
             />
@@ -102,17 +103,18 @@ export default function LoginPage() {
           </Form.Item>
         </Form>
 
-        <Divider plain style={{ margin: '16px 0', fontSize: 12, color: '#bbb' }}>
+        <Divider plain style={{ margin: '16px 0', fontSize: 12, color: '#6B6355' }}>
           тестовые аккаунты
         </Divider>
 
         <div style={{
-          background: '#FAFAFA',
+          background: '#1A1A1A',
           borderRadius: 8,
           padding: '12px 16px',
           fontSize: 12,
-          color: '#666',
+          color: '#A09880',
           lineHeight: 1.8,
+          border: '1px solid #1F1B17',
         }}>
           <div><strong>Менеджер:</strong> manager@zarify.test</div>
           <div><strong>Владелец:</strong> owner@zarify.test</div>

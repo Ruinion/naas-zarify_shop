@@ -16,8 +16,9 @@ import { useTranslation } from 'react-i18next';
 import { productsApi, categoriesApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { useSearchStore } from '@/store/search';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
 import { ProductCardSkeleton } from '@/components/Skeleton';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
 import type { Product } from '@/types';
 
 type SortOption = 'newest' | 'price_asc' | 'price_desc' | 'rating';
@@ -222,10 +223,9 @@ const ProductCard = memo(function ProductCard({ product, onPress, onAddToCart }:
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
-      <Image
-        source={product.images?.[0] ? { uri: product.images[0] } : undefined}
+      <PlaceholderImage
+        uri={product.images?.[0]}
         style={styles.cardImage}
-        resizeMode="cover"
       />
       <View style={styles.cardBody}>
         <Text style={styles.cardName} numberOfLines={2}>
@@ -342,8 +342,8 @@ const styles = StyleSheet.create({
   },
   cardImage: { width: '100%', height: 140 },
   cardBody: { padding: 10, gap: 4 },
-  cardName: { fontSize: 13, fontWeight: '600', color: COLORS.gray800 },
-  cardPrice: { fontSize: 15, fontWeight: 'bold', color: COLORS.primary },
+  cardName: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
+  cardPrice: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primary },
   addBtn: {
     backgroundColor: COLORS.primary,
     borderRadius: 8,
