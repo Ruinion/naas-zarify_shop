@@ -3,5 +3,5 @@
 @tailwind utilities;
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Inter', system-ui, sans-serif; color: #F5F2E8; background: #0A0A0A; }
+body { font-family: var(--font-app), system-ui, sans-serif; color: #F5F2E8; background: #0A0A0A; }
 ::selection { background: rgba(212, 175, 55, 0.3); color: #F5F2E8; }

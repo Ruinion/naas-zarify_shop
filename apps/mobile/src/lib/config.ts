@@ -6,12 +6,14 @@ export const CONFIG = {
   QUERY_STALE_TIME: 5 * 60 * 1000,
 } as const;
 
+// Unified app-wide font: Inter, matching the storefront + admin panel.
+// Keys are kept stable so existing call sites need no changes.
 export const FONTS = {
-  serif:          'EBGaramond_400Regular',
-  serifMedium:    'EBGaramond_500Medium',
-  serifSemiBold:  'EBGaramond_600SemiBold',
-  serifBold:      'EBGaramond_700Bold',
-  serifExtraBold: 'EBGaramond_800ExtraBold',
+  serif:          'Inter_400Regular',
+  serifMedium:    'Inter_500Medium',
+  serifSemiBold:  'Inter_600SemiBold',
+  serifBold:      'Inter_700Bold',
+  serifExtraBold: 'Inter_800ExtraBold',
 } as const;
 
 export const COLORS = {

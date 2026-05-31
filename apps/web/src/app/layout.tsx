@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
-import { Inter, EB_Garamond } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { I18nProvider } from '@/lib/i18n';
 
-const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' });
-const ebGaramond = EB_Garamond({
-  subsets: ['latin', 'latin-ext', 'cyrillic'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-display',
+// Single, app-wide typeface. Exposed as --font-app and used everywhere
+// (body, headings, prices) so the whole app shares one consistent font.
+const appFont = Inter({
+  subsets: ['latin', 'cyrillic'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-app',
 });
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${ebGaramond.variable}`}>
+    <html lang="en" className={appFont.variable}>
       <body className="flex min-h-screen flex-col bg-surface-deep font-sans text-cream antialiased">
         <I18nProvider>
           <Header />

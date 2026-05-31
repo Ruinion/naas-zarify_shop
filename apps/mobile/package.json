@@ -11,6 +11,7 @@
     "test:coverage": "jest --coverage"
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.2",
     "@react-native-async-storage/async-storage": "1.23.1",
     "@react-native-community/netinfo": "12.0.1",
     "@react-navigation/bottom-tabs": "^6.6.1",
@@ -18,11 +19,10 @@
     "@tanstack/react-query": "^5.51.21",
     "axios": "^1.7.3",
     "bcrypt": "6.0.0",
-    "@expo-google-fonts/eb-garamond": "^0.2.3",
     "expo": "^56.0.5",
-    "expo-font": "~13.0.4",
     "expo-constants": "~56.0.16",
     "expo-device": "~56.0.4",
+    "expo-font": "~13.0.4",
     "expo-haptics": "^56.0.3",
     "expo-linking": "~56.0.12",
     "expo-local-authentication": "~56.0.4",

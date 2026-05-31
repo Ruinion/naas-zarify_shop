@@ -41,6 +41,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       next: 'Next',
       page: 'Page',
       of: 'of',
+      from: 'from',
     },
     product: {
       back: 'Back',
@@ -206,6 +207,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       next: 'Далее',
       page: 'Страница',
       of: 'из',
+      from: 'от',
     },
     product: {
       back: 'Назад',
@@ -371,6 +373,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       next: 'Sonraki',
       page: 'Sayfa',
       of: '/',
+      from: 'başlangıç',
     },
     product: {
       back: 'Geri',
@@ -585,7 +588,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       if (isNaN(num)) return '0';
       const cur = getCurrencyByCode(currency);
       const converted = num * cur.rate;
-      return `${cur.symbol}${converted.toFixed(2)}`;
+      return `${cur.symbol} ${converted.toFixed(2)}`;
     },
     [currency],
   );

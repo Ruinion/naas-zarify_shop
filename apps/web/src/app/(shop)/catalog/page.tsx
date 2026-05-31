@@ -8,6 +8,8 @@ import { ProductCard } from '@/components/catalog/ProductCard';
 import { productsApi, categoriesApi, type Product, type Category } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
+const PAGE_SIZE_OPTIONS = [24, 48, 96] as const;
+
 export default function CatalogPage() {
   const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
@@ -17,7 +19,7 @@ export default function CatalogPage() {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const pageSize = 12;
+  const [pageSize, setPageSize] = useState<number>(24);
 
   const loadProducts = useCallback(async () => {
     setIsLoading(true);
@@ -35,7 +37,7 @@ export default function CatalogPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [search, activeCategory, page]);
+  }, [search, activeCategory, page, pageSize]);
 
   useEffect(() => {
     categoriesApi.list().then(setCategories).catch(() => {});
@@ -60,20 +62,34 @@ export default function CatalogPage() {
           <h1 className="font-display text-2xl font-medium text-cream">{t('catalog.title')}</h1>
           <p className="mt-1 text-sm text-cream/40">{total} {t('catalog.products')}</p>
         </div>
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/25" />
-            <Input
-              placeholder={t('catalog.search')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-64 pl-9"
-            />
-          </div>
-          <Button type="submit" size="icon" variant="secondary">
-            <SlidersHorizontal className="h-4 w-4" />
-          </Button>
-        </form>
+        <div className="flex items-center gap-3">
+          <select
+            value={pageSize}
+            onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+            aria-label={t('catalog.products')}
+            className="h-9 cursor-pointer rounded-md border border-primary/15 bg-surface px-3 text-[11px] font-medium uppercase tracking-wider tabular-nums text-cream/70 outline-none transition-colors hover:border-primary/30 focus:border-primary"
+          >
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size} className="bg-surface text-cream">
+                {size}
+              </option>
+            ))}
+          </select>
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/25" />
+              <Input
+                placeholder={t('catalog.search')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-64 pl-9"
+              />
+            </div>
+            <Button type="submit" size="icon" variant="secondary">
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
       </div>
 
       <div className="mb-6 flex flex-wrap gap-2">

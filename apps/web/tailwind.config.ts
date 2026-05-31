@@ -13,8 +13,10 @@ const config: Config = {
         error: '#D32F2F',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        // One app-wide font: both aliases resolve to the same family so any
+        // existing `font-display` usage renders in the unified typeface.
+        sans: ['var(--font-app)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-app)', 'system-ui', 'sans-serif'],
       },
     },
   },

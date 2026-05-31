@@ -28,8 +28,10 @@ export const theme: ThemeConfig = {
     colorLinkActive: '#B8962E',
 
     // ─── Typography ───
+    // Unified app-wide font (Inter), shared with storefront + mobile.
+    // --font-app is provided by next/font in the root layout.
     fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      'var(--font-app), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     fontSize: 14,
     fontSizeHeading1: 28,
     fontSizeHeading2: 22,
