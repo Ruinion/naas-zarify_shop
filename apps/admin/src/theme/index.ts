@@ -1,25 +1,8 @@
+import { theme as antdTheme } from 'antd';
 import type { ThemeConfig } from 'antd';
 
-/**
- * Zarify Shop Design System — 3A Dark + Gold Premium Theme
- *
- * Brand palette (matches buyer storefront):
- *   Background:     #0A0A0A (deep black)
- *   Surface:        #111111 (card surfaces)
- *   Elevated:       #1A1A1A (elevated panels, inputs)
- *   Gold Primary:   #D4AF37 (brand gold)
- *   Gold Hover:     #E5C766 (lighter gold)
- *   Gold Active:    #B8962E (darker gold)
- *   Cream Text:     #F5F2E8 (primary text)
- *   Muted Text:     #A09880 (secondary text)
- *   Dim Text:       #6B6355 (tertiary text)
- *   Border:         #2A2520 (subtle border)
- *   Success:        #4ADE80
- *   Warning:        #FBBF24
- *   Error:          #F87171
- */
-
-export const theme: ThemeConfig = {
+export const darkTheme: ThemeConfig = {
+  algorithm: antdTheme.darkAlgorithm,
   token: {
     // ─── Brand ───
     colorPrimary: '#D4AF37',
@@ -194,6 +177,46 @@ export const theme: ThemeConfig = {
     Drawer: {
       colorBgElevated: '#111111',
     },
+  },
+};
+
+// Alias kept for any remaining direct imports
+export const theme = darkTheme;
+
+export const lightTheme: ThemeConfig = {
+  algorithm: antdTheme.defaultAlgorithm,
+  token: {
+    colorPrimary: '#9A7B1E',
+    colorLink: '#9A7B1E',
+    fontFamily:
+      'var(--font-app), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    fontSize: 14,
+    borderRadius: 8,
+    borderRadiusLG: 12,
+    borderRadiusSM: 4,
+    colorSuccess: '#16A34A',
+    colorWarning: '#D97706',
+    colorError: '#DC2626',
+  },
+  components: {
+    Button: { colorPrimary: '#9A7B1E', borderRadius: 4, controlHeight: 40, fontWeight: 500 },
+    Table:  { cellPaddingBlock: 12, cellPaddingInline: 16 },
+    Card:   { borderRadiusLG: 8, paddingLG: 20 },
+    Input:  { controlHeight: 40, borderRadius: 4, activeBorderColor: '#9A7B1E', hoverBorderColor: '#B8962E' },
+    Select: { controlHeight: 40, borderRadius: 4 },
+    Switch: { colorPrimary: '#9A7B1E' },
+    Layout: { triggerColor: '#9A7B1E', siderBg: '#F0EDE5', headerBg: '#F0EDE5', bodyBg: '#F0EDE5' },
+    Menu: {
+      itemSelectedBg: 'rgba(154, 123, 30, 0.12)',
+      itemSelectedColor: '#9A7B1E',
+      itemHoverBg: 'rgba(154, 123, 30, 0.06)',
+      itemActiveBg: 'rgba(154, 123, 30, 0.15)',
+      itemColor: '#4A4238',
+    },
+    Dropdown: { colorBgElevated: '#FFFFFF' },
+    Popover:  { colorBgElevated: '#FFFFFF' },
+    Modal:    { contentBg: '#FFFFFF', headerBg: '#FFFFFF' },
+    Drawer:   { colorBgElevated: '#FFFFFF' },
   },
 };
 

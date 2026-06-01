@@ -5,10 +5,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: { DEFAULT: '#D4AF37', light: '#F0D060', dark: '#B8952A' },
-        surface: { DEFAULT: '#111111', deep: '#0A0A0A', elevated: '#1A1A14' },
-        cream: { DEFAULT: '#F5F2E8', dim: '#AAA' },
-        gold: { DEFAULT: '#D4AF37', light: '#F0D060' },
+        // Theme-aware tokens: values come from CSS variables in globals.css,
+        // so the same utility classes work in both dark and light themes.
+        primary: {
+          DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
+          light: 'rgb(var(--color-primary-light) / <alpha-value>)',
+          dark: 'rgb(var(--color-primary-dark) / <alpha-value>)',
+        },
+        surface: {
+          DEFAULT: 'rgb(var(--color-surface) / <alpha-value>)',
+          deep: 'rgb(var(--color-surface-deep) / <alpha-value>)',
+          elevated: 'rgb(var(--color-surface-elevated) / <alpha-value>)',
+        },
+        cream: {
+          DEFAULT: 'rgb(var(--color-cream) / <alpha-value>)',
+          dim: 'rgb(var(--color-cream-dim) / <alpha-value>)',
+        },
+        gold: {
+          DEFAULT: 'rgb(var(--color-gold) / <alpha-value>)',
+          light: 'rgb(var(--color-gold-light) / <alpha-value>)',
+        },
+        ink: 'rgb(var(--color-ink) / <alpha-value>)',
         success: '#388E3C',
         error: '#D32F2F',
       },

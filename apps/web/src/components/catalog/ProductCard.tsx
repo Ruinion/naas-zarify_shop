@@ -2,10 +2,12 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ShoppingCart, Plus, Minus } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { useI18n } from '@/lib/i18n';
+import { TranslatedText } from '@/components/i18n/TranslatedText';
 import type { Product } from '@/lib/api';
 
 interface ProductCardProps {
@@ -67,12 +69,12 @@ export function ProductCard({ product }: ProductCardProps) {
       <div className="flex flex-1 flex-col gap-2 p-4">
         <Link href={`/product/${product.id}`}>
           <h3 className="line-clamp-2 text-sm font-semibold text-cream transition-colors group-hover:text-primary">
-            {product.name}
+            <TranslatedText text={product.name} />
           </h3>
         </Link>
 
         {product.category && (
-          <span className="text-xs text-cream/25">{product.category}</span>
+          <span className="text-xs text-cream/25"><TranslatedText text={product.category} /></span>
         )}
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
@@ -95,34 +97,17 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
 
           {qtyInCart > 0 ? (
-            <div className="flex shrink-0 items-center gap-1 rounded-md border border-primary/25 bg-surface-deep p-0.5">
-              <button
-                type="button"
-                aria-label="Decrease quantity"
-                className="flex h-7 w-7 items-center justify-center rounded text-cream/70 transition-colors hover:bg-surface-elevated hover:text-primary"
-                onClick={(e) => {
-                  e.preventDefault();
-                  const next = qtyInCart - 1;
-                  updateQuantity(product.id, next < minQty ? 0 : next);
-                }}
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="min-w-[1.75rem] text-center text-sm font-semibold tabular-nums text-cream">
-                {qtyInCart}
-              </span>
-              <button
-                type="button"
-                aria-label="Increase quantity"
-                disabled={!inStock}
-                className="flex h-7 w-7 items-center justify-center rounded text-cream/70 transition-colors hover:bg-surface-elevated hover:text-primary disabled:opacity-40"
-                onClick={(e) => {
-                  e.preventDefault();
-                  updateQuantity(product.id, qtyInCart + 1);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+            <div
+              className="shrink-0"
+              onClick={(e) => e.preventDefault()}
+            >
+              <QuantityInput
+                value={qtyInCart}
+                min={minQty}
+                onChange={(qty) => updateQuantity(product.id, qty)}
+                onBelowMin={() => updateQuantity(product.id, 0)}
+                size="sm"
+              />
             </div>
           ) : (
             <Button

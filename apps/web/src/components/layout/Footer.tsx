@@ -12,8 +12,6 @@ export function Footer() {
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-3">
             <span className="font-display text-sm font-medium tracking-wider text-cream/60">Zarify</span>
-            <div className="h-3 w-px bg-primary/20" />
-            <span className="text-[9px] uppercase tracking-[0.3em] text-primary/40">{t('nav.tagline')}</span>
           </div>
           <nav className="flex gap-6 text-[11px] uppercase tracking-widest text-cream/30">
             <Link href="/catalog" className="hover:text-primary transition-colors">{t('footer.catalog')}</Link>

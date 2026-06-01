@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Button, Card, Col, Empty, Input, Popconfirm, Row, Select, Space,
-  Table, Tag, Tooltip, message, Image, Segmented, Spin,
+  App, Button, Card, Col, Empty, Input, Popconfirm, Row, Select, Space,
+  Table, Tag, Tooltip, Image, Segmented, Spin,
 } from 'antd';
 import {
   AppstoreOutlined, DeleteOutlined, EditOutlined, PlusOutlined,
@@ -12,6 +12,9 @@ import {
 import { useRouter } from 'next/navigation';
 import { apiGet, apiDelete } from '@/lib/api';
 import { colors } from '@/theme';
+import { useAdminI18n } from '@/lib/i18n';
+
+type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
 
 interface ProductListItem {
   id: string;
@@ -19,13 +22,23 @@ interface ProductListItem {
   sku: string;
   basePrice: number;
   minOrderQty: number;
-  stock: number;
   isActive: boolean;
+  status: ProductStatus;
   thumbnailUrl: string | null;
   media: { url: string }[];
   priceTiers: { minQty: number; price: number }[];
-  subcategory?: { name: string; category: { name: string } };
+  subSubcategory?: {
+    name: string;
+    subcategory: { name: string; category: { name: string } };
+  };
 }
+
+const STATUS_TAG: Record<ProductStatus, { color: string; key: string }> = {
+  ACTIVE:       { color: 'success', key: 'products.statusActive' },
+  OUT_OF_STOCK: { color: 'warning', key: 'products.statusOutOfStock' },
+  HIDDEN:       { color: 'default', key: 'products.statusHidden' },
+  ARCHIVED:     { color: 'default', key: 'products.statusArchived' },
+};
 
 interface ProductsResponse {
   data: ProductListItem[];
@@ -40,6 +53,8 @@ interface Category {
 
 export default function ProductsPage() {
   const router = useRouter();
+  const { message } = App.useApp();
+  const { t } = useAdminI18n();
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,12 +98,6 @@ export default function ProductsPage() {
     return `${min.toFixed(2)} – ${max.toFixed(2)} ₽`;
   };
 
-  const getStockTag = (stock: number) => {
-    if (stock === 0) return <Tag color="error">Нет в наличии</Tag>;
-    if (stock < 100) return <Tag color="warning">{stock} шт.</Tag>;
-    return <Tag color="success">{stock} шт.</Tag>;
-  };
-
   const columns = [
     {
       title: '', width: 60,
@@ -98,7 +107,7 @@ export default function ProductsPage() {
           <Image src={url} alt="" width={44} height={44}
             style={{ objectFit: 'cover', borderRadius: 4 }} preview={false} />
         ) : (
-          <div style={{ width: 44, height: 44, background: '#F5F5F5', borderRadius: 4 }} />
+          <div style={{ width: 44, height: 44, background: 'var(--bg-elevated)', borderRadius: 4 }} />
         );
       },
     },
@@ -107,16 +116,18 @@ export default function ProductsPage() {
       render: (_: unknown, r: ProductListItem) => (
         <div>
           <a onClick={() => router.push(`/products/${r.id}`)}
-            style={{ fontWeight: 500, color: '#1A1A1A' }}>{r.name}</a>
-          <div style={{ fontSize: 12, color: '#999' }}>{r.sku}</div>
+            style={{ fontWeight: 500 }}>{r.name}</a>
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{r.sku}</div>
         </div>
       ),
     },
     {
       title: 'Категория', width: 180,
       render: (_: unknown, r: ProductListItem) => (
-        <span style={{ fontSize: 12, color: '#666' }}>
-          {r.subcategory ? `${r.subcategory.category.name} → ${r.subcategory.name}` : '—'}
+        <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+          {r.subSubcategory
+            ? `${r.subSubcategory.subcategory.category.name} → ${r.subSubcategory.subcategory.name} → ${r.subSubcategory.name}`
+            : '—'}
         </span>
       ),
     },
@@ -131,14 +142,11 @@ export default function ProductsPage() {
       render: (v: number) => <span className="moq-badge">{v} шт</span>,
     },
     {
-      title: 'Остаток', dataIndex: 'stock', width: 110,
-      render: (stock: number) => getStockTag(stock),
-    },
-    {
-      title: 'Статус', dataIndex: 'isActive', width: 90,
-      render: (active: boolean) => (
-        <Tag color={active ? 'processing' : 'default'}>{active ? 'Активен' : 'Скрыт'}</Tag>
-      ),
+      title: 'Статус', dataIndex: 'status', width: 110,
+      render: (s: ProductStatus, r: ProductListItem) => {
+        const meta = STATUS_TAG[s] ?? STATUS_TAG[r.isActive ? 'ACTIVE' : 'HIDDEN'];
+        return <Tag color={meta.color}>{t(meta.key)}</Tag>;
+      },
     },
     {
       title: '', width: 80,
@@ -172,7 +180,6 @@ export default function ProductsPage() {
           <div className="product-card-title">{product.name}</div>
           <div className="product-card-price">{getPriceRange(product)}</div>
           <div className="product-card-moq">от {product.minOrderQty} шт.</div>
-          <div style={{ marginTop: 6 }}>{getStockTag(product.stock)}</div>
         </div>
       </div>
     );
@@ -181,14 +188,14 @@ export default function ProductsPage() {
   return (
     <>
       <div className="page-header">
-        <h1>Товары <span style={{ fontSize: 14, color: '#999', fontWeight: 400 }}>({total})</span></h1>
+        <h1>Товары <span style={{ fontSize: 14, color: 'var(--text-tertiary)', fontWeight: 400 }}>({total})</span></h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => router.push('/products/new')}>
           Добавить товар
         </Button>
       </div>
 
       {/* Search & filters */}
-      <Card bodyStyle={{ padding: '12px 16px' }} style={{ marginBottom: 16, border: '1px solid #F0F0F0' }}>
+      <Card styles={{ body: { padding: '12px 16px' } }} style={{ marginBottom: 16 }}>
         <Row gutter={12} align="middle">
           <Col flex="auto">
             <div className="search-bar">

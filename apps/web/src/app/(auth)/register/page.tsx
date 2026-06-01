@@ -41,7 +41,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-gold-light">
-            <span className="font-display text-2xl font-medium text-surface-deep">Z</span>
+            <span className="font-display text-2xl font-medium text-ink">Z</span>
           </div>
           <CardTitle className="text-2xl">{t('auth.registerTitle')}</CardTitle>
           <CardDescription>{t('auth.registerDesc')}</CardDescription>

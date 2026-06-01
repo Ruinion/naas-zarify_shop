@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { addressApi } from '@/lib/api';
 import { COLORS } from '@/lib/config';
 import type { Address } from '@/types';
+import { AddressAutocomplete } from 'components/AddressAutocomplete';
 
 export default function AddressScreen() {
   const qc = useQueryClient();
@@ -62,6 +63,9 @@ export default function AddressScreen() {
         {adding ? (
           <View style={styles.formBox}>
             <Text style={styles.formTitle}>New Address</Text>
+            <AddressAutocomplete
+              onSelect={(a) => setForm((f) => ({ ...f, city: a.city, street: a.street, postalCode: a.zipCode }))}
+            />
             {(['label', 'street', 'city', 'country', 'postalCode'] as const).map((field) => (
               <TextInput
                 key={field}

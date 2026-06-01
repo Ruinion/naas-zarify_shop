@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
+import { Trash2, ShoppingBag } from 'lucide-react';
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
@@ -65,23 +66,11 @@ export default function CartPage() {
                     <p className="mt-0.5 text-xs text-cream/25">{item.product.category}</p>
                   </div>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center rounded-lg border border-primary/15">
-                      <button
-                        className="px-2.5 py-1.5 text-cream/40 hover:text-cream"
-                        onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-10 text-center text-sm font-semibold text-cream">
-                        {item.quantity}
-                      </span>
-                      <button
-                        className="px-2.5 py-1.5 text-cream/40 hover:text-cream"
-                        onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <QuantityInput
+                      value={item.quantity}
+                      min={item.product.minOrderQty ?? 1}
+                      onChange={(qty) => updateQuantity(item.productId, qty)}
+                    />
                     <div className="flex items-center gap-3">
                       <span className="font-display text-sm font-medium text-primary">
                         {formatPrice(item.product.price * item.quantity)}

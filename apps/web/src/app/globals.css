@@ -2,6 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Theme color tokens (RGB channels so Tailwind <alpha-value> works) ──
+   Components reference semantic classes (bg-surface, text-cream, …); only
+   these values change between themes, so no component markup changes. */
+:root,
+[data-theme='dark'] {
+  --color-primary: 212 175 55;
+  --color-primary-light: 240 208 96;
+  --color-primary-dark: 184 149 42;
+  --color-surface: 31 31 31;
+  --color-surface-deep: 8 8 8;
+  --color-surface-elevated: 44 44 36;
+  --color-cream: 245 242 232;
+  --color-cream-dim: 170 170 170;
+  --color-gold: 212 175 55;
+  --color-gold-light: 240 208 96;
+  --color-ink: 10 10 10;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --color-primary: 154 123 30;
+  --color-primary-light: 184 149 42;
+  --color-primary-dark: 122 96 20;
+  --color-surface: 255 255 255;
+  --color-surface-deep: 230 226 216;
+  --color-surface-elevated: 220 215 203;
+  --color-cream: 28 26 22;
+  --color-cream-dim: 110 104 92;
+  --color-gold: 154 123 30;
+  --color-gold-light: 184 149 42;
+  --color-ink: 17 15 10;
+  color-scheme: light;
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: var(--font-app), system-ui, sans-serif; color: #F5F2E8; background: #0A0A0A; }
-::selection { background: rgba(212, 175, 55, 0.3); color: #F5F2E8; }
+body {
+  font-family: var(--font-app), system-ui, sans-serif;
+  color: rgb(var(--color-cream));
+  background: rgb(var(--color-surface-deep));
+}
+::selection { background: rgba(212, 175, 55, 0.3); color: rgb(var(--color-cream)); }

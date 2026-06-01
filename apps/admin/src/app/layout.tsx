@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
-import { ConfigProvider } from 'antd';
-import { theme } from '@/theme';
+import { Providers } from '@/components/Providers';
 import './globals.css';
 
 // Single, app-wide typeface shared with the buyer storefront and mobile app.
@@ -20,12 +19,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={appFont.variable}>
+    <html lang="ru" className={appFont.variable} suppressHydrationWarning>
+      <head>
+        {/* Apply saved theme before paint — prevents flash of wrong theme on reload. */}
+        <script dangerouslySetInnerHTML={{ __html:
+          "try{var t=localStorage.getItem('zarify-theme');document.documentElement.dataset.theme=(t==='light')?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}"
+        }} />
+      </head>
       <body>
         <AntdRegistry>
-          <ConfigProvider theme={theme}>
+          <Providers>
             {children}
-          </ConfigProvider>
+          </Providers>
         </AntdRegistry>
       </body>
     </html>

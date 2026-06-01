@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Button, Card, Form, Image, Input, InputNumber, Modal, Popconfirm,
-  Space, Switch, Table, Upload, message,
+  App, Button, Form, Image, Input, InputNumber, Modal, Popconfirm,
+  Space, Switch, Table, Upload,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { apiGet, apiDelete, api } from '@/lib/api';
+import { useAdminI18n } from '@/lib/i18n';
 
 interface Banner {
   id: string;
@@ -17,6 +18,8 @@ interface Banner {
 }
 
 export default function BannersPage() {
+  const { message } = App.useApp();
+  const { t } = useAdminI18n();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,7 +34,7 @@ export default function BannersPage() {
       const data = await apiGet<Banner[]>('/banners/all');
       setBanners(data);
     } catch {
-      message.error('Ошибка загрузки баннеров');
+      message.error(t('banners.loadError'));
     } finally {
       setLoading(false);
     }
@@ -51,7 +54,7 @@ export default function BannersPage() {
   const handleSubmit = async () => {
     const values = await form.validateFields();
     if (!editing && !imageFile) {
-      message.warning('Загрузите изображение баннера');
+      message.warning(t('banners.imageRequired'));
       return;
     }
 
@@ -67,19 +70,19 @@ export default function BannersPage() {
         await api.patch(`/banners/${editing.id}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        message.success('Баннер обновлён');
+        message.success(t('banners.updated'));
       } else {
         await api.post('/banners', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        message.success('Баннер создан');
+        message.success(t('banners.created'));
       }
       setModalOpen(false);
       form.resetFields();
       setImageFile(null);
       fetchBanners();
     } catch {
-      message.error('Ошибка сохранения');
+      message.error(t('banners.saveError'));
     } finally {
       setSaving(false);
     }
@@ -88,37 +91,37 @@ export default function BannersPage() {
   const deleteBanner = async (id: string) => {
     try {
       await apiDelete(`/banners/${id}`);
-      message.success('Баннер удалён');
+      message.success(t('banners.deleted'));
       fetchBanners();
     } catch {
-      message.error('Ошибка удаления');
+      message.error(t('banners.deleteError'));
     }
   };
 
   const columns = [
     {
-      title: 'Превью',
+      title: t('common.preview'),
       dataIndex: 'imageUrl',
       width: 160,
       render: (url: string) => (
         <Image src={url} alt="" width={140} height={50} style={{ objectFit: 'cover', borderRadius: 4 }} />
       ),
     },
-    { title: 'Ссылка', dataIndex: 'linkUrl', render: (v: string | null) => v || '—' },
-    { title: 'Порядок', dataIndex: 'sortOrder', width: 100 },
+    { title: t('common.link'), dataIndex: 'linkUrl', render: (v: string | null) => v || '—' },
+    { title: t('common.sortOrder'), dataIndex: 'sortOrder', width: 100 },
     {
-      title: 'Активен',
+      title: t('common.active'),
       dataIndex: 'isActive',
       width: 100,
       render: (v: boolean) => (v ? '✓' : '—'),
     },
     {
-      title: 'Действия',
+      title: t('common.actions'),
       width: 120,
       render: (_: unknown, r: Banner) => (
         <Space>
           <Button size="small" icon={<EditOutlined />} onClick={() => openModal(r)} />
-          <Popconfirm title="Удалить баннер?" onConfirm={() => deleteBanner(r.id)}>
+          <Popconfirm title={t('banners.deleteConfirm')} onConfirm={() => deleteBanner(r.id)}>
             <Button size="small" danger icon={<DeleteOutlined />} />
           </Popconfirm>
         </Space>
@@ -129,9 +132,9 @@ export default function BannersPage() {
   return (
     <>
       <div className="page-header">
-        <h1>Баннеры</h1>
+        <h1>{t('banners.title')}</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => openModal()}>
-          Добавить баннер
+          {t('banners.addBanner')}
         </Button>
       </div>
 
@@ -144,16 +147,16 @@ export default function BannersPage() {
       />
 
       <Modal
-        title={editing ? 'Редактировать баннер' : 'Новый баннер'}
+        title={editing ? t('banners.editBanner') : t('banners.newBanner')}
         open={modalOpen}
         onOk={handleSubmit}
         onCancel={() => { setModalOpen(false); form.resetFields(); setImageFile(null); }}
         confirmLoading={saving}
-        okText="Сохранить"
-        cancelText="Отмена"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
-          <Form.Item label="Изображение" required={!editing}>
+          <Form.Item label={t('banners.image')} required={!editing}>
             <Upload
               beforeUpload={(file) => { setImageFile(file); return false; }}
               maxCount={1}
@@ -161,7 +164,7 @@ export default function BannersPage() {
               fileList={imageFile ? [{ uid: '-1', name: imageFile.name, status: 'done' }] : []}
               onRemove={() => setImageFile(null)}
             >
-              <Button icon={<UploadOutlined />}>Выбрать файл</Button>
+              <Button icon={<UploadOutlined />}>{t('banners.chooseFile')}</Button>
             </Upload>
             {editing && !imageFile && (
               <Image
@@ -173,15 +176,15 @@ export default function BannersPage() {
             )}
           </Form.Item>
 
-          <Form.Item name="linkUrl" label="URL ссылки">
+          <Form.Item name="linkUrl" label={t('banners.linkUrl')}>
             <Input placeholder="https://zarifyshop.com/promo" />
           </Form.Item>
 
-          <Form.Item name="sortOrder" label="Порядок сортировки">
+          <Form.Item name="sortOrder" label={t('common.sortOrder')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
 
-          <Form.Item name="isActive" label="Активен" valuePropName="checked">
+          <Form.Item name="isActive" label={t('common.active')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>

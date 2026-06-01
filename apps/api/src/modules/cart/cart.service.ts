@@ -62,7 +62,7 @@ export class CartService {
       where: { id: dto.productId },
     });
     if (!product) throw new NotFoundException('Product not found');
-    if (!product.isActive) throw new BadRequestException('Product is not available');
+    if (product.status !== 'ACTIVE') throw new BadRequestException('Product is not available');
 
     if (dto.quantity < product.minOrderQty) {
       throw new BadRequestException(

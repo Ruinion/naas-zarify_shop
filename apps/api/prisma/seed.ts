@@ -134,26 +134,45 @@ async function main() {
   }
   console.log(`  ✓ ${subcategories.length} subcategories created`);
 
-  // ─── Products (50 — spread across subcategories) ───
+  // ─── Sub-subcategories (2 per subcategory = 40) ───
+  const subSubcategories = [];
+  for (const sub of subcategories) {
+    const types = [`${sub.name} (тип A)`, `${sub.name} (тип B)`];
+    for (let k = 0; k < types.length; k++) {
+      const ssub = await prisma.subSubcategory.upsert({
+        where: { id: `ssub-${sub.id}-${k + 1}` },
+        update: {},
+        create: {
+          id: `ssub-${sub.id}-${k + 1}`,
+          subcategoryId: sub.id,
+          name: types[k],
+          sortOrder: k,
+        },
+      });
+      subSubcategories.push(ssub);
+    }
+  }
+  console.log(`  ✓ ${subSubcategories.length} sub-subcategories created`);
+
+  // ─── Products (50 — spread across sub-subcategories) ───
   let productCount = 0;
   for (let i = 0; i < 50; i++) {
-    const sub = subcategories[i % subcategories.length];
+    const ssub = subSubcategories[i % subSubcategories.length];
     const idx = i + 1;
-    const basePrice = 100 + Math.floor(Math.random() * 900); // 100–999
+    const basePrice = 10 + Math.floor(Math.random() * 140); // CNY 10–150
     const minQty = [10, 20, 50, 100][i % 4];
 
     await prisma.product.upsert({
       where: { sku: `ZS-${String(idx).padStart(4, '0')}` },
       update: {},
       create: {
-        subcategoryId: sub.id,
-        name: `Товар ${idx} — ${sub.name}`,
-        description: `Описание тестового товара ${idx}. Категория: ${sub.name}. Оптовая партия от ${minQty} шт.`,
+        subSubcategoryId: ssub.id,
+        name: `Товар ${idx} — ${ssub.name}`,
+        description: `Описание тестового товара ${idx}. Тип: ${ssub.name}. Оптовая партия от ${minQty} шт.`,
         sku: `ZS-${String(idx).padStart(4, '0')}`,
-        keywords: [sub.name.toLowerCase(), `товар${idx}`, 'тест'],
+        keywords: [ssub.name.toLowerCase(), `товар${idx}`, 'тест'],
         minOrderQty: minQty,
         basePrice: basePrice,
-        stock: 500 + Math.floor(Math.random() * 5000),
         weightKg: +(0.1 + Math.random() * 5).toFixed(2),
         volumeM3: +(0.001 + Math.random() * 0.05).toFixed(4),
         priceTiers: {
@@ -193,6 +212,14 @@ async function main() {
 
   // ─── Currency Rates (mock) ───
   const rates = [
+    // CNY is the system base currency for product prices.
+    { from: Currency.CNY, to: Currency.RUB, rate: 12.5 },
+    { from: Currency.CNY, to: Currency.USD, rate: 0.137 },
+    { from: Currency.CNY, to: Currency.TRY, rate: 4.45 },
+    { from: Currency.RUB, to: Currency.CNY, rate: 0.08 },
+    { from: Currency.USD, to: Currency.CNY, rate: 7.3 },
+    { from: Currency.TRY, to: Currency.CNY, rate: 0.225 },
+
     { from: Currency.RUB, to: Currency.USD, rate: 0.0108 },
     { from: Currency.RUB, to: Currency.TRY, rate: 0.35 },
     { from: Currency.USD, to: Currency.RUB, rate: 92.5 },

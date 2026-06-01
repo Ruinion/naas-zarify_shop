@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
-  IsArray, IsBoolean, IsDecimal, IsInt, IsNotEmpty, IsNumber,
+  IsArray, IsBoolean, IsDecimal, IsEnum, IsInt, IsNotEmpty, IsNumber,
   IsOptional, IsString, Min, ValidateNested, ArrayMaxSize,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { ProductStatus } from '@prisma/client';
 
 // ─── Price tier (inline) ───
 
@@ -22,10 +23,10 @@ export class PriceTierDto {
 // ─── Create product ───
 
 export class CreateProductDto {
-  @ApiProperty({ example: 'sub-cat-1-1' })
+  @ApiProperty({ example: 'sub-sub-cat-1-1-1', description: 'ID of the third-level taxonomy (sub-subcategory / тип)' })
   @IsString()
   @IsNotEmpty()
-  subcategoryId: string;
+  subSubcategoryId: string;
 
   @ApiProperty({ example: 'Чехол для телефона' })
   @IsString()
@@ -58,21 +59,15 @@ export class CreateProductDto {
   @Min(0)
   basePrice: number;
 
-  @ApiPropertyOptional({ example: 5000 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  stock?: number;
-
-  @ApiPropertyOptional({ example: 0.15, description: 'Weight in kg' })
-  @IsOptional()
+  @ApiProperty({ example: 0.15, description: 'Weight in kg (required)' })
   @IsNumber({ maxDecimalPlaces: 3 })
-  weightKg?: number;
+  @Min(0)
+  weightKg: number;
 
-  @ApiPropertyOptional({ example: 0.002, description: 'Volume in cubic meters' })
-  @IsOptional()
+  @ApiProperty({ example: 0.002, description: 'Volume in cubic meters (required)' })
   @IsNumber({ maxDecimalPlaces: 4 })
-  volumeM3?: number;
+  @Min(0)
+  volumeM3: number;
 
   @ApiPropertyOptional({ type: [PriceTierDto], description: 'Up to 5 price tiers' })
   @IsOptional()
@@ -81,6 +76,11 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => PriceTierDto)
   priceTiers?: PriceTierDto[];
+
+  @ApiPropertyOptional({ enum: ProductStatus, default: ProductStatus.ACTIVE })
+  @IsOptional()
+  @IsEnum(ProductStatus)
+  status?: ProductStatus;
 }
 
 // ─── Update product ───
@@ -90,6 +90,13 @@ export class UpdateProductDto extends PartialType(CreateProductDto) {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  // Explicit redeclaration so the validator decorator is registered on the
+  // UpdateProductDto class itself, not only inherited via PartialType.
+  @ApiPropertyOptional({ enum: ProductStatus, default: ProductStatus.ACTIVE })
+  @IsOptional()
+  @IsEnum(ProductStatus)
+  status?: ProductStatus;
 }
 
 // ─── Query products (search, filter, pagination) ───
@@ -105,10 +112,15 @@ export class QueryProductsDto {
   @IsString()
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by subcategory ID' })
+  @ApiPropertyOptional({ description: 'Filter by subcategory ID (resolves via sub-subcategory)' })
   @IsOptional()
   @IsString()
   subcategoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by sub-subcategory ID (the direct product FK)' })
+  @IsOptional()
+  @IsString()
+  subSubcategoryId?: string;
 
   @ApiPropertyOptional({ description: 'Show only active products', default: true })
   @IsOptional()

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
@@ -10,6 +11,7 @@ import { ProfileModule } from './modules/profile/profile.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { SubcategoriesModule } from './modules/subcategories/subcategories.module';
+import { SubSubcategoriesModule } from './modules/sub-subcategories/sub-subcategories.module';
 import { ProductsModule } from './modules/products/products.module';
 import { BannersModule } from './modules/banners/banners.module';
 import { CartModule } from './modules/cart/cart.module';
@@ -40,6 +42,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
       },
     }),
 
+    // ─── Scheduling (cron jobs) ───
+    ScheduleModule.forRoot(),
+
     // ─── Infrastructure (global) ───
     PrismaModule,
     RedisModule,
@@ -56,6 +61,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     // Sprint 3: Catalog & Products
     CategoriesModule,
     SubcategoriesModule,
+    SubSubcategoriesModule,
     ProductsModule,
     BannersModule,
 

@@ -52,6 +52,19 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // ─── Distributed lock ───
+
+  /**
+   * Atomically acquires a lock that auto-expires after `ttlSeconds`.
+   * Returns true if this caller won the lock, false if another holder has it.
+   * The lock is intentionally NOT released by the caller for scheduled jobs —
+   * letting it expire dedupes all instances firing within the same window.
+   */
+  async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {
+    const result = await this.client.set(key, '1', 'EX', ttlSeconds, 'NX');
+    return result === 'OK';
+  }
+
   // ─── Rate limiting ───
 
   async checkRateLimit(key: string, maxAttempts: number, windowSeconds: number): Promise<{ allowed: boolean; remaining: number; retryAfter: number }> {

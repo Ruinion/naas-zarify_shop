@@ -115,10 +115,21 @@ export interface Product {
   priceTiers?: { minQty: number; price: number }[];
 }
 
+export interface Subcategory {
+  id: string;
+  categoryId: string;
+  name: string;
+  iconUrl?: string | null;
+  sortOrder?: number;
+}
+
 export interface Category {
   id: string;
   name: string;
-  slug: string;
+  slug?: string;
+  iconUrl?: string | null;
+  sortOrder?: number;
+  subcategories?: Subcategory[];
 }
 
 export interface CartItem {

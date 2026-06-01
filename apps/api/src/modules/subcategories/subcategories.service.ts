@@ -63,9 +63,10 @@ export class SubcategoriesService {
   async remove(id: string) {
     await this.findOne(id);
 
+    // Find products via the 3-level chain: subcategory → sub-subcategories → products
     const productIds = (
       await this.prisma.product.findMany({
-        where: { subcategoryId: id },
+        where: { subSubcategory: { subcategoryId: id } },
         select: { id: true },
       })
     ).map((p) => p.id);
@@ -74,9 +75,10 @@ export class SubcategoriesService {
       // Remove FK dependents that have no cascade
       await this.prisma.cartItem.deleteMany({ where: { productId: { in: productIds } } });
       await this.prisma.orderItem.deleteMany({ where: { productId: { in: productIds } } });
-      await this.prisma.product.deleteMany({ where: { subcategoryId: id } });
+      await this.prisma.product.deleteMany({ where: { id: { in: productIds } } });
     }
 
+    // Sub-subcategories cascade automatically when the subcategory is deleted.
     await this.prisma.subcategory.delete({ where: { id } });
     return { deleted: true };
   }

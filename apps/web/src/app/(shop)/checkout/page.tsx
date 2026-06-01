@@ -6,6 +6,7 @@ import { MapPin, Truck, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
@@ -27,7 +28,7 @@ export default function CheckoutPage() {
   const [success, setSuccess] = useState(false);
 
   const [showNewAddress, setShowNewAddress] = useState(false);
-  const [newAddr, setNewAddr] = useState({ label: '', city: '', street: '', building: '', apartment: '' });
+  const [newAddr, setNewAddr] = useState({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '' });
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -56,7 +57,7 @@ export default function CheckoutPage() {
       setAddresses((prev) => [...prev, addr]);
       setSelectedAddress(addr.id);
       setShowNewAddress(false);
-      setNewAddr({ label: '', city: '', street: '', building: '', apartment: '' });
+      setNewAddr({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '' });
     } catch {
       setError(t('checkout.failedAdd'));
     }
@@ -156,19 +157,25 @@ export default function CheckoutPage() {
 
               {showNewAddress ? (
                 <div className="space-y-3 rounded-lg border border-dashed border-primary/20 p-4">
+                  <div>
+                    <Label className="mb-1 block">{t('profile.label')}</Label>
+                    <Input placeholder={t('checkout.labelPlaceholder')} value={newAddr.label} onChange={(e) => setNewAddr((p) => ({ ...p, label: e.target.value }))} />
+                  </div>
+                  <div>
+                    <Label className="mb-1 block">Address search</Label>
+                    <AddressAutocomplete
+                      onSelect={(a) => setNewAddr((p) => ({ ...p, city: a.city, street: a.street, building: a.building, zipCode: a.zipCode }))}
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label>{t('profile.label')}</Label>
-                      <Input placeholder={t('checkout.labelPlaceholder')} value={newAddr.label} onChange={(e) => setNewAddr((p) => ({ ...p, label: e.target.value }))} />
-                    </div>
                     <div>
                       <Label>{t('profile.city')}</Label>
                       <Input placeholder={t('checkout.cityPlaceholder')} value={newAddr.city} onChange={(e) => setNewAddr((p) => ({ ...p, city: e.target.value }))} required />
                     </div>
-                  </div>
-                  <div>
-                    <Label>{t('profile.street')}</Label>
-                    <Input placeholder={t('checkout.streetPlaceholder')} value={newAddr.street} onChange={(e) => setNewAddr((p) => ({ ...p, street: e.target.value }))} required />
+                    <div>
+                      <Label>{t('profile.street')}</Label>
+                      <Input placeholder={t('checkout.streetPlaceholder')} value={newAddr.street} onChange={(e) => setNewAddr((p) => ({ ...p, street: e.target.value }))} required />
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>

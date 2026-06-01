@@ -49,6 +49,7 @@ enum Language {
 }
 
 enum Currency {
+  CNY  // Юань — system base currency for product prices
   RUB
   USD
   TRY
@@ -149,41 +150,66 @@ model Subcategory {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  category Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  products Product[]
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subSubcategories SubSubcategory[]
 
   @@map("subcategories")
 }
 
+model SubSubcategory {
+  id            String   @id @default(uuid())
+  subcategoryId String   @map("subcategory_id")
+  name          String
+  iconUrl       String?  @map("icon_url")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  subcategory Subcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  products    Product[]
+
+  @@index([subcategoryId])
+  @@map("sub_subcategories")
+}
+
 // ─── Product ───
 
+enum ProductStatus {
+  ACTIVE        // Продается — visible in catalog, addable to cart
+  HIDDEN        // Скрыт — hidden from catalog
+  OUT_OF_STOCK  // Закончился — visible but not purchasable
+  ARCHIVED      // Архив — kept for history, not visible
+}
+
 model Product {
-  id             String   @id @default(uuid())
-  subcategoryId  String   @map("subcategory_id")
-  name           String
-  description    String?  @db.Text
-  sku            String   @unique // артикул
-  keywords       String[] // для полнотекстового поиска
-  minOrderQty    Int      @map("min_order_qty") // минимальная партия
-  basePrice      Decimal  @map("base_price") @db.Decimal(12, 2) // цена за шт.
-  stock          Int      @default(0) // остаток на складе
-  weightKg       Decimal? @map("weight_kg") @db.Decimal(8, 3)
-  volumeM3       Decimal? @map("volume_m3") @db.Decimal(8, 4)
-  isActive       Boolean  @default(true) @map("is_active")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id                String         @id @default(uuid())
+  subSubcategoryId  String         @map("sub_subcategory_id")
+  name              String
+  description       String?        @db.Text
+  sku               String         @unique // артикул
+  keywords          String[] // для полнотекстового поиска
+  minOrderQty       Int            @map("min_order_qty") // минимальная партия
+  basePrice         Decimal        @map("base_price") @db.Decimal(12, 2) // цена за шт. (CNY)
+  stock             Int            @default(0) // legacy — no longer used in app
+  weightKg          Decimal?       @map("weight_kg") @db.Decimal(8, 3)
+  volumeM3          Decimal?       @map("volume_m3") @db.Decimal(8, 4)
+  isActive          Boolean        @default(true) @map("is_active") // derived from status — kept for buyer/mobile back-compat
+  status            ProductStatus  @default(ACTIVE)
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
 
   // Full-text search vector (managed via migration SQL)
   // searchVector Unsupported("tsvector")?
 
-  subcategory Subcategory    @relation(fields: [subcategoryId], references: [id])
-  media       ProductMedia[]
-  priceTiers  PriceTier[]
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
+  subSubcategory SubSubcategory @relation(fields: [subSubcategoryId], references: [id])
+  media          ProductMedia[]
+  priceTiers     PriceTier[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
 
-  @@index([subcategoryId])
+  @@index([subSubcategoryId])
   @@index([sku])
+  @@index([status])
   @@map("products")
 }
 

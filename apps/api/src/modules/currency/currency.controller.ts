@@ -25,6 +25,13 @@ export class CurrencyController {
     return this.currencyService.getAllRates();
   }
 
+  @Get('cbr')
+  @Public()
+  @ApiOperation({ summary: 'Full CBR currency list (rate to RUB + derived rate to CNY)' })
+  async getCbrRates() {
+    return this.currencyService.getCbrRates();
+  }
+
   @Get('rate')
   @Public()
   @ApiOperation({ summary: 'Get rate for a pair' })

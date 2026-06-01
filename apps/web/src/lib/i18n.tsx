@@ -42,6 +42,16 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       page: 'Page',
       of: 'of',
       from: 'from',
+      category: 'Category',
+      subcategory: 'Subcategory',
+      price: 'Price',
+      allCategories: 'All categories',
+      allSubcategories: 'All subcategories',
+      applyFilter: 'Apply Filter',
+      clearFilter: 'Clear Filter',
+      priceMin: 'Min',
+      priceMax: 'Max',
+      show: 'Show',
     },
     product: {
       back: 'Back',
@@ -208,6 +218,16 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       page: 'Страница',
       of: 'из',
       from: 'от',
+      category: 'Категория',
+      subcategory: 'Подкатегория',
+      price: 'Цена',
+      allCategories: 'Все категории',
+      allSubcategories: 'Все подкатегории',
+      applyFilter: 'Применить фильтр',
+      clearFilter: 'Сбросить фильтр',
+      priceMin: 'Мин.',
+      priceMax: 'Макс.',
+      show: 'Показать',
     },
     product: {
       back: 'Назад',
@@ -374,6 +394,16 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       page: 'Sayfa',
       of: '/',
       from: 'başlangıç',
+      category: 'Kategori',
+      subcategory: 'Alt Kategori',
+      price: 'Fiyat',
+      allCategories: 'Tüm kategoriler',
+      allSubcategories: 'Tüm alt kategoriler',
+      applyFilter: 'Filtre Uygula',
+      clearFilter: 'Filtreyi Temizle',
+      priceMin: 'Min.',
+      priceMax: 'Maks.',
+      show: 'Göster',
     },
     product: {
       back: 'Geri',
@@ -520,17 +550,62 @@ interface I18nContextType {
 
 // ─── Currency ───
 
-export type CurrencyCode = 'RUB' | 'USD' | 'TRY' | 'CNY';
+// Codes are dynamic (the full CBR list), so this is a plain string alias.
+export type CurrencyCode = string;
 
-export const CURRENCIES: { code: CurrencyCode; symbol: string; label: string; rate: number }[] = [
-  { code: 'RUB', symbol: '₽', label: 'RUB', rate: 1 },
-  { code: 'USD', symbol: '$', label: 'USD', rate: 0.011 },
-  { code: 'TRY', symbol: '₺', label: 'TRY', rate: 0.36 },
-  { code: 'CNY', symbol: '¥', label: 'CNY', rate: 0.079 },
+export interface CurrencyOption {
+  code: string;
+  symbol: string;
+  label: string;
+  name?: string; // full name (from CBR, in Russian)
+  rate: number; // units of this currency per 1 RUB
+  payable: boolean; // can a buyer actually pay with it
+}
+
+// Currencies a buyer can pay with — shown first in the selector.
+export const PAYABLE_CODES = ['USD', 'CNY', 'TRY'];
+
+// Glyphs for the currencies that have a well-known symbol; others fall back to
+// their ISO code.
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  RUB: '₽', USD: '$', EUR: '€', GBP: '£', JPY: '¥', CNY: '¥', TRY: '₺',
+  CHF: '₣', INR: '₹', KRW: '₩', UAH: '₴', KZT: '₸', AZN: '₼', GEL: '₾',
+  AMD: '֏', THB: '฿', VND: '₫', PLN: 'zł', BYN: 'Br', BRL: 'R$',
+};
+
+function symbolFor(code: string): string {
+  return CURRENCY_SYMBOLS[code] ?? code;
+}
+
+// Static fallback so prices render before the live CBR list loads (and if it
+// fails). Rates are approximate units-per-RUB.
+export const CURRENCIES: CurrencyOption[] = [
+  { code: 'RUB', symbol: '₽', label: 'RUB', rate: 1, payable: false },
+  { code: 'USD', symbol: '$', label: 'USD', rate: 0.011, payable: true },
+  { code: 'CNY', symbol: '¥', label: 'CNY', rate: 0.079, payable: true },
+  { code: 'TRY', symbol: '₺', label: 'TRY', rate: 0.36, payable: true },
 ];
 
-function getCurrencyByCode(code: CurrencyCode) {
-  return CURRENCIES.find((c) => c.code === code) ?? CURRENCIES[0];
+const CBR_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
+interface CbrRateApi {
+  code: string;
+  name: string;
+  rateToRub: number;
+  payable: boolean;
+}
+
+function buildCurrencies(rates: CbrRateApi[]): CurrencyOption[] {
+  return rates
+    .filter((r) => r.rateToRub > 0)
+    .map((r) => ({
+      code: r.code,
+      symbol: symbolFor(r.code),
+      label: r.code,
+      name: r.name,
+      rate: 1 / r.rateToRub, // CBR gives RUB-per-unit; we want units-per-RUB
+      payable: PAYABLE_CODES.includes(r.code),
+    }));
 }
 
 // ─── Context ───
@@ -542,6 +617,7 @@ interface I18nContextType {
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
   formatPrice: (amountRub: number | string) => string;
+  currencies: CurrencyOption[];
 }
 
 const I18nContext = createContext<I18nContextType>({
@@ -551,6 +627,7 @@ const I18nContext = createContext<I18nContextType>({
   currency: 'RUB',
   setCurrency: () => {},
   formatPrice: (v) => `${v}`,
+  currencies: CURRENCIES,
 });
 
 const STORAGE_KEY = 'zarify-locale';
@@ -559,16 +636,39 @@ const CURRENCY_STORAGE_KEY = 'zarify-currency';
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('ru');
   const [currency, setCurrencyState] = useState<CurrencyCode>('RUB');
+  const [currencies, setCurrencies] = useState<CurrencyOption[]>(CURRENCIES);
 
   useEffect(() => {
     const savedLocale = localStorage.getItem(STORAGE_KEY) as Locale | null;
     if (savedLocale && translations[savedLocale]) {
       setLocaleState(savedLocale);
     }
-    const savedCurrency = localStorage.getItem(CURRENCY_STORAGE_KEY) as CurrencyCode | null;
-    if (savedCurrency && CURRENCIES.some((c) => c.code === savedCurrency)) {
+    // Restore any previously selected currency, even a decorative one.
+    const savedCurrency = localStorage.getItem(CURRENCY_STORAGE_KEY);
+    if (savedCurrency) {
       setCurrencyState(savedCurrency);
     }
+  }, []);
+
+  // Load the full live currency list (payable + decorative) from CBR.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${CBR_API_URL}/currency/cbr`);
+        if (!res.ok) return;
+        const data: { rates?: CbrRateApi[] } = await res.json();
+        const built = buildCurrencies(data.rates ?? []);
+        if (!cancelled && built.length > 0) {
+          setCurrencies(built);
+        }
+      } catch {
+        // Keep the static fallback list on any failure.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setLocale = useCallback((l: Locale) => {
@@ -586,11 +686,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     (amountRub: number | string): string => {
       const num = typeof amountRub === 'string' ? parseFloat(amountRub) : amountRub;
       if (isNaN(num)) return '0';
-      const cur = getCurrencyByCode(currency);
+      const cur =
+        currencies.find((c) => c.code === currency) ?? currencies[0] ?? CURRENCIES[0];
       const converted = num * cur.rate;
       return `${cur.symbol} ${converted.toFixed(2)}`;
     },
-    [currency],
+    [currency, currencies],
   );
 
   const t = useCallback(
@@ -615,7 +716,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t, currency, setCurrency, formatPrice }}>
+    <I18nContext.Provider
+      value={{ locale, setLocale, t, currency, setCurrency, formatPrice, currencies }}
+    >
       {children}
     </I18nContext.Provider>
   );

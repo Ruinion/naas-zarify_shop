@@ -20,7 +20,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={appFont.variable}>
+    <html lang="en" className={appFont.variable} suppressHydrationWarning>
+      <head>
+        {/* Apply saved theme before paint to avoid a flash of the wrong theme. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('zarify-theme');document.documentElement.dataset.theme=(t==='light')?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}",
+          }}
+        />
+      </head>
       <body className="flex min-h-screen flex-col bg-surface-deep font-sans text-cream antialiased">
         <I18nProvider>
           <Header />

@@ -1,125 +1,94 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Card, Form, Input, message, Typography, Divider } from 'antd';
-import { LockOutlined, MailOutlined, ShopOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
+import { ShoppingBag, Mail, Lock, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-
-const { Title, Text } = Typography;
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export default function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const router = useRouter();
   const login = useAuth((s) => s.login);
 
-  const onFinish = async (values: { email: string; password: string }) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) { setError('Введите email и пароль'); return; }
     setLoading(true);
+    setError('');
     try {
-      await login(values.email, values.password);
-      message.success('Вход выполнен');
+      await login(email, password);
       router.push('/');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Ошибка входа';
-      message.error(Array.isArray(msg) ? msg[0] : msg);
+    } catch (err: unknown) {
+      const msg = (err as any)?.response?.data?.message || 'Ошибка входа';
+      setError(Array.isArray(msg) ? msg[0] : msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: '#0A0A0A',
-    }}>
-      <Card
-        style={{
-          width: 420,
-          borderRadius: 12,
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
-          border: '1px solid #1F1B17',
-          background: '#111111',
-        }}
-        styles={{ body: { padding: '40px 32px 32px' } }}
-      >
-        {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{
-            width: 56, height: 56, borderRadius: 12,
-            background: 'linear-gradient(135deg, #D4AF37 0%, #E5C766 100%)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            marginBottom: 16,
-          }}>
-            <ShopOutlined style={{ fontSize: 28, color: '#0A0A0A' }} />
+    <div className="flex min-h-screen items-center justify-center bg-surface-deep px-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-gold-light">
+            <ShoppingBag className="h-7 w-7 text-ink" />
           </div>
-          <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#F5F2E8' }}>Zarify Shop</Title>
-          <Text style={{ fontSize: 14, color: '#A09880' }}>Панель управления</Text>
-        </div>
+          <CardTitle>Zarify Shop</CardTitle>
+          <CardDescription>Панель управления</CardDescription>
+        </CardHeader>
 
-        <Form layout="vertical" onFinish={onFinish} size="large">
-          <Form.Item
-            name="email"
-            rules={[
-              { required: true, message: 'Введите email' },
-              { type: 'email', message: 'Неверный формат email' },
-            ]}
-          >
-            <Input
-              prefix={<MailOutlined style={{ color: '#6B6355' }} />}
-              placeholder="Email"
-              style={{ borderRadius: 4 }}
-            />
-          </Form.Item>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Email</Label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/30" />
+                <Input id="email" type="email" placeholder="manager@zarify.test"
+                  value={email} onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10" autoComplete="email" />
+              </div>
+            </div>
 
-          <Form.Item
-            name="password"
-            rules={[{ required: true, message: 'Введите пароль' }]}
-          >
-            <Input.Password
-              prefix={<LockOutlined style={{ color: '#6B6355' }} />}
-              placeholder="Пароль"
-              style={{ borderRadius: 4 }}
-            />
-          </Form.Item>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="password">Пароль</Label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/30" />
+                <Input id="password" type="password" placeholder="••••••••"
+                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  className="pl-10" autoComplete="current-password" />
+              </div>
+            </div>
 
-          <Form.Item style={{ marginBottom: 16 }}>
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={loading}
-              block
-              style={{
-                height: 44,
-                fontWeight: 600,
-                fontSize: 15,
-                borderRadius: 4,
-              }}
-            >
-              Войти
+            {error && (
+              <div className="flex items-center gap-2 rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-sm text-error">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" size="lg" disabled={loading} className="mt-1 w-full">
+              {loading ? 'Вход...' : 'Войти'}
             </Button>
-          </Form.Item>
-        </Form>
+          </form>
 
-        <Divider plain style={{ margin: '16px 0', fontSize: 12, color: '#6B6355' }}>
-          тестовые аккаунты
-        </Divider>
-
-        <div style={{
-          background: '#1A1A1A',
-          borderRadius: 8,
-          padding: '12px 16px',
-          fontSize: 12,
-          color: '#A09880',
-          lineHeight: 1.8,
-          border: '1px solid #1F1B17',
-        }}>
-          <div><strong>Менеджер:</strong> manager@zarify.test</div>
-          <div><strong>Владелец:</strong> owner@zarify.test</div>
-          <div><strong>Пароль:</strong> Test1234</div>
-        </div>
+          <div className="mt-6 border-t border-primary/10 pt-5">
+            <p className="mb-2 text-center text-[11px] uppercase tracking-widest text-cream/25">
+              тестовые аккаунты
+            </p>
+            <div className="rounded-lg border border-primary/10 bg-surface-elevated px-4 py-3 text-xs leading-loose text-cream/50">
+              <div><span className="text-cream/70">Менеджер:</span> manager@zarify.test</div>
+              <div><span className="text-cream/70">Владелец:</span> owner@zarify.test</div>
+              <div><span className="text-cream/70">Пароль:</span> Test1234</div>
+            </div>
+          </div>
+        </CardContent>
       </Card>
     </div>
   );

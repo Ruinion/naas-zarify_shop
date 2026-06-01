@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Button, Card, Col, Form, InputNumber, Modal, Row, Space,
-  Statistic, Table, Tag, message,
+  App, Button, Card, Col, Form, InputNumber, Modal, Row, Space,
+  Statistic, Table, Tag,
 } from 'antd';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api';
@@ -30,6 +30,7 @@ const DELIVERY_TYPES = [
 ];
 
 export default function DeliveryPage() {
+  const { message } = App.useApp();
   const [tariffs, setTariffs] = useState<Tariff[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);

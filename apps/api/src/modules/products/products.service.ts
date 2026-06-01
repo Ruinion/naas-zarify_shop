@@ -1,14 +1,23 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateProductDto, UpdateProductDto, QueryProductsDto } from './dto/product.dto';
 
+// status → isActive mirror (kept for buyer/mobile back-compat queries that still filter by isActive)
+function isActiveFor(status: ProductStatus): boolean {
+  return status === ProductStatus.ACTIVE || status === ProductStatus.OUT_OF_STOCK;
+}
+
 const PRODUCT_INCLUDE = {
   media: { orderBy: { sortOrder: 'asc' as const } },
   priceTiers: { orderBy: { minQty: 'asc' as const } },
-  subcategory: {
-    include: { category: true },
+  subSubcategory: {
+    include: {
+      subcategory: {
+        include: { category: true },
+      },
+    },
   },
 };
 
@@ -35,14 +44,19 @@ export class ProductsService {
       where.isActive = true;
     }
 
-    // Subcategory filter
-    if (query.subcategoryId) {
-      where.subcategoryId = query.subcategoryId;
+    // Sub-subcategory filter (direct FK on Product)
+    if (query.subSubcategoryId) {
+      where.subSubcategoryId = query.subSubcategoryId;
     }
 
-    // Category filter (through subcategory)
-    if (query.categoryId && !query.subcategoryId) {
-      where.subcategory = { categoryId: query.categoryId };
+    // Subcategory filter (one hop up)
+    if (query.subcategoryId && !query.subSubcategoryId) {
+      where.subSubcategory = { subcategoryId: query.subcategoryId };
+    }
+
+    // Category filter (two hops up)
+    if (query.categoryId && !query.subcategoryId && !query.subSubcategoryId) {
+      where.subSubcategory = { subcategory: { categoryId: query.categoryId } };
     }
 
     // Full-text search using PostgreSQL raw query
@@ -66,6 +80,9 @@ export class ProductsService {
         include: {
           media: { orderBy: { sortOrder: 'asc' }, take: 1 }, // thumbnail only for list
           priceTiers: { orderBy: { minQty: 'asc' } },
+          subSubcategory: {
+            include: { subcategory: { include: { category: true } } },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -108,18 +125,21 @@ export class ProductsService {
       throw new BadRequestException(`Product with SKU "${dto.sku}" already exists`);
     }
 
+    const status = dto.status ?? ProductStatus.ACTIVE;
+
     return this.prisma.product.create({
       data: {
-        subcategoryId: dto.subcategoryId,
+        subSubcategoryId: dto.subSubcategoryId,
         name: dto.name,
         description: dto.description,
         sku: dto.sku,
         keywords: dto.keywords ?? [],
         minOrderQty: dto.minOrderQty,
         basePrice: dto.basePrice,
-        stock: dto.stock ?? 0,
         weightKg: dto.weightKg,
         volumeM3: dto.volumeM3,
+        status,
+        isActive: isActiveFor(status),
         priceTiers: dto.priceTiers
           ? { create: dto.priceTiers }
           : undefined,
@@ -133,27 +153,28 @@ export class ProductsService {
   async update(id: string, dto: UpdateProductDto) {
     await this.findOne(id);
 
-    // If updating price tiers, delete existing and recreate
-    if (dto.priceTiers) {
-      await this.prisma.priceTier.deleteMany({ where: { productId: id } });
-    }
-
     return this.prisma.product.update({
       where: { id },
       data: {
-        ...(dto.subcategoryId !== undefined && { subcategoryId: dto.subcategoryId }),
+        ...(dto.subSubcategoryId !== undefined && { subSubcategoryId: dto.subSubcategoryId }),
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.sku !== undefined && { sku: dto.sku }),
         ...(dto.keywords !== undefined && { keywords: dto.keywords }),
         ...(dto.minOrderQty !== undefined && { minOrderQty: dto.minOrderQty }),
         ...(dto.basePrice !== undefined && { basePrice: dto.basePrice }),
-        ...(dto.stock !== undefined && { stock: dto.stock }),
         ...(dto.weightKg !== undefined && { weightKg: dto.weightKg }),
         ...(dto.volumeM3 !== undefined && { volumeM3: dto.volumeM3 }),
-        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-        ...(dto.priceTiers && {
-          priceTiers: { create: dto.priceTiers },
+        ...(dto.status !== undefined && {
+          status: dto.status,
+          isActive: isActiveFor(dto.status),
+        }),
+        ...(dto.status === undefined && dto.isActive !== undefined && {
+          isActive: dto.isActive,
+          status: dto.isActive ? ProductStatus.ACTIVE : ProductStatus.HIDDEN,
+        }),
+        ...(dto.priceTiers !== undefined && {
+          priceTiers: { deleteMany: {}, create: dto.priceTiers },
         }),
       },
       include: PRODUCT_INCLUDE,

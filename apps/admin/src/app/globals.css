@@ -1,8 +1,74 @@
-/* ═══════════════════════════════════════════════════════════
-   Zarify Shop — 3A Dark + Gold Premium Design System
-   Primary: #D4AF37 (Gold) | Background: #0A0A0A (Black)
-   ═══════════════════════════════════════════════════════════ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
+/* ═══════════════════════════════════════════════════════════
+   Zarify Shop — shared design tokens (match buyer storefront).
+   Tailwind utilities read these via rgb(var(--color-*) / <alpha>).
+   ═══════════════════════════════════════════════════════════ */
+:root,
+[data-theme='dark'] {
+  --color-primary: 212 175 55;
+  --color-primary-light: 240 208 96;
+  --color-primary-dark: 184 149 42;
+  --color-surface: 31 31 31;
+  --color-surface-deep: 8 8 8;
+  --color-surface-elevated: 44 44 36;
+  --color-cream: 245 242 232;
+  --color-cream-dim: 170 170 170;
+  --color-gold: 212 175 55;
+  --color-gold-light: 240 208 96;
+  --color-ink: 10 10 10;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --color-primary: 154 123 30;
+  --color-primary-light: 184 149 42;
+  --color-primary-dark: 122 96 20;
+  --color-surface: 255 255 255;
+  --color-surface-deep: 230 226 216;
+  --color-surface-elevated: 220 215 203;
+  --color-cream: 28 26 22;
+  --color-cream-dim: 110 104 92;
+  --color-gold: 154 123 30;
+  --color-gold-light: 184 149 42;
+  --color-ink: 17 15 10;
+  color-scheme: light;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Light mode overrides — html[data-theme='light'] wins over :root by specificity
+   ═══════════════════════════════════════════════════════════ */
+html[data-theme='light'] {
+  --brand-primary: #9A7B1E;
+  --brand-primary-hover: #B8962E;
+  --brand-primary-active: #7A601C;
+  --brand-primary-bg: rgba(154, 123, 30, 0.08);
+  --brand-primary-border: #D4C490;
+
+  --text-primary: #1C1A16;
+  --text-secondary: #4A4238;
+  --text-tertiary: #6B6355;
+
+  --bg-page: #F0EDE5;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F5F2EC;
+  --border-color: #DDD8CA;
+  --border-light: #E8E3D8;
+
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.08);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.12);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.15);
+  --shadow-hover: 0 6px 20px rgba(0,0,0,0.18);
+
+  --price-color: #9A7B1E;
+  --price-original: #6B6355;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3A Dark + Gold — legacy custom-class tokens (Ant + .product-card etc.)
+   ═══════════════════════════════════════════════════════════ */
 :root {
   --brand-primary: #D4AF37;
   --brand-primary-hover: #E5C766;

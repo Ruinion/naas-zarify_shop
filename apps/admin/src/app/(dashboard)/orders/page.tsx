@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, Card, Col, Descriptions, Drawer, Row, Select, Space,
-  Table, Tag, Timeline, message, Popconfirm, Statistic,
+  App, Badge, Button, Card, Col, Descriptions, Drawer, Row, Select, Space,
+  Table, Tag, Timeline, Popconfirm, Statistic,
 } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
 import { apiGet, apiPatch } from '@/lib/api';
+import { useAdminI18n } from '@/lib/i18n';
 
 interface OrderItem {
   name: string;
@@ -38,11 +39,6 @@ const STATUS_COLORS: Record<string, string> = {
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  NEW: 'Новый', PAID: 'Оплачен', PROCESSING: 'В обработке',
-  SHIPPED: 'Отправлен', DELIVERED: 'Доставлен', CANCELLED: 'Отменён',
-};
-
 const NEXT_STATUSES: Record<string, string[]> = {
   NEW: ['PAID', 'CANCELLED'],
   PAID: ['PROCESSING', 'CANCELLED'],
@@ -52,20 +48,35 @@ const NEXT_STATUSES: Record<string, string[]> = {
   CANCELLED: [],
 };
 
-const DELIVERY_LABELS: Record<string, string> = {
-  TRUCK: 'Фура', RAILWAY: 'Ж/Д', AIR: 'Авиа',
-};
-
-const COUNTRY_LABELS: Record<string, string> = {
-  RU: 'Россия', BY: 'Беларусь', TR: 'Турция',
-};
-
 export default function OrdersPage() {
+  const { message } = App.useApp();
+  const { t } = useAdminI18n();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const statusLabels: Record<string, string> = {
+    NEW: t('orders.statusLabels.NEW'),
+    PAID: t('orders.statusLabels.PAID'),
+    PROCESSING: t('orders.statusLabels.PROCESSING'),
+    SHIPPED: t('orders.statusLabels.SHIPPED'),
+    DELIVERED: t('orders.statusLabels.DELIVERED'),
+    CANCELLED: t('orders.statusLabels.CANCELLED'),
+  };
+
+  const deliveryLabels: Record<string, string> = {
+    TRUCK: t('orders.deliveryLabels.TRUCK'),
+    RAILWAY: t('orders.deliveryLabels.RAILWAY'),
+    AIR: t('orders.deliveryLabels.AIR'),
+  };
+
+  const countryLabels: Record<string, string> = {
+    RU: t('orders.countryLabels.RU'),
+    BY: t('orders.countryLabels.BY'),
+    TR: t('orders.countryLabels.TR'),
+  };
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -73,7 +84,7 @@ export default function OrdersPage() {
       const data = await apiGet<Order[]>('/orders');
       setOrders(data);
     } catch {
-      message.error('Ошибка загрузки заказов');
+      message.error(t('orders.loadError'));
     } finally {
       setLoading(false);
     }
@@ -84,14 +95,14 @@ export default function OrdersPage() {
   const changeStatus = async (orderId: string, status: string) => {
     try {
       await apiPatch(`/orders/${orderId}/status`, { status });
-      message.success(`Статус изменён на "${STATUS_LABELS[status]}"`);
+      message.success(`${t('orders.statusChanged')} "${statusLabels[status]}"`);
       fetchOrders();
       if (selectedOrder?.id === orderId) {
         const updated = await apiGet<Order>(`/orders/${orderId}`);
         setSelectedOrder(updated);
       }
     } catch (err: any) {
-      message.error(err?.response?.data?.message || 'Ошибка смены статуса');
+      message.error(err?.response?.data?.message || t('orders.statusChangeError'));
     }
   };
 
@@ -106,30 +117,30 @@ export default function OrdersPage() {
 
   const columns = [
     {
-      title: '№ заказа', dataIndex: 'orderNumber', width: 180,
+      title: t('orders.order'), dataIndex: 'orderNumber', width: 180,
       render: (num: string, r: Order) => (
         <a onClick={() => openDetail(r)} style={{ fontWeight: 500 }}>{num}</a>
       ),
     },
     {
-      title: 'Покупатель',
+      title: t('orders.customer'),
       render: (_: unknown, r: Order) => r.user.companyName || r.user.fullName || r.user.email,
     },
     {
-      title: 'Статус', dataIndex: 'status', width: 140,
-      render: (s: string) => <Tag color={STATUS_COLORS[s]}>{STATUS_LABELS[s]}</Tag>,
+      title: t('orders.status'), dataIndex: 'status', width: 140,
+      render: (s: string) => <Tag color={STATUS_COLORS[s]}>{statusLabels[s]}</Tag>,
     },
     {
-      title: 'Сумма', dataIndex: 'total', width: 140,
+      title: t('orders.amount'), dataIndex: 'total', width: 140,
       render: (v: string) => `${Number(v).toFixed(2)} ₽`,
     },
     {
-      title: 'Страна', dataIndex: 'country', width: 100,
-      render: (c: string) => COUNTRY_LABELS[c] || c,
+      title: t('orders.country'), dataIndex: 'country', width: 100,
+      render: (c: string) => countryLabels[c] || c,
     },
     {
-      title: 'Дата', dataIndex: 'createdAt', width: 160,
-      render: (d: string) => new Date(d).toLocaleString('ru-RU'),
+      title: t('orders.date'), dataIndex: 'createdAt', width: 160,
+      render: (d: string) => new Date(d).toLocaleString(),
     },
     {
       title: '', width: 130,
@@ -139,9 +150,13 @@ export default function OrdersPage() {
         return (
           <Space>
             {next.map((s) => (
-              <Popconfirm key={s} title={`Сменить на "${STATUS_LABELS[s]}"?`} onConfirm={() => changeStatus(r.id, s)}>
+              <Popconfirm
+                key={s}
+                title={`${t('orders.changeStatusConfirm')} "${statusLabels[s]}"?`}
+                onConfirm={() => changeStatus(r.id, s)}
+              >
                 <Button size="small" type={s === 'CANCELLED' ? 'default' : 'primary'} danger={s === 'CANCELLED'}>
-                  {STATUS_LABELS[s]}
+                  {statusLabels[s]}
                 </Button>
               </Popconfirm>
             ))}
@@ -154,14 +169,14 @@ export default function OrdersPage() {
   return (
     <>
       <div className="page-header">
-        <h1>Заказы</h1>
+        <h1>{t('orders.title')}</h1>
         <Select
-          placeholder="Фильтр по статусу"
+          placeholder={t('orders.statusFilter')}
           allowClear
           style={{ width: 200 }}
           value={statusFilter}
           onChange={setStatusFilter}
-          options={Object.entries(STATUS_LABELS).map(([v, l]) => ({ value: v, label: l }))}
+          options={Object.entries(statusLabels).map(([v, l]) => ({ value: v, label: l }))}
         />
       </div>
 
@@ -170,7 +185,7 @@ export default function OrdersPage() {
           <Col span={6} key={s}>
             <Card size="small">
               <Statistic
-                title={STATUS_LABELS[s]}
+                title={statusLabels[s]}
                 value={orders.filter((o) => o.status === s).length}
                 valueStyle={{ color: s === 'NEW' ? '#faad14' : undefined }}
               />
@@ -182,7 +197,7 @@ export default function OrdersPage() {
       <Table dataSource={filtered} columns={columns} rowKey="id" loading={loading} pagination={{ pageSize: 20 }} />
 
       <Drawer
-        title={`Заказ ${selectedOrder?.orderNumber}`}
+        title={`${t('orders.order')} ${selectedOrder?.orderNumber}`}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={600}
@@ -190,45 +205,59 @@ export default function OrdersPage() {
         {selectedOrder && (
           <>
             <Descriptions column={2} bordered size="small" style={{ marginBottom: 24 }}>
-              <Descriptions.Item label="Статус">
-                <Tag color={STATUS_COLORS[selectedOrder.status]}>{STATUS_LABELS[selectedOrder.status]}</Tag>
+              <Descriptions.Item label={t('orders.status')}>
+                <Tag color={STATUS_COLORS[selectedOrder.status]}>{statusLabels[selectedOrder.status]}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Дата">{new Date(selectedOrder.createdAt).toLocaleString('ru-RU')}</Descriptions.Item>
-              <Descriptions.Item label="Покупатель">{selectedOrder.user.companyName || selectedOrder.user.fullName}</Descriptions.Item>
+              <Descriptions.Item label={t('orders.date')}>
+                {new Date(selectedOrder.createdAt).toLocaleString()}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('orders.customer')}>
+                {selectedOrder.user.companyName || selectedOrder.user.fullName}
+              </Descriptions.Item>
               <Descriptions.Item label="Email">{selectedOrder.user.email}</Descriptions.Item>
-              <Descriptions.Item label="Страна">{COUNTRY_LABELS[selectedOrder.country]}</Descriptions.Item>
-              <Descriptions.Item label="Доставка">{DELIVERY_LABELS[selectedOrder.deliveryType]}</Descriptions.Item>
-              <Descriptions.Item label="Товары">{Number(selectedOrder.subtotal).toFixed(2)} ₽</Descriptions.Item>
-              <Descriptions.Item label="Доставка">{Number(selectedOrder.deliveryCost).toFixed(2)} ₽</Descriptions.Item>
-              <Descriptions.Item label="Итого" span={2}>
+              <Descriptions.Item label={t('orders.country')}>{countryLabels[selectedOrder.country]}</Descriptions.Item>
+              <Descriptions.Item label={t('orders.delivery')}>{deliveryLabels[selectedOrder.deliveryType]}</Descriptions.Item>
+              <Descriptions.Item label={t('orders.subtotal')}>
+                {Number(selectedOrder.subtotal).toFixed(2)} ₽
+              </Descriptions.Item>
+              <Descriptions.Item label={t('orders.delivery')}>
+                {Number(selectedOrder.deliveryCost).toFixed(2)} ₽
+              </Descriptions.Item>
+              <Descriptions.Item label={t('orders.total')} span={2}>
                 <span style={{ fontSize: 18, fontWeight: 600 }}>{Number(selectedOrder.total).toFixed(2)} ₽</span>
               </Descriptions.Item>
               {selectedOrder.trackingNumber && (
-                <Descriptions.Item label="Трек-номер" span={2}>{selectedOrder.trackingNumber}</Descriptions.Item>
+                <Descriptions.Item label={t('orders.trackingNumber')} span={2}>
+                  {selectedOrder.trackingNumber}
+                </Descriptions.Item>
               )}
             </Descriptions>
 
-            <h4 style={{ marginBottom: 12 }}>Позиции заказа</h4>
+            <h4 style={{ marginBottom: 12 }}>{t('orders.items')}</h4>
             <Table
               dataSource={selectedOrder.items}
               rowKey="sku"
               size="small"
               pagination={false}
               columns={[
-                { title: 'Товар', dataIndex: 'name' },
-                { title: 'Артикул', dataIndex: 'sku', width: 100 },
-                { title: 'Кол-во', dataIndex: 'quantity', width: 80 },
-                { title: 'Цена/шт', dataIndex: 'unitPrice', width: 100, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
-                { title: 'Итого', dataIndex: 'total', width: 120, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
+                { title: t('orders.product'), dataIndex: 'name' },
+                { title: t('orders.sku'), dataIndex: 'sku', width: 100 },
+                { title: t('orders.qty'), dataIndex: 'quantity', width: 80 },
+                { title: t('orders.pricePerUnit'), dataIndex: 'unitPrice', width: 100, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
+                { title: t('orders.total'), dataIndex: 'total', width: 120, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
               ]}
             />
 
             {NEXT_STATUSES[selectedOrder.status]?.length > 0 && (
               <Space style={{ marginTop: 24 }}>
                 {NEXT_STATUSES[selectedOrder.status].map((s) => (
-                  <Popconfirm key={s} title={`Сменить на "${STATUS_LABELS[s]}"?`} onConfirm={() => changeStatus(selectedOrder.id, s)}>
+                  <Popconfirm
+                    key={s}
+                    title={`${t('orders.changeStatusConfirm')} "${statusLabels[s]}"?`}
+                    onConfirm={() => changeStatus(selectedOrder.id, s)}
+                  >
                     <Button type={s === 'CANCELLED' ? 'default' : 'primary'} danger={s === 'CANCELLED'}>
-                      {STATUS_LABELS[s]}
+                      {statusLabels[s]}
                     </Button>
                   </Popconfirm>
                 ))}

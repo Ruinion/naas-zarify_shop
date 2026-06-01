@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Avatar, Badge, Button, Card, Empty, Input, List, Space, Spin, Typography,
-  message,
+  App, Avatar, Badge, Button, Card, Empty, Input, List, Space, Spin, Typography,
 } from 'antd';
 import { SendOutlined, UserOutlined } from '@ant-design/icons';
 import { apiGet } from '@/lib/api';
@@ -32,6 +31,7 @@ interface ChatMessage {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function ChatPage() {
+  const { message } = App.useApp();
   const user = useAuth((s) => s.user);
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
