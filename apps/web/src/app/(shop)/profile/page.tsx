@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';
+import { Country } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 
 export default function ProfilePage() {
@@ -19,7 +20,17 @@ export default function ProfilePage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
-  const [form, setForm] = useState({ label: '', city: '', street: '', building: '', apartment: '' });
+  // `country` is required by the API contract; default to RU (the primary
+  // buyer market). Previously the form omitted it and silently 500'd inside
+  // the swallowing try/catch in handleSave.
+  const [form, setForm] = useState<{
+    label: string;
+    city: string;
+    street: string;
+    building: string;
+    apartment: string;
+    country: Country;
+  }>({ label: '', city: '', street: '', building: '', apartment: '', country: Country.RU });
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -30,7 +41,7 @@ export default function ProfilePage() {
   }, [isAuthenticated, router]);
 
   const resetForm = () => {
-    setForm({ label: '', city: '', street: '', building: '', apartment: '' });
+    setForm({ label: '', city: '', street: '', building: '', apartment: '', country: Country.RU });
     setEditingId(null);
     setShowNew(false);
   };
@@ -56,8 +67,9 @@ export default function ProfilePage() {
       label: addr.label || '',
       city: addr.city,
       street: addr.street,
-      building: addr.building,
+      building: addr.building ?? '',
       apartment: addr.apartment || '',
+      country: addr.country,
     });
     setEditingId(addr.id);
     setShowNew(true);

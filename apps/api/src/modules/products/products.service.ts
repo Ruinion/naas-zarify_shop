@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Prisma, ProductStatus } from '@prisma/client';
+import type { ApiResponse, ProductDetail, ProductListItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateProductDto, UpdateProductDto, QueryProductsDto } from './dto/product.dto';
+import { toProductDetail, toProductListItem } from './products.mapper';
 
 // status → isActive mirror (kept for buyer/mobile back-compat queries that still filter by isActive)
 function isActiveFor(status: ProductStatus): boolean {
@@ -30,7 +32,7 @@ export class ProductsService {
 
   // ─── List with search, filters, pagination ───
 
-  async findAll(query: QueryProductsDto) {
+  async findAll(query: QueryProductsDto): Promise<ApiResponse<ProductListItem[]>> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const skip = (page - 1) * pageSize;
@@ -92,10 +94,7 @@ export class ProductsService {
     ]);
 
     return {
-      data: items.map((item) => ({
-        ...item,
-        thumbnailUrl: item.media[0]?.url ?? null,
-      })),
+      data: items.map(toProductListItem),
       meta: {
         total,
         page,
@@ -107,7 +106,20 @@ export class ProductsService {
 
   // ─── Get single product with full details ───
 
-  async findOne(id: string) {
+  async findOne(id: string): Promise<ProductDetail> {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      include: PRODUCT_INCLUDE,
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    return toProductDetail(product);
+  }
+
+  /**
+   * Raw row variant for internal callers (delete, cascade) that need access to
+   * fields the wire DTO drops — e.g. the manager-only file keys for S3 cleanup.
+   */
+  private async findOneRaw(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
       include: PRODUCT_INCLUDE,
@@ -118,7 +130,7 @@ export class ProductsService {
 
   // ─── Create product ───
 
-  async create(dto: CreateProductDto) {
+  async create(dto: CreateProductDto): Promise<ProductDetail> {
     // Check SKU uniqueness
     const existing = await this.prisma.product.findUnique({ where: { sku: dto.sku } });
     if (existing) {
@@ -127,7 +139,7 @@ export class ProductsService {
 
     const status = dto.status ?? ProductStatus.ACTIVE;
 
-    return this.prisma.product.create({
+    const created = await this.prisma.product.create({
       data: {
         subSubcategoryId: dto.subSubcategoryId,
         name: dto.name,
@@ -146,14 +158,15 @@ export class ProductsService {
       },
       include: PRODUCT_INCLUDE,
     });
+    return toProductDetail(created);
   }
 
   // ─── Update product ───
 
-  async update(id: string, dto: UpdateProductDto) {
+  async update(id: string, dto: UpdateProductDto): Promise<ProductDetail> {
     await this.findOne(id);
 
-    return this.prisma.product.update({
+    const updated = await this.prisma.product.update({
       where: { id },
       data: {
         ...(dto.subSubcategoryId !== undefined && { subSubcategoryId: dto.subSubcategoryId }),
@@ -179,6 +192,7 @@ export class ProductsService {
       },
       include: PRODUCT_INCLUDE,
     });
+    return toProductDetail(updated);
   }
 
   // ─── Delete product ───

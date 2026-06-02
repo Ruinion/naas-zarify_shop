@@ -3,11 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight, ShoppingCart, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
-import { productsApi, type Product } from '@/lib/api';
+import { productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 export default function ProductDetailPage() {
@@ -15,7 +15,7 @@ export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
-  const [product, setProduct] = useState<Product | null>(null);
+  const [product, setProduct] = useState<ProductDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [activeMedia, setActiveMedia] = useState(0);
@@ -61,13 +61,13 @@ export default function ProductDetailPage() {
 
   const inStock = product.stock > 0;
   const minQty = product.minOrderQty ?? 1;
-  const mediaItems = product.images ?? [];
+  const mediaItems = product.media.map((m) => m.url);
   const totalMedia = mediaItems.length;
 
   const effectivePrice =
     product.priceTiers
       ?.filter((tier) => quantity >= tier.minQty)
-      .sort((a, b) => b.minQty - a.minQty)[0]?.price ?? product.price;
+      .sort((a, b) => b.minQty - a.minQty)[0]?.price ?? product.basePrice;
 
   const subtotal = effectivePrice * quantity;
 
@@ -82,13 +82,12 @@ export default function ProductDetailPage() {
     setActiveMedia((prev) => Math.max(0, Math.min(totalMedia - 1, prev + dir)));
 
   const characteristics: { label: string; value: string }[] = [
-    { label: 'Category', value: product.category },
+    ...(product.categoryName
+      ? [{ label: 'Category', value: product.categoryName }]
+      : []),
     { label: 'In stock', value: `${product.stock} ${t('product.units')}` },
     ...(minQty > 1
       ? [{ label: 'Min. order', value: `${minQty} ${t('product.units')}` }]
-      : []),
-    ...(product.rating > 0
-      ? [{ label: 'Rating', value: `${product.rating.toFixed(1)} / 5 (${product.reviewCount} ${t('product.reviews')})` }]
       : []),
   ];
 
@@ -178,29 +177,10 @@ export default function ProductDetailPage() {
           </h1>
 
           {/* Category / subcategory — secondary colour */}
-          <p className="text-xs text-cream/35 tracking-wide">
-            {product.category}
-          </p>
-
-          {/* Rating */}
-          {product.rating > 0 && (
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-0.5">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`h-4 w-4 ${
-                      i < Math.round(product.rating)
-                        ? 'fill-primary text-primary'
-                        : 'text-cream/15'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="text-sm text-cream/40">
-                {product.rating.toFixed(1)} ({product.reviewCount} {t('product.reviews')})
-              </span>
-            </div>
+          {product.categoryName && (
+            <p className="text-xs text-cream/35 tracking-wide">
+              {product.categoryName}
+            </p>
           )}
 
           {/* Description — moved up into the panel */}
@@ -309,7 +289,7 @@ export default function ProductDetailPage() {
                   : 'bg-surface text-cream/25 hover:text-cream/50'
               }`}
             >
-              Base: {formatPrice(product.price)}
+              Base: {formatPrice(product.basePrice)}
             </button>
             {product.priceTiers.map((tier, i) => (
               <button

@@ -14,27 +14,13 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { apiGet } from '@/lib/api';
+import type { DashboardMetrics, TopProductItem } from '@zarify/shared-types';
 
 const { Text } = Typography;
 
-type Period = 'day' | 'week' | 'month';
-
-interface TopProduct {
-  productId: string;
-  name: string;
-  totalSold: number;
-  revenue: number;
-}
-
-interface Metrics {
-  period: Period;
-  since: string;
-  revenue: number;
-  ordersCount: number;
-  uniqueBuyers: number;
-  newBuyers: number;
-  topProducts: TopProduct[];
-}
+type Period = DashboardMetrics['period'];
+type TopProduct = TopProductItem;
+type Metrics = DashboardMetrics;
 
 const PERIOD_LABELS: Record<Period, string> = {
   day: 'Сегодня',

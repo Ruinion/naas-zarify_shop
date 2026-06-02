@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { DeliveryCalcResult, DeliveryTariffDto } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDeliveryTariffDto, UpdateDeliveryTariffDto, CalcDeliveryDto } from './dto/delivery.dto';
+import { toDeliveryCalcResult, toDeliveryTariffDto } from './delivery.mapper';
 
 @Injectable()
 export class DeliveryService {
@@ -8,20 +10,21 @@ export class DeliveryService {
 
   // ─── Tariff CRUD ───
 
-  async findAll() {
-    return this.prisma.deliveryTariff.findMany({
+  async findAll(): Promise<DeliveryTariffDto[]> {
+    const tariffs = await this.prisma.deliveryTariff.findMany({
       orderBy: [{ country: 'asc' }, { deliveryType: 'asc' }],
     });
+    return tariffs.map(toDeliveryTariffDto);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string): Promise<DeliveryTariffDto> {
     const tariff = await this.prisma.deliveryTariff.findUnique({ where: { id } });
     if (!tariff) throw new NotFoundException('Delivery tariff not found');
-    return tariff;
+    return toDeliveryTariffDto(tariff);
   }
 
-  async create(dto: CreateDeliveryTariffDto) {
-    return this.prisma.deliveryTariff.create({
+  async create(dto: CreateDeliveryTariffDto): Promise<DeliveryTariffDto> {
+    const created = await this.prisma.deliveryTariff.create({
       data: {
         country: dto.country,
         deliveryType: dto.deliveryType,
@@ -30,14 +33,16 @@ export class DeliveryService {
         fixedFee: dto.fixedFee ?? 0,
       },
     });
+    return toDeliveryTariffDto(created);
   }
 
-  async update(id: string, dto: UpdateDeliveryTariffDto) {
+  async update(id: string, dto: UpdateDeliveryTariffDto): Promise<DeliveryTariffDto> {
     await this.findOne(id);
-    return this.prisma.deliveryTariff.update({
+    const updated = await this.prisma.deliveryTariff.update({
       where: { id },
       data: dto,
     });
+    return toDeliveryTariffDto(updated);
   }
 
   async remove(id: string) {
@@ -48,7 +53,7 @@ export class DeliveryService {
 
   // ─── Delivery cost calculator ───
 
-  async calculate(dto: CalcDeliveryDto) {
+  async calculate(dto: CalcDeliveryDto): Promise<DeliveryCalcResult> {
     const tariff = await this.prisma.deliveryTariff.findUnique({
       where: {
         country_deliveryType: {
@@ -72,7 +77,7 @@ export class DeliveryService {
     const variableCost = Math.max(weightCost, volumeCost);
     const totalCost = variableCost + fixedFee;
 
-    return {
+    return toDeliveryCalcResult({
       country: dto.country,
       deliveryType: dto.deliveryType,
       cost: +totalCost.toFixed(2),
@@ -82,6 +87,6 @@ export class DeliveryService {
         appliedCost: variableCost === weightCost ? 'weight' : 'volume',
         fixedFee,
       },
-    };
+    });
   }
 }

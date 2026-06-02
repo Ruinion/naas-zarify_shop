@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Clock, CheckCircle, Package, Truck, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/auth';
-import { ordersApi, type Order } from '@/lib/api';
+import { ordersApi, type OrderDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
@@ -23,7 +23,7 @@ export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const [order, setOrder] = useState<Order | null>(null);
+  const [order, setOrder] = useState<OrderDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -56,9 +56,8 @@ export default function OrderDetailPage() {
   const status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.NEW;
   const StatusIcon = status.icon;
   const date = new Date(order.createdAt);
-  const subtotal = Number(order.subtotal) || 0;
-  const deliveryCost = Number(order.deliveryCost) || 0;
-  const total = Number(order.total) || 0;
+  // Money values are numbers on the wire (via apps/api orders.mapper).
+  const { subtotal, deliveryCost, total } = order;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">

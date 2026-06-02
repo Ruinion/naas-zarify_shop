@@ -10,20 +10,14 @@ import {
 } from '@ant-design/icons';
 import { useAuth } from '@/lib/auth';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import type { NotificationItem } from '@zarify/shared-types';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAdminI18n, LOCALES } from '@/lib/i18n';
 
 const { Header: AntHeader } = Layout;
 const { Text } = Typography;
 
-interface Notification {
-  id: string;
-  title: string;
-  body: string;
-  type: string;
-  isRead: boolean;
-  createdAt: string;
-}
+type Notification = NotificationItem;
 
 export default function Header() {
   const { user, logout } = useAuth();

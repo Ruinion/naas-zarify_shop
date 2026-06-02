@@ -13,6 +13,8 @@ const PAYABLE_CODES = ['USD', 'CNY', 'TRY']; // currencies a buyer can actually 
 const EXCLUDED_CODES = ['XDR']; // hide non-country units (IMF SDR / СДР) from the UI
 const REFRESH_LOCK_KEY = 'lock:cbr-daily-refresh'; // distributed lock for the daily cron
 const REFRESH_LOCK_TTL_S = 600; // 10 min — covers clock skew across instances
+const CBR_SNAPSHOT_KEY = 'cbr:snapshot'; // shared snapshot cache (replaces per-pod memory)
+const CBR_SNAPSHOT_TTL_S = 7 * 24 * 60 * 60; // 7 days — long enough to survive as a stale fallback
 
 // The 4 enum pairs we keep persisted for the conversion endpoints.
 const ENUM_CODES: Currency[] = [Currency.CNY, Currency.RUB, Currency.USD, Currency.TRY];
@@ -33,7 +35,6 @@ interface CbrSnapshot {
 @Injectable()
 export class CurrencyService implements OnModuleInit {
   private readonly logger = new Logger(CurrencyService.name);
-  private cbrCache: CbrSnapshot | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -216,25 +217,49 @@ export class CurrencyService implements OnModuleInit {
   }
 
   private async getSnapshot(force = false): Promise<CbrSnapshot> {
-    const fresh =
-      this.cbrCache && Date.now() - this.cbrCache.fetchedAt < CBR_CACHE_TTL_MS;
+    // Snapshot now lives in Redis (shared across all API instances) instead of
+    // per-process memory. Freshness is still governed by `fetchedAt`, and the
+    // record is kept well past the freshness window so it can serve as a stale
+    // fallback when CBR is unreachable.
+    const cached = await this.readSnapshot();
+    const fresh = cached && Date.now() - cached.fetchedAt < CBR_CACHE_TTL_MS;
 
-    if (this.cbrCache && fresh && !force) return this.cbrCache;
+    if (cached && fresh && !force) return cached;
 
     try {
       const snapshot = await this.fetchCbr();
-      this.cbrCache = snapshot;
+      await this.writeSnapshot(snapshot);
       return snapshot;
     } catch (err) {
       // On failure, fall back to a stale cache rather than breaking the page.
-      if (this.cbrCache) {
+      if (cached) {
         this.logger.warn(
           `CBR fetch failed, serving stale cache: ${this.errMsg(err)}`,
         );
-        return this.cbrCache;
+        return cached;
       }
       this.logger.error(`CBR fetch failed: ${this.errMsg(err)}`);
       throw new Error('Не удалось получить курсы из ЦБ РФ. Попробуйте позже.');
+    }
+  }
+
+  private async readSnapshot(): Promise<CbrSnapshot | null> {
+    try {
+      const raw = await this.redis.get(CBR_SNAPSHOT_KEY);
+      return raw ? (JSON.parse(raw) as CbrSnapshot) : null;
+    } catch (err) {
+      // Redis unavailable / malformed payload — behave as a cold cache.
+      this.logger.warn(`CBR snapshot read failed: ${this.errMsg(err)}`);
+      return null;
+    }
+  }
+
+  private async writeSnapshot(snapshot: CbrSnapshot): Promise<void> {
+    try {
+      await this.redis.set(CBR_SNAPSHOT_KEY, JSON.stringify(snapshot), CBR_SNAPSHOT_TTL_S);
+    } catch (err) {
+      // A cache write failure must never break the live response.
+      this.logger.warn(`CBR snapshot write failed: ${this.errMsg(err)}`);
     }
   }
 

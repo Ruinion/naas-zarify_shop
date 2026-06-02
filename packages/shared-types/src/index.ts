@@ -107,7 +107,9 @@ export interface UserProfile {
 // ─── Address ───
 
 export interface AddressDto {
-  id?: string;
+  // Required on responses (API always returns it); use `Omit<AddressDto, 'id'>`
+  // when building a create-payload that hasn't been persisted yet.
+  id: string;
   country: Country;
   city: string;
   street: string;
@@ -127,8 +129,13 @@ export interface ProductListItem {
   basePrice: number;
   minOrderQty: number;
   thumbnailUrl: string | null;
+  // Always 0 in the current schema — kept for forward compat with stock tracking.
   stock: number;
   isActive: boolean;
+  // Lowest matching subcategory's name, for catalog-card subtitle display.
+  categoryName: string | null;
+  // Volume-discount tiers (always returned so list cards can show "from X").
+  priceTiers: PriceTierItem[];
 }
 
 export interface ProductDetail extends ProductListItem {
@@ -138,7 +145,6 @@ export interface ProductDetail extends ProductListItem {
   volumeM3: number | null;
   subcategoryId: string;
   media: ProductMediaItem[];
-  priceTiers: PriceTierItem[];
 }
 
 export interface ProductMediaItem {
@@ -169,6 +175,17 @@ export interface SubcategoryItem {
   iconUrl: string | null;
   sortOrder: number;
   categoryId: string;
+  /** Third level of the catalog tree — present on list/detail responses, omitted
+   *  by the standalone /subcategories endpoint. */
+  subSubcategories?: SubSubcategoryItem[];
+}
+
+export interface SubSubcategoryItem {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  sortOrder: number;
+  subcategoryId: string;
 }
 
 // ─── Cart ───
@@ -181,12 +198,19 @@ export interface CartItemDto {
 export interface CartView {
   items: CartViewItem[];
   subtotal: number;
+  /** Sum of `weightKg * quantity` across items, kept on the view so the
+   *  checkout flow can compute delivery without a second product fetch. */
+  totalWeight: number;
+  /** Same idea for `volumeM3 * quantity`. */
+  totalVolume: number;
+  itemCount: number;
 }
 
 export interface CartViewItem {
   id: string;
   product: ProductListItem;
   quantity: number;
+  /** Effective per-unit price after volume-tier discounts. */
   unitPrice: number;
   total: number;
 }
@@ -199,6 +223,14 @@ export interface CreateOrderDto {
   deliveryType: DeliveryType;
 }
 
+/** Buyer summary attached to an order. Populated for manager-facing list/detail views. */
+export interface OrderBuyerInfo {
+  id: string;
+  email: string;
+  fullName: string | null;
+  companyName: string | null;
+}
+
 export interface OrderListItem {
   id: string;
   orderNumber: string;
@@ -206,6 +238,8 @@ export interface OrderListItem {
   total: number;
   createdAt: string;
   itemCount: number;
+  /** Present on manager-facing lists; optional because buyers see only their own orders. */
+  buyer?: OrderBuyerInfo;
 }
 
 export interface OrderDetail extends OrderListItem {
@@ -214,10 +248,14 @@ export interface OrderDetail extends OrderListItem {
   country: Country;
   deliveryType: DeliveryType;
   trackingNumber: string | null;
+  /** ISO timestamp of when payment was recorded, or null if unpaid. */
+  paidAt: string | null;
   items: OrderItemView[];
 }
 
 export interface OrderItemView {
+  id: string;
+  productId: string;
   name: string;
   sku: string;
   quantity: number;
@@ -228,6 +266,7 @@ export interface OrderItemView {
 // ─── Delivery ───
 
 export interface DeliveryTariffDto {
+  id: string;
   country: Country;
   deliveryType: DeliveryType;
   ratePerKg: number;
@@ -242,6 +281,8 @@ export interface DeliveryCalcResult {
   breakdown: {
     weightCost: number;
     volumeCost: number;
+    /** Which of the two variable costs was applied (the larger of the two). */
+    appliedCost: 'weight' | 'volume';
     fixedFee: number;
   };
 }
@@ -250,6 +291,8 @@ export interface DeliveryCalcResult {
 
 export interface DashboardMetrics {
   period: 'day' | 'week' | 'month';
+  /** ISO timestamp marking the start of the rolling window. */
+  since: string;
   revenue: number;
   ordersCount: number;
   uniqueBuyers: number;
@@ -293,8 +336,10 @@ export interface ChatMessageView {
 }
 
 export interface ChatThread {
-  userId: string;
-  userName: string;
+  /** Conversation partner's user ID (the OTHER party — not the requester). */
+  partnerId: string;
+  /** Display name of the partner: fullName ?? companyName ?? email ?? 'Unknown'. */
+  partnerName: string;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;

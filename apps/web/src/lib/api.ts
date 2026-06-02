@@ -1,4 +1,71 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type {
+  AddressDto,
+  AuthTokens as SharedAuthTokens,
+  CartView,
+  CartViewItem,
+  CategoryItem,
+  ChatMessageView,
+  ChatThread,
+  DashboardMetrics,
+  DeliveryCalcResult,
+  DeliveryTariffDto,
+  NotificationItem,
+  OrderDetail,
+  OrderListItem,
+  OrderItemView,
+  ProductDetail,
+  ProductListItem,
+  SubcategoryItem,
+  SubSubcategoryItem,
+  TopProductItem,
+  UserProfile,
+} from '@zarify/shared-types';
+
+// Re-export the canonical types from the shared contract so consumers keep
+// their `from '@/lib/api'` imports unchanged.
+export type {
+  AddressDto,
+  CategoryItem,
+  ChatMessageView,
+  ChatThread,
+  DashboardMetrics,
+  DeliveryCalcResult,
+  DeliveryTariffDto,
+  NotificationItem,
+  PriceTierItem,
+  ProductDetail,
+  ProductListItem,
+  OrderListItem,
+  OrderDetail,
+  OrderItemView,
+  CartView,
+  CartViewItem,
+  SubcategoryItem,
+  SubSubcategoryItem,
+  TopProductItem,
+  UserProfile,
+} from '@zarify/shared-types';
+/** Back-compat alias used by catalog cards, cart store, and other list-shape consumers. */
+export type Product = ProductListItem;
+/** Back-compat alias — the union of list/detail order shapes covers all existing call sites. */
+export type Order = OrderDetail;
+/** Back-compat alias for the wire shape of an order line item. */
+export type OrderItem = OrderItemView;
+/** Back-compat alias for the wire shape of a cart line item. */
+export type CartItem = CartViewItem;
+/** Back-compat alias for the wire shape of a saved address. */
+export type Address = AddressDto;
+/** Back-compat alias for the authenticated user profile. */
+export type User = UserProfile;
+/** Back-compat alias for a catalog category (with nested subcategories). */
+export type Category = CategoryItem;
+/** Back-compat alias for a catalog subcategory (level 2). */
+export type Subcategory = SubcategoryItem;
+/** Back-compat alias for a delivery tariff row. */
+export type DeliveryTariff = DeliveryTariffDto;
+/** Back-compat alias for a notification row. */
+export type Notification = NotificationItem;
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -85,101 +152,12 @@ api.interceptors.response.use(
 
 // Types
 
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
-export interface User {
-  id: string;
-  email: string;
-  role: string;
-  fullName?: string;
-  companyName?: string;
-  phone?: string;
-  language?: string;
-  currency?: string;
-}
-
-export interface Product {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  images: string[];
-  category: string;
-  stock: number;
-  rating: number;
-  reviewCount: number;
-  minOrderQty?: number;
-  priceTiers?: { minQty: number; price: number }[];
-}
-
-export interface Subcategory {
-  id: string;
-  categoryId: string;
-  name: string;
-  iconUrl?: string | null;
-  sortOrder?: number;
-}
-
-export interface Category {
-  id: string;
-  name: string;
-  slug?: string;
-  iconUrl?: string | null;
-  sortOrder?: number;
-  subcategories?: Subcategory[];
-}
-
-export interface CartItem {
-  id: string;
-  productId: string;
-  quantity: number;
-  product?: Product;
-}
-
-export interface Address {
-  id: string;
-  label: string;
-  city: string;
-  street: string;
-  building: string;
-  apartment?: string;
-  zip?: string;
-}
-
-export interface OrderItem {
-  id: string;
-  productId: string;
-  name: string;
-  sku: string;
-  quantity: number;
-  unitPrice: string;
-  total: string;
-}
-
-export interface Order {
-  id: string;
-  orderNumber: string;
-  status: string;
-  subtotal: string;
-  deliveryCost: string;
-  total: string;
-  createdAt: string;
-  items: OrderItem[];
-}
-
-export interface DeliveryTariff {
-  id: string;
-  country: string;
-  deliveryType: string;
-  ratePerKg: string;
-  ratePerM3: string;
-  fixedFee: string;
-  createdAt: string;
-  updatedAt: string;
-}
+/**
+ * Wire shape of the JWT pair returned by /auth/login, /auth/register, and
+ * /auth/refresh. Matches shared-types `AuthTokens` exactly; aliased so existing
+ * `import { AuthTokens } from '@/lib/api'` call sites keep working.
+ */
+export type AuthTokens = SharedAuthTokens;
 
 // API functions
 
@@ -192,8 +170,8 @@ export const authApi = {
     const res = await api.post<AuthTokens>('/auth/register', dto);
     return res.data;
   },
-  me: async (): Promise<User> => {
-    const res = await api.get<User>('/profile');
+  me: async (): Promise<UserProfile> => {
+    const res = await api.get<UserProfile>('/profile');
     return res.data;
   },
 };
@@ -205,60 +183,39 @@ export const productsApi = {
     search?: string;
     categoryId?: string;
     subcategoryId?: string;
-  }): Promise<{ products: Product[]; total: number }> => {
-    const res = await api.get<{ data: any[]; meta: { total: number } }>('/products', { params });
-    const products: Product[] = (res.data.data ?? []).map((p: any) => ({
-      id: p.id,
-      name: p.name,
-      description: p.description ?? '',
-      price: Number(p.basePrice ?? p.price ?? 0),
-      images: p.media?.map((m: any) => m.url) ?? p.images ?? [],
-      category: p.subcategory?.name ?? p.category ?? '',
-      stock: p.stock ?? 0,
-      rating: p.rating ?? 0,
-      reviewCount: p.reviewCount ?? 0,
-      minOrderQty: p.minOrderQty,
-      priceTiers: p.priceTiers,
-    }));
-    return { products, total: res.data.meta?.total ?? 0 };
+  }): Promise<{ products: ProductListItem[]; total: number }> => {
+    // API now emits ProductListItem directly via apps/api products.mapper — no adapter needed.
+    const res = await api.get<{ data: ProductListItem[]; meta: { total: number } }>(
+      '/products',
+      { params },
+    );
+    return { products: res.data.data ?? [], total: res.data.meta?.total ?? 0 };
   },
-  get: async (id: string): Promise<Product> => {
-    const res = await api.get<any>(`/products/${id}`);
-    const p = res.data;
-    return {
-      id: p.id,
-      name: p.name,
-      description: p.description ?? '',
-      price: Number(p.basePrice ?? p.price ?? 0),
-      images: p.media?.map((m: any) => m.url) ?? p.images ?? [],
-      category: p.subcategory?.name ?? p.category ?? '',
-      stock: p.stock ?? 0,
-      rating: p.rating ?? 0,
-      reviewCount: p.reviewCount ?? 0,
-      minOrderQty: p.minOrderQty,
-      priceTiers: p.priceTiers,
-    };
+  get: async (id: string): Promise<ProductDetail> => {
+    const res = await api.get<ProductDetail>(`/products/${id}`);
+    return res.data;
   },
 };
 
 export const categoriesApi = {
-  list: async (): Promise<Category[]> => {
-    const res = await api.get<Category[]>('/categories');
+  list: async (): Promise<CategoryItem[]> => {
+    const res = await api.get<CategoryItem[]>('/categories');
     return Array.isArray(res.data) ? res.data : [];
   },
 };
 
 export const cartApi = {
-  get: async (): Promise<CartItem[]> => {
-    const res = await api.get<CartItem[]>('/cart');
-    return Array.isArray(res.data) ? res.data : [];
-  },
-  addItem: async (productId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.post<CartItem>('/cart', { productId, quantity });
+  /** API now returns the full CartView (items with nested ProductListItem + totals). */
+  get: async (): Promise<CartView> => {
+    const res = await api.get<CartView>('/cart');
     return res.data;
   },
-  updateItem: async (itemId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.patch<CartItem>(`/cart/${itemId}`, { quantity });
+  addItem: async (productId: string, quantity: number): Promise<CartView> => {
+    const res = await api.post<CartView>('/cart', { productId, quantity });
+    return res.data;
+  },
+  updateItem: async (itemId: string, quantity: number): Promise<CartView> => {
+    const res = await api.patch<CartView>(`/cart/${itemId}`, { quantity });
     return res.data;
   },
   removeItem: async (itemId: string): Promise<void> => {
@@ -270,31 +227,32 @@ export const cartApi = {
 };
 
 export const ordersApi = {
-  list: async (): Promise<Order[]> => {
-    const res = await api.get<Order[] | { data: Order[] }>('/orders');
-    return Array.isArray(res.data) ? res.data : (res.data as { data: Order[] }).data ?? [];
+  list: async (): Promise<OrderListItem[]> => {
+    // API now emits OrderListItem[] directly via apps/api orders.mapper.
+    const res = await api.get<OrderListItem[] | { data: OrderListItem[] }>('/orders');
+    return Array.isArray(res.data) ? res.data : res.data.data ?? [];
   },
-  get: async (id: string): Promise<Order> => {
-    const res = await api.get<Order>(`/orders/${id}`);
+  get: async (id: string): Promise<OrderDetail> => {
+    const res = await api.get<OrderDetail>(`/orders/${id}`);
     return res.data;
   },
-  create: async (dto: { addressId: string; country: string; deliveryType: string }): Promise<Order> => {
-    const res = await api.post<Order>('/orders', dto);
+  create: async (dto: { addressId: string; country: string; deliveryType: string }): Promise<OrderDetail> => {
+    const res = await api.post<OrderDetail>('/orders', dto);
     return res.data;
   },
 };
 
 export const addressApi = {
-  list: async (): Promise<Address[]> => {
-    const res = await api.get<Address[]>('/addresses');
+  list: async (): Promise<AddressDto[]> => {
+    const res = await api.get<AddressDto[]>('/addresses');
     return Array.isArray(res.data) ? res.data : [];
   },
-  create: async (dto: Omit<Address, 'id'>): Promise<Address> => {
-    const res = await api.post<Address>('/addresses', dto);
+  create: async (dto: Omit<AddressDto, 'id'>): Promise<AddressDto> => {
+    const res = await api.post<AddressDto>('/addresses', dto);
     return res.data;
   },
-  update: async (id: string, dto: Partial<Address>): Promise<Address> => {
-    const res = await api.patch<Address>(`/addresses/${id}`, dto);
+  update: async (id: string, dto: Partial<AddressDto>): Promise<AddressDto> => {
+    const res = await api.patch<AddressDto>(`/addresses/${id}`, dto);
     return res.data;
   },
   remove: async (id: string): Promise<void> => {
@@ -303,8 +261,8 @@ export const addressApi = {
 };
 
 export const deliveryApi = {
-  tariffs: async (): Promise<DeliveryTariff[]> => {
-    const res = await api.get<DeliveryTariff[]>('/delivery/tariffs');
+  tariffs: async (): Promise<DeliveryTariffDto[]> => {
+    const res = await api.get<DeliveryTariffDto[]>('/delivery/tariffs');
     return Array.isArray(res.data) ? res.data : [];
   },
 };

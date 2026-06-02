@@ -1,7 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import type { ChatMessageView, ChatThread } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { toChatMessageView, toChatThread, type ThreadAccumulator } from './chat.mapper';
+
+// Hard ceiling on a single message-history fetch — guards against an
+// unbounded `?limit=` from the client. Normal clients request far fewer.
+const MAX_MESSAGE_LIMIT = 200;
 
 @Injectable()
 export class ChatService {
@@ -12,7 +18,7 @@ export class ChatService {
 
   // ─── Send message ───
 
-  async sendMessage(senderId: string, receiverId: string, text: string) {
+  async sendMessage(senderId: string, receiverId: string, text: string): Promise<ChatMessageView> {
     const message = await this.prisma.chatMessage.create({
       data: { senderId, receiverId, text },
     });
@@ -31,12 +37,13 @@ export class ChatService {
       metadata: { senderId, messageId: message.id },
     });
 
-    return message;
+    return toChatMessageView(message);
   }
 
   // ─── Get conversation between two users ───
 
-  async getMessages(userId1: string, userId2: string, limit = 50) {
+  async getMessages(userId1: string, userId2: string, limit = 50): Promise<ChatMessageView[]> {
+    const take = Math.min(Number(limit) || 50, MAX_MESSAGE_LIMIT);
     const messages = await this.prisma.chatMessage.findMany({
       where: {
         OR: [
@@ -45,7 +52,7 @@ export class ChatService {
         ],
       },
       orderBy: { createdAt: 'desc' },
-      take: limit,
+      take,
     });
 
     // Mark messages as read
@@ -58,14 +65,15 @@ export class ChatService {
       data: { isRead: true },
     });
 
-    return messages.reverse();
+    return messages.reverse().map(toChatMessageView);
   }
 
   // ─── Get chat threads (list of conversations) ───
 
-  async getThreads(userId: string, userRole: string) {
+  async getThreads(userId: string, userRole: string): Promise<ChatThread[]> {
     // For manager: show all buyer conversations
     // For buyer: show conversation with manager(s)
+    // NOTE: this query is still unbounded — pagination is a follow-up (Phase 2).
     const messages = await this.prisma.chatMessage.findMany({
       where: {
         OR: [{ senderId: userId }, { receiverId: userId }],
@@ -76,25 +84,40 @@ export class ChatService {
       },
     });
 
+    // Resolve partner identities up front. Senders are already eager-loaded; any
+    // partner that only appears as a *receiver* is fetched in a SINGLE batched
+    // query instead of one findUnique per conversation (the previous N+1).
+    type PartnerInfo = { fullName: string | null; companyName: string | null; email: string };
+    const userInfo = new Map<string, PartnerInfo>();
+    for (const msg of messages) {
+      userInfo.set(msg.sender.id, msg.sender);
+    }
+
+    const missingPartnerIds = [
+      ...new Set(
+        messages
+          .map((msg) => (msg.senderId === userId ? msg.receiverId : msg.senderId))
+          .filter((id) => !userInfo.has(id)),
+      ),
+    ];
+    if (missingPartnerIds.length > 0) {
+      const partners = await this.prisma.user.findMany({
+        where: { id: { in: missingPartnerIds } },
+        select: { id: true, fullName: true, companyName: true, email: true },
+      });
+      for (const partner of partners) {
+        userInfo.set(partner.id, partner);
+      }
+    }
+
     // Group by conversation partner
-    const threads = new Map<string, {
-      partnerId: string;
-      partnerName: string;
-      lastMessage: string;
-      lastMessageAt: Date;
-      unreadCount: number;
-    }>();
+    const threads = new Map<string, ThreadAccumulator>();
 
     for (const msg of messages) {
       const partnerId = msg.senderId === userId ? msg.receiverId : msg.senderId;
 
       if (!threads.has(partnerId)) {
-        const partner = msg.senderId === partnerId
-          ? msg.sender
-          : await this.prisma.user.findUnique({
-              where: { id: partnerId },
-              select: { fullName: true, companyName: true, email: true },
-            });
+        const partner = userInfo.get(partnerId);
 
         threads.set(partnerId, {
           partnerId,
@@ -112,6 +135,6 @@ export class ChatService {
       }
     }
 
-    return Array.from(threads.values());
+    return Array.from(threads.values()).map(toChatThread);
   }
 }

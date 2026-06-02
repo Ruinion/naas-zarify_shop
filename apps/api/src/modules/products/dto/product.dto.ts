@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
   IsArray, IsBoolean, IsDecimal, IsEnum, IsInt, IsNotEmpty, IsNumber,
-  IsOptional, IsString, Min, ValidateNested, ArrayMaxSize,
+  IsOptional, IsString, Min, Max, ValidateNested, ArrayMaxSize,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ProductStatus } from '@prisma/client';
@@ -135,10 +135,11 @@ export class QueryProductsDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ description: 'Items per page', default: 20 })
+  @ApiPropertyOptional({ description: 'Items per page', default: 20, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   pageSize?: number;
 }

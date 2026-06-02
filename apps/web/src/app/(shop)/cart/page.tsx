@@ -36,7 +36,7 @@ export default function CartPage() {
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           {items.map((item) => {
-            const imageUrl = item.product.images?.[0];
+            const imageUrl = item.product.thumbnailUrl ?? undefined;
             return (
               <div
                 key={item.productId}
@@ -63,7 +63,7 @@ export default function CartPage() {
                     >
                       {item.product.name}
                     </Link>
-                    <p className="mt-0.5 text-xs text-cream/25">{item.product.category}</p>
+                    <p className="mt-0.5 text-xs text-cream/25">{item.product.categoryName}</p>
                   </div>
                   <div className="flex items-center justify-between">
                     <QuantityInput
@@ -73,7 +73,7 @@ export default function CartPage() {
                     />
                     <div className="flex items-center gap-3">
                       <span className="font-display text-sm font-medium text-primary">
-                        {formatPrice(item.product.price * item.quantity)}
+                        {formatPrice(item.product.basePrice * item.quantity)}
                       </span>
                       <button
                         className="text-cream/25 hover:text-error transition-colors"

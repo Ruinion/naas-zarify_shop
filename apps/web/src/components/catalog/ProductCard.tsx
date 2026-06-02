@@ -23,14 +23,14 @@ export function ProductCard({ product }: ProductCardProps) {
   );
 
   const inStock = product.stock > 0;
-  const imageUrl = product.images?.[0];
+  const imageUrl = product.thumbnailUrl ?? undefined;
 
   // Lowest available price = biggest discount (the max-volume tier).
   const tierPrices = product.priceTiers?.map((tier) => tier.price) ?? [];
   const minPrice = tierPrices.length
-    ? Math.min(product.price, ...tierPrices)
-    : product.price;
-  const hasVolumeDiscount = minPrice < product.price;
+    ? Math.min(product.basePrice, ...tierPrices)
+    : product.basePrice;
+  const hasVolumeDiscount = minPrice < product.basePrice;
 
   // Wholesale floor: quantity can never sit below the minimum order qty.
   // Stepping below it removes the item from the cart entirely.
@@ -73,8 +73,8 @@ export function ProductCard({ product }: ProductCardProps) {
           </h3>
         </Link>
 
-        {product.category && (
-          <span className="text-xs text-cream/25"><TranslatedText text={product.category} /></span>
+        {product.categoryName && (
+          <span className="text-xs text-cream/25"><TranslatedText text={product.categoryName} /></span>
         )}
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">

@@ -1,13 +1,19 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
 import { Decimal } from '@prisma/client/runtime/library';
+import type { CartView } from '@zarify/shared-types';
+import { PrismaService } from '../prisma/prisma.service';
+import { toProductListItem } from '../products/products.mapper';
+import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
 
 @Injectable()
 export class CartService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getCart(userId: string) {
+  async getCart(userId: string): Promise<CartView> {
+    // Product include matches the shape consumed by toProductListItem (media,
+    // priceTiers, full subSubcategory chain) so the nested view-model field
+    // mirrors the catalog endpoints exactly. `media: take 1` keeps the cart
+    // payload light — toProductListItem only reads media[0] for the thumbnail.
     const items = await this.prisma.cartItem.findMany({
       where: { userId },
       include: {
@@ -15,41 +21,50 @@ export class CartService {
           include: {
             priceTiers: { orderBy: { minQty: 'asc' } },
             media: { orderBy: { sortOrder: 'asc' }, take: 1 },
+            subSubcategory: {
+              include: { subcategory: { include: { category: true } } },
+            },
           },
         },
       },
       orderBy: { createdAt: 'asc' },
     });
 
+    // Money is computed with Decimal (no float drift across many line items),
+    // then converted to a 2-decimal number only at the response boundary.
     const enriched = items.map((item) => {
       const unitPrice = this.calculateUnitPrice(
         item.product.basePrice,
         item.product.priceTiers,
         item.quantity,
       );
-      const total = unitPrice * item.quantity;
+      const total = unitPrice.mul(item.quantity);
+      const weightKg = item.product.weightKg ? Number(item.product.weightKg) : 0;
+      const volumeM3 = item.product.volumeM3 ? Number(item.product.volumeM3) : 0;
 
       return {
         id: item.id,
-        productId: item.productId,
-        name: item.product.name,
-        sku: item.product.sku,
-        thumbnailUrl: item.product.media[0]?.url ?? null,
+        product: toProductListItem(item.product),
         quantity: item.quantity,
-        minOrderQty: item.product.minOrderQty,
         unitPrice,
         total,
-        weightKg: item.product.weightKg ? Number(item.product.weightKg) : null,
-        volumeM3: item.product.volumeM3 ? Number(item.product.volumeM3) : null,
+        weightKg,
+        volumeM3,
       };
     });
 
-    const subtotal = enriched.reduce((sum, i) => sum + i.total, 0);
-    const totalWeight = enriched.reduce((sum, i) => sum + (i.weightKg ?? 0) * i.quantity, 0);
-    const totalVolume = enriched.reduce((sum, i) => sum + (i.volumeM3 ?? 0) * i.quantity, 0);
+    const subtotal = enriched.reduce((sum, i) => sum.add(i.total), new Decimal(0));
+    const totalWeight = enriched.reduce((sum, i) => sum + i.weightKg * i.quantity, 0);
+    const totalVolume = enriched.reduce((sum, i) => sum + i.volumeM3 * i.quantity, 0);
 
     return {
-      items: enriched,
+      items: enriched.map((i) => ({
+        id: i.id,
+        product: i.product,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice.toNumber(),
+        total: +i.total.toFixed(2),
+      })),
       subtotal: +subtotal.toFixed(2),
       totalWeight: +totalWeight.toFixed(3),
       totalVolume: +totalVolume.toFixed(4),
@@ -57,7 +72,7 @@ export class CartService {
     };
   }
 
-  async addItem(userId: string, dto: AddToCartDto) {
+  async addItem(userId: string, dto: AddToCartDto): Promise<CartView> {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
     });
@@ -90,7 +105,7 @@ export class CartService {
     return this.getCart(userId);
   }
 
-  async updateItem(userId: string, itemId: string, dto: UpdateCartItemDto) {
+  async updateItem(userId: string, itemId: string, dto: UpdateCartItemDto): Promise<CartView> {
     const item = await this.prisma.cartItem.findUnique({
       where: { id: itemId },
       include: { product: true },
@@ -111,7 +126,7 @@ export class CartService {
     return this.getCart(userId);
   }
 
-  async removeItem(userId: string, itemId: string) {
+  async removeItem(userId: string, itemId: string): Promise<CartView> {
     const item = await this.prisma.cartItem.findUnique({ where: { id: itemId } });
     if (!item || item.userId !== userId) throw new NotFoundException('Cart item not found');
 
@@ -130,11 +145,12 @@ export class CartService {
     basePrice: Decimal,
     tiers: { minQty: number; price: Decimal }[],
     quantity: number,
-  ): number {
-    let price = Number(basePrice);
+  ): Decimal {
+    // Tiers are ordered by minQty asc; the last matching tier wins.
+    let price = basePrice;
     for (const tier of tiers) {
       if (quantity >= tier.minQty) {
-        price = Number(tier.price);
+        price = tier.price;
       }
     }
     return price;

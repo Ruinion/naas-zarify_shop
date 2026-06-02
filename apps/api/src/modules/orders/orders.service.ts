@@ -1,10 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Role } from '@prisma/client';
+import { Decimal } from '@prisma/client/runtime/library';
+import type { OrderDetail, OrderListItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CartService } from '../cart/cart.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { toOrderDetail, toOrderListItem } from './orders.mapper';
 
 // Valid status transitions
 const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -27,7 +30,7 @@ export class OrdersService {
 
   // ─── Create order from cart ───
 
-  async create(userId: string, dto: CreateOrderDto) {
+  async create(userId: string, dto: CreateOrderDto): Promise<OrderDetail> {
     const cart = await this.cartService.getCart(userId);
     if (cart.items.length === 0) {
       throw new BadRequestException('Cart is empty');
@@ -42,37 +45,52 @@ export class OrdersService {
     });
 
     const subtotal = cart.subtotal;
-    const total = subtotal + delivery.cost;
+    // Sum with Decimal to avoid float drift; Prisma stores it in the Decimal
+    // column and `.toFixed(2)` below yields the same string as before.
+    const total = new Decimal(subtotal).add(delivery.cost);
     const orderNumber = await this.generateOrderNumber();
 
-    // Create order with snapshot of cart items
-    const order = await this.prisma.order.create({
-      data: {
-        orderNumber,
-        userId,
-        addressId: dto.addressId,
-        status: OrderStatus.NEW,
-        country: dto.country,
-        deliveryType: dto.deliveryType,
-        subtotal,
-        deliveryCost: delivery.cost,
-        total,
-        items: {
-          create: cart.items.map((item) => ({
-            productId: item.productId,
-            name: item.name,
-            sku: item.sku,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            total: item.total,
-          })),
+    // Create order (with cart-item snapshot) and clear the cart atomically.
+    // Previously these were two independent writes: a failure between them left
+    // an order whose cart was never cleared (or vice versa).
+    const order = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          orderNumber,
+          userId,
+          addressId: dto.addressId,
+          status: OrderStatus.NEW,
+          country: dto.country,
+          deliveryType: dto.deliveryType,
+          subtotal,
+          deliveryCost: delivery.cost,
+          total,
+          items: {
+            create: cart.items.map((item) => ({
+              // Cart items now nest the product (matches shared-types CartViewItem).
+              productId: item.product.id,
+              name: item.product.name,
+              sku: item.product.sku,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              total: item.total,
+            })),
+          },
         },
-      },
-      include: { items: true },
+        include: {
+          items: true,
+          address: true,
+          user: { select: { id: true, email: true, fullName: true, companyName: true } },
+        },
+      });
+
+      await tx.cartItem.deleteMany({ where: { userId } });
+      return toOrderDetail(created);
     });
 
-    // Clear cart after order creation
-    await this.cartService.clearCart(userId);
+    // Notifications are post-commit side effects (push delivery), not part of the
+    // order ledger — kept outside the transaction so a notification hiccup never
+    // rolls back a paid-for order.
 
     // Send notification
     await this.notifications.create(userId, {
@@ -101,10 +119,10 @@ export class OrdersService {
 
   // ─── List orders ───
 
-  async findAll(userId: string, role: string) {
+  async findAll(userId: string, role: string): Promise<OrderListItem[]> {
     const where = role === Role.BUYER ? { userId } : {};
 
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where,
       include: {
         items: true,
@@ -112,9 +130,10 @@ export class OrdersService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map(toOrderListItem);
   }
 
-  async findOne(orderId: string, userId: string, role: string) {
+  async findOne(orderId: string, userId: string, role: string): Promise<OrderDetail> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -129,12 +148,12 @@ export class OrdersService {
       throw new ForbiddenException('Access denied');
     }
 
-    return order;
+    return toOrderDetail(order);
   }
 
   // ─── Update status (manager) ───
 
-  async updateStatus(orderId: string, dto: UpdateOrderStatusDto) {
+  async updateStatus(orderId: string, dto: UpdateOrderStatusDto): Promise<OrderDetail> {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found');
 
@@ -152,7 +171,11 @@ export class OrdersService {
         ...(dto.trackingNumber && { trackingNumber: dto.trackingNumber }),
         ...(dto.status === OrderStatus.PAID && { paidAt: new Date() }),
       },
-      include: { items: true },
+      include: {
+        items: true,
+        address: true,
+        user: { select: { id: true, email: true, fullName: true, companyName: true } },
+      },
     });
 
     // Notify buyer
@@ -163,7 +186,7 @@ export class OrdersService {
       metadata: { orderId, orderNumber: order.orderNumber, status: dto.status },
     });
 
-    return updated;
+    return toOrderDetail(updated);
   }
 
   // ─── Order number generation ───

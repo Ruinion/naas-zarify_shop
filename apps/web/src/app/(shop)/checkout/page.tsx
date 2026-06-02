@@ -11,6 +11,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, deliveryApi, ordersApi, cartApi, type Address, type DeliveryTariff } from '@/lib/api';
+import { Country } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 
 export default function CheckoutPage() {
@@ -28,7 +29,11 @@ export default function CheckoutPage() {
   const [success, setSuccess] = useState(false);
 
   const [showNewAddress, setShowNewAddress] = useState(false);
-  const [newAddr, setNewAddr] = useState({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '' });
+  // `country` required by the API contract; defaults to RU.
+  const [newAddr, setNewAddr] = useState<{
+    label: string; city: string; street: string; building: string;
+    apartment: string; zipCode: string; country: Country;
+  }>({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '', country: Country.RU });
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -57,7 +62,7 @@ export default function CheckoutPage() {
       setAddresses((prev) => [...prev, addr]);
       setSelectedAddress(addr.id);
       setShowNewAddress(false);
-      setNewAddr({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '' });
+      setNewAddr({ label: '', city: '', street: '', building: '', apartment: '', zipCode: '', country: Country.RU });
     } catch {
       setError(t('checkout.failedAdd'));
     }
@@ -239,7 +244,7 @@ export default function CheckoutPage() {
             {items.map((item) => (
               <div key={item.productId} className="flex justify-between">
                 <span className="truncate text-cream/50">{item.product.name} x{item.quantity}</span>
-                <span className="shrink-0 font-medium text-cream">{formatPrice(item.product.price * item.quantity)}</span>
+                <span className="shrink-0 font-medium text-cream">{formatPrice(item.product.basePrice * item.quantity)}</span>
               </div>
             ))}
           </div>

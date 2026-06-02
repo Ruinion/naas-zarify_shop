@@ -71,8 +71,8 @@ export function CategoryNav() {
   const minVal = parseFloat(applied.priceMin);
   const maxVal = parseFloat(applied.priceMax);
   const displayProducts = products.filter((p) => {
-    if (!isNaN(minVal) && p.price < minVal) return false;
-    if (!isNaN(maxVal) && p.price > maxVal) return false;
+    if (!isNaN(minVal) && p.basePrice < minVal) return false;
+    if (!isNaN(maxVal) && p.basePrice > maxVal) return false;
     return true;
   });
 

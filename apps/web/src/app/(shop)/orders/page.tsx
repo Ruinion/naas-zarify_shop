@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Package, ChevronRight, Clock, CheckCircle, Truck, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/auth';
-import { ordersApi, type Order } from '@/lib/api';
+import { ordersApi, type OrderListItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
@@ -22,7 +22,7 @@ export default function OrdersPage() {
   const { t, formatPrice } = useI18n();
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export default function OrdersPage() {
                   </div>
                   <div className="mt-2 flex items-center gap-4 text-sm text-cream/40">
                     <span>{date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                    <span>{order.items?.length ?? 0} {(order.items?.length ?? 0) !== 1 ? t('orders.items') : t('orders.item')}</span>
+                    <span>{order.itemCount} {order.itemCount !== 1 ? t('orders.items') : t('orders.item')}</span>
                     <span className="font-display font-medium text-primary">{formatPrice(order.total)}</span>
                   </div>
                 </div>

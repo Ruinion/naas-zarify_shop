@@ -1,38 +1,38 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  App, Button, Form, Input, InputNumber, Modal, Popconfirm, Space,
-  Table, Tag,
+  App, Button, Form, Input, Modal, Popconfirm, Space, Table, Tag,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import type {
+  CategoryItem,
+  SubcategoryItem,
+  SubSubcategoryItem,
+} from '@zarify/shared-types';
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 
-interface SubSubcategory {
-  id: string;
-  name: string;
-  iconUrl: string | null;
-  sortOrder: number;
-  subcategoryId: string;
-}
+// The /categories endpoint always returns the full 3-level tree, so the
+// admin page narrows shared-types' optional `subcategories`/`subSubcategories`
+// to required arrays. Local aliases keep the rest of the file unchanged.
+type SubSubcategory = SubSubcategoryItem;
+type Subcategory = SubcategoryItem & { subSubcategories: SubSubcategoryItem[] };
+type Category = CategoryItem & { subcategories: Subcategory[] };
 
-interface Subcategory {
-  id: string;
-  name: string;
-  iconUrl: string | null;
-  sortOrder: number;
-  categoryId: string;
-  subSubcategories: SubSubcategory[];
-}
+// Cyrillic-aware alphabetic comparator
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' });
 
-interface Category {
-  id: string;
-  name: string;
-  iconUrl: string | null;
-  sortOrder: number;
-  subcategories: Subcategory[];
-}
+// Per-level visual styling — left accent border + tinted background.
+// Each deeper level uses a different background so the eye can track nesting.
+const levelWrapperStyle = (depth: 1 | 2): React.CSSProperties => ({
+  padding: '12px 16px',
+  margin: '4px 0',
+  borderRadius: 6,
+  borderLeft: `3px solid ${depth === 1 ? 'var(--brand-primary)' : 'var(--brand-primary-border)'}`,
+  background: depth === 1 ? 'var(--bg-elevated)' : 'var(--bg-card)',
+});
 
 export default function CategoriesPage() {
   const { message } = App.useApp();
@@ -56,6 +56,19 @@ export default function CategoriesPage() {
   const [subForm] = Form.useForm();
   const [subSubForm] = Form.useForm();
 
+  // ── Alphabetically-sorted view of the 3-level tree ──
+  const sortedCategories = useMemo(
+    () =>
+      [...categories].sort(byName).map((cat) => ({
+        ...cat,
+        subcategories: [...cat.subcategories].sort(byName).map((sub) => ({
+          ...sub,
+          subSubcategories: [...sub.subSubcategories].sort(byName),
+        })),
+      })),
+    [categories],
+  );
+
   const fetchCategories = async () => {
     setLoading(true);
     try {
@@ -73,7 +86,7 @@ export default function CategoriesPage() {
   // ─── Category CRUD ───
   const openCategoryModal = (category?: Category) => {
     setEditingCategory(category || null);
-    form.setFieldsValue(category || { name: '', sortOrder: 0 });
+    form.setFieldsValue(category || { name: '' });
     setModalOpen(true);
   };
 
@@ -109,7 +122,7 @@ export default function CategoriesPage() {
   const openSubModal = (categoryId: string, sub?: Subcategory) => {
     setParentCategoryId(categoryId);
     setEditingSub(sub || null);
-    subForm.setFieldsValue(sub || { name: '', sortOrder: 0 });
+    subForm.setFieldsValue(sub || { name: '' });
     setSubModalOpen(true);
   };
 
@@ -145,7 +158,7 @@ export default function CategoriesPage() {
   const openSubSubModal = (subcategoryId: string, ssub?: SubSubcategory) => {
     setParentSubcategoryId(subcategoryId);
     setEditingSubSub(ssub || null);
-    subSubForm.setFieldsValue(ssub || { name: '', sortOrder: 0 });
+    subSubForm.setFieldsValue(ssub || { name: '' });
     setSubSubModalOpen(true);
   };
 
@@ -186,7 +199,12 @@ export default function CategoriesPage() {
       render: (url: string | null) =>
         url ? <img src={url} alt="" style={{ width: 32, height: 32, borderRadius: 4 }} /> : '—',
     },
-    { title: t('categories.name'), dataIndex: 'name', key: 'name' },
+    {
+      title: t('categories.name'),
+      dataIndex: 'name',
+      sorter: byName,
+      defaultSortOrder: 'ascend' as const,
+    },
     {
       title: t('categories.subcategories'),
       dataIndex: 'subcategories',
@@ -197,7 +215,6 @@ export default function CategoriesPage() {
         </Space>
       ),
     },
-    { title: t('common.sortOrder'), dataIndex: 'sortOrder', width: 100 },
     {
       title: t('common.actions'),
       width: 220,
@@ -225,86 +242,98 @@ export default function CategoriesPage() {
       </div>
 
       <Table
-        dataSource={categories}
+        dataSource={sortedCategories}
         columns={columns}
         rowKey="id"
         loading={loading}
         pagination={false}
         expandable={{
-          // Level 2 — subcategories
+          // ── Level 2 — subcategories ──
           expandedRowRender: (record) => (
-            <Table
-              dataSource={record.subcategories}
-              rowKey="id"
-              pagination={false}
-              size="small"
-              columns={[
-                { title: t('categories.name'), dataIndex: 'name' },
-                {
-                  title: t('categories.subSubcategories'),
-                  dataIndex: 'subSubcategories',
-                  render: (ssubs: SubSubcategory[]) => (
-                    <Space wrap>
-                      {ssubs.map((ss) => <Tag key={ss.id}>{ss.name}</Tag>)}
-                      {ssubs.length === 0 && (
-                        <span style={{ color: 'var(--text-tertiary)' }}>{t('categories.none')}</span>
-                      )}
-                    </Space>
+            <div style={levelWrapperStyle(1)}>
+              <Table
+                dataSource={record.subcategories}
+                rowKey="id"
+                pagination={false}
+                size="small"
+                columns={[
+                  {
+                    title: t('categories.name'),
+                    dataIndex: 'name',
+                    sorter: byName,
+                    defaultSortOrder: 'ascend' as const,
+                  },
+                  {
+                    title: t('categories.subSubcategories'),
+                    dataIndex: 'subSubcategories',
+                    render: (ssubs: SubSubcategory[]) => (
+                      <Space wrap>
+                        {ssubs.map((ss) => <Tag key={ss.id}>{ss.name}</Tag>)}
+                        {ssubs.length === 0 && (
+                          <span style={{ color: 'var(--text-tertiary)' }}>{t('categories.none')}</span>
+                        )}
+                      </Space>
+                    ),
+                  },
+                  {
+                    title: t('common.actions'),
+                    width: 200,
+                    render: (_: unknown, sub: Subcategory) => (
+                      <Space>
+                        <Button size="small" icon={<PlusOutlined />} onClick={() => openSubSubModal(sub.id)}>
+                          {t('categories.addSubSubcategory')}
+                        </Button>
+                        <Button size="small" icon={<EditOutlined />} onClick={() => openSubModal(record.id, sub)} />
+                        <Popconfirm title={t('categories.deleteSubConfirm')} onConfirm={() => deleteSub(sub.id)}>
+                          <Button size="small" danger icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                      </Space>
+                    ),
+                  },
+                ]}
+                expandable={{
+                  // ── Level 3 — sub-subcategories (types) ──
+                  expandedRowRender: (sub) => (
+                    <div style={levelWrapperStyle(2)}>
+                      <Table
+                        dataSource={sub.subSubcategories}
+                        rowKey="id"
+                        pagination={false}
+                        size="small"
+                        columns={[
+                          {
+                            title: t('categories.name'),
+                            dataIndex: 'name',
+                            sorter: byName,
+                            defaultSortOrder: 'ascend' as const,
+                          },
+                          {
+                            title: t('common.actions'),
+                            width: 120,
+                            render: (_: unknown, ssub: SubSubcategory) => (
+                              <Space>
+                                <Button
+                                  size="small"
+                                  icon={<EditOutlined />}
+                                  onClick={() => openSubSubModal(sub.id, ssub)}
+                                />
+                                <Popconfirm
+                                  title={t('categories.deleteSubSubConfirm')}
+                                  onConfirm={() => deleteSubSub(ssub.id)}
+                                >
+                                  <Button size="small" danger icon={<DeleteOutlined />} />
+                                </Popconfirm>
+                              </Space>
+                            ),
+                          },
+                        ]}
+                      />
+                    </div>
                   ),
-                },
-                { title: t('common.sortOrder'), dataIndex: 'sortOrder', width: 100 },
-                {
-                  title: t('common.actions'),
-                  width: 180,
-                  render: (_: unknown, sub: Subcategory) => (
-                    <Space>
-                      <Button size="small" icon={<PlusOutlined />} onClick={() => openSubSubModal(sub.id)}>
-                        {t('categories.addSubSubcategory')}
-                      </Button>
-                      <Button size="small" icon={<EditOutlined />} onClick={() => openSubModal(record.id, sub)} />
-                      <Popconfirm title={t('categories.deleteSubConfirm')} onConfirm={() => deleteSub(sub.id)}>
-                        <Button size="small" danger icon={<DeleteOutlined />} />
-                      </Popconfirm>
-                    </Space>
-                  ),
-                },
-              ]}
-              expandable={{
-                // Level 3 — sub-subcategories (types)
-                expandedRowRender: (sub) => (
-                  <Table
-                    dataSource={sub.subSubcategories}
-                    rowKey="id"
-                    pagination={false}
-                    size="small"
-                    columns={[
-                      { title: t('categories.name'), dataIndex: 'name' },
-                      { title: t('common.sortOrder'), dataIndex: 'sortOrder', width: 100 },
-                      {
-                        title: t('common.actions'),
-                        width: 120,
-                        render: (_: unknown, ssub: SubSubcategory) => (
-                          <Space>
-                            <Button
-                              size="small"
-                              icon={<EditOutlined />}
-                              onClick={() => openSubSubModal(sub.id, ssub)}
-                            />
-                            <Popconfirm
-                              title={t('categories.deleteSubSubConfirm')}
-                              onConfirm={() => deleteSubSub(ssub.id)}
-                            >
-                              <Button size="small" danger icon={<DeleteOutlined />} />
-                            </Popconfirm>
-                          </Space>
-                        ),
-                      },
-                    ]}
-                  />
-                ),
-                rowExpandable: (sub) => sub.subSubcategories.length > 0,
-              }}
-            />
+                  rowExpandable: (sub) => sub.subSubcategories.length > 0,
+                }}
+              />
+            </div>
           ),
           rowExpandable: (record) => record.subcategories.length > 0,
         }}
@@ -323,9 +352,6 @@ export default function CategoriesPage() {
           <Form.Item name="name" label={t('common.name')} rules={[{ required: true, message: t('common.required') }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="sortOrder" label={t('common.sortOrder')}>
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
         </Form>
       </Modal>
 
@@ -342,9 +368,6 @@ export default function CategoriesPage() {
           <Form.Item name="name" label={t('common.name')} rules={[{ required: true, message: t('common.required') }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="sortOrder" label={t('common.sortOrder')}>
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
         </Form>
       </Modal>
 
@@ -360,9 +383,6 @@ export default function CategoriesPage() {
         <Form form={subSubForm} layout="vertical">
           <Form.Item name="name" label={t('common.name')} rules={[{ required: true, message: t('common.required') }]}>
             <Input />
-          </Form.Item>
-          <Form.Item name="sortOrder" label={t('common.sortOrder')}>
-            <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>

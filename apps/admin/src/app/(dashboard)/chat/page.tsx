@@ -7,26 +7,13 @@ import {
 import { SendOutlined, UserOutlined } from '@ant-design/icons';
 import { apiGet } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import type { ChatMessageView, ChatThread as SharedChatThread } from '@zarify/shared-types';
 import { io, Socket } from 'socket.io-client';
 
 const { Text } = Typography;
 
-interface ChatThread {
-  partnerId: string;
-  partnerName: string;
-  lastMessage: string;
-  lastMessageAt: string;
-  unreadCount: number;
-}
-
-interface ChatMessage {
-  id: string;
-  senderId: string;
-  receiverId: string;
-  text: string;
-  isRead: boolean;
-  createdAt: string;
-}
+type ChatThread = SharedChatThread;
+type ChatMessage = ChatMessageView;
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 

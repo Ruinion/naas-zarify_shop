@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
+import type { DashboardMetrics } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
+import { toDashboardMetrics } from './dashboard.mapper';
 
-type Period = 'day' | 'week' | 'month';
+type Period = DashboardMetrics['period'];
 
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getMetrics(period: Period) {
+  async getMetrics(period: Period): Promise<DashboardMetrics> {
     const since = this.getPeriodStart(period);
 
     const [revenue, ordersCount, uniqueBuyers, newBuyers, topProducts] = await Promise.all([
@@ -19,15 +21,15 @@ export class DashboardService {
       this.getTopProducts(since),
     ]);
 
-    return {
+    return toDashboardMetrics({
       period,
-      since: since.toISOString(),
+      since,
       revenue,
       ordersCount,
       uniqueBuyers,
       newBuyers,
       topProducts,
-    };
+    });
   }
 
   private async getRevenue(since: Date): Promise<number> {

@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { CategoryItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { ProductCascadeService } from '../../common/cascade/product-cascade.service';
+import { toCategoryItem } from '../../common/catalog/catalog.mapper';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 @Injectable()
@@ -8,10 +11,11 @@ export class CategoriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly cascade: ProductCascadeService,
   ) {}
 
-  async findAll() {
-    return this.prisma.category.findMany({
+  async findAll(): Promise<CategoryItem[]> {
+    const categories = await this.prisma.category.findMany({
       orderBy: { sortOrder: 'asc' },
       include: {
         subcategories: {
@@ -22,9 +26,10 @@ export class CategoriesService {
         },
       },
     });
+    return categories.map(toCategoryItem);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string): Promise<CategoryItem> {
     const category = await this.prisma.category.findUnique({
       where: { id },
       include: {
@@ -37,10 +42,10 @@ export class CategoriesService {
       },
     });
     if (!category) throw new NotFoundException('Category not found');
-    return category;
+    return toCategoryItem(category);
   }
 
-  async create(dto: CreateCategoryDto, iconFile?: Express.Multer.File) {
+  async create(dto: CreateCategoryDto, iconFile?: Express.Multer.File): Promise<CategoryItem> {
     let iconUrl: string | null = null;
 
     if (iconFile) {
@@ -48,16 +53,17 @@ export class CategoriesService {
       iconUrl = result.url;
     }
 
-    return this.prisma.category.create({
+    const created = await this.prisma.category.create({
       data: {
         name: dto.name,
         sortOrder: dto.sortOrder ?? 0,
         iconUrl,
       },
     });
+    return toCategoryItem(created);
   }
 
-  async update(id: string, dto: UpdateCategoryDto, iconFile?: Express.Multer.File) {
+  async update(id: string, dto: UpdateCategoryDto, iconFile?: Express.Multer.File): Promise<CategoryItem> {
     await this.findOne(id);
 
     let iconUrl: string | undefined;
@@ -66,7 +72,7 @@ export class CategoriesService {
       iconUrl = result.url;
     }
 
-    return this.prisma.category.update({
+    const updated = await this.prisma.category.update({
       where: { id },
       data: {
         ...(dto.name !== undefined && { name: dto.name }),
@@ -74,24 +80,16 @@ export class CategoriesService {
         ...(iconUrl && { iconUrl }),
       },
     });
+    return toCategoryItem(updated);
   }
 
   async remove(id: string) {
     await this.findOne(id);
 
-    // Find products through 3-level chain: category → subcategories → sub-subcategories → products
-    const productIds = (
-      await this.prisma.product.findMany({
-        where: { subSubcategory: { subcategory: { categoryId: id } } },
-        select: { id: true },
-      })
-    ).map((p) => p.id);
-
-    if (productIds.length > 0) {
-      await this.prisma.cartItem.deleteMany({ where: { productId: { in: productIds } } });
-      await this.prisma.orderItem.deleteMany({ where: { productId: { in: productIds } } });
-      await this.prisma.product.deleteMany({ where: { id: { in: productIds } } });
-    }
+    // Products hang off the 3-level chain: category → subcategories → sub-subcategories → products.
+    await this.cascade.deleteProductsWhere({
+      subSubcategory: { subcategory: { categoryId: id } },
+    });
 
     // Subcategories + sub-subcategories cascade from category, so just delete the category.
     await this.prisma.category.delete({ where: { id } });

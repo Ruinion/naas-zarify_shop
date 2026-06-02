@@ -7,15 +7,10 @@ import {
 } from 'antd';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/lib/api';
+import type { DeliveryTariffDto } from '@zarify/shared-types';
 
-interface Tariff {
-  id: string;
-  country: string;
-  deliveryType: string;
-  ratePerKg: string;
-  ratePerM3: string;
-  fixedFee: string;
-}
+// Local alias — the wire shape from /delivery/tariffs (numbers, not strings).
+type Tariff = DeliveryTariffDto;
 
 const COUNTRIES = [
   { value: 'RU', label: '🇷🇺 Россия' },

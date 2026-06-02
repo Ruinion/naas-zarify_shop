@@ -6,33 +6,14 @@ import {
   Table, Tag, Timeline, Popconfirm, Statistic,
 } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
+import type { OrderDetail, OrderListItem } from '@zarify/shared-types';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 
-interface OrderItem {
-  name: string;
-  sku: string;
-  quantity: number;
-  unitPrice: string;
-  total: string;
-}
-
-interface Order {
-  id: string;
-  orderNumber: string;
-  status: string;
-  subtotal: string;
-  deliveryCost: string;
-  total: string;
-  country: string;
-  deliveryType: string;
-  trackingNumber: string | null;
-  createdAt: string;
-  paidAt: string | null;
-  items: OrderItem[];
-  user: { id: string; email: string; fullName: string | null; companyName: string | null };
-  address?: { city: string; street: string; country: string };
-}
+// Manager-facing list always returns `buyer` (the API mapper populates it),
+// so the local alias narrows the optional to required for the columns.
+type AdminOrderListItem = OrderListItem & { buyer: NonNullable<OrderListItem['buyer']> };
+type AdminOrderDetail = OrderDetail & { buyer: NonNullable<OrderDetail['buyer']> };
 
 const STATUS_COLORS: Record<string, string> = {
   NEW: 'default', PAID: 'blue', PROCESSING: 'orange',
@@ -51,10 +32,10 @@ const NEXT_STATUSES: Record<string, string[]> = {
 export default function OrdersPage() {
   const { message } = App.useApp();
   const { t } = useAdminI18n();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>();
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrderDetail | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const statusLabels: Record<string, string> = {
@@ -81,7 +62,7 @@ export default function OrdersPage() {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const data = await apiGet<Order[]>('/orders');
+      const data = await apiGet<AdminOrderListItem[]>('/orders');
       setOrders(data);
     } catch {
       message.error(t('orders.loadError'));
@@ -98,7 +79,7 @@ export default function OrdersPage() {
       message.success(`${t('orders.statusChanged')} "${statusLabels[status]}"`);
       fetchOrders();
       if (selectedOrder?.id === orderId) {
-        const updated = await apiGet<Order>(`/orders/${orderId}`);
+        const updated = await apiGet<AdminOrderDetail>(`/orders/${orderId}`);
         setSelectedOrder(updated);
       }
     } catch (err: any) {
@@ -106,9 +87,17 @@ export default function OrdersPage() {
     }
   };
 
-  const openDetail = (order: Order) => {
-    setSelectedOrder(order);
-    setDrawerOpen(true);
+  const openDetail = async (order: AdminOrderListItem) => {
+    // List rows are OrderListItem; fetch the full detail for the drawer so the
+    // user sees subtotal/deliveryCost/items/etc. (those fields don't exist on the
+    // list shape anymore — the API drops them to keep list payloads light).
+    try {
+      const full = await apiGet<AdminOrderDetail>(`/orders/${order.id}`);
+      setSelectedOrder(full);
+      setDrawerOpen(true);
+    } catch {
+      message.error(t('orders.loadError'));
+    }
   };
 
   const filtered = statusFilter
@@ -118,13 +107,13 @@ export default function OrdersPage() {
   const columns = [
     {
       title: t('orders.order'), dataIndex: 'orderNumber', width: 180,
-      render: (num: string, r: Order) => (
+      render: (num: string, r: AdminOrderListItem) => (
         <a onClick={() => openDetail(r)} style={{ fontWeight: 500 }}>{num}</a>
       ),
     },
     {
       title: t('orders.customer'),
-      render: (_: unknown, r: Order) => r.user.companyName || r.user.fullName || r.user.email,
+      render: (_: unknown, r: AdminOrderListItem) => r.buyer.companyName || r.buyer.fullName || r.buyer.email,
     },
     {
       title: t('orders.status'), dataIndex: 'status', width: 140,
@@ -132,11 +121,13 @@ export default function OrdersPage() {
     },
     {
       title: t('orders.amount'), dataIndex: 'total', width: 140,
-      render: (v: string) => `${Number(v).toFixed(2)} ₽`,
+      // `total` is now a number on the wire; `Number(n).toFixed` is identity-safe.
+      render: (v: number) => `${v.toFixed(2)} ₽`,
     },
     {
       title: t('orders.country'), dataIndex: 'country', width: 100,
-      render: (c: string) => countryLabels[c] || c,
+      // `country` only appears on detail rows; list rows have undefined.
+      render: (c: string | undefined) => (c ? countryLabels[c] || c : '—'),
     },
     {
       title: t('orders.date'), dataIndex: 'createdAt', width: 160,
@@ -144,7 +135,7 @@ export default function OrdersPage() {
     },
     {
       title: '', width: 130,
-      render: (_: unknown, r: Order) => {
+      render: (_: unknown, r: AdminOrderListItem) => {
         const next = NEXT_STATUSES[r.status] || [];
         if (next.length === 0) return null;
         return (
@@ -212,19 +203,19 @@ export default function OrdersPage() {
                 {new Date(selectedOrder.createdAt).toLocaleString()}
               </Descriptions.Item>
               <Descriptions.Item label={t('orders.customer')}>
-                {selectedOrder.user.companyName || selectedOrder.user.fullName}
+                {selectedOrder.buyer.companyName || selectedOrder.buyer.fullName}
               </Descriptions.Item>
-              <Descriptions.Item label="Email">{selectedOrder.user.email}</Descriptions.Item>
+              <Descriptions.Item label="Email">{selectedOrder.buyer.email}</Descriptions.Item>
               <Descriptions.Item label={t('orders.country')}>{countryLabels[selectedOrder.country]}</Descriptions.Item>
               <Descriptions.Item label={t('orders.delivery')}>{deliveryLabels[selectedOrder.deliveryType]}</Descriptions.Item>
               <Descriptions.Item label={t('orders.subtotal')}>
-                {Number(selectedOrder.subtotal).toFixed(2)} ₽
+                {selectedOrder.subtotal.toFixed(2)} ₽
               </Descriptions.Item>
               <Descriptions.Item label={t('orders.delivery')}>
-                {Number(selectedOrder.deliveryCost).toFixed(2)} ₽
+                {selectedOrder.deliveryCost.toFixed(2)} ₽
               </Descriptions.Item>
               <Descriptions.Item label={t('orders.total')} span={2}>
-                <span style={{ fontSize: 18, fontWeight: 600 }}>{Number(selectedOrder.total).toFixed(2)} ₽</span>
+                <span style={{ fontSize: 18, fontWeight: 600 }}>{selectedOrder.total.toFixed(2)} ₽</span>
               </Descriptions.Item>
               {selectedOrder.trackingNumber && (
                 <Descriptions.Item label={t('orders.trackingNumber')} span={2}>
@@ -243,8 +234,8 @@ export default function OrdersPage() {
                 { title: t('orders.product'), dataIndex: 'name' },
                 { title: t('orders.sku'), dataIndex: 'sku', width: 100 },
                 { title: t('orders.qty'), dataIndex: 'quantity', width: 80 },
-                { title: t('orders.pricePerUnit'), dataIndex: 'unitPrice', width: 100, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
-                { title: t('orders.total'), dataIndex: 'total', width: 120, render: (v: string) => `${Number(v).toFixed(2)} ₽` },
+                { title: t('orders.pricePerUnit'), dataIndex: 'unitPrice', width: 100, render: (v: number) => `${v.toFixed(2)} ₽` },
+                { title: t('orders.total'), dataIndex: 'total', width: 120, render: (v: number) => `${v.toFixed(2)} ₽` },
               ]}
             />
 

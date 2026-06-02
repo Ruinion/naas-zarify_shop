@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
+import { validate } from './config/env.validation';
+import { CommonModule } from './common/common.module';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
@@ -29,6 +31,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
+      validate,
     }),
 
     // ─── Pino structured logging ───
@@ -49,6 +52,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     PrismaModule,
     RedisModule,
     StorageModule,
+    CommonModule,
 
     // ─── Feature modules ───
     HealthModule,

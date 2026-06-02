@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AddressDto } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
+import { toAddressDto } from './addresses.mapper';
 
 const MAX_ADDRESSES = 10;
 
@@ -9,14 +11,24 @@ const MAX_ADDRESSES = 10;
 export class AddressesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(userId: string) {
-    return this.prisma.address.findMany({
+  async findAll(userId: string): Promise<AddressDto[]> {
+    const addresses = await this.prisma.address.findMany({
       where: { userId },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
     });
+    return addresses.map(toAddressDto);
   }
 
-  async findOne(userId: string, addressId: string) {
+  async findOne(userId: string, addressId: string): Promise<AddressDto> {
+    const address = await this.findOneRaw(userId, addressId);
+    return toAddressDto(address);
+  }
+
+  /**
+   * Raw Prisma row for internal callers (update/remove) that need the
+   * `userId`/`createdAt`/etc. fields the DTO drops.
+   */
+  private async findOneRaw(userId: string, addressId: string) {
     const address = await this.prisma.address.findUnique({ where: { id: addressId } });
 
     if (!address) {
@@ -29,74 +41,84 @@ export class AddressesService {
     return address;
   }
 
-  async create(userId: string, dto: CreateAddressDto) {
+  async create(userId: string, dto: CreateAddressDto): Promise<AddressDto> {
     // Check limit
     const count = await this.prisma.address.count({ where: { userId } });
     if (count >= MAX_ADDRESSES) {
       throw new BadRequestException(`Maximum ${MAX_ADDRESSES} addresses allowed`);
     }
 
-    // If this is marked primary, unset others
-    if (dto.isPrimary) {
-      await this.prisma.address.updateMany({
-        where: { userId, isPrimary: true },
-        data: { isPrimary: false },
-      });
-    }
-
     // If this is the first address, make it primary
     const isPrimary = count === 0 ? true : (dto.isPrimary ?? false);
 
-    return this.prisma.address.create({
-      data: {
-        userId,
-        country: dto.country,
-        city: dto.city,
-        street: dto.street,
-        building: dto.building,
-        apartment: dto.apartment,
-        zipCode: dto.zipCode,
-        label: dto.label,
-        isPrimary,
-      },
+    // Unset the previous primary and create the new address atomically, so a
+    // crash between the two writes can never leave two primary addresses.
+    const created = await this.prisma.$transaction(async (tx) => {
+      if (dto.isPrimary) {
+        await tx.address.updateMany({
+          where: { userId, isPrimary: true },
+          data: { isPrimary: false },
+        });
+      }
+
+      return tx.address.create({
+        data: {
+          userId,
+          country: dto.country,
+          city: dto.city,
+          street: dto.street,
+          building: dto.building,
+          apartment: dto.apartment,
+          zipCode: dto.zipCode,
+          label: dto.label,
+          isPrimary,
+        },
+      });
     });
+    return toAddressDto(created);
   }
 
-  async update(userId: string, addressId: string, dto: UpdateAddressDto) {
-    await this.findOne(userId, addressId); // ownership check
+  async update(userId: string, addressId: string, dto: UpdateAddressDto): Promise<AddressDto> {
+    await this.findOneRaw(userId, addressId); // ownership check
 
-    // If setting as primary, unset others
-    if (dto.isPrimary) {
-      await this.prisma.address.updateMany({
-        where: { userId, isPrimary: true, id: { not: addressId } },
-        data: { isPrimary: false },
+    // Unset the previous primary and apply the update atomically.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.isPrimary) {
+        await tx.address.updateMany({
+          where: { userId, isPrimary: true, id: { not: addressId } },
+          data: { isPrimary: false },
+        });
+      }
+
+      return tx.address.update({
+        where: { id: addressId },
+        data: dto,
       });
-    }
-
-    return this.prisma.address.update({
-      where: { id: addressId },
-      data: dto,
     });
+    return toAddressDto(updated);
   }
 
   async remove(userId: string, addressId: string) {
-    const address = await this.findOne(userId, addressId); // ownership check
+    const address = await this.findOneRaw(userId, addressId); // ownership check
 
-    await this.prisma.address.delete({ where: { id: addressId } });
+    // Delete and (if needed) promote the next address atomically, so the user
+    // is never left with zero primary addresses after a mid-operation crash.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.address.delete({ where: { id: addressId } });
 
-    // If deleted address was primary, promote the next one
-    if (address.isPrimary) {
-      const next = await this.prisma.address.findFirst({
-        where: { userId },
-        orderBy: { createdAt: 'asc' },
-      });
-      if (next) {
-        await this.prisma.address.update({
-          where: { id: next.id },
-          data: { isPrimary: true },
+      if (address.isPrimary) {
+        const next = await tx.address.findFirst({
+          where: { userId },
+          orderBy: { createdAt: 'asc' },
         });
+        if (next) {
+          await tx.address.update({
+            where: { id: next.id },
+            data: { isPrimary: true },
+          });
+        }
       }
-    }
+    });
 
     return { deleted: true };
   }

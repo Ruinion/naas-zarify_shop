@@ -70,19 +70,22 @@ export const useCartStore = create<CartState>((set, get) => ({
   itemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
 
   total: () =>
-    get().items.reduce((sum, i) => sum + i.product.price * i.quantity, 0),
+    get().items.reduce((sum, i) => sum + i.product.basePrice * i.quantity, 0),
 
   syncWithServer: async () => {
     set({ isLoading: true });
     try {
-      const serverItems = await cartApi.get();
-      if (serverItems.length > 0) {
+      const cart = await cartApi.get();
+      if (cart.items.length > 0) {
+        // API now nests the full ProductListItem on each cart item, so no more
+        // `({} as Product)` placeholders — cart UI gets real thumbnails/names
+        // even after a cold reload that never went through addItem().
         set({
-          items: serverItems.map((ci) => ({
+          items: cart.items.map((ci) => ({
             id: ci.id,
-            productId: ci.productId,
+            productId: ci.product.id,
             quantity: ci.quantity,
-            product: ci.product ?? ({} as Product),
+            product: ci.product,
           })),
         });
       }

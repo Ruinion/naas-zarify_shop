@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
-  content: ['./src/**/*.{ts,tsx}'],
+  content: ['./src/**/*.{ts,tsx}', '../../packages/ui/src/**/*.{ts,tsx}'],
   // Preflight is disabled so Tailwind's base reset does not override Ant Design
   // styles while the admin is migrated incrementally to the buyer UI kit.
   corePlugins: { preflight: false },
