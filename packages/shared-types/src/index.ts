@@ -18,6 +18,18 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+/**
+ * Lifecycle status of a product. Only ACTIVE is purchasable — buyer UI gates
+ * the add-to-cart button on `status === ACTIVE`. The legacy `stock` integer is
+ * no longer used and is preserved on the wire only for back-compat.
+ */
+export enum ProductStatus {
+  ACTIVE = 'ACTIVE',
+  HIDDEN = 'HIDDEN',
+  OUT_OF_STOCK = 'OUT_OF_STOCK',
+  ARCHIVED = 'ARCHIVED',
+}
+
 export enum DeliveryType {
   TRUCK = 'TRUCK',
   RAILWAY = 'RAILWAY',
@@ -129,8 +141,11 @@ export interface ProductListItem {
   basePrice: number;
   minOrderQty: number;
   thumbnailUrl: string | null;
-  // Always 0 in the current schema — kept for forward compat with stock tracking.
+  // Legacy integer — always 0 in the current schema. Kept on the wire for
+  // back-compat; UI should gate purchasability on `status === ACTIVE` instead.
   stock: number;
+  /** Lifecycle status; the buyer UI's source of truth for "in stock". */
+  status: ProductStatus;
   isActive: boolean;
   // Lowest matching subcategory's name, for catalog-card subtitle display.
   categoryName: string | null;

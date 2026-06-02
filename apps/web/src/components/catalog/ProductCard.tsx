@@ -9,6 +9,7 @@ import { useCartStore } from '@/store/cart';
 import { useI18n } from '@/lib/i18n';
 import { TranslatedText } from '@/components/i18n/TranslatedText';
 import type { Product } from '@/lib/api';
+import { ProductStatus } from '@zarify/shared-types';
 
 interface ProductCardProps {
   product: Product;
@@ -22,7 +23,9 @@ export function ProductCard({ product }: ProductCardProps) {
     (s) => s.items.find((i) => i.productId === product.id)?.quantity ?? 0,
   );
 
-  const inStock = product.stock > 0;
+  // Purchasability is governed by lifecycle status (the schema's `stock` integer
+  // is legacy/always 0 and not updated).
+  const inStock = product.status === ProductStatus.ACTIVE;
   const imageUrl = product.thumbnailUrl ?? undefined;
 
   // Lowest available price = biggest discount (the max-volume tier).

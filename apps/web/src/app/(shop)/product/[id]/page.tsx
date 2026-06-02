@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { productsApi, type ProductDetail } from '@/lib/api';
+import { ProductStatus } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 
 export default function ProductDetailPage() {
@@ -59,7 +60,9 @@ export default function ProductDetailPage() {
     );
   }
 
-  const inStock = product.stock > 0;
+  // Purchasability is governed by lifecycle status (the schema's `stock` integer
+  // is legacy/always 0 and not updated).
+  const inStock = product.status === ProductStatus.ACTIVE;
   const minQty = product.minOrderQty ?? 1;
   const mediaItems = product.media.map((m) => m.url);
   const totalMedia = mediaItems.length;

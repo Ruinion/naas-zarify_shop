@@ -4,6 +4,7 @@ import type {
   ProductDetail,
   ProductListItem,
   ProductMediaItem,
+  ProductStatus,
 } from '@zarify/shared-types';
 
 // Full row shape returned by Products endpoints — Prisma's generated payload
@@ -43,6 +44,9 @@ export function toProductListItem(p: ProductRow): ProductListItem {
     minOrderQty: p.minOrderQty,
     thumbnailUrl: p.media[0]?.url ?? null,
     stock: p.stock,
+    // Prisma's `$Enums.ProductStatus` is structurally identical to the
+    // shared-types enum but nominally distinct — cast to bridge.
+    status: p.status as ProductStatus,
     isActive: p.isActive,
     categoryName: p.subSubcategory?.subcategory?.name ?? null,
     priceTiers: sortedTiers.map(toPriceTier),
