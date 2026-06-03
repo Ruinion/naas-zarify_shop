@@ -223,6 +223,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       price: 'Цена',
       allCategories: 'Все категории',
       allSubcategories: 'Все подкатегории',
+      attributes: 'Атрибуты',
+      variants: 'Варианты',
+      any: 'Неважно',
       applyFilter: 'Применить фильтр',
       clearFilter: 'Сбросить фильтр',
       priceMin: 'Мин.',
@@ -399,6 +402,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       price: 'Fiyat',
       allCategories: 'Tüm kategoriler',
       allSubcategories: 'Tüm alt kategoriler',
+      attributes: 'Özellikler',
+      variants: 'Varyantlar',
+      any: 'Farketmez',
       applyFilter: 'Filtre Uygula',
       clearFilter: 'Filtreyi Temizle',
       priceMin: 'Min.',
@@ -557,6 +563,8 @@ export interface CurrencyOption {
   code: string;
   symbol: string;
   label: string;
+  /** Lowercase ISO-3166 country code for flagcdn.com (empty when unknown). */
+  countryCode: string;
   name?: string; // full name (from CBR, in Russian)
   rate: number; // units of this currency per 1 RUB
   payable: boolean; // can a buyer actually pay with it
@@ -573,6 +581,17 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   AMD: '֏', THB: '฿', VND: '₫', PLN: 'zł', BYN: 'Br', BRL: 'R$',
 };
 
+// Most ISO currency codes start with their ISO-3166 country code. The
+// exceptions are mapped explicitly. Mirrors the admin currency page so flag
+// rendering is consistent across surfaces.
+const COUNTRY_CODE_OVERRIDE: Record<string, string> = { EUR: 'eu', XDR: '' };
+
+export function countryCodeForCurrency(code: string): string {
+  if (code in COUNTRY_CODE_OVERRIDE) return COUNTRY_CODE_OVERRIDE[code];
+  const cc = code.slice(0, 2).toLowerCase();
+  return /^[a-z]{2}$/.test(cc) ? cc : '';
+}
+
 function symbolFor(code: string): string {
   return CURRENCY_SYMBOLS[code] ?? code;
 }
@@ -580,10 +599,10 @@ function symbolFor(code: string): string {
 // Static fallback so prices render before the live CBR list loads (and if it
 // fails). Rates are approximate units-per-RUB.
 export const CURRENCIES: CurrencyOption[] = [
-  { code: 'RUB', symbol: '₽', label: 'RUB', rate: 1, payable: false },
-  { code: 'USD', symbol: '$', label: 'USD', rate: 0.011, payable: true },
-  { code: 'CNY', symbol: '¥', label: 'CNY', rate: 0.079, payable: true },
-  { code: 'TRY', symbol: '₺', label: 'TRY', rate: 0.36, payable: true },
+  { code: 'RUB', symbol: '₽', label: 'RUB', countryCode: 'ru', rate: 1, payable: false },
+  { code: 'USD', symbol: '$', label: 'USD', countryCode: 'us', rate: 0.011, payable: true },
+  { code: 'CNY', symbol: '¥', label: 'CNY', countryCode: 'cn', rate: 0.079, payable: true },
+  { code: 'TRY', symbol: '₺', label: 'TRY', countryCode: 'tr', rate: 0.36, payable: true },
 ];
 
 const CBR_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -602,6 +621,7 @@ function buildCurrencies(rates: CbrRateApi[]): CurrencyOption[] {
       code: r.code,
       symbol: symbolFor(r.code),
       label: r.code,
+      countryCode: countryCodeForCurrency(r.code),
       name: r.name,
       rate: 1 / r.rateToRub, // CBR gives RUB-per-unit; we want units-per-RUB
       payable: PAYABLE_CODES.includes(r.code),
@@ -689,7 +709,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       const cur =
         currencies.find((c) => c.code === currency) ?? currencies[0] ?? CURRENCIES[0];
       const converted = num * cur.rate;
-      return `${cur.symbol} ${converted.toFixed(2)}`;
+      const [whole, dec] = converted.toFixed(2).split('.');
+      const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return `${cur.symbol} ${grouped}.${dec}`;
     },
     [currency, currencies],
   );

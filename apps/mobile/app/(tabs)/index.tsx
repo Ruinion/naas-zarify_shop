@@ -17,6 +17,7 @@ import { productsApi, categoriesApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { useSearchStore } from '@/store/search';
 import { COLORS, FONTS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 import { ProductCardSkeleton } from '@/components/Skeleton';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import type { Product } from '@/types';
@@ -231,7 +232,7 @@ const ProductCard = memo(function ProductCard({ product, onPress, onAddToCart }:
         <Text style={styles.cardName} numberOfLines={2}>
           {product.name}
         </Text>
-        <Text style={styles.cardPrice}>${Number(product.price || 0).toFixed(2)}</Text>
+        <Text style={styles.cardPrice}>{formatPrice(Number(product.price || 0))}</Text>
         <TouchableOpacity
           style={[styles.addBtn, !inStock && styles.addBtnDisabled]}
           onPress={onAddToCart}

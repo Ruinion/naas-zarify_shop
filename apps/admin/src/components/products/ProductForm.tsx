@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   App, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space,
   Table, Tag, Upload, Image, Popconfirm,
@@ -9,6 +9,8 @@ import { DeleteOutlined, PlusOutlined, UploadOutlined, ArrowLeftOutlined } from 
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, apiPatch, apiDelete, api } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
+import type { CharacteristicItem } from '@zarify/shared-types';
+import VariantsBlock from './VariantsBlock';
 
 const { TextArea } = Input;
 
@@ -56,6 +58,23 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Characteristics
+  const [allChars, setAllChars] = useState<CharacteristicItem[]>([]);
+  interface AssignedChar { characteristicId: string; characteristicValueId: string }
+  const [assignedChars, setAssignedChars] = useState<AssignedChar[]>([]);
+  const [addingRow, setAddingRow] = useState(false);
+  const [pendingCharId, setPendingCharId] = useState<string | undefined>();
+  const [pendingValueId, setPendingValueId] = useState<string | undefined>();
+
+  // Attributes sorted alphabetically by RU name
+  const sortedAssignedChars = useMemo(() =>
+    [...assignedChars].sort((a, b) => {
+      const aName = allChars.find((c) => c.id === a.characteristicId)?.nameRu ?? '';
+      const bName = allChars.find((c) => c.id === b.characteristicId)?.nameRu ?? '';
+      return aName.localeCompare(bName, 'ru');
+    }),
+  [assignedChars, allChars]);
   type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
   const [status, setStatus] = useState<ProductStatus>('ACTIVE');
   const isEdit = !!productId;
@@ -86,6 +105,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
 
   useEffect(() => {
     apiGet<Category[]>('/categories').then(setCategories).catch(() => {});
+    apiGet<CharacteristicItem[]>('/characteristics').then(setAllChars).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -93,8 +113,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
     setLoading(true);
     apiGet<any>(`/products/${productId}`)
       .then((product) => {
-        const catId = product.subSubcategory?.subcategory?.category?.id;
-        const subId = product.subSubcategory?.subcategory?.id;
+        const catId = product.categoryId;
+        const subId = product.subcategoryId;
 
         form.setFieldsValue({
           name: product.name,
@@ -112,6 +132,10 @@ export default function ProductForm({ productId }: ProductFormProps) {
         setStatus((product.status as ProductStatus) ?? (product.isActive ? 'ACTIVE' : 'HIDDEN'));
         setPriceTiers(product.priceTiers.map((pt: any) => ({ minQty: pt.minQty, price: Number(pt.price) })));
         setMedia(product.media || []);
+        setAssignedChars((product.characteristics || []).map((c: any) => ({
+          characteristicId: c.characteristicId,
+          characteristicValueId: c.valueId,
+        })));
 
         // Populate cascading dropdowns from the loaded category tree.
         if (catId) {
@@ -264,6 +288,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
         ? rest.keywords.split(',').map((k: string) => k.trim()).filter(Boolean)
         : [],
       priceTiers: priceTiers.filter((tier) => tier.minQty > 0 && tier.price > 0),
+      characteristics: assignedChars.map((c, i) => ({ characteristicValueId: c.characteristicValueId, sortOrder: i })),
     };
 
     try {
@@ -477,7 +502,95 @@ export default function ProductForm({ productId }: ProductFormProps) {
           />
         </Card>
 
-        {/* ─── Block 3: Photo / video upload (edit mode only) ─── */}
+        {/* ─── Block 3: Static attributes ─── */}
+        <Card
+          title={t('characteristics.typeStatic')}
+          extra={
+            assignedChars.length < 20 && !addingRow
+              ? <Button size="small" icon={<PlusOutlined />} onClick={() => setAddingRow(true)}>{t('common.add')}</Button>
+              : assignedChars.length >= 20
+                ? <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{t('products.charMaxWarning')}</span>
+                : null
+          }
+          style={{ marginBottom: 24 }}
+        >
+          {sortedAssignedChars.length === 0 && !addingRow && (
+            <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>{t('products.noCharacteristics')}</span>
+          )}
+
+          {sortedAssignedChars.map((a) => {
+            const char = allChars.find((c) => c.id === a.characteristicId);
+            const val = char?.values.find((v) => v.id === a.characteristicValueId);
+            if (!char || !val) return null;
+            return (
+              <div
+                key={`${a.characteristicId}-${a.characteristicValueId}`}
+                style={{ display: 'flex', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #f5f5f5' }}
+              >
+                <span style={{ flex: 1, fontSize: 13 }}>
+                  <span style={{ color: '#595959' }}>{char.nameRu || char.name}</span>
+                  <span style={{ color: '#d9d9d9', margin: '0 8px' }}>·</span>
+                  <span style={{ color: '#262626', fontWeight: 500 }}>{val.valueRu || val.value}</span>
+                </span>
+                <Button
+                  type="text" size="small" danger icon={<DeleteOutlined />}
+                  onClick={() => setAssignedChars(
+                    assignedChars.filter((x) => !(x.characteristicId === a.characteristicId && x.characteristicValueId === a.characteristicValueId))
+                  )}
+                />
+              </div>
+            );
+          })}
+
+          {addingRow && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: sortedAssignedChars.length > 0 ? 10 : 0 }}>
+              <Select
+                placeholder={t('products.selectCharacteristic')}
+                value={pendingCharId}
+                onChange={(v) => { setPendingCharId(v); setPendingValueId(undefined); }}
+                style={{ width: 200 }}
+                autoFocus
+                options={allChars
+                  .filter((c) => c.type === 'STATIC' && !assignedChars.some((a) => a.characteristicId === c.id))
+                  .map((c) => ({ value: c.id, label: c.nameRu || c.name }))}
+              />
+              <Select
+                placeholder={t('products.selectValue')}
+                value={pendingValueId}
+                onChange={setPendingValueId}
+                style={{ width: 180 }}
+                disabled={!pendingCharId}
+                options={(allChars.find((c) => c.id === pendingCharId)?.values || []).map((v) => ({
+                  value: v.id,
+                  label: v.valueRu || v.value,
+                  disabled: false,
+                }))}
+              />
+              <Button
+                type="primary" size="small"
+                disabled={!pendingCharId || !pendingValueId}
+                onClick={() => {
+                  if (!pendingCharId || !pendingValueId) return;
+                  setAssignedChars([...assignedChars, { characteristicId: pendingCharId, characteristicValueId: pendingValueId }]);
+                  setPendingCharId(undefined);
+                  setPendingValueId(undefined);
+                  setAddingRow(false);
+                }}
+              >✓</Button>
+              <Button
+                size="small"
+                onClick={() => { setAddingRow(false); setPendingCharId(undefined); setPendingValueId(undefined); }}
+              >✕</Button>
+            </div>
+          )}
+        </Card>
+
+        {/* ─── Block 4: Variants (edit mode only — needs a saved product) ─── */}
+        {isEdit && productId && (
+          <VariantsBlock productId={productId} allChars={allChars} />
+        )}
+
+        {/* ─── Block 5: Photo / video upload (edit mode only) ─── */}
         {isEdit && (
           <Card title={t('products.media')} style={{ marginBottom: 24 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>

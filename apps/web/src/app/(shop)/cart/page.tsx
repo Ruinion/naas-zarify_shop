@@ -39,7 +39,7 @@ export default function CartPage() {
             const imageUrl = item.product.thumbnailUrl ?? undefined;
             return (
               <div
-                key={item.productId}
+                key={item.id}
                 className="flex gap-4 rounded-xl border border-primary/10 bg-surface p-4"
               >
                 <Link
@@ -63,21 +63,24 @@ export default function CartPage() {
                     >
                       {item.product.name}
                     </Link>
-                    <p className="mt-0.5 text-xs text-cream/25">{item.product.categoryName}</p>
+                    <p className="mt-0.5 text-xs text-cream/25">
+                      {item.product.categoryName}
+                      {item.variantLabel && <span className="ml-1 text-cream/40">· {item.variantLabel}</span>}
+                    </p>
                   </div>
                   <div className="flex items-center justify-between">
                     <QuantityInput
                       value={item.quantity}
                       min={item.product.minOrderQty ?? 1}
-                      onChange={(qty) => updateQuantity(item.productId, qty)}
+                      onChange={(qty) => updateQuantity(item.productId, qty, item.variantId)}
                     />
                     <div className="flex items-center gap-3">
                       <span className="font-display text-sm font-medium text-primary">
-                        {formatPrice(item.product.basePrice * item.quantity)}
+                        {formatPrice((item.unitPrice ?? item.product.basePrice) * item.quantity)}
                       </span>
                       <button
                         className="text-cream/25 hover:text-error transition-colors"
-                        onClick={() => removeItem(item.productId)}
+                        onClick={() => removeItem(item.productId, item.variantId)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

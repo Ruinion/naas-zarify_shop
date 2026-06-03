@@ -44,8 +44,10 @@ function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
   return {
     id: i.id,
     productId: i.productId,
+    variantId: i.variantId,
     name: i.name,
     sku: i.sku,
+    variantLabel: i.variantLabel,
     quantity: i.quantity,
     unitPrice: Number(i.unitPrice),
     total: Number(i.total),

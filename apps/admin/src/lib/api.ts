@@ -82,3 +82,10 @@ export async function apiUpload<T>(url: string, formData: FormData): Promise<T> 
   });
   return data;
 }
+
+export async function apiPatchUpload<T>(url: string, formData: FormData): Promise<T> {
+  const { data } = await api.patch<T>(url, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}

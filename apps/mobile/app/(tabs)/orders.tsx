@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ordersApi } from '@/lib/api';
 import { COLORS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 import type { Order } from '@/types';
 
 const STATUS_COLOR: Record<Order['status'], string> = {
@@ -56,7 +57,7 @@ export default function OrdersScreen() {
           <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
           <View style={styles.cardBottom}>
             <Text style={styles.itemCount}>{item.items.length} {t('orders.items')}</Text>
-            <Text style={styles.total}>${item.total.toFixed(2)}</Text>
+            <Text style={styles.total}>{formatPrice(item.total)}</Text>
           </View>
         </TouchableOpacity>
       )}

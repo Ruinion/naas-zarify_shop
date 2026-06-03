@@ -15,6 +15,8 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { SubcategoriesModule } from './modules/subcategories/subcategories.module';
 import { SubSubcategoriesModule } from './modules/sub-subcategories/sub-subcategories.module';
 import { ProductsModule } from './modules/products/products.module';
+import { CharacteristicsModule } from './modules/characteristics/characteristics.module';
+import { VariantsModule } from './modules/variants/variants.module';
 import { BannersModule } from './modules/banners/banners.module';
 import { CartModule } from './modules/cart/cart.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
@@ -67,6 +69,8 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     SubcategoriesModule,
     SubSubcategoriesModule,
     ProductsModule,
+    CharacteristicsModule,
+    VariantsModule,
     BannersModule,
 
     // Sprint 4: Commerce & Communication

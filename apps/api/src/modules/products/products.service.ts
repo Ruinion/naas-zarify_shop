@@ -14,6 +14,23 @@ function isActiveFor(status: ProductStatus): boolean {
 const PRODUCT_INCLUDE = {
   media: { orderBy: { sortOrder: 'asc' as const } },
   priceTiers: { orderBy: { minQty: 'asc' as const } },
+  characteristics: {
+    include: { characteristic: true, characteristicValue: true },
+    orderBy: { sortOrder: 'asc' as const },
+  },
+  variantAxes: {
+    include: {
+      characteristic: { include: { values: true } },
+    },
+    orderBy: { sortOrder: 'asc' as const },
+  },
+  variants: {
+    include: {
+      values: { include: { characteristic: true, characteristicValue: true } },
+      product: true,
+    },
+    orderBy: { sortOrder: 'asc' as const },
+  },
   subSubcategory: {
     include: {
       subcategory: {
@@ -76,6 +93,41 @@ export class ProductsService {
       ];
     }
 
+    // Characteristic value filter — group by characteristic, then AND across distinct characteristics.
+    if (query.characteristicValueIds?.length) {
+      const values = await this.prisma.characteristicValue.findMany({
+        where: { id: { in: query.characteristicValueIds } },
+        include: { characteristic: true },
+      });
+      const byChar = new Map<string, { type: 'STATIC' | 'VARIANT'; valueIds: string[] }>();
+      for (const v of values) {
+        const entry = byChar.get(v.characteristicId);
+        if (entry) {
+          entry.valueIds.push(v.id);
+        } else {
+          byChar.set(v.characteristicId, {
+            type: v.characteristic.type as 'STATIC' | 'VARIANT',
+            valueIds: [v.id],
+          });
+        }
+      }
+      const andClauses: Prisma.ProductWhereInput[] = [];
+      for (const { type, valueIds } of byChar.values()) {
+        if (type === 'STATIC') {
+          andClauses.push({
+            characteristics: { some: { characteristicValueId: { in: valueIds } } },
+          });
+        } else {
+          andClauses.push({
+            variants: {
+              some: { values: { some: { characteristicValueId: { in: valueIds } } } },
+            },
+          });
+        }
+      }
+      if (andClauses.length > 0) where.AND = andClauses;
+    }
+
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
@@ -101,6 +153,117 @@ export class ProductsService {
         pageSize,
         totalPages: Math.ceil(total / pageSize),
       },
+    };
+  }
+
+  // ─── Filter options for the buyer catalog sidebar ───
+  // Returns the characteristics (attributes + variant axes) present on products in scope,
+  // each with its full value list. The buyer picks one value per characteristic to filter.
+  async findFilterOptions(scope: {
+    categoryId?: string;
+    subcategoryId?: string;
+    subSubcategoryId?: string;
+  }) {
+    const where: Prisma.ProductWhereInput = { isActive: true };
+    if (scope.subSubcategoryId) {
+      where.subSubcategoryId = scope.subSubcategoryId;
+    } else if (scope.subcategoryId) {
+      where.subSubcategory = { subcategoryId: scope.subcategoryId };
+    } else if (scope.categoryId) {
+      where.subSubcategory = { subcategory: { categoryId: scope.categoryId } };
+    }
+
+    const products = await this.prisma.product.findMany({ where, select: { id: true } });
+    const productIds = products.map((p) => p.id);
+    if (productIds.length === 0) return { attributes: [], variants: [] };
+
+    // STATIC: only show values that are actually assigned to products in scope.
+    const staticRows = await this.prisma.productCharacteristic.findMany({
+      where: { productId: { in: productIds } },
+      include: { characteristic: true, characteristicValue: true },
+    });
+
+    // VARIANT: show all values of the characteristic that is wired as a variant axis on any
+    // product in scope (buyer may still want to pick a value with no current stock).
+    const variantAxes = await this.prisma.productVariantAxis.findMany({
+      where: { productId: { in: productIds } },
+      include: {
+        characteristic: {
+          include: { values: { orderBy: { sortOrder: 'asc' } } },
+        },
+      },
+    });
+
+    type ValueOut = {
+      id: string;
+      value: string;
+      valueRu: string | null;
+      valueTr: string | null;
+      sortOrder: number;
+    };
+    type FilterOption = {
+      id: string;
+      name: string;
+      nameRu: string | null;
+      nameTr: string | null;
+      sortOrder: number;
+      values: ValueOut[];
+    };
+
+    const attrMap = new Map<string, FilterOption>();
+    for (const row of staticRows) {
+      if (row.characteristic.type !== 'STATIC') continue;
+      let entry = attrMap.get(row.characteristic.id);
+      if (!entry) {
+        entry = {
+          id: row.characteristic.id,
+          name: row.characteristic.name,
+          nameRu: row.characteristic.nameRu,
+          nameTr: row.characteristic.nameTr,
+          sortOrder: row.characteristic.sortOrder,
+          values: [],
+        };
+        attrMap.set(row.characteristic.id, entry);
+      }
+      if (!entry.values.find((v) => v.id === row.characteristicValue.id)) {
+        entry.values.push({
+          id: row.characteristicValue.id,
+          value: row.characteristicValue.value,
+          valueRu: row.characteristicValue.valueRu,
+          valueTr: row.characteristicValue.valueTr,
+          sortOrder: row.characteristicValue.sortOrder,
+        });
+      }
+    }
+
+    const variantMap = new Map<string, FilterOption>();
+    for (const row of variantAxes) {
+      if (variantMap.has(row.characteristic.id)) continue;
+      variantMap.set(row.characteristic.id, {
+        id: row.characteristic.id,
+        name: row.characteristic.name,
+        nameRu: row.characteristic.nameRu,
+        nameTr: row.characteristic.nameTr,
+        sortOrder: row.characteristic.sortOrder,
+        values: row.characteristic.values.map((v) => ({
+          id: v.id,
+          value: v.value,
+          valueRu: v.valueRu,
+          valueTr: v.valueTr,
+          sortOrder: v.sortOrder,
+        })),
+      });
+    }
+
+    const sortChar = (a: FilterOption, b: FilterOption) =>
+      a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+    const sortVal = (a: ValueOut, b: ValueOut) => a.sortOrder - b.sortOrder;
+
+    return {
+      attributes: [...attrMap.values()]
+        .sort(sortChar)
+        .map((o) => ({ ...o, values: [...o.values].sort(sortVal) })),
+      variants: [...variantMap.values()].sort(sortChar),
     };
   }
 
@@ -152,13 +315,15 @@ export class ProductsService {
         volumeM3: dto.volumeM3,
         status,
         isActive: isActiveFor(status),
-        priceTiers: dto.priceTiers
-          ? { create: dto.priceTiers }
-          : undefined,
+        priceTiers: dto.priceTiers ? { create: dto.priceTiers } : undefined,
       },
       include: PRODUCT_INCLUDE,
     });
-    return toProductDetail(created);
+
+    if (dto.characteristics?.length) {
+      await this.saveCharacteristics(created.id, dto.characteristics);
+    }
+    return this.findOne(created.id);
   }
 
   // ─── Update product ───
@@ -192,7 +357,42 @@ export class ProductsService {
       },
       include: PRODUCT_INCLUDE,
     });
-    return toProductDetail(updated);
+
+    if (dto.characteristics !== undefined) {
+      await this.saveCharacteristics(id, dto.characteristics);
+    }
+    return this.findOne(id);
+  }
+
+  private async saveCharacteristics(
+    productId: string,
+    assignments: { characteristicValueId: string; sortOrder?: number }[],
+  ): Promise<void> {
+    await this.prisma.productCharacteristic.deleteMany({ where: { productId } });
+    if (!assignments.length) return;
+    const valueIds = assignments.map((a) => a.characteristicValueId);
+    const values = await this.prisma.characteristicValue.findMany({
+      where: { id: { in: valueIds } },
+      include: { characteristic: true },
+    });
+    await this.prisma.productCharacteristic.createMany({
+      data: assignments.map((a, i) => {
+        const val = values.find((v) => v.id === a.characteristicValueId);
+        if (!val) throw new BadRequestException(`Characteristic value "${a.characteristicValueId}" not found`);
+        if (val.characteristic.type !== 'STATIC') {
+          throw new BadRequestException(
+            `Characteristic "${val.characteristic.name}" is a VARIANT axis — add it to product variants instead of static characteristics`,
+          );
+        }
+        return {
+          productId,
+          characteristicId: val.characteristicId,
+          characteristicValueId: a.characteristicValueId,
+          sortOrder: a.sortOrder ?? i,
+        };
+      }),
+      skipDuplicates: true,
+    });
   }
 
   // ─── Delete product ───

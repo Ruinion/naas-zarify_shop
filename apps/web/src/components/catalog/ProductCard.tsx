@@ -2,9 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ShoppingCart } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { QuantityInput } from '@/components/ui/quantity-input';
+import { Check } from 'lucide-react';
 import { useCartStore } from '@/store/cart';
 import { useI18n } from '@/lib/i18n';
 import { TranslatedText } from '@/components/i18n/TranslatedText';
@@ -17,117 +15,93 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const { t, formatPrice } = useI18n();
-  const addItem = useCartStore((s) => s.addItem);
-  const updateQuantity = useCartStore((s) => s.updateQuantity);
   const qtyInCart = useCartStore(
-    (s) => s.items.find((i) => i.productId === product.id)?.quantity ?? 0,
+    (s) => s.items
+      .filter((i) => i.productId === product.id)
+      .reduce((sum, i) => sum + i.quantity, 0),
   );
 
-  // Purchasability is governed by lifecycle status (the schema's `stock` integer
-  // is legacy/always 0 and not updated).
   const inStock = product.status === ProductStatus.ACTIVE;
+  const inCart = qtyInCart > 0;
   const imageUrl = product.thumbnailUrl ?? undefined;
 
-  // Lowest available price = biggest discount (the max-volume tier).
   const tierPrices = product.priceTiers?.map((tier) => tier.price) ?? [];
   const minPrice = tierPrices.length
     ? Math.min(product.basePrice, ...tierPrices)
     : product.basePrice;
   const hasVolumeDiscount = minPrice < product.basePrice;
 
-  // Wholesale floor: quantity can never sit below the minimum order qty.
-  // Stepping below it removes the item from the cart entirely.
-  const minQty = product.minOrderQty ?? 1;
-
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-surface transition-all hover:border-primary/25 hover:-translate-y-0.5">
-      <Link href={`/product/${product.id}`} className="block overflow-hidden">
-        <div className="relative aspect-square bg-surface-deep">
-          {imageUrl ? (
-            <Image
-              src={imageUrl}
-              alt={product.name}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/placeholders/product.svg"
-              alt="No image available"
-              className="h-full w-full object-cover opacity-80"
-            />
-          )}
-          {!inStock && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-              <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-cream/70">
-                {t('product.outOfStock')}
-              </span>
-            </div>
-          )}
-        </div>
-      </Link>
-
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <Link href={`/product/${product.id}`}>
-          <h3 className="line-clamp-2 text-sm font-semibold text-cream transition-colors group-hover:text-primary">
-            <TranslatedText text={product.name} />
-          </h3>
-        </Link>
-
-        {product.categoryName && (
-          <span className="text-xs text-cream/25"><TranslatedText text={product.categoryName} /></span>
+    <Link
+      href={`/product/${product.id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group relative flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-surface transition-all hover:border-primary/25 hover:-translate-y-0.5"
+    >
+      <div className="relative aspect-square overflow-hidden bg-surface-deep">
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt={product.name}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/placeholders/product.svg"
+            alt="No image available"
+            className="h-full w-full object-cover opacity-80"
+          />
         )}
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-          <div className="flex flex-col gap-1">
-            <span className="flex items-baseline gap-1 leading-none">
-              {hasVolumeDiscount && (
-                <span className="text-[11px] font-normal lowercase text-cream/40">
-                  {t('catalog.from')}
-                </span>
-              )}
-              <span className="text-lg font-semibold tabular-nums text-primary">
-                {formatPrice(minPrice)}
-              </span>
+        {!inStock && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+            <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-cream/70">
+              {t('product.outOfStock')}
             </span>
-            {product.minOrderQty && product.minOrderQty > 1 && (
-              <span className="text-xs tabular-nums text-cream/25">
-                min. {product.minOrderQty}
+          </div>
+        )}
+
+        {/* In-cart sticker */}
+        {inCart && (
+          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-primary/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-surface-deep shadow-sm backdrop-blur-sm">
+            <Check className="h-3 w-3" strokeWidth={3} />
+            <span className="tabular-nums">{qtyInCart}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <h3 className="line-clamp-2 text-sm font-semibold text-cream transition-colors group-hover:text-primary">
+          <TranslatedText text={product.name} />
+        </h3>
+
+        {product.categoryName && (
+          <span className="text-xs text-cream/25">
+            <TranslatedText text={product.categoryName} />
+          </span>
+        )}
+
+        <div className="mt-auto flex items-baseline justify-between gap-2 pt-2">
+          <span className="flex items-baseline gap-1 leading-none">
+            {hasVolumeDiscount && (
+              <span className="text-[11px] font-normal lowercase text-cream/40">
+                {t('catalog.from')}
               </span>
             )}
-          </div>
-
-          {qtyInCart > 0 ? (
-            <div
-              className="shrink-0"
-              onClick={(e) => e.preventDefault()}
-            >
-              <QuantityInput
-                value={qtyInCart}
-                min={minQty}
-                onChange={(qty) => updateQuantity(product.id, qty)}
-                onBelowMin={() => updateQuantity(product.id, 0)}
-                size="sm"
-              />
-            </div>
-          ) : (
-            <Button
-              size="icon"
-              variant={inStock ? 'default' : 'secondary'}
-              className="h-9 w-9 shrink-0"
-              disabled={!inStock}
-              onClick={(e) => {
-                e.preventDefault();
-                addItem(product, minQty);
-              }}
-            >
-              <ShoppingCart className="h-4 w-4" />
-            </Button>
+            <span className="text-lg font-semibold tabular-nums text-primary">
+              {formatPrice(minPrice)}
+            </span>
+          </span>
+          {product.minOrderQty && product.minOrderQty > 1 && (
+            <span className="text-xs tabular-nums text-cream/25">
+              {t('catalog.from')} {product.minOrderQty} {t('product.units')}
+            </span>
           )}
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

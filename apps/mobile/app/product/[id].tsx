@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { productsApi, reviewsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 import { ImageGallery } from '@/components/ImageGallery';
 import { QuantitySelector } from '@/components/QuantitySelector';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
@@ -94,7 +95,7 @@ export default function ProductScreen() {
           <Text style={styles.name}>{product.name}</Text>
 
           <View style={styles.priceRow}>
-            <Text style={styles.price}>${product.price.toFixed(2)}</Text>
+            <Text style={styles.price}>{formatPrice(product.price)}</Text>
             <Text style={[styles.stockLabel, !inStock && styles.outOfStock]}>
               {inStock
                 ? `${t('product.inStock')} (${product.stock})`
@@ -122,7 +123,7 @@ export default function ProductScreen() {
                   <View key={i} style={[styles.tierRow, i % 2 === 1 && styles.tierRowAlt]}>
                     <Text style={styles.tierCell}>{tier.minQty}+</Text>
                     <Text style={[styles.tierCell, styles.tierPrice]}>
-                      ${tier.price.toFixed(2)}
+                      {formatPrice(tier.price)}
                     </Text>
                   </View>
                 ))}
@@ -198,7 +199,7 @@ export default function ProductScreen() {
         >
           <Text style={styles.addBtnText}>
             {inStock
-              ? `${t('product.addToCart')} · $${(product.price * quantity).toFixed(2)}`
+              ? `${t('product.addToCart')} · ${formatPrice(product.price * quantity)}`
               : t('product.outOfStock')}
           </Text>
         </TouchableOpacity>

@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { COLORS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 
 export default function CartScreen() {
   const { t } = useTranslation();
@@ -59,7 +60,7 @@ export default function CartScreen() {
                 <Text style={styles.name} numberOfLines={2}>
                   {item.product.name}
                 </Text>
-                <Text style={styles.price}>${item.product.price.toFixed(2)}</Text>
+                <Text style={styles.price}>{formatPrice(item.product.price)}</Text>
                 <View style={styles.qtyRow}>
                   <TouchableOpacity
                     style={styles.qtyBtn}
@@ -84,7 +85,7 @@ export default function CartScreen() {
       <View style={styles.footer}>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>{t('cart.total')}</Text>
-          <Text style={styles.totalValue}>${total().toFixed(2)}</Text>
+          <Text style={styles.totalValue}>{formatPrice(total())}</Text>
         </View>
         <TouchableOpacity style={styles.checkoutBtn} onPress={() => router.push('/checkout/address')}>
           <Text style={styles.checkoutText}>{t('cart.checkout')}</Text>

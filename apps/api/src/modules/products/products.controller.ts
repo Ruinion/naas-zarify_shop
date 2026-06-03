@@ -6,7 +6,9 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { ProductsService } from './products.service';
-import { CreateProductDto, UpdateProductDto, QueryProductsDto } from './dto/product.dto';
+import {
+  CreateProductDto, UpdateProductDto, QueryProductsDto, FilterOptionsQueryDto,
+} from './dto/product.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 
@@ -22,6 +24,15 @@ export class ProductsController {
   @ApiOperation({ summary: 'List products with search, filters, pagination' })
   async findAll(@Query() query: QueryProductsDto) {
     return this.productsService.findAll(query);
+  }
+
+  @Get('filter-options')
+  @Public()
+  @ApiOperation({
+    summary: 'List available characteristic filters (attributes + variant axes) for a scope',
+  })
+  async filterOptions(@Query() query: FilterOptionsQueryDto) {
+    return this.productsService.findFilterOptions(query);
   }
 
   @Get(':id')

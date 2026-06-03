@@ -12,6 +12,7 @@ type SubSubRow = {
   iconUrl: string | null;
   sortOrder: number;
   subcategoryId: string;
+  _count?: { products: number };
 };
 
 type SubcategoryRow = {
@@ -38,30 +39,31 @@ export function toSubSubcategoryItem(s: SubSubRow): SubSubcategoryItem {
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     subcategoryId: s.subcategoryId,
+    productCount: s._count?.products ?? 0,
   };
 }
 
 export function toSubcategoryItem(s: SubcategoryRow): SubcategoryItem {
+  const ssubs = s.subSubcategories?.map(toSubSubcategoryItem);
   return {
     id: s.id,
     name: s.name,
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     categoryId: s.categoryId,
-    ...(s.subSubcategories && {
-      subSubcategories: s.subSubcategories.map(toSubSubcategoryItem),
-    }),
+    productCount: ssubs?.reduce((sum, ss) => sum + (ss.productCount ?? 0), 0) ?? 0,
+    ...(ssubs && { subSubcategories: ssubs }),
   };
 }
 
 export function toCategoryItem(c: CategoryRow): CategoryItem {
+  const subs = c.subcategories?.map(toSubcategoryItem);
   return {
     id: c.id,
     name: c.name,
     iconUrl: c.iconUrl,
     sortOrder: c.sortOrder,
-    ...(c.subcategories && {
-      subcategories: c.subcategories.map(toSubcategoryItem),
-    }),
+    productCount: subs?.reduce((sum, sub) => sum + (sub.productCount ?? 0), 0) ?? 0,
+    ...(subs && { subcategories: subs }),
   };
 }

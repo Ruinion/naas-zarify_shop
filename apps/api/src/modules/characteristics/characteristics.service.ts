@@ -1,0 +1,159 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { CharacteristicType as SharedCharacteristicType, type CharacteristicItem } from '@zarify/shared-types';
+import { CharacteristicType } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  CreateCharacteristicDto,
+  CreateCharacteristicValueDto,
+  UpdateCharacteristicDto,
+  UpdateCharacteristicValueDto,
+} from './dto/characteristic.dto';
+
+function toCharacteristicItem(c: {
+  id: string;
+  name: string;
+  nameRu: string | null;
+  nameTr: string | null;
+  unit: string | null;
+  type: CharacteristicType;
+  sortOrder: number;
+  values: {
+    id: string;
+    value: string;
+    valueRu: string | null;
+    valueTr: string | null;
+    sortOrder: number;
+  }[];
+}): CharacteristicItem {
+  return {
+    id: c.id,
+    name: c.name,
+    nameRu: c.nameRu,
+    nameTr: c.nameTr,
+    unit: c.unit,
+    type: c.type as SharedCharacteristicType,
+    sortOrder: c.sortOrder,
+    values: c.values.map((v) => ({
+      id: v.id,
+      value: v.value,
+      valueRu: v.valueRu,
+      valueTr: v.valueTr,
+      sortOrder: v.sortOrder,
+    })),
+  };
+}
+
+@Injectable()
+export class CharacteristicsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(type?: CharacteristicType): Promise<CharacteristicItem[]> {
+    const items = await this.prisma.characteristic.findMany({
+      where: type !== undefined ? { type } : undefined,
+      orderBy: { sortOrder: 'asc' },
+      include: {
+        values: { orderBy: { sortOrder: 'asc' } },
+      },
+    });
+    return items.map(toCharacteristicItem);
+  }
+
+  async findOne(id: string): Promise<CharacteristicItem> {
+    const item = await this.prisma.characteristic.findUnique({
+      where: { id },
+      include: { values: { orderBy: { sortOrder: 'asc' } } },
+    });
+    if (!item) throw new NotFoundException('Characteristic not found');
+    return toCharacteristicItem(item);
+  }
+
+  async create(dto: CreateCharacteristicDto): Promise<CharacteristicItem> {
+    const item = await this.prisma.characteristic.create({
+      data: {
+        name: dto.name,
+        nameRu: dto.nameRu ?? null,
+        nameTr: dto.nameTr ?? null,
+        unit: dto.unit ?? null,
+        type: dto.type ?? CharacteristicType.STATIC,
+        sortOrder: dto.sortOrder ?? 0,
+      },
+      include: { values: true },
+    });
+    return toCharacteristicItem(item);
+  }
+
+  async update(id: string, dto: UpdateCharacteristicDto): Promise<CharacteristicItem> {
+    await this.findOne(id);
+    const item = await this.prisma.characteristic.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.nameRu !== undefined && { nameRu: dto.nameRu }),
+        ...(dto.nameTr !== undefined && { nameTr: dto.nameTr }),
+        ...(dto.unit !== undefined && { unit: dto.unit }),
+        ...(dto.type !== undefined && { type: dto.type }),
+        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+      },
+      include: { values: { orderBy: { sortOrder: 'asc' } } },
+    });
+    return toCharacteristicItem(item);
+  }
+
+  async remove(id: string): Promise<{ deleted: boolean }> {
+    await this.findOne(id);
+    await this.prisma.characteristic.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  async createValue(
+    characteristicId: string,
+    dto: CreateCharacteristicValueDto,
+  ): Promise<CharacteristicItem> {
+    await this.findOne(characteristicId);
+    await this.prisma.characteristicValue.create({
+      data: {
+        characteristicId,
+        value: dto.value,
+        valueRu: dto.valueRu ?? null,
+        valueTr: dto.valueTr ?? null,
+        sortOrder: dto.sortOrder ?? 0,
+      },
+    });
+    return this.findOne(characteristicId);
+  }
+
+  async updateValue(
+    characteristicId: string,
+    valueId: string,
+    dto: UpdateCharacteristicValueDto,
+  ): Promise<CharacteristicItem> {
+    await this.findOne(characteristicId);
+    const existing = await this.prisma.characteristicValue.findFirst({
+      where: { id: valueId, characteristicId },
+    });
+    if (!existing) throw new NotFoundException('Characteristic value not found');
+    await this.prisma.characteristicValue.update({
+      where: { id: valueId },
+      data: {
+        ...(dto.value !== undefined && { value: dto.value }),
+        ...(dto.valueRu !== undefined && { valueRu: dto.valueRu }),
+        ...(dto.valueTr !== undefined && { valueTr: dto.valueTr }),
+        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+      },
+    });
+    return this.findOne(characteristicId);
+  }
+
+  async removeValue(
+    characteristicId: string,
+    valueId: string,
+  ): Promise<CharacteristicItem> {
+    await this.findOne(characteristicId);
+    const existing = await this.prisma.characteristicValue.findFirst({
+      where: { id: valueId, characteristicId },
+    });
+    if (!existing) throw new NotFoundException('Characteristic value not found');
+    await this.prisma.characteristicValue.delete({ where: { id: valueId } });
+    return this.findOne(characteristicId);
+  }
+}

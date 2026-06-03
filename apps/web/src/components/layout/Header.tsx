@@ -81,19 +81,38 @@ function CurrencySelector() {
     .filter((c) => !PRIMARY_CURRENCY_ORDER.includes(c.code))
     .sort((a, b) => a.code.localeCompare(b.code));
 
+  const renderFlag = (countryCode: string, alt: string) => {
+    if (!countryCode) {
+      return <span className="w-5 shrink-0 text-center text-sm leading-none">🌐</span>;
+    }
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`https://flagcdn.com/24x18/${countryCode}.png`}
+        srcSet={`https://flagcdn.com/48x36/${countryCode}.png 2x`}
+        width={20}
+        height={15}
+        alt={alt}
+        loading="lazy"
+        className="block shrink-0 rounded-[2px] object-cover"
+      />
+    );
+  };
+
   const renderOption = (c: (typeof currencies)[number]) => (
     <button
       key={c.code}
       onClick={() => { setCurrency(c.code as CurrencyCode); setOpen(false); }}
       title={c.name}
-      className={`flex w-full items-center gap-2 px-3 py-2 text-xs font-medium transition-colors ${
+      className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors ${
         currency === c.code
           ? 'bg-primary/10 text-primary'
           : 'text-cream/60 hover:bg-cream/5 hover:text-cream'
       }`}
     >
-      <span className="w-5 text-sm leading-none">{c.symbol}</span>
-      <span>{c.label}</span>
+      {renderFlag(c.countryCode, c.code)}
+      <span className="flex-1 text-left tabular-nums">{c.label}</span>
+      <span className="text-sm leading-none text-cream/40">{c.symbol}</span>
     </button>
   );
 
@@ -101,14 +120,17 @@ function CurrencySelector() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1.5 text-xs font-medium text-cream/70 transition-colors hover:border-primary/30 hover:text-cream"
+        className="flex min-w-[7rem] items-center justify-between gap-2 rounded-lg border border-primary/15 px-3 py-1.5 text-xs font-medium text-cream/70 transition-colors hover:border-primary/30 hover:text-cream"
       >
-        <span className="text-sm leading-none">{current?.symbol}</span>
-        <span>{current?.label}</span>
+        <span className="flex items-center gap-2">
+          {current ? renderFlag(current.countryCode, current.code) : null}
+          <span className="tabular-nums">{current?.label}</span>
+        </span>
+        <span className="text-sm leading-none text-cream/40">{current?.symbol}</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 max-h-80 min-w-[7rem] overflow-y-auto rounded-lg border border-primary/15 bg-surface shadow-lg shadow-black/30">
+        <div className="absolute right-0 top-full z-50 mt-1.5 max-h-80 min-w-[11rem] overflow-y-auto rounded-lg border border-primary/15 bg-surface shadow-lg shadow-black/30">
           {primary.map(renderOption)}
           {decorative.length > 0 && (
             <div className="my-1 border-t border-primary/10" aria-hidden />
@@ -127,7 +149,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-primary/10 bg-surface-deep/95 backdrop-blur supports-[backdrop-filter]:bg-surface-deep/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[95rem] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-3">
           <span className="font-display text-2xl font-medium tracking-wider text-cream">
             Zarify

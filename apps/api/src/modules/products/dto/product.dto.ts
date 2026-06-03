@@ -6,6 +6,21 @@ import {
 import { Transform, Type } from 'class-transformer';
 import { ProductStatus } from '@prisma/client';
 
+// ─── Characteristic assignment (inline on create/update) ───
+
+export class ProductCharacteristicAssignDto {
+  @ApiProperty({ example: 'value-uuid-here', description: 'CharacteristicValue ID to assign' })
+  @IsString()
+  @IsNotEmpty()
+  characteristicValueId: string;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
 // ─── Price tier (inline) ───
 
 export class PriceTierDto {
@@ -81,6 +96,14 @@ export class CreateProductDto {
   @IsOptional()
   @IsEnum(ProductStatus)
   status?: ProductStatus;
+
+  @ApiPropertyOptional({ type: [ProductCharacteristicAssignDto], description: 'Up to 20 characteristic-value assignments' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ProductCharacteristicAssignDto)
+  characteristics?: ProductCharacteristicAssignDto[];
 }
 
 // ─── Update product ───
@@ -142,4 +165,26 @@ export class QueryProductsDto {
   @Min(1)
   @Max(100)
   pageSize?: number;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Filter by characteristic value IDs. AND across characteristics, OR within one.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.length > 0) return value.split(',');
+    return undefined;
+  })
+  @IsArray()
+  @IsString({ each: true })
+  characteristicValueIds?: string[];
+}
+
+// ─── Filter options query ───
+
+export class FilterOptionsQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() categoryId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() subcategoryId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() subSubcategoryId?: string;
 }

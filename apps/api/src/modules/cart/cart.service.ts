@@ -3,6 +3,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import type { CartView } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { toProductListItem } from '../products/products.mapper';
+import { toVariantItem, variantLabel } from '../variants/variants.mapper';
 import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
 
 @Injectable()
@@ -10,10 +11,8 @@ export class CartService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getCart(userId: string): Promise<CartView> {
-    // Product include matches the shape consumed by toProductListItem (media,
-    // priceTiers, full subSubcategory chain) so the nested view-model field
-    // mirrors the catalog endpoints exactly. `media: take 1` keeps the cart
-    // payload light — toProductListItem only reads media[0] for the thumbnail.
+    // Each line carries the product (for catalog display + price tiers) and,
+    // when set, the variant (for its own price/weight/volume overrides).
     const items = await this.prisma.cartItem.findMany({
       where: { userId },
       include: {
@@ -26,25 +25,56 @@ export class CartService {
             },
           },
         },
+        variant: {
+          include: {
+            values: { include: { characteristic: true, characteristicValue: true } },
+            product: true,
+          },
+        },
       },
       orderBy: { createdAt: 'asc' },
     });
 
-    // Money is computed with Decimal (no float drift across many line items),
-    // then converted to a 2-decimal number only at the response boundary.
+    // Money in Decimal until the response boundary to avoid float drift.
     const enriched = items.map((item) => {
-      const unitPrice = this.calculateUnitPrice(
-        item.product.basePrice,
-        item.product.priceTiers,
-        item.quantity,
-      );
+      // Variant pricing rules:
+      //   - If variant has its own priceOverride → tiers DO NOT apply (variants
+      //     are SKU-distinct; price tiers stay at the parent product level for
+      //     the simple/no-variant case).
+      //   - Otherwise → inherit basePrice and apply tiers as before.
+      const variantPriceOverride =
+        item.variant?.priceOverride !== null && item.variant?.priceOverride !== undefined
+          ? new Decimal(item.variant.priceOverride)
+          : null;
+      const unitPrice = variantPriceOverride
+        ? variantPriceOverride
+        : this.calculateUnitPrice(
+            item.product.basePrice,
+            item.product.priceTiers,
+            item.quantity,
+          );
       const total = unitPrice.mul(item.quantity);
-      const weightKg = item.product.weightKg ? Number(item.product.weightKg) : 0;
-      const volumeM3 = item.product.volumeM3 ? Number(item.product.volumeM3) : 0;
+
+      // Use variant weight/volume overrides when set, otherwise inherit product.
+      const variantWeight =
+        item.variant?.weightKgOverride !== null && item.variant?.weightKgOverride !== undefined
+          ? Number(item.variant.weightKgOverride)
+          : null;
+      const variantVolume =
+        item.variant?.volumeM3Override !== null && item.variant?.volumeM3Override !== undefined
+          ? Number(item.variant.volumeM3Override)
+          : null;
+      const weightKg = variantWeight ?? (item.product.weightKg ? Number(item.product.weightKg) : 0);
+      const volumeM3 = variantVolume ?? (item.product.volumeM3 ? Number(item.product.volumeM3) : 0);
+
+      const variantView = item.variant ? toVariantItem(item.variant) : null;
+      const label = variantView ? variantLabel(variantView.values) : null;
 
       return {
         id: item.id,
         product: toProductListItem(item.product),
+        variant: variantView,
+        variantLabel: label,
         quantity: item.quantity,
         unitPrice,
         total,
@@ -61,6 +91,8 @@ export class CartService {
       items: enriched.map((i) => ({
         id: i.id,
         product: i.product,
+        variant: i.variant,
+        variantLabel: i.variantLabel,
         quantity: i.quantity,
         unitPrice: i.unitPrice.toNumber(),
         total: +i.total.toFixed(2),
@@ -75,30 +107,62 @@ export class CartService {
   async addItem(userId: string, dto: AddToCartDto): Promise<CartView> {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
+      include: { _count: { select: { variantAxes: true } } },
     });
     if (!product) throw new NotFoundException('Product not found');
-    if (product.status !== 'ACTIVE') throw new BadRequestException('Product is not available');
 
-    if (dto.quantity < product.minOrderQty) {
-      throw new BadRequestException(
-        `Minimum order quantity is ${product.minOrderQty}`,
-      );
+    const hasVariants = product._count.variantAxes > 0;
+
+    if (hasVariants && !dto.variantId) {
+      throw new BadRequestException('This product has variants — variantId is required');
+    }
+    if (!hasVariants && dto.variantId) {
+      throw new BadRequestException('This product has no variants — variantId must be omitted');
     }
 
-    // Upsert: if product already in cart, sum quantities
+    // For simple products, the parent status gate applies.
+    if (!hasVariants && product.status !== 'ACTIVE') {
+      throw new BadRequestException('Product is not available');
+    }
+
+    let variantId: string | null = null;
+    if (dto.variantId) {
+      const variant = await this.prisma.productVariant.findUnique({
+        where: { id: dto.variantId },
+      });
+      if (!variant || variant.productId !== product.id) {
+        throw new NotFoundException('Variant not found for this product');
+      }
+      if (variant.status !== 'ACTIVE') {
+        throw new BadRequestException('Variant is not available');
+      }
+      variantId = variant.id;
+    }
+
+    if (dto.quantity < product.minOrderQty) {
+      throw new BadRequestException(`Minimum order quantity is ${product.minOrderQty}`);
+    }
+
+    // Upsert per (user, product, variant). Two variants of the same product are
+    // two separate cart lines (matches the buyer-UX decision).
     const existing = await this.prisma.cartItem.findUnique({
-      where: { userId_productId: { userId, productId: dto.productId } },
+      where: {
+        userId_productId_variantId: {
+          userId,
+          productId: dto.productId,
+          variantId: variantId as string, // null is a valid composite key value in Prisma
+        },
+      },
     });
 
     if (existing) {
-      const newQty = existing.quantity + dto.quantity;
       await this.prisma.cartItem.update({
         where: { id: existing.id },
-        data: { quantity: newQty },
+        data: { quantity: existing.quantity + dto.quantity },
       });
     } else {
       await this.prisma.cartItem.create({
-        data: { userId, productId: dto.productId, quantity: dto.quantity },
+        data: { userId, productId: dto.productId, variantId, quantity: dto.quantity },
       });
     }
 

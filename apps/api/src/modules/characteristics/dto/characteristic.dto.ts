@@ -1,0 +1,67 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import { CharacteristicType } from '@prisma/client';
+
+export class CreateCharacteristicDto {
+  @ApiProperty({ example: 'Color' })
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @ApiPropertyOptional({ example: 'Цвет' })
+  @IsOptional()
+  @IsString()
+  nameRu?: string;
+
+  @ApiPropertyOptional({ example: 'Renk' })
+  @IsOptional()
+  @IsString()
+  nameTr?: string;
+
+  @ApiPropertyOptional({ example: 'см' })
+  @IsOptional()
+  @IsString()
+  unit?: string;
+
+  @ApiPropertyOptional({
+    enum: CharacteristicType,
+    example: CharacteristicType.STATIC,
+    description: 'STATIC = fixed product attribute; VARIANT = variant axis',
+  })
+  @IsOptional()
+  @IsEnum(CharacteristicType)
+  type?: CharacteristicType;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class UpdateCharacteristicDto extends PartialType(CreateCharacteristicDto) {}
+
+export class CreateCharacteristicValueDto {
+  @ApiProperty({ example: 'Red' })
+  @IsString()
+  @IsNotEmpty()
+  value: string;
+
+  @ApiPropertyOptional({ example: 'Красный' })
+  @IsOptional()
+  @IsString()
+  valueRu?: string;
+
+  @ApiPropertyOptional({ example: 'Kırmızı' })
+  @IsOptional()
+  @IsString()
+  valueTr?: string;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class UpdateCharacteristicValueDto extends PartialType(CreateCharacteristicValueDto) {}

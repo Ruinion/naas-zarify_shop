@@ -176,6 +176,28 @@ export const authApi = {
   },
 };
 
+export interface FilterOptionValue {
+  id: string;
+  value: string;
+  valueRu: string | null;
+  valueTr: string | null;
+  sortOrder: number;
+}
+
+export interface FilterOption {
+  id: string;
+  name: string;
+  nameRu: string | null;
+  nameTr: string | null;
+  sortOrder: number;
+  values: FilterOptionValue[];
+}
+
+export interface ProductFilterOptions {
+  attributes: FilterOption[];
+  variants: FilterOption[];
+}
+
 export const productsApi = {
   list: async (params?: {
     page?: number;
@@ -183,13 +205,33 @@ export const productsApi = {
     search?: string;
     categoryId?: string;
     subcategoryId?: string;
+    characteristicValueIds?: string[];
   }): Promise<{ products: ProductListItem[]; total: number }> => {
-    // API now emits ProductListItem directly via apps/api products.mapper — no adapter needed.
+    // Backend accepts repeated params or CSV — use CSV to keep URLs compact.
+    const flat: Record<string, unknown> | undefined = params
+      ? {
+          ...params,
+          characteristicValueIds:
+            params.characteristicValueIds && params.characteristicValueIds.length > 0
+              ? params.characteristicValueIds.join(',')
+              : undefined,
+        }
+      : undefined;
     const res = await api.get<{ data: ProductListItem[]; meta: { total: number } }>(
       '/products',
-      { params },
+      { params: flat },
     );
     return { products: res.data.data ?? [], total: res.data.meta?.total ?? 0 };
+  },
+  filterOptions: async (scope?: {
+    categoryId?: string;
+    subcategoryId?: string;
+    subSubcategoryId?: string;
+  }): Promise<ProductFilterOptions> => {
+    const res = await api.get<ProductFilterOptions>('/products/filter-options', {
+      params: scope,
+    });
+    return res.data;
   },
   get: async (id: string): Promise<ProductDetail> => {
     const res = await api.get<ProductDetail>(`/products/${id}`);
@@ -210,8 +252,8 @@ export const cartApi = {
     const res = await api.get<CartView>('/cart');
     return res.data;
   },
-  addItem: async (productId: string, quantity: number): Promise<CartView> => {
-    const res = await api.post<CartView>('/cart', { productId, quantity });
+  addItem: async (productId: string, quantity: number, variantId?: string): Promise<CartView> => {
+    const res = await api.post<CartView>('/cart', { productId, quantity, ...(variantId && { variantId }) });
     return res.data;
   },
   updateItem: async (itemId: string, quantity: number): Promise<CartView> => {

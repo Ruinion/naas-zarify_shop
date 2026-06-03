@@ -147,8 +147,9 @@ export interface ProductListItem {
   /** Lifecycle status; the buyer UI's source of truth for "in stock". */
   status: ProductStatus;
   isActive: boolean;
-  // Lowest matching subcategory's name, for catalog-card subtitle display.
   categoryName: string | null;
+  subcategoryName: string | null;
+  subSubcategoryName: string | null;
   // Volume-discount tiers (always returned so list cards can show "from X").
   priceTiers: PriceTierItem[];
 }
@@ -158,8 +159,16 @@ export interface ProductDetail extends ProductListItem {
   keywords: string[];
   weightKg: number | null;
   volumeM3: number | null;
+  categoryId: string;
   subcategoryId: string;
+  subSubcategoryId: string;
   media: ProductMediaItem[];
+  characteristics: ProductCharacteristicItem[];
+  /** Characteristics marked as variant-defining for this product. Empty when the
+   *  product has no variants (the typical case). */
+  variantAxes: ProductVariantAxisItem[];
+  /** All variants of this product. Empty when the product has no variants. */
+  variants: ProductVariantItem[];
 }
 
 export interface ProductMediaItem {
@@ -174,6 +183,95 @@ export interface PriceTierItem {
   price: number;
 }
 
+// ─── Characteristics ───
+
+export interface CharacteristicValueItem {
+  id: string;
+  value: string;
+  valueRu: string | null;
+  valueTr: string | null;
+  sortOrder: number;
+}
+
+/** STATIC = fixed attribute (e.g. brand, manufacturer — one value per product).
+ *  VARIANT = variant axis (e.g. color, size — combined to form ProductVariant rows). */
+export enum CharacteristicType {
+  STATIC = 'STATIC',
+  VARIANT = 'VARIANT',
+}
+
+export interface CharacteristicItem {
+  id: string;
+  name: string;
+  nameRu: string | null;
+  nameTr: string | null;
+  unit: string | null;
+  type: CharacteristicType;
+  sortOrder: number;
+  values: CharacteristicValueItem[];
+}
+
+/** A single characteristic-value assignment on a product. */
+export interface ProductCharacteristicItem {
+  id: string;
+  characteristicId: string;
+  characteristicName: string;
+  characteristicNameRu: string | null;
+  unit: string | null;
+  valueId: string;
+  value: string;
+  valueRu: string | null;
+  sortOrder: number;
+}
+
+// ─── Product Variants ───
+
+/** A characteristic marked as variant-defining for a specific product
+ *  (e.g. "Color" and "Size" are axes for a T-shirt). */
+export interface ProductVariantAxisItem {
+  characteristicId: string;
+  characteristicName: string;
+  characteristicNameRu: string | null;
+  unit: string | null;
+  sortOrder: number;
+  /** All possible values for this characteristic (so the buyer UI can render
+   *  the matrix even before any variant exists for a cell). */
+  values: CharacteristicValueItem[];
+}
+
+/** One value the variant represents on a given axis (e.g. Color=Red). */
+export interface ProductVariantValueItem {
+  characteristicId: string;
+  characteristicName: string;
+  characteristicNameRu: string | null;
+  valueId: string;
+  value: string;
+  valueRu: string | null;
+}
+
+/** A single variant of a product — a specific combination of axis values
+ *  with its own SKU, price, status, and optional weight/volume overrides. */
+export interface ProductVariantItem {
+  id: string;
+  sku: string;
+  /** Effective per-unit price (override if set, otherwise parent product basePrice). */
+  price: number;
+  /** True if the variant has its own price override (not inherited). */
+  hasPriceOverride: boolean;
+  /** Effective shipping weight in kg (override or inherited). */
+  weightKg: number | null;
+  /** Effective shipping volume in m³ (override or inherited). */
+  volumeM3: number | null;
+  /** Effective minimum order quantity (override if set, otherwise parent product minOrderQty). */
+  minOrderQty: number;
+  /** True if the variant has its own minOrderQty override (not inherited). */
+  hasMinOrderQtyOverride: boolean;
+  thumbnailUrl: string | null;
+  status: ProductStatus;
+  sortOrder: number;
+  values: ProductVariantValueItem[];
+}
+
 // ─── Category ───
 
 export interface CategoryItem {
@@ -182,6 +280,7 @@ export interface CategoryItem {
   iconUrl: string | null;
   sortOrder: number;
   subcategories?: SubcategoryItem[];
+  productCount?: number;
 }
 
 export interface SubcategoryItem {
@@ -193,6 +292,7 @@ export interface SubcategoryItem {
   /** Third level of the catalog tree — present on list/detail responses, omitted
    *  by the standalone /subcategories endpoint. */
   subSubcategories?: SubSubcategoryItem[];
+  productCount?: number;
 }
 
 export interface SubSubcategoryItem {
@@ -201,12 +301,15 @@ export interface SubSubcategoryItem {
   iconUrl: string | null;
   sortOrder: number;
   subcategoryId: string;
+  productCount?: number;
 }
 
 // ─── Cart ───
 
 export interface CartItemDto {
   productId: string;
+  /** When the product has variants, the buyer MUST select one. Omit for simple products. */
+  variantId?: string;
   quantity: number;
 }
 
@@ -224,6 +327,11 @@ export interface CartView {
 export interface CartViewItem {
   id: string;
   product: ProductListItem;
+  /** Present when this line refers to a specific variant (e.g. T-shirt Red/S).
+   *  Null/undefined for simple products with no variants. */
+  variant?: ProductVariantItem | null;
+  /** Pretty label like "Red / S" derived from variant values; null for simple products. */
+  variantLabel?: string | null;
   quantity: number;
   /** Effective per-unit price after volume-tier discounts. */
   unitPrice: number;
@@ -271,8 +379,13 @@ export interface OrderDetail extends OrderListItem {
 export interface OrderItemView {
   id: string;
   productId: string;
+  /** Set when the order item is for a specific variant; null for simple products. */
+  variantId: string | null;
   name: string;
   sku: string;
+  /** Snapshot of variant axes at order time, e.g. "Color: Red, Size: S".
+   *  Stays readable even if the variant is later renamed or deleted. */
+  variantLabel: string | null;
   quantity: number;
   unitPrice: number;
   total: number;

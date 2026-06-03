@@ -40,7 +40,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <Sidebar />
       <Layout style={{ marginLeft: 240 }}>
         <Header />
-        <Content style={{ padding: 24, minHeight: 'calc(100vh - 64px)' }}>
+        <Content style={{ padding: '16px 4px', minHeight: 'calc(100vh - 64px)' }}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </Content>
       </Layout>

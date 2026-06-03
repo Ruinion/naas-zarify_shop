@@ -6,6 +6,13 @@ import { cartApi, type CartItem, type Product } from '@/lib/api';
 interface LocalCartItem {
   id: string;
   productId: string;
+  /** Set when this cart line refers to a specific variant. Optional so legacy
+   *  simple-product callers don't need to change. */
+  variantId?: string | null;
+  /** Display label like "Red / S" — populated on sync from server. */
+  variantLabel?: string | null;
+  /** Effective per-unit price (variant override if present, else inherited). */
+  unitPrice?: number;
   quantity: number;
   product: Product;
 }
@@ -13,9 +20,15 @@ interface LocalCartItem {
 interface CartState {
   items: LocalCartItem[];
   isLoading: boolean;
-  addItem: (product: Product, quantity?: number) => void;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  /** For simple products: addItem(product, quantity). For variants:
+   *  addItem(product, quantity, { id, label, price }). */
+  addItem: (
+    product: Product,
+    quantity?: number,
+    variant?: { id: string; label: string; price: number } | null,
+  ) => void;
+  removeItem: (productId: string, variantId?: string | null) => void;
+  updateQuantity: (productId: string, quantity: number, variantId?: string | null) => void;
   clearCart: () => void;
   itemCount: () => number;
   total: () => number;
@@ -26,51 +39,66 @@ export const useCartStore = create<CartState>((set, get) => ({
   items: [],
   isLoading: false,
 
-  addItem: (product, quantity = 1) => {
+  addItem: (product, quantity = 1, variant = null) => {
+    // Two variants of the same product are two separate cart lines.
+    // Same-variant adds sum quantities; null-variant matches the simple-product case.
+    const variantId = variant?.id ?? null;
     set((state) => {
-      const existing = state.items.find((i) => i.productId === product.id);
+      const existing = state.items.find(
+        (i) => i.productId === product.id && (i.variantId ?? null) === variantId,
+      );
       if (existing) {
         return {
           items: state.items.map((i) =>
-            i.productId === product.id
-              ? { ...i, quantity: i.quantity + quantity }
-              : i,
+            i.id === existing.id ? { ...i, quantity: i.quantity + quantity } : i,
           ),
         };
       }
       return {
         items: [
           ...state.items,
-          { id: crypto.randomUUID(), productId: product.id, quantity, product },
+          {
+            id: crypto.randomUUID(),
+            productId: product.id,
+            variantId,
+            variantLabel: variant?.label ?? null,
+            unitPrice: variant?.price,
+            quantity,
+            product,
+          },
         ],
       };
     });
   },
 
-  removeItem: (productId) => {
+  removeItem: (productId, variantId = null) => {
     set((state) => ({
-      items: state.items.filter((i) => i.productId !== productId),
+      items: state.items.filter(
+        (i) => !(i.productId === productId && (i.variantId ?? null) === variantId),
+      ),
     }));
   },
 
-  updateQuantity: (productId, quantity) => {
+  updateQuantity: (productId, quantity, variantId = null) => {
     if (quantity <= 0) {
-      get().removeItem(productId);
+      get().removeItem(productId, variantId);
       return;
     }
     set((state) => ({
       items: state.items.map((i) =>
-        i.productId === productId ? { ...i, quantity } : i,
+        i.productId === productId && (i.variantId ?? null) === variantId
+          ? { ...i, quantity }
+          : i,
       ),
     }));
   },
 
   clearCart: () => set({ items: [] }),
 
-  itemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
+  itemCount: () => get().items.length,
 
   total: () =>
-    get().items.reduce((sum, i) => sum + i.product.basePrice * i.quantity, 0),
+    get().items.reduce((sum, i) => sum + (i.unitPrice ?? i.product.basePrice) * i.quantity, 0),
 
   syncWithServer: async () => {
     set({ isLoading: true });
@@ -84,6 +112,9 @@ export const useCartStore = create<CartState>((set, get) => ({
           items: cart.items.map((ci) => ({
             id: ci.id,
             productId: ci.product.id,
+            variantId: ci.variant?.id ?? null,
+            variantLabel: ci.variantLabel ?? null,
+            unitPrice: ci.unitPrice,
             quantity: ci.quantity,
             product: ci.product,
           })),

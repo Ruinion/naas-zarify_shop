@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ordersApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { COLORS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 
 const PAYMENT_METHODS = [
   { key: 'mock', label: 'Pay on Delivery (Mock)' },
@@ -43,13 +44,13 @@ export default function ConfirmScreen() {
           <View key={item.id} style={styles.row}>
             <Text style={styles.itemName} numberOfLines={1}>{item.product.name}</Text>
             <Text style={styles.itemQty}>×{item.quantity}</Text>
-            <Text style={styles.itemPrice}>${(item.product.price * item.quantity).toFixed(2)}</Text>
+            <Text style={styles.itemPrice}>{formatPrice(item.product.price * item.quantity)}</Text>
           </View>
         ))}
         <View style={styles.divider} />
         <View style={styles.row}>
           <Text style={styles.totalLabel}>Subtotal</Text>
-          <Text style={styles.totalValue}>${total().toFixed(2)}</Text>
+          <Text style={styles.totalValue}>{formatPrice(total())}</Text>
         </View>
 
         <Text style={styles.sectionTitle}>Payment Method</Text>
@@ -73,7 +74,7 @@ export default function ConfirmScreen() {
       <View style={styles.footer}>
         <View style={styles.row}>
           <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.grandTotal}>${total().toFixed(2)}</Text>
+          <Text style={styles.grandTotal}>{formatPrice(total())}</Text>
         </View>
         <TouchableOpacity
           style={[styles.placeBtn, place.isPending && styles.btnDisabled]}

@@ -1,10 +1,18 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsString, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 export class AddToCartDto {
   @ApiProperty({ example: 'product-uuid' })
   @IsString()
   productId: string;
+
+  @ApiPropertyOptional({
+    example: 'variant-uuid',
+    description: 'Required when the product has variants; omit for simple products',
+  })
+  @IsOptional()
+  @IsString()
+  variantId?: string;
 
   @ApiProperty({ example: 50, description: 'Must be >= minOrderQty and a multiple of it' })
   @IsInt()

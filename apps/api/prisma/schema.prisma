@@ -201,11 +201,14 @@ model Product {
   // Full-text search vector (managed via migration SQL)
   // searchVector Unsupported("tsvector")?
 
-  subSubcategory SubSubcategory @relation(fields: [subSubcategoryId], references: [id])
-  media          ProductMedia[]
-  priceTiers     PriceTier[]
-  cartItems      CartItem[]
-  orderItems     OrderItem[]
+  subSubcategory  SubSubcategory         @relation(fields: [subSubcategoryId], references: [id])
+  media           ProductMedia[]
+  priceTiers      PriceTier[]
+  characteristics ProductCharacteristic[]
+  variantAxes     ProductVariantAxis[]
+  variants        ProductVariant[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
 
   @@index([subSubcategoryId])
   @@index([sku])
@@ -238,6 +241,125 @@ model PriceTier {
   @@map("price_tiers")
 }
 
+// ─── Characteristics ───
+
+enum CharacteristicType {
+  STATIC   // Fixed product attribute — one value per product (e.g. brand, manufacturer)
+  VARIANT  // Variant-defining axis — can be combined to form variants (e.g. color, size)
+}
+
+model Characteristic {
+  id        String             @id @default(uuid())
+  name      String             // English name (e.g. "Color") — optional in UI, but kept NOT NULL on disk for back-compat; admin form treats RU as primary.
+  nameRu    String?            @map("name_ru") // Russian name (e.g. "Цвет") — primary in admin UI
+  nameTr    String?            @map("name_tr") // Turkish name (e.g. "Renk")
+  unit      String?            // optional unit label (e.g. "см", "мм", "кг")
+  type      CharacteristicType @default(STATIC)
+  sortOrder Int                @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  values                 CharacteristicValue[]
+  productCharacteristics ProductCharacteristic[]
+  variantAxes            ProductVariantAxis[]
+  variantValues          ProductVariantValue[]
+
+  @@map("characteristics")
+}
+
+model CharacteristicValue {
+  id               String   @id @default(uuid())
+  characteristicId String   @map("characteristic_id")
+  value            String   // English value (e.g. "Red") — back-compat NOT NULL on disk
+  valueRu          String?  @map("value_ru") // Russian value (e.g. "Красный") — primary in admin UI
+  valueTr          String?  @map("value_tr") // Turkish value (e.g. "Kırmızı")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  characteristic         Characteristic          @relation(fields: [characteristicId], references: [id], onDelete: Cascade)
+  productCharacteristics ProductCharacteristic[]
+  productVariantValues   ProductVariantValue[]
+
+  @@index([characteristicId])
+  @@map("characteristic_values")
+}
+
+model ProductCharacteristic {
+  id                    String   @id @default(uuid())
+  productId             String   @map("product_id")
+  characteristicId      String   @map("characteristic_id")
+  characteristicValueId String   @map("characteristic_value_id")
+  sortOrder             Int      @default(0) @map("sort_order")
+
+  product             Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  characteristic      Characteristic      @relation(fields: [characteristicId], references: [id])
+  characteristicValue CharacteristicValue @relation(fields: [characteristicValueId], references: [id])
+
+  @@unique([productId, characteristicValueId])
+  @@index([productId])
+  @@map("product_characteristics")
+}
+
+// ─── Product Variants ───
+// A ProductVariantAxis marks a Characteristic as variant-defining for a product.
+// Each ProductVariant represents one cell in the variant matrix (e.g. Red+S).
+// ProductVariantValue joins a variant to the CharacteristicValues it represents.
+
+model ProductVariantAxis {
+  id               String @id @default(uuid())
+  productId        String @map("product_id")
+  characteristicId String @map("characteristic_id")
+  sortOrder        Int    @default(0) @map("sort_order")
+
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  characteristic Characteristic @relation(fields: [characteristicId], references: [id])
+
+  @@unique([productId, characteristicId])
+  @@index([productId])
+  @@map("product_variant_axes")
+}
+
+model ProductVariant {
+  id              String        @id @default(uuid())
+  productId       String        @map("product_id")
+  sku             String        @unique
+  // Overrides — null means "inherit from parent product"
+  priceOverride        Decimal?  @map("price_override") @db.Decimal(12, 2)
+  weightKgOverride     Decimal?  @map("weight_kg_override") @db.Decimal(8, 3)
+  volumeM3Override     Decimal?  @map("volume_m3_override") @db.Decimal(8, 4)
+  minOrderQtyOverride  Int?      @map("min_order_qty_override")
+  thumbnailUrl    String?       @map("thumbnail_url")
+  status          ProductStatus @default(ACTIVE)
+  sortOrder       Int           @default(0) @map("sort_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  product    Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values     ProductVariantValue[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@index([sku])
+  @@index([status])
+  @@map("product_variants")
+}
+
+model ProductVariantValue {
+  id                    String @id @default(uuid())
+  variantId             String @map("variant_id")
+  characteristicId      String @map("characteristic_id")
+  characteristicValueId String @map("characteristic_value_id")
+
+  variant             ProductVariant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  characteristic      Characteristic      @relation(fields: [characteristicId], references: [id])
+  characteristicValue CharacteristicValue @relation(fields: [characteristicValueId], references: [id])
+
+  @@unique([variantId, characteristicId])
+  @@index([variantId])
+  @@map("product_variant_values")
+}
+
 // ─── Banner ───
 
 model Banner {
@@ -258,14 +380,20 @@ model CartItem {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")
   productId String   @map("product_id")
+  // Null for products without variants; non-null = a specific variant.
+  // Backwards-compatible: existing rows stay productId-only.
+  variantId String?  @map("variant_id")
   quantity  Int
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, productId])
+  // A user can have the same product multiple times if it's split across variants,
+  // so uniqueness is on (user, product, variant) — variantId=null still unique.
+  @@unique([userId, productId, variantId])
   @@map("cart_items")
 }
 
@@ -297,17 +425,22 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(uuid())
-  orderId   String  @map("order_id")
-  productId String  @map("product_id")
-  name      String  // snapshot
-  sku       String  // snapshot
-  quantity  Int
-  unitPrice Decimal @map("unit_price") @db.Decimal(12, 2) // snapshot
-  total     Decimal @db.Decimal(14, 2)
+  id          String  @id @default(uuid())
+  orderId     String  @map("order_id")
+  productId   String  @map("product_id")
+  variantId   String? @map("variant_id")
+  name        String  // snapshot — includes variant attrs (e.g. "T-shirt — Red / S")
+  sku         String  // snapshot — variant SKU when present, otherwise product SKU
+  // Snapshot of variant-defining values, e.g. "Color: Red, Size: S" — kept on the
+  // order item so historical orders stay readable even after the variant is renamed/deleted.
+  variantLabel String? @map("variant_label")
+  quantity    Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2) // snapshot
+  total       Decimal @db.Decimal(14, 2)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
 
   @@map("order_items")
 }

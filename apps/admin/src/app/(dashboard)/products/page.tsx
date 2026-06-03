@@ -27,10 +27,9 @@ interface ProductListItem {
   thumbnailUrl: string | null;
   media: { url: string }[];
   priceTiers: { minQty: number; price: number }[];
-  subSubcategory?: {
-    name: string;
-    subcategory: { name: string; category: { name: string } };
-  };
+  categoryName: string | null;
+  subcategoryName: string | null;
+  subSubcategoryName: string | null;
 }
 
 const STATUS_TAG: Record<ProductStatus, { color: string; key: string }> = {
@@ -91,11 +90,15 @@ export default function ProductsPage() {
   };
 
   const getPriceRange = (p: ProductListItem) => {
+    const fmt = (n: number) => {
+      const [intPart, decPart = '00'] = n.toFixed(2).split('.');
+      return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${decPart}`;
+    };
     const prices = [Number(p.basePrice), ...p.priceTiers.map((t) => Number(t.price))];
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    if (min === max) return `${min.toFixed(2)} ₽`;
-    return `${min.toFixed(2)} – ${max.toFixed(2)} ₽`;
+    if (min === max) return `${fmt(min)} ₽`;
+    return `${fmt(min)} – ${fmt(max)} ₽`;
   };
 
   const columns = [
@@ -125,9 +128,9 @@ export default function ProductsPage() {
       title: 'Категория', width: 180,
       render: (_: unknown, r: ProductListItem) => (
         <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-          {r.subSubcategory
-            ? `${r.subSubcategory.subcategory.category.name} → ${r.subSubcategory.subcategory.name} → ${r.subSubcategory.name}`
-            : '—'}
+          {r.categoryName && r.subcategoryName && r.subSubcategoryName
+            ? `${r.categoryName} → ${r.subcategoryName} → ${r.subSubcategoryName}`
+            : r.categoryName ?? '—'}
         </span>
       ),
     },

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { deliveryApi } from '@/lib/api';
 import { COLORS } from '@/lib/config';
+import { formatPrice } from '@/lib/formatters';
 import type { DeliveryTariff } from '@/types';
 
 export default function DeliveryScreen() {
@@ -42,7 +43,7 @@ export default function DeliveryScreen() {
               <Text style={styles.tariffName}>{tariff.name}</Text>
               <Text style={styles.tariffDays}>~{tariff.estimatedDays} days</Text>
             </View>
-            <Text style={styles.tariffPrice}>${tariff.price.toFixed(2)}</Text>
+            <Text style={styles.tariffPrice}>{formatPrice(tariff.price)}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -51,7 +52,7 @@ export default function DeliveryScreen() {
         {selectedTariff && (
           <View style={styles.summary}>
             <Text style={styles.summaryLabel}>Delivery cost</Text>
-            <Text style={styles.summaryValue}>${selectedTariff.price.toFixed(2)}</Text>
+            <Text style={styles.summaryValue}>{formatPrice(selectedTariff.price)}</Text>
           </View>
         )}
         <TouchableOpacity

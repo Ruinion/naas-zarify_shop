@@ -5,7 +5,14 @@ import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
-import { categoriesApi, productsApi, type Category, type Product } from '@/lib/api';
+import {
+  categoriesApi,
+  productsApi,
+  type Category,
+  type Product,
+  type FilterOption,
+  type ProductFilterOptions,
+} from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 const PAGE_SIZE_OPTIONS = [24, 48, 96];
@@ -16,15 +23,24 @@ interface Filters {
   subcategoryId: string;
   priceMin: string;
   priceMax: string;
+  /** characteristicId → selected valueId. Empty string means "Неважно". */
+  characteristicValueIds: Record<string, string>;
 }
 
-const EMPTY: Filters = { search: '', categoryId: '', subcategoryId: '', priceMin: '', priceMax: '' };
+const EMPTY: Filters = {
+  search: '',
+  categoryId: '',
+  subcategoryId: '',
+  priceMin: '',
+  priceMax: '',
+  characteristicValueIds: {},
+};
 
 const selectCls =
   'h-9 w-full cursor-pointer rounded-md border border-primary/15 bg-surface px-3 text-sm text-cream/70 outline-none transition-colors hover:border-primary/30 focus:border-primary disabled:cursor-not-allowed disabled:opacity-40';
 
 export function CategoryNav() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, locale } = useI18n();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -33,22 +49,55 @@ export function CategoryNav() {
   const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const [isLoading, setIsLoading] = useState(false);
 
-  // draft = what the user is editing in the sidebar (not yet applied)
+  const [filterOptions, setFilterOptions] = useState<ProductFilterOptions>({
+    attributes: [],
+    variants: [],
+  });
+
   const [draft, setDraft] = useState<Filters>(EMPTY);
-  // applied = what's actually sent to the API / used for price filter
   const [applied, setApplied] = useState<Filters>(EMPTY);
 
   useEffect(() => {
     categoriesApi.list().then(setCategories).catch(() => {});
   }, []);
 
+  // Refresh available filter options whenever the selected scope changes.
+  useEffect(() => {
+    productsApi
+      .filterOptions({
+        categoryId: draft.categoryId || undefined,
+        subcategoryId: draft.subcategoryId || undefined,
+      })
+      .then(setFilterOptions)
+      .catch(() => setFilterOptions({ attributes: [], variants: [] }));
+  }, [draft.categoryId, draft.subcategoryId]);
+
+  // Drop stale characteristic selections that no longer appear in the new option set.
+  useEffect(() => {
+    setDraft((f) => {
+      const live = new Set([
+        ...filterOptions.attributes.map((o) => o.id),
+        ...filterOptions.variants.map((o) => o.id),
+      ]);
+      const next: Record<string, string> = {};
+      for (const [charId, valId] of Object.entries(f.characteristicValueIds)) {
+        if (live.has(charId)) next[charId] = valId;
+      }
+      const sameSize =
+        Object.keys(next).length === Object.keys(f.characteristicValueIds).length;
+      return sameSize ? f : { ...f, characteristicValueIds: next };
+    });
+  }, [filterOptions]);
+
   const loadProducts = useCallback(async (filters: Filters, p: number, size: number) => {
     setIsLoading(true);
     try {
+      const valueIds = Object.values(filters.characteristicValueIds).filter(Boolean);
       const res = await productsApi.list({
         categoryId: filters.categoryId || undefined,
         subcategoryId: filters.subcategoryId || undefined,
         search: filters.search || undefined,
+        characteristicValueIds: valueIds.length > 0 ? valueIds : undefined,
         page: p,
         pageSize: size,
       });
@@ -62,12 +111,10 @@ export function CategoryNav() {
     }
   }, []);
 
-  // Re-fetch whenever applied filters, page, or page size change
   useEffect(() => {
     loadProducts(applied, page, pageSize);
   }, [applied, page, pageSize, loadProducts]);
 
-  // Client-side price narrowing on the returned page
   const minVal = parseFloat(applied.priceMin);
   const maxVal = parseFloat(applied.priceMax);
   const displayProducts = products.filter((p) => {
@@ -79,7 +126,7 @@ export function CategoryNav() {
   const totalPages = Math.ceil(total / pageSize);
 
   const applyFilters = () => {
-    setApplied({ ...draft });
+    setApplied({ ...draft, characteristicValueIds: { ...draft.characteristicValueIds } });
     setPage(1);
   };
 
@@ -92,9 +139,44 @@ export function CategoryNav() {
   const selectedCategory = categories.find((c) => c.id === draft.categoryId);
   const subcategories = selectedCategory?.subcategories ?? [];
 
+  // Localized name pickers
+  const charName = (o: FilterOption) => {
+    if (locale === 'ru') return o.nameRu ?? o.name;
+    if (locale === 'tr') return o.nameTr ?? o.nameRu ?? o.name;
+    return o.name;
+  };
+  const valueName = (v: FilterOption['values'][number]) => {
+    if (locale === 'ru') return v.valueRu ?? v.value;
+    if (locale === 'tr') return v.valueTr ?? v.valueRu ?? v.value;
+    return v.value;
+  };
+
+  const setCharValue = (charId: string, valueId: string) => {
+    setDraft((f) => ({
+      ...f,
+      characteristicValueIds: { ...f.characteristicValueIds, [charId]: valueId },
+    }));
+  };
+
+  const renderCharSelect = (opt: FilterOption) => (
+    <select
+      key={opt.id}
+      value={draft.characteristicValueIds[opt.id] ?? ''}
+      onChange={(e) => setCharValue(opt.id, e.target.value)}
+      className={selectCls}
+    >
+      <option value="" className="bg-surface text-cream">{t('catalog.any')}</option>
+      {opt.values.map((v) => (
+        <option key={v.id} value={v.id} className="bg-surface text-cream">
+          {valueName(v)}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header — title + search only */}
+    <div className="mx-auto max-w-[95rem] px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header — title + search */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-medium text-cream">{t('catalog.title')}</h1>
@@ -105,7 +187,6 @@ export function CategoryNav() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {/* Page size selector */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-cream/40">{t('catalog.show')}</span>
             <select
@@ -118,7 +199,6 @@ export function CategoryNav() {
               ))}
             </select>
           </div>
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/25" />
             <Input
@@ -135,7 +215,7 @@ export function CategoryNav() {
         {/* ── SIDEBAR ──────────────────────────── */}
         <aside className="flex w-52 shrink-0 flex-col gap-5">
 
-          {/* Category dropdown */}
+          {/* Category */}
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
               {t('catalog.category')}
@@ -143,7 +223,12 @@ export function CategoryNav() {
             <select
               value={draft.categoryId}
               onChange={(e) =>
-                setDraft((f) => ({ ...f, categoryId: e.target.value, subcategoryId: '' }))
+                setDraft((f) => ({
+                  ...f,
+                  categoryId: e.target.value,
+                  subcategoryId: '',
+                  characteristicValueIds: {},
+                }))
               }
               className={selectCls}
             >
@@ -156,7 +241,7 @@ export function CategoryNav() {
             </select>
           </div>
 
-          {/* Subcategory dropdown — enabled only when a category is selected */}
+          {/* Subcategory */}
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
               {t('catalog.subcategory')}
@@ -164,7 +249,13 @@ export function CategoryNav() {
             <select
               value={draft.subcategoryId}
               disabled={!draft.categoryId || subcategories.length === 0}
-              onChange={(e) => setDraft((f) => ({ ...f, subcategoryId: e.target.value }))}
+              onChange={(e) =>
+                setDraft((f) => ({
+                  ...f,
+                  subcategoryId: e.target.value,
+                  characteristicValueIds: {},
+                }))
+              }
               className={selectCls}
             >
               <option value="">{t('catalog.allSubcategories')}</option>
@@ -176,7 +267,37 @@ export function CategoryNav() {
             </select>
           </div>
 
-          {/* Price range */}
+          {/* Attributes (STATIC characteristics) */}
+          {filterOptions.attributes.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/30">
+                {t('catalog.attributes')}
+              </p>
+              {filterOptions.attributes.map((opt) => (
+                <div key={opt.id}>
+                  <p className="mb-1.5 text-xs text-cream/50">{charName(opt)}</p>
+                  {renderCharSelect(opt)}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Variants (VARIANT characteristics) */}
+          {filterOptions.variants.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/30">
+                {t('catalog.variants')}
+              </p>
+              {filterOptions.variants.map((opt) => (
+                <div key={opt.id}>
+                  <p className="mb-1.5 text-xs text-cream/50">{charName(opt)}</p>
+                  {renderCharSelect(opt)}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Price */}
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
               {t('catalog.price')}
@@ -208,7 +329,7 @@ export function CategoryNav() {
             </div>
           </div>
 
-          {/* Apply / Clear — immediately below filters */}
+          {/* Apply / Clear */}
           <div className="space-y-2 border-t border-primary/10 pt-4">
             <Button size="sm" className="w-full" onClick={applyFilters}>
               {t('catalog.applyFilter')}

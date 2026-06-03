@@ -21,7 +21,10 @@ export class CategoriesService {
         subcategories: {
           orderBy: { sortOrder: 'asc' },
           include: {
-            subSubcategories: { orderBy: { sortOrder: 'asc' } },
+            subSubcategories: {
+              orderBy: { sortOrder: 'asc' },
+              include: { _count: { select: { products: true } } },
+            },
           },
         },
       },

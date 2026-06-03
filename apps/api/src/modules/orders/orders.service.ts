@@ -67,10 +67,15 @@ export class OrdersService {
           total,
           items: {
             create: cart.items.map((item) => ({
-              // Cart items now nest the product (matches shared-types CartViewItem).
+              // Snapshot product + variant identifiers and display strings so the
+              // order remains readable even after the variant is renamed/deleted.
               productId: item.product.id,
-              name: item.product.name,
-              sku: item.product.sku,
+              variantId: item.variant?.id ?? null,
+              name: item.variant
+                ? `${item.product.name} — ${item.variantLabel ?? ''}`.trim()
+                : item.product.name,
+              sku: item.variant?.sku ?? item.product.sku,
+              variantLabel: item.variantLabel ?? null,
               quantity: item.quantity,
               unitPrice: item.unitPrice,
               total: item.total,
