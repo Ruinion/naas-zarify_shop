@@ -166,15 +166,15 @@ export default function DashboardPage() {
       {/* KPI stat cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {([
-          { title: 'Выручка',          value: fmtRub(data?.revenue ?? 0),      icon: <RiseOutlined />,       color: '#CC0C39', bg: '#FFF0F0' },
-          { title: 'Заказов',          value: fmtNum(data?.ordersCount ?? 0),  icon: <ShoppingOutlined />,   color: '#FF6A00', bg: '#FFF7E6' },
-          { title: 'Покупателей',      value: fmtNum(data?.uniqueBuyers ?? 0), icon: <TeamOutlined />,       color: '#1890FF', bg: '#E6F7FF' },
-          { title: 'Новые покупатели', value: fmtNum(data?.newBuyers ?? 0),    icon: <UserAddOutlined />,    color: '#52C41A', bg: '#F6FFED' },
+          { title: 'Выручка',          value: fmtRub(data?.revenue ?? 0),      icon: <RiseOutlined />,       color: '#F87171', bg: 'rgba(248,113,113,0.15)' },
+          { title: 'Заказов',          value: fmtNum(data?.ordersCount ?? 0),  icon: <ShoppingOutlined />,   color: '#FF8533', bg: 'rgba(255,133,51,0.15)' },
+          { title: 'Покупателей',      value: fmtNum(data?.uniqueBuyers ?? 0), icon: <TeamOutlined />,       color: '#60A5FA', bg: 'rgba(96,165,250,0.15)' },
+          { title: 'Новые покупатели', value: fmtNum(data?.newBuyers ?? 0),    icon: <UserAddOutlined />,    color: '#4ADE80', bg: 'rgba(74,222,128,0.15)' },
         ] as { title: string; value: string; icon: React.ReactNode; color: string; bg: string }[]).map(
           ({ title, value, icon, color, bg }) => (
             <Col xs={24} sm={12} xl={6} key={title}>
               <Card
-                style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+                style={{ borderRadius: 12 }}
                 styles={{ body: { padding: '20px 24px' } }}
               >
                 {loading ? (
@@ -191,7 +191,7 @@ export default function DashboardPage() {
                     </div>
                     <div>
                       <Text type="secondary" style={{ fontSize: 12 }}>{title}</Text>
-                      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: '#1A1A1A' }}>
+                      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2 }}>
                         {value}
                       </div>
                       <Text type="secondary" style={{ fontSize: 11 }}>
@@ -212,7 +212,7 @@ export default function DashboardPage() {
         <Col xs={24} xl={14}>
           <Card
             title="Сравнение периодов"
-            style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+            style={{ borderRadius: 12 }}
             styles={{ body: { padding: '16px 20px' } }}
           >
             {Object.values(allData).every((d) => d === null) ? (
@@ -220,16 +220,24 @@ export default function DashboardPage() {
             ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F5F5F5" />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#666' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#999' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A2520" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#A09880' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#A09880' }} />
                   <Tooltip
-                    contentStyle={{ borderRadius: 8, border: '1px solid #F0F0F0', fontSize: 13 }}
+                    contentStyle={{
+                      borderRadius: 8,
+                      border: '1px solid #2A2520',
+                      background: '#1A1A1A',
+                      color: '#F5F2E8',
+                      fontSize: 13,
+                    }}
+                    labelStyle={{ color: '#F5F2E8' }}
+                    itemStyle={{ color: '#A09880' }}
                   />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                  <Bar dataKey="Сегодня" fill="#FFD591" radius={[4, 4, 0, 0]} />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8, color: '#A09880' }} />
+                  <Bar dataKey="Сегодня" fill="#D4AF37" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="Неделя"  fill="#FF8533" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Месяц"   fill="#CC0C39" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Месяц"   fill="#F87171" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -241,14 +249,14 @@ export default function DashboardPage() {
           <Card
             title={
               <Space>
-                <TrophyOutlined style={{ color: '#FF6A00' }} />
+                <TrophyOutlined style={{ color: '#FF8533' }} />
                 Топ-5 товаров
                 <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
                   · {PERIOD_LABELS[period].toLowerCase()}
                 </Text>
               </Space>
             }
-            style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+            style={{ borderRadius: 12 }}
             styles={{ body: { padding: '0 0 8px' } }}
           >
             {loading ? (

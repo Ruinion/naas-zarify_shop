@@ -1,20 +1,24 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Layers, ChevronRight, Search } from 'lucide-react';
+import { Layers, ChevronRight, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { TranslatedText } from '@/components/i18n/TranslatedText';
-import { categoriesApi, productsApi, type Category, type Subcategory, type Product } from '@/lib/api';
+import {
+  categoriesApi,
+  productsApi,
+  type Category,
+  type Subcategory,
+  type Product,
+  type ProductFilterOptions,
+  type FilterOption,
+} from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 const PAGE_SIZE = 24;
 
-/**
- * Catalog drill-down: category cards → subcategory cards → product grid.
- * Price filter appears only at the product level (level 3).
- */
 export function CatalogBrowser() {
   const { t, formatPrice } = useI18n();
 
@@ -29,9 +33,15 @@ export function CatalogBrowser() {
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [page, setPage] = useState(1);
 
+  // Price filter
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
 
+  // Attribute / variant filter
+  const [filterOptions, setFilterOptions] = useState<ProductFilterOptions | null>(null);
+  const [selectedValueIds, setSelectedValueIds] = useState<string[]>([]);
+
+  // ── Load categories once ──────────────────────────────────────────────
   useEffect(() => {
     categoriesApi
       .list()
@@ -40,54 +50,93 @@ export function CatalogBrowser() {
       .finally(() => setLoadingCats(false));
   }, []);
 
-  const loadProducts = useCallback(async (subId: string, p: number) => {
-    setLoadingProducts(true);
-    try {
-      const res = await productsApi.list({ subcategoryId: subId, page: p, pageSize: PAGE_SIZE });
-      setProducts(res.products);
-      setTotal(res.total);
-    } catch {
-      setProducts([]);
-      setTotal(0);
-    } finally {
-      setLoadingProducts(false);
-    }
-  }, []);
+  // ── Load products ─────────────────────────────────────────────────────
+  const loadProducts = useCallback(
+    async (subId: string, p: number, valueIds: string[]) => {
+      setLoadingProducts(true);
+      try {
+        const res = await productsApi.list({
+          subcategoryId: subId,
+          page: p,
+          pageSize: PAGE_SIZE,
+          ...(valueIds.length > 0 && { characteristicValueIds: valueIds }),
+        });
+        setProducts(res.products);
+        setTotal(res.total);
+      } catch {
+        setProducts([]);
+        setTotal(0);
+      } finally {
+        setLoadingProducts(false);
+      }
+    },
+    [],
+  );
 
+  // Re-fetch immediately when selected filter values change
+  useEffect(() => {
+    if (!activeSubcategory) return;
+    setPage(1);
+    loadProducts(activeSubcategory.id, 1, selectedValueIds);
+  }, [selectedValueIds, activeSubcategory, loadProducts]);
+
+  // ── Navigation ────────────────────────────────────────────────────────
   const openCategory = (cat: Category) => {
     setActiveCategory(cat);
     setActiveSubcategory(null);
-    setPriceMin('');
-    setPriceMax('');
+    setFilterOptions(null);
+    resetFilters();
   };
 
-  const openSubcategory = (sub: Subcategory) => {
+  const openSubcategory = async (sub: Subcategory) => {
     setActiveSubcategory(sub);
     setPage(1);
-    setPriceMin('');
-    setPriceMax('');
-    loadProducts(sub.id, 1);
+    resetFilters();
+    loadProducts(sub.id, 1, []);
+    try {
+      const opts = await productsApi.filterOptions({ subcategoryId: sub.id });
+      setFilterOptions(opts);
+    } catch {
+      setFilterOptions(null);
+    }
   };
 
   const goToPage = (p: number) => {
     if (!activeSubcategory) return;
     setPage(p);
-    loadProducts(activeSubcategory.id, p);
+    loadProducts(activeSubcategory.id, p, selectedValueIds);
   };
 
   const backToRoot = () => {
     setActiveCategory(null);
     setActiveSubcategory(null);
-    setPriceMin('');
-    setPriceMax('');
+    setFilterOptions(null);
+    resetFilters();
   };
 
   const backToCategory = () => {
     setActiveSubcategory(null);
-    setPriceMin('');
-    setPriceMax('');
+    setFilterOptions(null);
+    resetFilters();
   };
 
+  // ── Filter helpers ────────────────────────────────────────────────────
+  const resetFilters = () => {
+    setPriceMin('');
+    setPriceMax('');
+    setSelectedValueIds([]);
+  };
+
+  const toggleValue = (id: string) => {
+    setSelectedValueIds((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id],
+    );
+  };
+
+  const hasActiveFilters =
+    selectedValueIds.length > 0 || priceMin !== '' || priceMax !== '';
+
+  // Client-side price filter on top of server results
   const minVal = parseFloat(priceMin);
   const maxVal = parseFloat(priceMax);
   const displayProducts = products.filter((p) => {
@@ -155,14 +204,16 @@ export function CatalogBrowser() {
         ) : <EmptyState t={t} />
       )}
 
-      {/* Level 3 — product grid + price filter only */}
+      {/* Level 3 — product grid + filter sidebar
+           Sidebar with variant/attribute selectors only visible when
+           both category AND subcategory are selected (this level). */}
       {activeSubcategory && (
         <div className="flex gap-8">
-          <aside className="w-48 shrink-0 space-y-4">
-            <div>
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
-                Price
-              </p>
+          {/* ── Filter sidebar ──────────────────────────────────────── */}
+          <aside className="w-52 shrink-0 space-y-6">
+
+            {/* Price */}
+            <FilterSection label="Price">
               <div className="space-y-2">
                 <Input
                   type="number"
@@ -188,7 +239,39 @@ export function CatalogBrowser() {
                   </p>
                 )}
               </div>
-            </div>
+            </FilterSection>
+
+            {/* Variant selectors (shown when category + subcategory selected) */}
+            {filterOptions?.variants.map((opt) => (
+              <FilterGroup
+                key={opt.id}
+                option={opt}
+                selectedIds={selectedValueIds}
+                onToggle={toggleValue}
+              />
+            ))}
+
+            {/* Attribute selectors */}
+            {filterOptions?.attributes.map((opt) => (
+              <FilterGroup
+                key={opt.id}
+                option={opt}
+                selectedIds={selectedValueIds}
+                onToggle={toggleValue}
+              />
+            ))}
+
+            {/* Clear filters — only shown when something is active */}
+            {hasActiveFilters && (
+              <button
+                onClick={resetFilters}
+                className="flex items-center gap-1.5 text-xs text-cream/40 transition-colors hover:text-primary"
+              >
+                <X className="h-3 w-3" />
+                Clear filters
+              </button>
+            )}
+
             <p className="text-xs text-cream/25">
               {displayProducts.length !== products.length
                 ? `${displayProducts.length} / ${total}`
@@ -197,6 +280,7 @@ export function CatalogBrowser() {
             </p>
           </aside>
 
+          {/* ── Product grid ─────────────────────────────────────────── */}
           <div className="min-w-0 flex-1">
             {loadingProducts ? (
               <ProductSkeletons />
@@ -226,6 +310,71 @@ export function CatalogBrowser() {
         </div>
       )}
     </div>
+  );
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function FilterSection({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function FilterGroup({
+  option,
+  selectedIds,
+  onToggle,
+}: {
+  option: FilterOption;
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <FilterSection label={option.nameRu ?? option.name}>
+      <div className="space-y-1.5">
+        {option.values.map((v) => {
+          const checked = selectedIds.includes(v.id);
+          return (
+            <label
+              key={v.id}
+              className="flex cursor-pointer items-center gap-2 text-sm"
+              onClick={() => onToggle(v.id)}
+            >
+              <span
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                  checked
+                    ? 'border-primary bg-primary'
+                    : 'border-primary/20 bg-transparent hover:border-primary/50'
+                }`}
+              >
+                {checked && (
+                  <svg viewBox="0 0 10 8" className="h-2.5 w-2.5">
+                    <path
+                      d="M1 4l3 3 5-6"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-surface-deep"
+                    />
+                  </svg>
+                )}
+              </span>
+              <span className={`transition-colors ${checked ? 'text-cream' : 'text-cream/50 hover:text-cream/70'}`}>
+                <TranslatedText text={v.valueRu ?? v.value} />
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </FilterSection>
   );
 }
 

@@ -9,6 +9,21 @@ import { ShoppingCart, User, LogOut, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
+function LangFlag({ countryCode, alt }: { countryCode: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://flagcdn.com/24x18/${countryCode}.png`}
+      srcSet={`https://flagcdn.com/48x36/${countryCode}.png 2x`}
+      width={20}
+      height={15}
+      alt={alt}
+      loading="lazy"
+      className="block shrink-0 rounded-[2px] object-cover"
+    />
+  );
+}
+
 function LanguageSelector() {
   const { locale, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -28,9 +43,9 @@ function LanguageSelector() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-lg border border-primary/15 px-2 py-1.5 text-xs font-medium text-cream/70 transition-colors hover:border-primary/30 hover:text-cream"
+        className="flex min-w-[5rem] items-center gap-2 rounded-lg border border-primary/15 px-3 py-1.5 text-xs font-medium text-cream/70 transition-colors hover:border-primary/30 hover:text-cream"
       >
-        <span className="text-sm leading-none">{current.flag}</span>
+        <LangFlag countryCode={current.countryCode} alt={current.label} />
         <span>{current.label}</span>
       </button>
 
@@ -40,13 +55,13 @@ function LanguageSelector() {
             <button
               key={l.code}
               onClick={() => { setLocale(l.code as Locale); setOpen(false); }}
-              className={`flex w-full items-center gap-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-medium transition-colors ${
                 locale === l.code
                   ? 'bg-primary/10 text-primary'
                   : 'text-cream/60 hover:bg-cream/5 hover:text-cream'
               }`}
             >
-              <span className="text-sm leading-none">{l.flag}</span>
+              <LangFlag countryCode={l.countryCode} alt={l.label} />
               <span>{l.label}</span>
             </button>
           ))}

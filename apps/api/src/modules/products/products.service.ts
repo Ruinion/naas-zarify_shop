@@ -14,6 +14,7 @@ function isActiveFor(status: ProductStatus): boolean {
 const PRODUCT_INCLUDE = {
   media: { orderBy: { sortOrder: 'asc' as const } },
   priceTiers: { orderBy: { minQty: 'asc' as const } },
+  _count: { select: { variants: true } },
   characteristics: {
     include: { characteristic: true, characteristicValue: true },
     orderBy: { sortOrder: 'asc' as const },
@@ -128,6 +129,20 @@ export class ProductsService {
       if (andClauses.length > 0) where.AND = andClauses;
     }
 
+    // Build server-side sort order from query params
+    const sortDir = query.sortOrder ?? 'asc';
+    let orderBy: Prisma.ProductOrderByWithRelationInput;
+    switch (query.sortBy) {
+      case 'sku':           orderBy = { sku: sortDir }; break;
+      case 'name':          orderBy = { name: sortDir }; break;
+      case 'basePrice':     orderBy = { basePrice: sortDir }; break;
+      case 'minOrderQty':   orderBy = { minOrderQty: sortDir }; break;
+      case 'status':        orderBy = { status: sortDir }; break;
+      case 'variantsCount': orderBy = { variants: { _count: sortDir } }; break;
+      case 'categoryName':  orderBy = { subSubcategory: { subcategory: { category: { name: sortDir } } } }; break;
+      default:              orderBy = { createdAt: 'desc' };
+    }
+
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
@@ -137,8 +152,9 @@ export class ProductsService {
           subSubcategory: {
             include: { subcategory: { include: { category: true } } },
           },
+          _count: { select: { variants: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         skip,
         take: pageSize,
       }),

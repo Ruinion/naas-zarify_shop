@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  App, Button, Form, Input, Modal, Popconfirm, Space, Tooltip, Typography,
+  App, Button, Form, Input, Modal, Popconfirm, Space, Tabs, Tooltip, Typography,
 } from 'antd';
 import {
   CaretDownFilled, CaretRightFilled, DeleteOutlined, EditOutlined, PlusOutlined,
@@ -12,7 +12,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAdminI18n, pickCharName, pickValueName } from '@/lib/i18n';
 import { TranslateInput } from '@/components/TranslateInput';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 type CharForm = { name?: string; nameRu: string; nameTr?: string };
 type ValueForm = { value?: string; valueRu: string; valueTr?: string };
@@ -24,10 +24,10 @@ function CountPill({ n, muted }: { n: number; muted?: boolean }) {
     <span style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       minWidth: 28, height: 20, padding: '0 7px', borderRadius: 10,
-      background: muted ? '#fafafa' : '#f0f0f0',
-      color: muted ? '#bfbfbf' : '#595959',
+      background: muted ? 'var(--bg-page)' : 'var(--bg-elevated)',
+      color: muted ? 'var(--text-tertiary)' : 'var(--text-secondary)',
       fontSize: 12, fontWeight: 500, fontVariantNumeric: 'tabular-nums',
-      border: '1px solid #f0f0f0',
+      border: '1px solid var(--border-light)',
     }}>
       {n}
     </span>
@@ -41,12 +41,12 @@ function AddRowBtn({ label, onClick }: { label: string; onClick: () => void }) {
       onClick={onClick}
       onKeyDown={(e) => e.key === 'Enter' && onClick()}
       onMouseEnter={(e) => { e.currentTarget.style.color = '#1677ff'; e.currentTarget.style.borderColor = '#1677ff'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = '#262626'; e.currentTarget.style.borderColor = '#d9d9d9'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = ''; }}
       style={{
         display: 'flex', alignItems: 'center', gap: 6,
         padding: '6px 12px', marginTop: 4, borderRadius: 6,
-        border: '1px dashed #d9d9d9', cursor: 'pointer',
-        color: '#262626', fontSize: 13, userSelect: 'none',
+        border: '1px dashed var(--border-color)', cursor: 'pointer',
+        color: 'var(--text-secondary)', fontSize: 13, userSelect: 'none',
         transition: 'color 0.15s, border-color 0.15s',
       }}
     >
@@ -67,7 +67,7 @@ function ValueRow({ displayName, deleteConfirm, onEdit, onDelete }: {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', minHeight: 32 }}>
       <span style={{ width: 24, flexShrink: 0 }} />
-      <span style={{ flex: 1, fontSize: 13, color: '#262626' }}>{displayName}</span>
+      <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)' }}>{displayName}</span>
       <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
         <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
         <Popconfirm title={deleteConfirm} onConfirm={onDelete} okType="danger">
@@ -110,7 +110,7 @@ function CharRow({
           style={{ width: 24, height: 24, padding: 0, flexShrink: 0 }}
           onClick={() => setOpen((v) => !v)}
         />
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 500, color: '#262626' }}>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 400, color: 'var(--text-secondary)' }}>
           {displayName}
         </span>
         <Tooltip title={valuesLabel}>
@@ -147,9 +147,8 @@ function CharRow({
 // ─── Section block ───
 
 function CharSection({
-  title, hint, items, addLabel, onAdd, renderRow,
+  hint, items, addLabel, onAdd, renderRow,
 }: {
-  title: string;
   hint: string;
   items: CharacteristicItem[];
   addLabel: string;
@@ -158,12 +157,10 @@ function CharSection({
 }) {
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-        <Title level={5} style={{ margin: 0 }}>{title}</Title>
-        <CountPill n={items.length} muted={items.length === 0} />
-        <Text style={{ fontSize: 12, color: 'var(--text-tertiary)', flex: 1 }}>{hint}</Text>
-      </div>
-      <div style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 4, background: '#fff' }}>
+      <Text style={{ fontSize: 12, color: 'var(--text-tertiary)', display: 'block', marginBottom: 12 }}>
+        {hint}
+      </Text>
+      <div style={{ border: '1px solid var(--border-light)', borderRadius: 8, padding: 4, background: 'var(--bg-card)' }}>
         {items.map(renderRow)}
         <AddRowBtn label={addLabel} onClick={onAdd} />
       </div>
@@ -181,6 +178,7 @@ export default function CharacteristicsPage() {
 
   const [items, setItems] = useState<CharacteristicItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'static' | 'variant'>('static');
 
   // characteristic modal
   const [charModal, setCharModal] = useState(false);
@@ -332,34 +330,69 @@ export default function CharacteristicsPage() {
   const staticItems = items.filter((i) => i.type === CharacteristicType.STATIC);
   const variantItems = items.filter((i) => i.type === CharacteristicType.VARIANT);
 
-  return (
-    <div style={{ padding: '0 8px' }}>
-      <div style={{ marginBottom: 24 }}>
-        <Title level={4} style={{ margin: 0 }}>{t('characteristics.title')}</Title>
-      </div>
-
-      {loading ? (
+  const tabItems = [
+    {
+      key: 'static',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {t('characteristics.typeStatic')}
+          <CountPill n={staticItems.length} muted={staticItems.length === 0} />
+        </span>
+      ),
+      children: loading ? (
         <div style={{ padding: 24, color: '#bfbfbf' }}>…</div>
       ) : (
-        <Space direction="vertical" size={24} style={{ width: '100%' }}>
-          <CharSection
-            title={t('characteristics.typeStatic')}
-            hint={t('characteristics.typeStaticHint')}
-            items={staticItems}
-            addLabel={t('characteristics.add')}
-            onAdd={() => openAddChar(CharacteristicType.STATIC)}
-            renderRow={makeRenderRow(CharacteristicType.STATIC)}
-          />
-          <CharSection
-            title={t('characteristics.typeVariant')}
-            hint={t('characteristics.typeVariantHint')}
-            items={variantItems}
-            addLabel={t('characteristics.add')}
-            onAdd={() => openAddChar(CharacteristicType.VARIANT)}
-            renderRow={makeRenderRow(CharacteristicType.VARIANT)}
-          />
-        </Space>
-      )}
+        <CharSection
+          hint={t('characteristics.typeStaticHint')}
+          items={staticItems}
+          addLabel={t('characteristics.add')}
+          onAdd={() => openAddChar(CharacteristicType.STATIC)}
+          renderRow={makeRenderRow(CharacteristicType.STATIC)}
+        />
+      ),
+    },
+    {
+      key: 'variant',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {t('characteristics.typeVariant')}
+          <CountPill n={variantItems.length} muted={variantItems.length === 0} />
+        </span>
+      ),
+      children: loading ? (
+        <div style={{ padding: 24, color: '#bfbfbf' }}>…</div>
+      ) : (
+        <CharSection
+          hint={t('characteristics.typeVariantHint')}
+          items={variantItems}
+          addLabel={t('characteristics.add')}
+          onAdd={() => openAddChar(CharacteristicType.VARIANT)}
+          renderRow={makeRenderRow(CharacteristicType.VARIANT)}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ padding: '0 8px' }}>
+      <div className="page-header">
+        <h1>{t('characteristics.title')}</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => openAddChar(
+            activeTab === 'static' ? CharacteristicType.STATIC : CharacteristicType.VARIANT,
+          )}
+        >
+          {t('characteristics.add')}
+        </Button>
+      </div>
+
+      <Tabs
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as 'static' | 'variant')}
+        items={tabItems}
+      />
 
       {/* Characteristic modal */}
       <Modal

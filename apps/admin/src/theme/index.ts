@@ -199,7 +199,14 @@ export const lightTheme: ThemeConfig = {
     colorError: '#DC2626',
   },
   components: {
-    Button: { colorPrimary: '#9A7B1E', borderRadius: 4, controlHeight: 40, fontWeight: 500 },
+    Button: {
+      colorPrimary: '#D4AF37',
+      colorPrimaryHover: '#E5C766',
+      colorPrimaryActive: '#C49A28',
+      borderRadius: 4,
+      controlHeight: 40,
+      fontWeight: 500,
+    },
     Table:  { cellPaddingBlock: 12, cellPaddingInline: 16 },
     Card:   { borderRadiusLG: 8, paddingLG: 20 },
     Input:  { controlHeight: 40, borderRadius: 4, activeBorderColor: '#9A7B1E', hoverBorderColor: '#B8962E' },

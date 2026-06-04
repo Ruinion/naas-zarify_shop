@@ -179,6 +179,19 @@ export class QueryProductsDto {
   @IsArray()
   @IsString({ each: true })
   characteristicValueIds?: string[];
+
+  @ApiPropertyOptional({
+    enum: ['sku', 'name', 'basePrice', 'minOrderQty', 'status', 'variantsCount', 'categoryName'],
+    description: 'Field to sort by',
+  })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], description: 'Sort direction' })
+  @IsOptional()
+  @IsString()
+  sortOrder?: 'asc' | 'desc';
 }
 
 // ─── Filter options query ───

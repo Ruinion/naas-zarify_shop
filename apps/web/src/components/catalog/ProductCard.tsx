@@ -73,13 +73,13 @@ export function ProductCard({ product }: ProductCardProps) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="line-clamp-2 text-sm font-semibold text-cream transition-colors group-hover:text-primary">
+      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+        <h3 className="line-clamp-2 text-sm font-medium text-cream transition-colors group-hover:text-primary">
           <TranslatedText text={product.name} />
         </h3>
 
         {product.categoryName && (
-          <span className="text-xs text-cream/25">
+          <span className="text-xs text-cream/30">
             <TranslatedText text={product.categoryName} />
           </span>
         )}
@@ -87,16 +87,16 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="mt-auto flex items-baseline justify-between gap-2 pt-2">
           <span className="flex items-baseline gap-1 leading-none">
             {hasVolumeDiscount && (
-              <span className="text-[11px] font-normal lowercase text-cream/40">
+              <span className="text-[11px] font-normal lowercase text-cream/35">
                 {t('catalog.from')}
               </span>
             )}
-            <span className="text-lg font-semibold tabular-nums text-primary">
+            <span className="text-base font-semibold tabular-nums tracking-tight text-primary-dark">
               {formatPrice(minPrice)}
             </span>
           </span>
           {product.minOrderQty && product.minOrderQty > 1 && (
-            <span className="text-xs tabular-nums text-cream/25">
+            <span className="text-[11px] tabular-nums text-cream/25">
               {t('catalog.from')} {product.minOrderQty} {t('product.units')}
             </span>
           )}

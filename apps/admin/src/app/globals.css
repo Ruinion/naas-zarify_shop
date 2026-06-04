@@ -62,7 +62,7 @@ html[data-theme='light'] {
   --shadow-lg: 0 4px 16px rgba(0,0,0,0.15);
   --shadow-hover: 0 6px 20px rgba(0,0,0,0.18);
 
-  --price-color: #9A7B1E;
+  --price-color: #4A4238;
   --price-original: #6B6355;
 }
 
@@ -141,20 +141,20 @@ body {
 /* ─── Price display (Gold) ─── */
 .price-main {
   color: var(--price-color);
-  font-weight: 700;
+  font-weight: 300;
   font-size: 20px;
   line-height: 1.2;
 }
 
 .price-currency {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 300;
   margin-right: 2px;
 }
 
 .price-range {
   color: var(--price-color);
-  font-weight: 600;
+  font-weight: 300;
   font-size: 16px;
 }
 
@@ -205,7 +205,7 @@ body {
 }
 .tier-table td.tier-price {
   color: var(--price-color);
-  font-weight: 600;
+  font-weight: 300;
 }
 .tier-table tr:last-child td {
   border-bottom: none;
@@ -259,8 +259,8 @@ body {
 .product-card-price {
   color: var(--price-color);
   font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 4px;
+  font-weight: 300;
+  margin-bottom: 2px;
 }
 
 .product-card-moq {
@@ -309,7 +309,7 @@ body {
 .search-bar {
   display: flex;
   align-items: stretch;
-  border: 2px solid var(--brand-primary);
+  border: 2px solid #D4AF37;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--bg-elevated);
@@ -327,8 +327,8 @@ body {
   color: var(--text-tertiary);
 }
 .search-bar button {
-  background: var(--brand-primary);
-  color: #0A0A0A;
+  background: #D4AF37;
+  color: #1A1710;
   border: none;
   padding: 8px 24px;
   font-weight: 500;
@@ -336,7 +336,7 @@ body {
   transition: background 0.15s;
 }
 .search-bar button:hover {
-  background: var(--brand-primary-hover);
+  background: #E5C766;
 }
 
 /* ─── Chat bubbles ─── */
@@ -434,6 +434,24 @@ body {
 .ant-btn-primary:not(:disabled) {
   color: #0A0A0A !important;
 }
+
+/* ─── Primary button: vivid gold fill in light theme ─── */
+/* Dark mode uses the gold gradient via CSS vars (--color-primary resolves to
+   212 175 55 there). In light mode those vars shift to muted olive #9A7B1E —
+   this override restores the same vivid #D4AF37 gold so it reads as gold,
+   not khaki. hover:brightness-110 / active:brightness-95 from the component
+   still apply naturally via CSS filter on top of the flat gold bg.          */
+html[data-theme='light'] .btn-primary-light {
+  background: #D4AF37;
+  background-image: none;
+  color: #1A1710;
+}
+
+/* Ant Design primary buttons: same vivid gold in light theme */
+html[data-theme='light'] .ant-btn-primary:not(:disabled) {
+  color: #1A1710 !important;
+}
+
 
 /* Scrollbar styling for dark theme */
 ::-webkit-scrollbar {

@@ -19,6 +19,7 @@ type ProductListRow = Prisma.ProductGetPayload<{
     subSubcategory: {
       include: { subcategory: { include: { category: true } } };
     };
+    _count: { select: { variants: true } };
   };
 }>;
 
@@ -87,6 +88,7 @@ export function toProductListItem(p: ProductListRow): ProductListItem {
     subcategoryName: p.subSubcategory?.subcategory?.name ?? null,
     subSubcategoryName: p.subSubcategory?.name ?? null,
     priceTiers: sortedTiers.map(toPriceTier),
+    variantsCount: p._count.variants,
   };
 }
 

@@ -15,8 +15,8 @@ import { useAdminI18n } from '@/lib/i18n';
 
 // ── Types ──
 type SubSub = SubSubcategoryItem;
-type Sub = SubcategoryItem & { subSubcategories: SubSub[] };
-type Cat = CategoryItem & { subcategories: Sub[] };
+type Sub = Omit<SubcategoryItem, 'subSubcategories'> & { subSubcategories: SubSub[] };
+type Cat = Omit<CategoryItem, 'subcategories'> & { subcategories: Sub[] };
 type Level = 'category' | 'subcategory' | 'subsubcategory';
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -29,7 +29,7 @@ function RowIcon({ url, size = 32 }: { url: string | null; size?: number }) {
   return url ? (
     <img src={url} alt="" style={{ ...base, objectFit: 'cover', border: '1px solid #f0f0f0' }} />
   ) : (
-    <span style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', color: '#d9d9d9' }}>
+    <span style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-elevated)', color: 'var(--border-color)' }}>
       <FolderOutlined style={{ fontSize: size * 0.45 }} />
     </span>
   );
@@ -40,10 +40,10 @@ function CountPill({ n, muted }: { n: number; muted?: boolean }) {
     <span style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       minWidth: 28, height: 20, padding: '0 7px', borderRadius: 10,
-      background: muted ? '#fafafa' : '#f0f0f0',
-      color: muted ? '#bfbfbf' : '#595959',
+      background: muted ? 'var(--bg-page)' : 'var(--bg-elevated)',
+      color: muted ? 'var(--text-tertiary)' : 'var(--text-secondary)',
       fontSize: 12, fontWeight: 500, fontVariantNumeric: 'tabular-nums',
-      border: '1px solid #f0f0f0',
+      border: '1px solid var(--border-light)',
     }}>
       {n}
     </span>
@@ -57,12 +57,12 @@ function AddRowBtn({ label, onClick }: { label: string; onClick: () => void }) {
       onClick={onClick}
       onKeyDown={(e) => e.key === 'Enter' && onClick()}
       onMouseEnter={(e) => { e.currentTarget.style.color = '#1677ff'; e.currentTarget.style.borderColor = '#1677ff'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = '#262626'; e.currentTarget.style.borderColor = '#d9d9d9'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = ''; }}
       style={{
         display: 'flex', alignItems: 'center', gap: 6,
         padding: '6px 12px', marginTop: 4, borderRadius: 6,
-        border: '1px dashed #d9d9d9', cursor: 'pointer',
-        color: '#262626', fontSize: 13, userSelect: 'none',
+        border: '1px dashed var(--border-color)', cursor: 'pointer',
+        color: 'var(--text-secondary)', fontSize: 13, userSelect: 'none',
         transition: 'color 0.15s, border-color 0.15s',
       }}
     >
@@ -118,7 +118,7 @@ function TypeRow({ ss, deleteConfirm, onEdit, onDelete }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', minHeight: 36 }}>
       <span style={{ width: 24, flexShrink: 0 }} />
       <RowIcon url={ss.iconUrl} size={26} />
-      <span style={{ flex: 1, fontSize: 13, color: '#262626' }}>{ss.name}</span>
+      <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)' }}>{ss.name}</span>
       <CountPill n={ss.productCount ?? 0} muted={(ss.productCount ?? 0) === 0} />
       <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
         <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
@@ -157,7 +157,7 @@ function SubRow({ sub, deleteSubConfirm, deleteTypeConfirm, typesLabel, products
           onClick={() => setOpen((v) => !v)}
         />
         <RowIcon url={sub.iconUrl} size={28} />
-        <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: '#262626' }}>{sub.name}</span>
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 400, color: 'var(--text-secondary)' }}>{sub.name}</span>
         <Tooltip title={typesLabel}>
           <CountPill n={sub.subSubcategories.length} muted={sub.subSubcategories.length === 0} />
         </Tooltip>
@@ -211,9 +211,9 @@ export default function CategoriesPage() {
   const sorted = useMemo(
     () => [...categories].sort(byName).map((cat) => ({
       ...cat,
-      subcategories: [...cat.subcategories].sort(byName).map((sub) => ({
+      subcategories: [...(cat.subcategories ?? [])].sort(byName).map((sub) => ({
         ...sub,
-        subSubcategories: [...sub.subSubcategories].sort(byName),
+        subSubcategories: [...(sub.subSubcategories ?? [])].sort(byName),
       })),
     })),
     [categories],
@@ -355,7 +355,7 @@ export default function CategoriesPage() {
     },
     {
       key: 'name', dataIndex: 'name',
-      render: (name: string) => <span style={{ fontWeight: 600, fontSize: 14 }}>{name}</span>,
+      render: (name: string) => <span style={{ fontWeight: 400, fontSize: 14, color: 'var(--text-secondary)' }}>{name}</span>,
     },
     {
       title: t('categories.subcategories'),

@@ -23,6 +23,7 @@ export class CartService {
             subSubcategory: {
               include: { subcategory: { include: { category: true } } },
             },
+            _count: { select: { variants: true } },
           },
         },
         variant: {

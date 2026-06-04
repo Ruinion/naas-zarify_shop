@@ -95,7 +95,7 @@ export default function DeliveryPage() {
                     title={<span>{dt.icon} {dt.label}</span>}
                     extra={
                       tariff && (
-                        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(tariff)} />
+                        <Button size="small" type="primary" icon={<EditOutlined />} onClick={() => openEdit(tariff)} />
                       )
                     }
                     style={{ textAlign: 'center' }}

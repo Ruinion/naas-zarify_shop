@@ -36,6 +36,13 @@
   color-scheme: light;
 }
 
+/* ─── Primary button: vivid gold fill in light theme ─── */
+html[data-theme='light'] .btn-primary-light {
+  background: #D4AF37;
+  background-image: none;
+  color: #1A1710;
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   font-family: var(--font-app), system-ui, sans-serif;

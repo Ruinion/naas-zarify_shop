@@ -10,7 +10,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-gradient-to-br from-primary to-gold-light text-ink hover:brightness-110 active:brightness-95',
+        default: 'btn-primary-light bg-gradient-to-br from-primary to-gold-light text-ink hover:brightness-110 active:brightness-95',
         secondary: 'bg-surface-elevated text-cream hover:bg-surface',
         outline: 'border border-primary/35 text-primary hover:bg-primary/10',
         ghost: 'text-cream/70 hover:bg-cream/5',

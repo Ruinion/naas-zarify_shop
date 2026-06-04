@@ -120,7 +120,7 @@ export default function BannersPage() {
       width: 120,
       render: (_: unknown, r: Banner) => (
         <Space>
-          <Button size="small" icon={<EditOutlined />} onClick={() => openModal(r)} />
+          <Button size="small" type="primary" icon={<EditOutlined />} onClick={() => openModal(r)} />
           <Popconfirm title={t('banners.deleteConfirm')} onConfirm={() => deleteBanner(r.id)}>
             <Button size="small" danger icon={<DeleteOutlined />} />
           </Popconfirm>
@@ -164,7 +164,7 @@ export default function BannersPage() {
               fileList={imageFile ? [{ uid: '-1', name: imageFile.name, status: 'done' }] : []}
               onRemove={() => setImageFile(null)}
             >
-              <Button icon={<UploadOutlined />}>{t('banners.chooseFile')}</Button>
+              <Button type="primary" icon={<UploadOutlined />}>{t('banners.chooseFile')}</Button>
             </Upload>
             {editing && !imageFile && (
               <Image

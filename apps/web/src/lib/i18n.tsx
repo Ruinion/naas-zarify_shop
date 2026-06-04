@@ -4,10 +4,10 @@ import { createContext, useContext, useState, useCallback, useEffect, type React
 
 export type Locale = 'en' | 'ru' | 'tr';
 
-export const LOCALES: { code: Locale; label: string; flag: string }[] = [
-  { code: 'en', label: 'EN', flag: '🇬🇧' },
-  { code: 'ru', label: 'RU', flag: '🇷🇺' },
-  { code: 'tr', label: 'TR', flag: '🇹🇷' },
+export const LOCALES: { code: Locale; label: string; flag: string; countryCode: string }[] = [
+  { code: 'en', label: 'EN', flag: '🇬🇧', countryCode: 'gb' },
+  { code: 'ru', label: 'RU', flag: '🇷🇺', countryCode: 'ru' },
+  { code: 'tr', label: 'TR', flag: '🇹🇷', countryCode: 'tr' },
 ];
 
 type TranslationDict = Record<string, string | Record<string, string>>;

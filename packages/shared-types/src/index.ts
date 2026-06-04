@@ -152,6 +152,8 @@ export interface ProductListItem {
   subSubcategoryName: string | null;
   // Volume-discount tiers (always returned so list cards can show "from X").
   priceTiers: PriceTierItem[];
+  /** Number of variants for this product. 0 for simple products. */
+  variantsCount: number;
 }
 
 export interface ProductDetail extends ProductListItem {

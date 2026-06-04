@@ -6,10 +6,11 @@ import {
   Table, Tag, Tooltip, Image, Segmented, Spin,
 } from 'antd';
 import {
-  AppstoreOutlined, DeleteOutlined, EditOutlined, PlusOutlined,
-  SearchOutlined, UnorderedListOutlined,
+  AppstoreOutlined, CaretDownFilled, CaretRightFilled, DeleteOutlined,
+  EditOutlined, PlusOutlined, SearchOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
+import type { ProductVariantItem } from '@zarify/shared-types';
 import { apiGet, apiDelete } from '@/lib/api';
 import { colors } from '@/theme';
 import { useAdminI18n } from '@/lib/i18n';
@@ -30,6 +31,7 @@ interface ProductListItem {
   categoryName: string | null;
   subcategoryName: string | null;
   subSubcategoryName: string | null;
+  variantsCount?: number;
 }
 
 const STATUS_TAG: Record<ProductStatus, { color: string; key: string }> = {
@@ -62,6 +64,11 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [sortField, setSortField] = useState<string | undefined>();
+  const [sortDir, setSortDir] = useState<'ascend' | 'descend' | undefined>();
+  const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([]);
+  const [variantsCache, setVariantsCache] = useState<Record<string, ProductVariantItem[]>>({});
+  const [variantsLoading, setVariantsLoading] = useState<Record<string, boolean>>({});
   const pageSize = viewMode === 'grid' ? 24 : 20;
 
   const fetchProducts = async () => {
@@ -70,6 +77,8 @@ export default function ProductsPage() {
       const params: Record<string, unknown> = { page, pageSize, isActive: undefined };
       if (search) params.search = search;
       if (categoryId) params.categoryId = categoryId;
+      if (sortField) params.sortBy = sortField;
+      if (sortField && sortDir) params.sortOrder = sortDir === 'ascend' ? 'asc' : 'desc';
       const res = await apiGet<ProductsResponse>('/products', params);
       setProducts(res.data);
       setTotal(res.meta.total);
@@ -81,7 +90,37 @@ export default function ProductsPage() {
   };
 
   useEffect(() => { apiGet<Category[]>('/categories').then(setCategories).catch(() => {}); }, []);
-  useEffect(() => { fetchProducts(); }, [page, search, categoryId, viewMode]);
+  useEffect(() => { fetchProducts(); }, [page, search, categoryId, viewMode, sortField, sortDir]);
+
+  const handleTableChange = (_: unknown, __: unknown, sorter: any) => {
+    const s = Array.isArray(sorter) ? sorter[0] : sorter;
+    setSortField(s?.order ? (s.columnKey as string) : undefined);
+    setSortDir(s?.order ?? undefined);
+    setPage(1);
+    setExpandedRowKeys([]);
+  };
+
+  const fetchVariants = async (productId: string) => {
+    if (variantsCache[productId] !== undefined) return;
+    setVariantsLoading((prev) => ({ ...prev, [productId]: true }));
+    try {
+      const res = await apiGet<{ variants: ProductVariantItem[]; axes: unknown[] }>(`/products/${productId}/variants`);
+      setVariantsCache((prev) => ({ ...prev, [productId]: res.variants }));
+    } catch {
+      setVariantsCache((prev) => ({ ...prev, [productId]: [] }));
+    } finally {
+      setVariantsLoading((prev) => ({ ...prev, [productId]: false }));
+    }
+  };
+
+  const handleExpand = async (expanded: boolean, record: ProductListItem) => {
+    if (expanded) {
+      setExpandedRowKeys((prev) => [...prev, record.id]);
+      await fetchVariants(record.id);
+    } else {
+      setExpandedRowKeys((prev) => prev.filter((k) => k !== record.id));
+    }
+  };
 
   const deleteProduct = async (id: string) => {
     await apiDelete(`/products/${id}`);
@@ -89,19 +128,113 @@ export default function ProductsPage() {
     fetchProducts();
   };
 
-  const getPriceRange = (p: ProductListItem) => {
-    const fmt = (n: number) => {
-      const [intPart, decPart = '00'] = n.toFixed(2).split('.');
-      return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${decPart}`;
-    };
+  const fmt = (n: number) => {
+    const [intPart, decPart = '00'] = n.toFixed(2).split('.');
+    return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${decPart}`;
+  };
+
+  const getPrices = (p: ProductListItem) => {
     const prices = [Number(p.basePrice), ...p.priceTiers.map((t) => Number(t.price))];
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    if (min === max) return `${fmt(min)} ₽`;
-    return `${fmt(min)} – ${fmt(max)} ₽`;
+    return { min: `${fmt(min)} ₽`, max: min === max ? null : `${fmt(max)} ₽` };
+  };
+
+  // Must match the expandColumnWidth prop on the Table below
+  const EXPAND_COL_W = 48;
+
+  const VariantRow = ({
+    variant, product, isLast,
+  }: { variant: ProductVariantItem; product: ProductListItem; isLast: boolean }) => {
+    const label = variant.values.map((v) => v.valueRu ?? v.value).join(' / ');
+    const statusMeta = STATUS_TAG[variant.status as ProductStatus] ?? STATUS_TAG['HIDDEN'];
+
+    const priceCell = variant.hasPriceOverride ? (
+      <div>
+        <div style={{ color: 'var(--price-color)', fontWeight: 300, lineHeight: 1.4 }}>
+          {fmt(variant.price)} ₽
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 300, lineHeight: 1.4 }}>
+          от {fmt(Number(product.basePrice))} ₽
+        </div>
+      </div>
+    ) : <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>—</span>;
+
+    const moqCell = variant.hasMinOrderQtyOverride ? (
+      <div>
+        <span className="moq-badge">{variant.minOrderQty} шт</span>
+        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2, lineHeight: 1.4 }}>
+          от {product.minOrderQty} шт
+        </div>
+      </div>
+    ) : <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>—</span>;
+
+    return (
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 0, padding: '7px 0',
+        borderBottom: isLast ? 'none' : '1px solid var(--border-light)',
+        background: 'rgba(145, 202, 255, 0.025)',
+      }}>
+        <span style={{ width: EXPAND_COL_W, flexShrink: 0 }} />
+        {/* Артикул — 160px */}
+        <span style={{ width: 160, flexShrink: 0, paddingRight: 8 }}>
+          <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-tertiary)' }}>{variant.sku}</span>
+        </span>
+        {/* Thumbnail — 60px */}
+        <span style={{ width: 60, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+          {variant.thumbnailUrl ? (
+            <img src={variant.thumbnailUrl} alt="" width={28} height={28}
+              style={{ borderRadius: 3, objectFit: 'cover', border: '1px solid #f0f0f0' }} />
+          ) : (
+            <span style={{ width: 28, height: 28, background: 'var(--bg-elevated)', borderRadius: 3, display: 'inline-block', border: '1px solid var(--border-light)' }} />
+          )}
+        </span>
+        {/* Товар — flex */}
+        <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)', paddingRight: 8 }}>{label || '—'}</span>
+        {/* Категория gap — 180px */}
+        <span style={{ width: 180, flexShrink: 0 }} />
+        {/* Вариантов gap — 90px */}
+        <span style={{ width: 90, flexShrink: 0 }} />
+        {/* Цена — 150px */}
+        <span style={{ width: 150, flexShrink: 0, paddingRight: 8 }}>{priceCell}</span>
+        {/* Мин. партия — 150px */}
+        <span style={{ width: 150, flexShrink: 0, paddingRight: 8 }}>{moqCell}</span>
+        {/* Статус — 110px */}
+        <span style={{ width: 110, flexShrink: 0 }}>
+          <Tag color={statusMeta.color} style={{ margin: 0 }}>{t(statusMeta.key)}</Tag>
+        </span>
+        {/* Actions gap — 80px */}
+        <span style={{ width: 80, flexShrink: 0 }} />
+      </div>
+    );
+  };
+
+  const expandedVariantsRender = (product: ProductListItem) => {
+    const variants = variantsCache[product.id] ?? [];
+    const loading = variantsLoading[product.id];
+    if (loading) {
+      return <div style={{ padding: '8px 16px' }}><Spin size="small" /></div>;
+    }
+    if (!variants.length) {
+      return <div style={{ padding: '6px 16px', color: 'var(--text-tertiary)', fontSize: 13 }}>Нет вариантов</div>;
+    }
+    return (
+      <div style={{ borderTop: '1px solid var(--border-light)', borderLeft: '3px solid #91caff', marginLeft: -8, paddingLeft: 8 }}>
+        {variants.map((v, i) => (
+          <VariantRow key={v.id} variant={v} product={product} isLast={i === variants.length - 1} />
+        ))}
+      </div>
+    );
   };
 
   const columns = [
+    {
+      title: 'Артикул', dataIndex: 'sku', key: 'sku', width: 160,
+      sorter: true, sortOrder: sortField === 'sku' ? sortDir : null,
+      render: (v: string) => (
+        <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>{v}</span>
+      ),
+    },
     {
       title: '', width: 60,
       render: (_: unknown, r: ProductListItem) => {
@@ -115,17 +248,18 @@ export default function ProductsPage() {
       },
     },
     {
-      title: 'Товар',
+      title: 'Товар', key: 'name',
+      sorter: true, sortOrder: sortField === 'name' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
         <div>
           <a onClick={() => router.push(`/products/${r.id}`)}
             style={{ fontWeight: 500 }}>{r.name}</a>
-          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{r.sku}</div>
         </div>
       ),
     },
     {
-      title: 'Категория', width: 180,
+      title: 'Категория', key: 'categoryName', width: 180,
+      sorter: true, sortOrder: sortField === 'categoryName' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
         <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
           {r.categoryName && r.subcategoryName && r.subSubcategoryName
@@ -135,17 +269,43 @@ export default function ProductsPage() {
       ),
     },
     {
-      title: 'Цена', width: 150,
+      title: 'Вариантов', key: 'variantsCount', width: 90,
+      sorter: true, sortOrder: sortField === 'variantsCount' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
-        <span className="text-price" style={{ fontWeight: 600 }}>{getPriceRange(r)}</span>
+        r.variantsCount != null
+          ? <span className="moq-badge">{r.variantsCount} шт</span>
+          : <span style={{ color: 'var(--text-tertiary)' }}>—</span>
       ),
     },
     {
-      title: 'Мин.', dataIndex: 'minOrderQty', width: 70,
+      title: 'Цена', key: 'basePrice', width: 150,
+      sorter: true, sortOrder: sortField === 'basePrice' ? sortDir : null,
+      render: (_: unknown, r: ProductListItem) => {
+        const { min, max } = getPrices(r);
+        return (
+          <div>
+            <div style={{ lineHeight: 1.6 }}>
+              {max && <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginRight: 4 }}>от</span>}
+              <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{min}</span>
+            </div>
+            {max && (
+              <div style={{ lineHeight: 1.6 }}>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginRight: 4 }}>до</span>
+                <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{max}</span>
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Мин. партия', dataIndex: 'minOrderQty', key: 'minOrderQty', width: 150,
+      sorter: true, sortOrder: sortField === 'minOrderQty' ? sortDir : null,
       render: (v: number) => <span className="moq-badge">{v} шт</span>,
     },
     {
-      title: 'Статус', dataIndex: 'status', width: 110,
+      title: 'Статус', dataIndex: 'status', key: 'status', width: 110,
+      sorter: true, sortOrder: sortField === 'status' ? sortDir : null,
       render: (s: ProductStatus, r: ProductListItem) => {
         const meta = STATUS_TAG[s] ?? STATUS_TAG[r.isActive ? 'ACTIVE' : 'HIDDEN'];
         return <Tag color={meta.color}>{t(meta.key)}</Tag>;
@@ -181,7 +341,12 @@ export default function ProductsPage() {
         )}
         <div className="product-card-body">
           <div className="product-card-title">{product.name}</div>
-          <div className="product-card-price">{getPriceRange(product)}</div>
+          {(() => { const { min, max } = getPrices(product); return (
+            <div>
+              <div className="product-card-price">{min}</div>
+              {max && <div className="product-card-price" style={{ fontSize: 13, opacity: 0.7 }}>{max}</div>}
+            </div>
+          ); })()}
           <div className="product-card-moq">от {product.minOrderQty} шт.</div>
         </div>
       </div>
@@ -243,6 +408,25 @@ export default function ProductsPage() {
           dataSource={products}
           columns={columns}
           rowKey="id"
+          onChange={handleTableChange}
+          showSorterTooltip={false}
+          expandedRowKeys={expandedRowKeys}
+          onExpand={handleExpand}
+          expandable={{
+            expandedRowRender: expandedVariantsRender,
+            rowExpandable: (record) => (record.variantsCount ?? 0) > 0,
+            expandIcon: ({ expanded, onExpand, record }) =>
+              (record.variantsCount ?? 0) > 0 ? (
+                <Button
+                  type="text" size="small"
+                  icon={expanded
+                    ? <CaretDownFilled style={{ fontSize: 10, color: '#8c8c8c' }} />
+                    : <CaretRightFilled style={{ fontSize: 10, color: '#bfbfbf' }} />}
+                  style={{ width: 22, height: 22, padding: 0 }}
+                  onClick={(e) => onExpand(record, e)}
+                />
+              ) : <span style={{ display: 'inline-block', width: 22 }} />,
+          }}
           pagination={{
             current: page, pageSize, total,
             onChange: setPage, showSizeChanger: false,
@@ -256,6 +440,7 @@ export default function ProductsPage() {
           </div>
           <div style={{ textAlign: 'center', marginTop: 24 }}>
             <Button
+              type="primary"
               disabled={page * pageSize >= total}
               onClick={() => setPage(page + 1)}
             >
