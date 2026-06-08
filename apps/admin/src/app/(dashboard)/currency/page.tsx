@@ -201,7 +201,7 @@ export default function CurrencyPage() {
       width: 180,
       align: 'right',
       render: (v: number) => (
-        <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums', color: '#1A1A1A' }}>
+        <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
           {fmtRate(v)}
         </Text>
       ),
@@ -216,10 +216,10 @@ export default function CurrencyPage() {
     offset: number,
   ) => (
     <Card
-      style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}
+      style={{ borderRadius: 12, border: '1px solid var(--border-light)' }}
       styles={{ body: { padding: 0 } }}
     >
-      <div style={{ padding: '14px 24px', borderBottom: '1px solid #F0F0F0' }}>
+      <div style={{ padding: '14px 24px', borderBottom: '1px solid var(--border-light)' }}>
         <Space size={8} align="center">
           {icon}
           <Text strong style={{ fontSize: 15 }}>{title}</Text>
@@ -264,11 +264,11 @@ export default function CurrencyPage() {
       </div>
 
       {loading ? (
-        <Card style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}>
+        <Card style={{ borderRadius: 12, border: '1px solid var(--border-light)' }}>
           <Skeleton active paragraph={{ rows: 8 }} />
         </Card>
       ) : !data || data.rates.length === 0 ? (
-        <Card style={{ borderRadius: 12, border: '1px solid #F0F0F0' }}>
+        <Card style={{ borderRadius: 12, border: '1px solid var(--border-light)' }}>
           <div style={{ padding: 24, textAlign: 'center' }}>
             <Text type="secondary">{t('currency.unavailable')}</Text>
           </div>

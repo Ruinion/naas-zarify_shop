@@ -310,7 +310,7 @@ export default function VariantsBlock({ productId, allChars }: VariantsBlockProp
       {selectedAxisIds.length > 0 && (
         <div style={{
           padding: '10px 14px', marginBottom: 20,
-          background: '#fafafa', borderRadius: 8, border: '1px solid #f0f0f0',
+          background: 'var(--bg-elevated)', borderRadius: 8, border: '1px solid var(--border-light)',
         }}>
           <Text style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>
             {t('variants.axesHelp')}

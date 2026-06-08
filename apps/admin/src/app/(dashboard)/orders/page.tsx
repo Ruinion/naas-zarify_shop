@@ -1,23 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  App, Badge, Button, Card, Col, Descriptions, Drawer, Row, Select, Space,
-  Table, Tag, Timeline, Popconfirm, Statistic,
+  App, Button, Card, Divider,
+  InputNumber, Select, Space, Spin, Table, Tag,
+  Tooltip, Dropdown,
 } from 'antd';
-import { EyeOutlined } from '@ant-design/icons';
-import type { OrderDetail, OrderListItem } from '@zarify/shared-types';
+import { CloseOutlined, MoreOutlined, RightOutlined } from '@ant-design/icons';
+import type { OrderDetail, OrderListItem, OrderItemView } from '@zarify/shared-types';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 
-// Manager-facing list always returns `buyer` (the API mapper populates it),
-// so the local alias narrows the optional to required for the columns.
 type AdminOrderListItem = OrderListItem & { buyer: NonNullable<OrderListItem['buyer']> };
-type AdminOrderDetail = OrderDetail & { buyer: NonNullable<OrderDetail['buyer']> };
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: 'default', PAID: 'blue', PROCESSING: 'orange',
+  NEW: 'gold', PAID: 'blue', PROCESSING: 'orange',
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
+};
+
+const PAYMENT_STATUS_COLORS: Record<string, string> = {
+  UNPAID: 'gold', PARTIAL: 'orange', PAID: 'green',
 };
 
 const NEXT_STATUSES: Record<string, string[]> = {
@@ -29,14 +32,63 @@ const NEXT_STATUSES: Record<string, string[]> = {
   CANCELLED: [],
 };
 
+interface AdminFilters {
+  statuses: string[];
+  paymentStatuses: string[];
+  dateFrom: string;
+  dateTo: string;
+  priceMin: number | null;
+  priceMax: number | null;
+  buyerEmails: string[];
+}
+
+const EMPTY_FILTERS: AdminFilters = {
+  statuses: [], paymentStatuses: [],
+  dateFrom: '', dateTo: '',
+  priceMin: null, priceMax: null,
+  buyerEmails: [],
+};
+
+// Format number as "1 000 000 ₽" with non-breaking space separators
+function formatRub(v: number): string {
+  const int = Math.round(v);
+  return int.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
+}
+
+// Truncate address to max chars; returns display text and original if truncated
+function truncateAddr(addr: string | null | undefined, max = 30): { text: string; full: string | null } {
+  if (!addr) return { text: '—', full: null };
+  if (addr.length <= max) return { text: addr, full: null };
+  return { text: addr.slice(0, max) + '…', full: addr };
+}
+
+// Group order items by productId, preserving insertion order
+function groupByProduct(items: OrderItemView[]): Map<string, OrderItemView[]> {
+  const map = new Map<string, OrderItemView[]>();
+  for (const item of items) {
+    const list = map.get(item.productId);
+    if (list) list.push(item);
+    else map.set(item.productId, [item]);
+  }
+  return map;
+}
+
+// Strip " — Variant Label" suffix that the API appends to variant item names
+function productBaseName(item: OrderItemView): string {
+  if (!item.variantLabel) return item.name;
+  const suffix = ` — ${item.variantLabel}`;
+  return item.name.endsWith(suffix) ? item.name.slice(0, -suffix.length) : item.name;
+}
+
 export default function OrdersPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const { t } = useAdminI18n();
+
   const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>();
-  const [selectedOrder, setSelectedOrder] = useState<AdminOrderDetail | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [filters, setFilters] = useState<AdminFilters>(EMPTY_FILTERS);
+  const [detailsCache, setDetailsCache] = useState<Record<string, OrderDetail>>({});
+  const [loadingDetails, setLoadingDetails] = useState<Record<string, boolean>>({});
 
   const statusLabels: Record<string, string> = {
     NEW: t('orders.statusLabels.NEW'),
@@ -59,7 +111,74 @@ export default function OrdersPage() {
     TR: t('orders.countryLabels.TR'),
   };
 
-  const fetchOrders = async () => {
+  const paymentLabels: Record<string, string> = {
+    UNPAID: t('orders.paymentStatus.UNPAID'),
+    PARTIAL: t('orders.paymentStatus.PARTIAL'),
+    PAID: t('orders.paymentStatus.PAID'),
+  };
+
+  const buyerOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const opts: { value: string; label: string }[] = [];
+    for (const o of orders) {
+      const email = o.buyer.email;
+      if (!seen.has(email)) {
+        seen.add(email);
+        opts.push({ value: email, label: o.buyer.companyName || o.buyer.fullName || email });
+      }
+    }
+    return opts.sort((a, b) => a.label.localeCompare(b.label));
+  }, [orders]);
+
+  const hasActiveFilters =
+    filters.statuses.length > 0 || filters.paymentStatuses.length > 0 ||
+    filters.dateFrom !== '' || filters.dateTo !== '' ||
+    filters.priceMin !== null || filters.priceMax !== null ||
+    filters.buyerEmails.length > 0;
+
+  const filtered = useMemo(() => orders.filter((o) => {
+    if (filters.statuses.length > 0 && !filters.statuses.includes(o.status)) return false;
+    if (filters.paymentStatuses.length > 0 && !filters.paymentStatuses.includes(o.paymentStatus)) return false;
+    const d = new Date(o.createdAt);
+    if (filters.dateFrom && d < new Date(filters.dateFrom)) return false;
+    if (filters.dateTo) {
+      const to = new Date(filters.dateTo);
+      to.setHours(23, 59, 59, 999);
+      if (d > to) return false;
+    }
+    if (filters.priceMin !== null && o.total < filters.priceMin) return false;
+    if (filters.priceMax !== null && o.total > filters.priceMax) return false;
+    if (filters.buyerEmails.length > 0 && !filters.buyerEmails.includes(o.buyer.email)) return false;
+    return true;
+  }), [orders, filters]);
+
+  const toggleStatus = (s: string) =>
+    setFilters((f) => ({
+      ...f,
+      statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s],
+    }));
+
+  const togglePaymentStatus = (s: string) =>
+    setFilters((f) => ({
+      ...f,
+      paymentStatuses: f.paymentStatuses.includes(s)
+        ? f.paymentStatuses.filter((x) => x !== s)
+        : [...f.paymentStatuses, s],
+    }));
+
+  const statusCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const o of orders) c[o.status] = (c[o.status] ?? 0) + 1;
+    return c;
+  }, [orders]);
+
+  const paymentCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const o of orders) c[o.paymentStatus] = (c[o.paymentStatus] ?? 0) + 1;
+    return c;
+  }, [orders]);
+
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiGet<AdminOrderListItem[]>('/orders');
@@ -69,194 +188,402 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [message, t]);
 
-  useEffect(() => { fetchOrders(); }, []);
+  useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
   const changeStatus = async (orderId: string, status: string) => {
     try {
       await apiPatch(`/orders/${orderId}/status`, { status });
       message.success(`${t('orders.statusChanged')} "${statusLabels[status]}"`);
-      fetchOrders();
-      if (selectedOrder?.id === orderId) {
-        const updated = await apiGet<AdminOrderDetail>(`/orders/${orderId}`);
-        setSelectedOrder(updated);
+      await fetchOrders();
+      if (detailsCache[orderId]) {
+        const updated = await apiGet<OrderDetail>(`/orders/${orderId}`);
+        setDetailsCache((prev) => ({ ...prev, [orderId]: updated }));
       }
-    } catch (err: any) {
-      message.error(err?.response?.data?.message || t('orders.statusChangeError'));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('orders.statusChangeError');
+      message.error(msg);
     }
   };
 
-  const openDetail = async (order: AdminOrderListItem) => {
-    // List rows are OrderListItem; fetch the full detail for the drawer so the
-    // user sees subtotal/deliveryCost/items/etc. (those fields don't exist on the
-    // list shape anymore — the API drops them to keep list payloads light).
+  const confirmChangeStatus = (orderId: string, status: string) => {
+    modal.confirm({
+      title: `${t('orders.changeStatusConfirm')} "${statusLabels[status]}"?`,
+      okButtonProps: { danger: status === 'CANCELLED' },
+      onOk: () => changeStatus(orderId, status),
+    });
+  };
+
+  const handleExpand = useCallback(async (expanded: boolean, record: AdminOrderListItem) => {
+    if (!expanded || detailsCache[record.id]) return;
+    setLoadingDetails((prev) => ({ ...prev, [record.id]: true }));
     try {
-      const full = await apiGet<AdminOrderDetail>(`/orders/${order.id}`);
-      setSelectedOrder(full);
-      setDrawerOpen(true);
+      const detail = await apiGet<OrderDetail>(`/orders/${record.id}`);
+      setDetailsCache((prev) => ({ ...prev, [record.id]: detail }));
     } catch {
       message.error(t('orders.loadError'));
+    } finally {
+      setLoadingDetails((prev) => ({ ...prev, [record.id]: false }));
     }
+  }, [detailsCache, message, t]);
+
+  // ─── Accordion content ─────────────────────────────────────────────────────
+
+  const expandedRowRender = (record: AdminOrderListItem) => {
+    if (loadingDetails[record.id]) {
+      return (
+        <div style={{ padding: '12px 48px' }}>
+          <Spin size="small" />
+        </div>
+      );
+    }
+    const detail = detailsCache[record.id];
+    if (!detail) return null;
+
+    const groups = groupByProduct(detail.items);
+
+    return (
+      <div style={{ padding: '8px 48px 16px' }}>
+        {Array.from(groups.entries()).map(([productId, items]) => {
+          const first = items[0];
+          const baseName = productBaseName(first);
+          const hasVariants = items.some((i) => i.variantLabel);
+
+          const itemCols = [
+            ...(hasVariants
+              ? [{
+                  title: t('orders.variant'),
+                  dataIndex: 'variantLabel',
+                  render: (v: string | null) => v || '—',
+                }]
+              : []),
+            {
+              title: t('orders.sku'),
+              dataIndex: 'sku',
+              width: 160,
+              render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{v}</span>,
+            },
+            {
+              title: t('orders.pricePerUnit'),
+              dataIndex: 'unitPrice',
+              width: 130,
+              align: 'right' as const,
+              render: (v: number) => formatRub(v),
+            },
+            {
+              title: t('orders.qty'),
+              dataIndex: 'quantity',
+              width: 70,
+              align: 'center' as const,
+            },
+            {
+              title: t('orders.total'),
+              dataIndex: 'total',
+              width: 130,
+              align: 'right' as const,
+              render: (v: number) => formatRub(v),
+            },
+          ];
+
+          const groupSubtotal = items.reduce((sum, i) => sum + i.total, 0);
+          const groupQty = items.reduce((sum, i) => sum + i.quantity, 0);
+          // label spans variant col (if present) + sku col; then qty / empty / total
+          const labelSpan = hasVariants ? 2 : 1;
+
+          return (
+            <div key={productId} style={{ marginBottom: 16 }}>
+              <Space align="center" style={{ marginBottom: 6 }}>
+                {first.thumbnailUrl && (
+                  <img
+                    src={first.thumbnailUrl}
+                    alt=""
+                    style={{
+                      width: 28, height: 28,
+                      objectFit: 'cover', borderRadius: 4,
+                      verticalAlign: 'middle', flexShrink: 0,
+                    }}
+                  />
+                )}
+                <span style={{ fontWeight: 500, fontSize: 13 }}>{baseName}</span>
+              </Space>
+              <Table
+                dataSource={items}
+                rowKey="id"
+                size="small"
+                pagination={false}
+                columns={itemCols}
+                summary={() => (
+                  <Table.Summary.Row>
+                    {/* variant + sku columns — empty */}
+                    <Table.Summary.Cell index={0} colSpan={labelSpan} />
+                    {/* label sits under price/unit column */}
+                    <Table.Summary.Cell index={labelSpan} align="right">
+                      <span style={{ fontWeight: 600 }}>
+                        {t('orders.subtotal')}
+                      </span>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={labelSpan + 1} align="center">
+                      <span style={{ fontWeight: 600 }}>{groupQty}</span>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={labelSpan + 2} align="right">
+                      <span style={{ fontWeight: 600 }}>{formatRub(groupSubtotal)}</span>
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                )}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
   };
 
-  const filtered = statusFilter
-    ? orders.filter((o) => o.status === statusFilter)
-    : orders;
+  // ─── Main columns ──────────────────────────────────────────────────────────
 
   const columns = [
     {
-      title: t('orders.order'), dataIndex: 'orderNumber', width: 180,
-      render: (num: string, r: AdminOrderListItem) => (
-        <a onClick={() => openDetail(r)} style={{ fontWeight: 500 }}>{num}</a>
+      title: t('orders.status'),
+      dataIndex: 'status',
+      width: 120,
+      render: (s: string) => <Tag color={STATUS_COLORS[s]}>{statusLabels[s]}</Tag>,
+    },
+    {
+      title: t('orders.date'),
+      dataIndex: 'createdAt',
+      width: 170,
+      render: (d: string) => {
+        const dt = new Date(d);
+        const p = (n: number) => String(n).padStart(2, '0');
+        return (
+          <span style={{ whiteSpace: 'nowrap' }}>
+            {`${p(dt.getDate())}.${p(dt.getMonth() + 1)}.${dt.getFullYear()} ${p(dt.getHours())}:${p(dt.getMinutes())}`}
+          </span>
+        );
+      },
+    },
+    {
+      title: t('orders.order'),
+      dataIndex: 'orderNumber',
+      width: 195,
+      render: (num: string, record: AdminOrderListItem) => (
+        <Button
+          type="link"
+          style={{ padding: 0, fontWeight: 500, height: 'auto', fontSize: 13 }}
+          onClick={() => window.open(`/orders/${record.id}`, '_blank')}
+        >
+          {num}
+        </Button>
       ),
     },
     {
       title: t('orders.customer'),
-      render: (_: unknown, r: AdminOrderListItem) => r.buyer.companyName || r.buyer.fullName || r.buyer.email,
+      render: (_: unknown, r: AdminOrderListItem) =>
+        r.buyer.companyName || r.buyer.fullName || r.buyer.email,
     },
     {
-      title: t('orders.status'), dataIndex: 'status', width: 140,
-      render: (s: string) => <Tag color={STATUS_COLORS[s]}>{statusLabels[s]}</Tag>,
+      title: t('orders.address'),
+      dataIndex: 'deliveryAddress',
+      width: 190,
+      render: (addr: string | null) => {
+        const { text, full } = truncateAddr(addr);
+        return full ? (
+          <Tooltip title={full} mouseEnterDelay={0.2}>
+            <span style={{ cursor: 'default' }}>{text}</span>
+          </Tooltip>
+        ) : (
+          <span>{text}</span>
+        );
+      },
     },
     {
-      title: t('orders.amount'), dataIndex: 'total', width: 140,
-      // `total` is now a number on the wire; `Number(n).toFixed` is identity-safe.
-      render: (v: number) => `${v.toFixed(2)} ₽`,
+      title: t('orders.productsQty'),
+      dataIndex: 'itemCount',
+      width: 80,
+      align: 'center' as const,
     },
     {
-      title: t('orders.country'), dataIndex: 'country', width: 100,
-      // `country` only appears on detail rows; list rows have undefined.
-      render: (c: string | undefined) => (c ? countryLabels[c] || c : '—'),
+      title: t('orders.amount'),
+      dataIndex: 'total',
+      width: 130,
+      align: 'right' as const,
+      render: (v: number) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRub(v)}</span>
+      ),
     },
     {
-      title: t('orders.date'), dataIndex: 'createdAt', width: 160,
-      render: (d: string) => new Date(d).toLocaleString(),
+      title: t('orders.payment'),
+      dataIndex: 'paymentStatus',
+      width: 120,
+      render: (ps: string) => (
+        <Tag color={PAYMENT_STATUS_COLORS[ps]}>{paymentLabels[ps] ?? ps}</Tag>
+      ),
     },
     {
-      title: '', width: 130,
+      title: '',
+      key: 'options',
+      width: 48,
+      align: 'center' as const,
       render: (_: unknown, r: AdminOrderListItem) => {
-        const next = NEXT_STATUSES[r.status] || [];
-        if (next.length === 0) return null;
+        const next = NEXT_STATUSES[r.status] ?? [];
+        const menuItems = [
+          {
+            key: 'view',
+            label: t('orders.viewDetails'),
+            onClick: () => window.open(`/orders/${r.id}`, '_blank'),
+          },
+          ...(next.length > 0 ? [{ type: 'divider' as const }] : []),
+          ...next.map((s) => ({
+            key: s,
+            label: statusLabels[s],
+            danger: s === 'CANCELLED',
+            onClick: () => confirmChangeStatus(r.id, s),
+          })),
+        ];
         return (
-          <Space>
-            {next.map((s) => (
-              <Popconfirm
-                key={s}
-                title={`${t('orders.changeStatusConfirm')} "${statusLabels[s]}"?`}
-                onConfirm={() => changeStatus(r.id, s)}
-              >
-                <Button size="small" type={s === 'CANCELLED' ? 'default' : 'primary'} danger={s === 'CANCELLED'}>
-                  {statusLabels[s]}
-                </Button>
-              </Popconfirm>
-            ))}
-          </Space>
+          <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">
+            <Button type="text" icon={<MoreOutlined />} size="small" />
+          </Dropdown>
         );
       },
     },
   ];
 
+  // ─── Render ────────────────────────────────────────────────────────────────
+
   return (
     <>
       <div className="page-header">
         <h1>{t('orders.title')}</h1>
-        <Select
-          placeholder={t('orders.statusFilter')}
-          allowClear
-          style={{ width: 200 }}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={Object.entries(statusLabels).map(([v, l]) => ({ value: v, label: l }))}
-        />
       </div>
 
-      <Row gutter={16} style={{ marginBottom: 24 }}>
-        {['NEW', 'PAID', 'PROCESSING', 'SHIPPED'].map((s) => (
-          <Col span={6} key={s}>
-            <Card size="small">
-              <Statistic
-                title={statusLabels[s]}
-                value={orders.filter((o) => o.status === s).length}
-                valueStyle={{ color: s === 'NEW' ? '#faad14' : undefined }}
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
+      {/* ── Filter card ── */}
+      <Card size="small" style={{ marginBottom: 16 }}>
 
-      <Table dataSource={filtered} columns={columns} rowKey="id" loading={loading} pagination={{ pageSize: 20 }} />
+        {/* Order status chips */}
+        <div style={{ marginBottom: 8 }}>
+          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginRight: 10 }}>
+            {t('orders.filter.status')}
+          </span>
+          {Object.entries(statusLabels).map(([key, label]) => (
+            <Tag
+              key={key}
+              color={filters.statuses.includes(key) ? STATUS_COLORS[key] : 'default'}
+              onClick={() => toggleStatus(key)}
+              style={{ cursor: 'pointer', userSelect: 'none', marginBottom: 4 }}
+            >
+              {label}{statusCounts[key] ? ` (${statusCounts[key]})` : ' (0)'}
+            </Tag>
+          ))}
+        </div>
 
-      <Drawer
-        title={`${t('orders.order')} ${selectedOrder?.orderNumber}`}
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        width={600}
-      >
-        {selectedOrder && (
-          <>
-            <Descriptions column={2} bordered size="small" style={{ marginBottom: 24 }}>
-              <Descriptions.Item label={t('orders.status')}>
-                <Tag color={STATUS_COLORS[selectedOrder.status]}>{statusLabels[selectedOrder.status]}</Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label={t('orders.date')}>
-                {new Date(selectedOrder.createdAt).toLocaleString()}
-              </Descriptions.Item>
-              <Descriptions.Item label={t('orders.customer')}>
-                {selectedOrder.buyer.companyName || selectedOrder.buyer.fullName}
-              </Descriptions.Item>
-              <Descriptions.Item label="Email">{selectedOrder.buyer.email}</Descriptions.Item>
-              <Descriptions.Item label={t('orders.country')}>{countryLabels[selectedOrder.country]}</Descriptions.Item>
-              <Descriptions.Item label={t('orders.delivery')}>{deliveryLabels[selectedOrder.deliveryType]}</Descriptions.Item>
-              <Descriptions.Item label={t('orders.subtotal')}>
-                {selectedOrder.subtotal.toFixed(2)} ₽
-              </Descriptions.Item>
-              <Descriptions.Item label={t('orders.delivery')}>
-                {selectedOrder.deliveryCost.toFixed(2)} ₽
-              </Descriptions.Item>
-              <Descriptions.Item label={t('orders.total')} span={2}>
-                <span style={{ fontSize: 18, fontWeight: 600 }}>{selectedOrder.total.toFixed(2)} ₽</span>
-              </Descriptions.Item>
-              {selectedOrder.trackingNumber && (
-                <Descriptions.Item label={t('orders.trackingNumber')} span={2}>
-                  {selectedOrder.trackingNumber}
-                </Descriptions.Item>
-              )}
-            </Descriptions>
+        <Divider style={{ margin: '8px 0' }} />
 
-            <h4 style={{ marginBottom: 12 }}>{t('orders.items')}</h4>
-            <Table
-              dataSource={selectedOrder.items}
-              rowKey="sku"
+        {/* Payment status chips */}
+        <div style={{ marginBottom: 8 }}>
+          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginRight: 10 }}>
+            {t('orders.filter.payment')}
+          </span>
+          {Object.entries(paymentLabels).map(([key, label]) => (
+            <Tag
+              key={key}
+              color={filters.paymentStatuses.includes(key) ? PAYMENT_STATUS_COLORS[key] : 'default'}
+              onClick={() => togglePaymentStatus(key)}
+              style={{ cursor: 'pointer', userSelect: 'none' }}
+            >
+              {label}{paymentCounts[key] ? ` (${paymentCounts[key]})` : ' (0)'}
+            </Tag>
+          ))}
+        </div>
+
+        <Divider style={{ margin: '8px 0' }} />
+
+        {/* Date range · price range · buyer · clear */}
+        <Space wrap size={8} align="center">
+          <DateRangePicker
+            from={filters.dateFrom}
+            to={filters.dateTo}
+            onChange={(f, t) => setFilters((prev) => ({ ...prev, dateFrom: f, dateTo: t }))}
+          />
+
+          <InputNumber
+            size="small"
+            placeholder={t('orders.filter.priceMin')}
+            value={filters.priceMin}
+            onChange={(v) => setFilters((f) => ({ ...f, priceMin: v }))}
+            formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
+            parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
+            addonAfter="₽"
+            style={{ width: 140 }}
+          />
+          <span style={{ color: '#8c8c8c' }}>—</span>
+          <InputNumber
+            size="small"
+            placeholder={t('orders.filter.priceMax')}
+            value={filters.priceMax}
+            onChange={(v) => setFilters((f) => ({ ...f, priceMax: v }))}
+            formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
+            parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
+            addonAfter="₽"
+            style={{ width: 140 }}
+          />
+
+          <Select
+            mode="multiple"
+            size="small"
+            showSearch
+            allowClear
+            placeholder={t('orders.filter.allBuyers')}
+            style={{ minWidth: 230, maxWidth: 400 }}
+            value={filters.buyerEmails}
+            onChange={(v: string[]) => setFilters((f) => ({ ...f, buyerEmails: v }))}
+            options={buyerOptions}
+            maxTagCount="responsive"
+            filterOption={(input, opt) =>
+              String(opt?.label ?? '').toLowerCase().includes(input.toLowerCase())
+            }
+          />
+
+          {hasActiveFilters && (
+            <Button
               size="small"
-              pagination={false}
-              columns={[
-                { title: t('orders.product'), dataIndex: 'name' },
-                { title: t('orders.sku'), dataIndex: 'sku', width: 100 },
-                { title: t('orders.qty'), dataIndex: 'quantity', width: 80 },
-                { title: t('orders.pricePerUnit'), dataIndex: 'unitPrice', width: 100, render: (v: number) => `${v.toFixed(2)} ₽` },
-                { title: t('orders.total'), dataIndex: 'total', width: 120, render: (v: number) => `${v.toFixed(2)} ₽` },
-              ]}
-            />
+              type="text"
+              icon={<CloseOutlined />}
+              onClick={() => setFilters(EMPTY_FILTERS)}
+            >
+              {t('orders.filter.clear')}
+            </Button>
+          )}
+        </Space>
+      </Card>
 
-            {NEXT_STATUSES[selectedOrder.status]?.length > 0 && (
-              <Space style={{ marginTop: 24 }}>
-                {NEXT_STATUSES[selectedOrder.status].map((s) => (
-                  <Popconfirm
-                    key={s}
-                    title={`${t('orders.changeStatusConfirm')} "${statusLabels[s]}"?`}
-                    onConfirm={() => changeStatus(selectedOrder.id, s)}
-                  >
-                    <Button type={s === 'CANCELLED' ? 'default' : 'primary'} danger={s === 'CANCELLED'}>
-                      {statusLabels[s]}
-                    </Button>
-                  </Popconfirm>
-                ))}
-              </Space>
-            )}
-          </>
-        )}
-      </Drawer>
+
+      <Table
+        dataSource={filtered}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        pagination={{ pageSize: 20 }}
+        expandable={{
+          expandedRowRender,
+          onExpand: handleExpand,
+          rowExpandable: () => true,
+          expandIcon: ({ expanded, onExpand, record }) => (
+            <RightOutlined
+              onClick={(e) => onExpand(record, e)}
+              style={{
+                fontSize: 11,
+                color: '#8c8c8c',
+                transition: 'transform 0.2s',
+                transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                cursor: 'pointer',
+              }}
+            />
+          ),
+        }}
+        scroll={{ x: 'max-content' }}
+      />
+
     </>
   );
 }

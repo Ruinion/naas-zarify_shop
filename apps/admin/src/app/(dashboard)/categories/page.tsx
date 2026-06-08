@@ -27,7 +27,7 @@ const byName = (a: { name: string }, b: { name: string }) =>
 function RowIcon({ url, size = 32 }: { url: string | null; size?: number }) {
   const base: React.CSSProperties = { width: size, height: size, borderRadius: 6, flexShrink: 0 };
   return url ? (
-    <img src={url} alt="" style={{ ...base, objectFit: 'cover', border: '1px solid #f0f0f0' }} />
+    <img src={url} alt="" style={{ ...base, objectFit: 'cover', border: '1px solid var(--border-light)' }} />
   ) : (
     <span style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-elevated)', color: 'var(--border-color)' }}>
       <FolderOutlined style={{ fontSize: size * 0.45 }} />
@@ -83,9 +83,9 @@ function IconUploadField({ currentUrl, fileList, onChange, uploadLabel }: {
       {currentUrl && fileList.length === 0 && (
         <div style={{ flexShrink: 0, textAlign: 'center' }}>
           <img src={currentUrl} alt="current"
-            style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid #f0f0f0' }}
+            style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-light)' }}
           />
-          <div style={{ fontSize: 11, color: '#bfbfbf', marginTop: 4 }}>Current</div>
+          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>Current</div>
         </div>
       )}
       <Upload

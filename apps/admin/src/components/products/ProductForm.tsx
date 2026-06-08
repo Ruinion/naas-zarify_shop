@@ -525,12 +525,12 @@ export default function ProductForm({ productId }: ProductFormProps) {
             return (
               <div
                 key={`${a.characteristicId}-${a.characteristicValueId}`}
-                style={{ display: 'flex', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #f5f5f5' }}
+                style={{ display: 'flex', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid var(--border-light)' }}
               >
                 <span style={{ flex: 1, fontSize: 13 }}>
-                  <span style={{ color: '#595959' }}>{char.nameRu || char.name}</span>
-                  <span style={{ color: '#d9d9d9', margin: '0 8px' }}>·</span>
-                  <span style={{ color: '#262626', fontWeight: 500 }}>{val.valueRu || val.value}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>{char.nameRu || char.name}</span>
+                  <span style={{ color: 'var(--text-tertiary)', margin: '0 8px' }}>·</span>
+                  <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{val.valueRu || val.value}</span>
                 </span>
                 <Button
                   type="text" size="small" danger icon={<DeleteOutlined />}

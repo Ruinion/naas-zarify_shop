@@ -34,9 +34,6 @@ export default function LoginPage() {
     <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-12">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-gold-light">
-            <span className="font-display text-2xl font-medium text-ink">Z</span>
-          </div>
           <CardTitle className="text-2xl">{t('auth.loginTitle')}</CardTitle>
           <CardDescription>{t('auth.loginDesc')}</CardDescription>
         </CardHeader>

@@ -1,18 +1,30 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Trash2, ShoppingBag } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ShoppingBag, Trash2 } from 'lucide-react';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { useI18n } from '@/lib/i18n';
 
+type SortKey = 'variant' | 'qty' | 'pricePerUnit' | 'subtotal';
+type SortDir = 'asc' | 'desc';
+
+function SortIcon({ active, dir }: { active: boolean; dir?: SortDir }) {
+  if (!active) return <ArrowUpDown className="ml-1 inline h-3 w-3 opacity-30" />;
+  return dir === 'asc'
+    ? <ArrowUp className="ml-1 inline h-3 w-3" />
+    : <ArrowDown className="ml-1 inline h-3 w-3" />;
+}
+
 export default function CartPage() {
   const { t, formatPrice } = useI18n();
   const { items, updateQuantity, removeItem, total } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const [sortState, setSortState] = useState<Record<string, { key: SortKey; dir: SortDir }>>({});
 
   if (items.length === 0) {
     return (
@@ -28,84 +40,211 @@ export default function CartPage() {
   }
 
   const cartTotal = total();
+  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  function handleSort(productId: string, key: SortKey) {
+    setSortState((prev) => {
+      const current = prev[productId];
+      const dir: SortDir = current?.key === key && current.dir === 'asc' ? 'desc' : 'asc';
+      return { ...prev, [productId]: { key, dir } };
+    });
+  }
+
+  const groupedItems = Object.values(
+    items.reduce(
+      (acc, item) => {
+        if (!acc[item.productId]) {
+          acc[item.productId] = { productId: item.productId, product: item.product, items: [] as typeof items };
+        }
+        acc[item.productId].items.push(item);
+        return acc;
+      },
+      {} as Record<string, { productId: string; product: (typeof items)[number]['product']; items: typeof items }>,
+    ),
+  );
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[95rem] px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="mb-8 font-display text-2xl font-medium text-cream">{t('cart.title')}</h1>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+        {/* Product groups */}
         <div className="space-y-4">
-          {items.map((item) => {
-            const imageUrl = item.product.thumbnailUrl ?? undefined;
-            return (
-              <div
-                key={item.id}
-                className="flex gap-4 rounded-xl border border-primary/10 bg-surface p-4"
-              >
-                <Link
-                  href={`/product/${item.productId}`}
-                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-surface-deep"
-                >
-                  {imageUrl ? (
-                    <Image src={imageUrl} alt={item.product.name} fill className="object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-cream/15">
-                      <ShoppingBag className="h-8 w-8" />
-                    </div>
-                  )}
-                </Link>
+          {groupedItems.map(({ productId, product, items: groupItems }) => {
+            const imageUrl = product.thumbnailUrl ?? undefined;
+            const totalQty = groupItems.reduce((sum, item) => sum + item.quantity, 0);
+            const productSubtotal = groupItems.reduce(
+              (sum, item) => sum + (item.unitPrice ?? item.product.basePrice) * item.quantity,
+              0,
+            );
 
-                <div className="flex flex-1 flex-col justify-between">
+            const sort = sortState[productId];
+            const sortedItems = sort
+              ? [...groupItems].sort((a, b) => {
+                  switch (sort.key) {
+                    case 'variant': {
+                      const av = a.variantLabel ?? '';
+                      const bv = b.variantLabel ?? '';
+                      return sort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+                    }
+                    case 'qty':
+                      return sort.dir === 'asc' ? a.quantity - b.quantity : b.quantity - a.quantity;
+                    case 'pricePerUnit': {
+                      const ap = a.unitPrice ?? a.product.basePrice;
+                      const bp = b.unitPrice ?? b.product.basePrice;
+                      return sort.dir === 'asc' ? ap - bp : bp - ap;
+                    }
+                    case 'subtotal': {
+                      const aSubtotal = (a.unitPrice ?? a.product.basePrice) * a.quantity;
+                      const bSubtotal = (b.unitPrice ?? b.product.basePrice) * b.quantity;
+                      return sort.dir === 'asc' ? aSubtotal - bSubtotal : bSubtotal - aSubtotal;
+                    }
+                    default:
+                      return 0;
+                  }
+                })
+              : groupItems;
+
+            return (
+              <div key={productId} className="overflow-hidden rounded-xl border border-primary/10 bg-surface">
+                {/* Product header */}
+                <div className="flex items-center gap-3 border-b border-primary/5 px-4 py-3">
+                  <Link
+                    href={`/product/${productId}`}
+                    className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-deep"
+                  >
+                    {imageUrl ? (
+                      <Image src={imageUrl} alt={product.name} fill className="object-cover" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-cream/15">
+                        <ShoppingBag className="h-5 w-5" />
+                      </div>
+                    )}
+                  </Link>
                   <div>
                     <Link
-                      href={`/product/${item.productId}`}
+                      href={`/product/${productId}`}
                       className="text-sm font-semibold text-cream hover:text-primary"
                     >
-                      {item.product.name}
+                      {product.name}
                     </Link>
-                    <p className="mt-0.5 text-xs text-cream/25">
-                      {item.product.categoryName}
-                      {item.variantLabel && <span className="ml-1 text-cream/40">· {item.variantLabel}</span>}
-                    </p>
+                    {product.categoryName && (
+                      <p className="text-xs text-cream/40">{product.categoryName}</p>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between">
-                    <QuantityInput
-                      value={item.quantity}
-                      min={item.product.minOrderQty ?? 1}
-                      onChange={(qty) => updateQuantity(item.productId, qty, item.variantId)}
-                    />
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-sm font-medium text-primary">
-                        {formatPrice((item.unitPrice ?? item.product.basePrice) * item.quantity)}
-                      </span>
-                      <button
-                        className="text-cream/25 hover:text-error transition-colors"
-                        onClick={() => removeItem(item.productId, item.variantId)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
+                </div>
+
+                {/* Variants table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[540px]">
+                    <thead>
+                      <tr className="border-b border-primary/5">
+                        <th className="w-8 px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wide text-cream/30">
+                          №
+                        </th>
+                        <th
+                          className="cursor-pointer select-none px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-cream/30 hover:text-cream/60"
+                          onClick={() => handleSort(productId, 'variant')}
+                        >
+                          {t('cart.variant')}
+                          <SortIcon active={sort?.key === 'variant'} dir={sort?.key === 'variant' ? sort.dir : undefined} />
+                        </th>
+                        <th
+                          className="cursor-pointer select-none px-4 py-2.5 text-center text-xs font-medium uppercase tracking-wide text-cream/30 hover:text-cream/60"
+                          onClick={() => handleSort(productId, 'qty')}
+                        >
+                          {t('cart.qty')}
+                          <SortIcon active={sort?.key === 'qty'} dir={sort?.key === 'qty' ? sort.dir : undefined} />
+                        </th>
+                        <th
+                          className="cursor-pointer select-none px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide text-cream/30 hover:text-cream/60"
+                          onClick={() => handleSort(productId, 'pricePerUnit')}
+                        >
+                          {t('cart.pricePerUnit')}
+                          <SortIcon active={sort?.key === 'pricePerUnit'} dir={sort?.key === 'pricePerUnit' ? sort.dir : undefined} />
+                        </th>
+                        <th
+                          className="cursor-pointer select-none px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide text-cream/30 hover:text-cream/60"
+                          onClick={() => handleSort(productId, 'subtotal')}
+                        >
+                          {t('cart.subtotal')}
+                          <SortIcon active={sort?.key === 'subtotal'} dir={sort?.key === 'subtotal' ? sort.dir : undefined} />
+                        </th>
+                        <th className="w-8 px-4 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedItems.map((item, index) => {
+                        const unitPrice = item.unitPrice ?? item.product.basePrice;
+                        return (
+                          <tr key={item.id} className="border-b border-primary/5 last:border-0">
+                            <td className="px-4 py-3 text-center text-xs text-cream/30">
+                              {index + 1}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-cream/70">
+                              {item.variantLabel ?? '—'}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex justify-center">
+                                <QuantityInput
+                                  value={item.quantity}
+                                  min={item.product.minOrderQty ?? 1}
+                                  onChange={(qty) => updateQuantity(item.productId, qty, item.variantId)}
+                                />
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right text-sm text-cream/60">
+                              {formatPrice(unitPrice)}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <span className="font-display text-sm font-medium text-primary">
+                                {formatPrice(unitPrice * item.quantity)}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                className="text-cream/25 transition-colors hover:text-red-400"
+                                onClick={() => removeItem(item.productId, item.variantId)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-primary/10 bg-primary/[0.03]">
+                        <td />
+                        <td className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-cream/40">
+                          {t('cart.total')}
+                        </td>
+                        <td className="px-4 py-2.5 text-center text-sm font-semibold text-cream">
+                          {totalQty}
+                        </td>
+                        <td />
+                        <td className="px-4 py-2.5 text-right">
+                          <span className="font-display text-sm font-semibold text-primary">
+                            {formatPrice(productSubtotal)}
+                          </span>
+                        </td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
               </div>
             );
           })}
         </div>
 
-        <div className="h-fit rounded-xl border border-primary/10 bg-surface p-6">
-          <h2 className="font-display text-lg font-medium text-cream">{t('cart.orderSummary')}</h2>
-          <div className="mt-4 space-y-3 border-t border-primary/5 pt-4">
-            <div className="flex justify-between text-sm">
-              <span className="text-cream/40">{t('cart.subtotal')} ({items.length} {t('cart.items')})</span>
-              <span className="font-semibold text-cream">{formatPrice(cartTotal)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-cream/40">{t('cart.shipping')}</span>
-              <span className="text-cream/40">{t('cart.shippingCalc')}</span>
-            </div>
-          </div>
-          <div className="mt-4 flex justify-between border-t border-primary/10 pt-4">
-            <span className="text-base font-bold text-cream">{t('cart.total')}</span>
+        {/* Order summary */}
+        <div className="sticky top-[4.5rem] h-fit rounded-xl border border-primary/10 bg-surface p-6">
+          <h2 className="font-display text-lg font-medium text-cream">{t('cart.orderTotal')}</h2>
+          <div className="mt-4 flex items-center justify-between border-t border-primary/5 pt-4">
+            <span className="text-sm text-cream/50">
+              {totalQuantity} {t('cart.items')}
+            </span>
             <span className="font-display text-xl font-medium text-primary">{formatPrice(cartTotal)}</span>
           </div>
           {isAuthenticated ? (

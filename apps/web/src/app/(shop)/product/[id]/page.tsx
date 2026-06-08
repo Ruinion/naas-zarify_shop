@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight, ShoppingCart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingCart, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
+import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
 import { ProductStatus } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
@@ -113,7 +114,6 @@ export default function ProductDetailPage() {
         await cartApi.addItem(product.id, qty, variantId);
       }
       await syncCart();
-      router.push('/cart');
     } catch {
       // keep selections on failure
     } finally {
@@ -145,12 +145,18 @@ export default function ProductDetailPage() {
       .sort((a, b) => b.minQty - a.minQty)[0]?.i ?? -1;
 
   const navigateMedia = (dir: -1 | 1) =>
-    setActiveMedia((prev) => Math.max(0, Math.min(totalMedia - 1, prev + dir)));
+    setActiveMedia((prev) => (prev + dir + totalMedia) % totalMedia);
+
+  const variantAxisIds = new Set(axes.map((a) => a.characteristicId));
 
   const characteristics: { label: string; value: string }[] = [
-    ...(product.categoryName ? [{ label: 'Category', value: product.categoryName }] : []),
-    { label: 'In stock', value: `${product.stock} ${t('product.units')}` },
-    ...(minQty > 1 ? [{ label: 'Min. order', value: `${minQty} ${t('product.units')}` }] : []),
+    ...product.characteristics
+      .filter((c) => !variantAxisIds.has(c.characteristicId))
+      .map((c) => ({
+        label: c.characteristicNameRu ?? c.characteristicName,
+        value: c.unit ? `${c.valueRu ?? c.value} ${c.unit}` : (c.valueRu ?? c.value),
+      })),
+    { label: t('product.minOrder') || 'Min. order', value: `${minQty} ${t('product.units')}` },
   ];
 
   return (
@@ -185,7 +191,7 @@ export default function ProductDetailPage() {
                 <ShoppingCart className="h-20 w-20" />
               </div>
             )}
-            {totalMedia > 1 && activeMedia > 0 && (
+            {totalMedia > 1 && (
               <button
                 onClick={() => navigateMedia(-1)}
                 aria-label="Previous image"
@@ -194,7 +200,7 @@ export default function ProductDetailPage() {
                 <ChevronLeft className="h-5 w-5" />
               </button>
             )}
-            {totalMedia > 1 && activeMedia < totalMedia - 1 && (
+            {totalMedia > 1 && (
               <button
                 onClick={() => navigateMedia(1)}
                 aria-label="Next image"
@@ -227,22 +233,6 @@ export default function ProductDetailPage() {
             </div>
           )}
 
-          {/* Characteristics — left column, under photos */}
-          {characteristics.length > 0 && (
-            <div className="rounded-xl border border-primary/10 bg-surface-deep p-4">
-              <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-primary/50">
-                Characteristics
-              </h2>
-              <div className="divide-y divide-primary/5">
-                {characteristics.map((char, i) => (
-                  <div key={i} className="flex justify-between gap-4 py-2.5">
-                    <span className="text-sm text-cream/40">{char.label}</span>
-                    <span className="text-sm font-medium text-cream text-right">{char.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* RIGHT — product info */}
@@ -257,110 +247,54 @@ export default function ProductDetailPage() {
           )}
 
           {product.description && (
-            <p className="text-sm leading-relaxed text-cream/50">{product.description}</p>
-          )}
-
-          {/* Non-variant: qty + price tiers + subtotal + cart */}
-          {!hasVariants && (
-            <div className="mt-auto flex flex-col gap-4">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-cream/40">Qty</span>
-                  <QuantityInput value={quantity} min={minQty} onChange={setQuantity} />
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-sm text-cream/40">per unit</span>
-                  <span className="text-xl font-semibold tabular-nums text-primary">
-                    {formatPrice(effectivePrice)}
-                  </span>
-                </div>
-                <div className="hidden items-baseline gap-2 sm:flex">
-                  <span className="text-cream/20">=</span>
-                  <span className="text-xl font-bold tabular-nums text-cream">
-                    {formatPrice(subtotal)}
-                  </span>
-                </div>
-              </div>
-
-              {product.priceTiers && product.priceTiers.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity(minQty)}
-                    className={`rounded-full px-3 py-1 text-xs transition-colors cursor-pointer hover:ring-1 hover:ring-primary/40 ${
-                      activeTierIndex === -1 ? 'bg-primary/20 text-primary' : 'bg-surface text-cream/25 hover:text-cream/50'
-                    }`}
-                  >
-                    Base: {formatPrice(product.basePrice)}
-                  </button>
-                  {product.priceTiers.map((tier, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setQuantity(tier.minQty)}
-                      className={`rounded-full px-3 py-1 text-xs transition-colors cursor-pointer hover:ring-1 hover:ring-primary/40 ${
-                        i === activeTierIndex ? 'bg-primary/20 text-primary' : 'bg-surface text-cream/25 hover:text-cream/50'
-                      }`}
-                    >
-                      {tier.minQty}+ {t('product.units')}: {formatPrice(tier.price)}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="rounded-xl border border-primary/15 bg-surface p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-cream">Subtotal</span>
-                  <span className="text-xl font-semibold tabular-nums text-primary">
-                    {formatPrice(subtotal)}
-                  </span>
-                </div>
-              </div>
-
-              <Button
-                size="lg"
-                className="w-full gap-2"
-                disabled={!inStock}
-                onClick={() => { addItem(product, quantity); router.push('/cart'); }}
-              >
-                <ShoppingCart className="h-5 w-5" />
-                {inStock ? t('product.addToCart') : t('product.outOfStock')}
-              </Button>
-
-              <p className="text-center text-xs text-cream/25">
-                {inStock ? `${product.stock} ${t('product.inStock')}` : t('product.unavailable')}
-                {minQty > 1 && ` · ${t('product.minOrder')} ${minQty} ${t('product.units')}`}
-              </p>
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-sm font-semibold uppercase tracking-widest text-primary">
+                Описание
+              </h2>
+              <p className="text-sm leading-relaxed text-cream/50">{product.description}</p>
             </div>
           )}
 
-          {/* Variant: stock hint only */}
-          {hasVariants && (
-            <p className="mt-auto text-xs text-cream/25">
-              {inStock ? `${product.stock} ${t('product.inStock')}` : t('product.unavailable')}
-              {minQty > 1 && ` · ${t('product.minOrder')} ${minQty} ${t('product.units')}`}
-            </p>
+          {/* Characteristics — right column, under description */}
+          {characteristics.length > 0 && (
+            <div>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
+                Характеристики
+              </h2>
+              <div className="divide-y divide-primary/5">
+                {characteristics.map((char, i) => (
+                  <div key={i} className="flex justify-between gap-4 py-2.5">
+                    <span className="text-sm text-cream/40">{char.label}</span>
+                    <span className="text-sm font-medium text-cream text-right">{char.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
+
         </div>
       </div>
 
       {/* ── VARIANT MATRIX: full width ─────────────────────────────── */}
       {hasVariants && rowAxis && (
         <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
+          <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-primary">
+            Варианты
+          </h2>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
             {colAxis
               ? `${rowAxis.characteristicNameRu ?? rowAxis.characteristicName} × ${colAxis.characteristicNameRu ?? colAxis.characteristicName}`
               : (rowAxis.characteristicNameRu ?? rowAxis.characteristicName)}
           </p>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto pb-2">
             <table className="text-sm">
               <thead>
-                <tr className="text-[11px] text-cream/40">
+                <tr className="text-sm text-cream/70">
                   <th className="py-1 pr-6 text-left font-normal min-w-[110px]" />
                   {colAxis
                     ? colAxis.values.map((cv) => (
-                        <th key={cv.id} className="px-3 py-1 font-medium">
+                        <th key={cv.id} className="px-3 py-1 font-normal">
                           {cv.valueRu ?? cv.value}
                         </th>
                       ))
@@ -380,29 +314,55 @@ export default function ProductDetailPage() {
                       const currentQty = variant ? (variantQty[variant.id] ?? 0) : 0;
                       return (
                         <td key={cv?.id ?? `c-${ci}`} className="px-2 py-1.5">
-                          <div className="flex flex-col items-center gap-0.5">
-                            <input
-                              type="number"
-                              min={0}
-                              disabled={disabled}
-                              value={currentQty}
-                              onChange={(e) => {
-                                if (!variant) return;
-                                let n = Math.max(0, parseInt(e.target.value || '0', 10));
-                                if (n > 0 && n < variantMin) {
-                                  const prev = variantQty[variant.id] ?? 0;
-                                  n = prev >= variantMin ? 0 : variantMin;
-                                }
-                                setVariantQty((prev) => ({ ...prev, [variant.id]: n }));
-                              }}
-                              className="w-16 rounded-md border border-primary/15 bg-surface px-2 py-1 text-center tabular-nums text-cream disabled:opacity-30 focus:outline-none focus:border-primary/60"
-                            />
-                            {!disabled && variantMin > 1 && (
-                              <span className="text-[9px] tabular-nums text-cream/30">
-                                min {variantMin}
-                              </span>
-                            )}
-                          </div>
+                          {disabled ? (
+                            <div className="flex h-8 w-16 items-center justify-center">
+                              <span className="text-cream/15">—</span>
+                            </div>
+                          ) : currentQty === 0 ? (
+                            <button
+                              onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: variantMin }))}
+                              className="flex h-7 w-24 items-center justify-center rounded-md border border-primary/20 text-cream/35 transition-colors hover:border-primary/50 hover:text-primary"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty - 1 < variantMin ? 0 : currentQty - 1 }))}
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <input
+                                type="number"
+                                min={0}
+                                value={currentQty}
+                                onChange={(e) => {
+                                  if (!variant) return;
+                                  const raw = parseInt(e.target.value || '0', 10);
+                                  if (!isNaN(raw) && raw >= 0) {
+                                    setVariantQty((prev) => ({ ...prev, [variant.id]: raw }));
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  if (!variant) return;
+                                  const raw = parseInt(e.target.value || '0', 10);
+                                  if (isNaN(raw) || raw <= 0) {
+                                    setVariantQty((prev) => ({ ...prev, [variant.id]: 0 }));
+                                  } else if (raw < variantMin) {
+                                    setVariantQty((prev) => ({ ...prev, [variant.id]: variantMin }));
+                                  }
+                                }}
+                                className="w-8 rounded border border-primary/15 bg-surface px-1 py-0.5 text-center text-sm tabular-nums text-cream outline-none focus:border-primary/50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              />
+                              <button
+                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty + 1 }))}
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       );
                     })}
@@ -414,46 +374,83 @@ export default function ProductDetailPage() {
         </div>
       )}
 
-      {/* ── ORDER SUMMARY + DISCOUNT + CART ────────────────────────── */}
-      {hasVariants && (
-        <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
+      {/* ── DISCOUNT BLOCK ───────────────────────────────────────────── */}
+      {product.priceTiers && product.priceTiers.length > 0 && (() => {
+        const currentTierIndex = hasVariants ? variantActiveTierIndex : activeTierIndex;
+        const handleTierClick = hasVariants ? undefined : (qty: number) => setQuantity(qty);
+        return (
+          <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
+            <div>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
+                Скидка от объема
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleTierClick ? () => handleTierClick(minQty) : undefined}
+                  disabled={!handleTierClick}
+                  className={`rounded-full px-3 py-1 text-xs transition-colors ${handleTierClick ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : 'cursor-default'} ${
+                    currentTierIndex === -1
+                      ? 'bg-primary/20 text-primary'
+                      : 'bg-surface-elevated text-cream/60'
+                  }`}
+                >
+                  {minQty}+ {t('product.units')}: {formatPrice(product.basePrice)}
+                </button>
+                {product.priceTiers.map((tier, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={handleTierClick ? () => handleTierClick(tier.minQty) : undefined}
+                    disabled={!handleTierClick}
+                    className={`rounded-full px-3 py-1 text-xs transition-colors ${handleTierClick ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : 'cursor-default'} ${
+                      i === currentTierIndex
+                        ? 'bg-primary/20 text-primary'
+                        : 'bg-surface-elevated text-cream/60'
+                    }`}
+                  >
+                    {tier.minQty}+ {t('product.units')}: {formatPrice(tier.price)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
-          {/* Summary table */}
-          <h2 className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-primary/50">
-            Order Summary
-          </h2>
+      {/* ── ORDER SUMMARY + CART ─────────────────────────────────────── */}
+      <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
 
-          {selectedLines.length === 0 ? (
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-primary">
+          Итого товаров
+        </h2>
+
+        {hasVariants ? (
+          selectedLines.length === 0 ? (
             <p className="py-6 text-center text-sm text-cream/25">
-              {t('product.selectVariants') || 'Select quantities in the table above'}
+              Пока ничего не выбрано
             </p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-primary/10 text-[11px] text-cream/40">
-                  <th className="pb-2 text-left font-normal">
-                    {t('product.variant') || 'Variant'}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-normal">
-                    {t('product.qty') || 'Qty'}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-normal">
-                    {t('product.unitPrice') || 'Unit price'}
-                  </th>
-                  <th className="pb-2 text-right font-normal">
-                    {t('product.total') || 'Total'}
-                  </th>
+                  <th className="pb-2 w-8 text-left font-normal">№</th>
+                  <th className="pb-2 text-left font-normal">Позиция</th>
+                  <th className="pb-2 pr-3 text-right font-normal">Цена за единицу</th>
+                  <th className="pb-2 pr-3 text-right font-normal">Кол-во</th>
+                  <th className="pb-2 text-right font-normal">Итого за позицию</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-primary/5">
-                {selectedLines.map((line) => (
+                {selectedLines.map((line, idx) => (
                   <tr key={line.id}>
+                    <td className="py-2.5 tabular-nums text-cream/30">{idx + 1}</td>
                     <td className="py-2.5 text-cream/70">{line.label}</td>
-                    <td className="py-2.5 pr-3 text-right tabular-nums text-cream">
-                      {line.qty} {t('product.units')}
-                    </td>
                     <td className="py-2.5 pr-3 text-right tabular-nums text-cream/50">
                       {formatPrice(line.unitPrice)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums text-cream">
+                      {line.qty} {t('product.units')}
                     </td>
                     <td className="py-2.5 text-right tabular-nums font-medium text-primary">
                       {formatPrice(line.total)}
@@ -463,56 +460,72 @@ export default function ProductDetailPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-primary/20">
-                  <td colSpan={2} className="pt-4 text-sm text-cream/40">
+                  <td colSpan={2} />
+                  <td className="pt-4 pr-3 text-right text-sm font-semibold text-cream">
+                    Итого
+                  </td>
+                  <td className="pt-4 pr-3 text-right tabular-nums text-sm text-cream">
                     {totalVariantQty} {t('product.units')}
                   </td>
-                  <td className="pt-4 pr-3 text-right text-sm font-semibold text-cream">
-                    Subtotal
-                  </td>
                   <td className="pt-4 text-right">
-                    <span className="text-2xl font-bold tabular-nums text-primary">
+                    <span className="text-base font-bold tabular-nums text-primary">
                       {formatPrice(totalVariantSubtotal)}
                     </span>
                   </td>
                 </tr>
               </tfoot>
             </table>
-          )}
-
-          {/* Volume discount block */}
-          {product.priceTiers && product.priceTiers.length > 0 && (
-            <div className="mt-5 border-t border-primary/10 pt-5">
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-cream/25">
-                {t('product.volumeDiscount') || 'Volume Discount'}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <span
-                  className={`rounded-full px-3 py-1 text-xs ${
-                    variantActiveTierIndex === -1
-                      ? 'bg-primary/20 text-primary'
-                      : 'bg-surface text-cream/25'
-                  }`}
-                >
-                  Base: {formatPrice(product.basePrice)}
-                </span>
-                {product.priceTiers.map((tier, i) => (
-                  <span
-                    key={i}
-                    className={`rounded-full px-3 py-1 text-xs ${
-                      i === variantActiveTierIndex
-                        ? 'bg-primary/20 text-primary'
-                        : 'bg-surface text-cream/25'
-                    }`}
-                  >
-                    {tier.minQty}+ {t('product.units')}: {formatPrice(tier.price)}
+          )
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-primary/10 text-[11px] text-cream/40">
+                <th className="pb-2 w-8 text-left font-normal">№</th>
+                <th className="pb-2 text-left font-normal">Позиция</th>
+                <th className="pb-2 pr-3 text-right font-normal">Цена за единицу</th>
+                <th className="pb-2 pr-3 text-right font-normal">Кол-во</th>
+                <th className="pb-2 text-right font-normal">Итого за позицию</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-primary/5">
+              <tr>
+                <td className="py-2.5 tabular-nums text-cream/30">1</td>
+                <td className="py-2.5 text-cream/70">{product.name}</td>
+                <td className="py-2.5 pr-3 text-right tabular-nums text-cream/50">
+                  {formatPrice(effectivePrice)}
+                </td>
+                <td className="py-2.5 pr-3 text-right">
+                  <div className="flex justify-end">
+                    <QuantityInput value={quantity} min={minQty} onChange={setQuantity} />
+                  </div>
+                </td>
+                <td className="py-2.5 text-right tabular-nums font-medium text-primary">
+                  {formatPrice(subtotal)}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-primary/20">
+                <td colSpan={2} />
+                <td className="pt-4 pr-3 text-right text-sm font-semibold text-cream">
+                  Итого
+                </td>
+                <td className="pt-4 pr-3 text-right tabular-nums text-sm text-cream">
+                  {quantity} {t('product.units')}
+                </td>
+                <td className="pt-4 text-right">
+                  <span className="text-base font-bold tabular-nums text-primary">
+                    {formatPrice(subtotal)}
                   </span>
-                ))}
-              </div>
-            </div>
-          )}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        )}
 
-          {/* Add to cart */}
-          <div className="mt-6 border-t border-primary/10 pt-6">
+        {/* Add to cart */}
+        <div className="mt-6 border-t border-primary/10 pt-6">
+          {hasVariants ? (
             <Button
               size="lg"
               className="w-full gap-2"
@@ -521,12 +534,22 @@ export default function ProductDetailPage() {
             >
               <ShoppingCart className="h-5 w-5" />
               {isAddingVariants
-                ? (t('product.adding') || 'Adding…')
+                ? t('product.adding')
                 : (t('product.addToCart') + (totalVariantQty > 0 ? ` (${totalVariantQty})` : ''))}
             </Button>
-          </div>
+          ) : (
+            <Button
+              size="lg"
+              className="w-full gap-2"
+              disabled={!inStock}
+              onClick={() => { addItem(product, quantity); }}
+            >
+              <ShoppingCart className="h-5 w-5" />
+              {inStock ? t('product.addToCart') : t('product.outOfStock')}
+            </Button>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

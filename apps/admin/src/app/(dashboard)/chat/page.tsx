@@ -156,7 +156,7 @@ export default function ChatPage() {
         {/* Thread list */}
         <div style={{
           width: 320,
-          borderRight: '1px solid #f0f0f0',
+          borderRight: '1px solid var(--border-light)',
           overflowY: 'auto',
         }}>
           {loading ? (
@@ -172,7 +172,7 @@ export default function ChatPage() {
                   style={{
                     padding: '12px 16px',
                     cursor: 'pointer',
-                    background: selectedThread?.partnerId === thread.partnerId ? '#e6f4ff' : undefined,
+                    background: selectedThread?.partnerId === thread.partnerId ? 'rgba(22,119,255,0.12)' : undefined,
                   }}
                 >
                   <List.Item.Meta
@@ -184,10 +184,10 @@ export default function ChatPage() {
                     title={thread.partnerName}
                     description={
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Text ellipsis style={{ maxWidth: 160, fontSize: 12, color: '#999' }}>
+                        <Text ellipsis style={{ maxWidth: 160, fontSize: 12, color: 'var(--text-secondary)' }}>
                           {thread.lastMessage}
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#bbb', flexShrink: 0 }}>
+                        <Text style={{ fontSize: 11, color: 'var(--text-tertiary)', flexShrink: 0 }}>
                           {formatTime(thread.lastMessageAt)}
                         </Text>
                       </div>
@@ -210,7 +210,7 @@ export default function ChatPage() {
               {/* Header */}
               <div style={{
                 padding: '12px 16px',
-                borderBottom: '1px solid #f0f0f0',
+                borderBottom: '1px solid var(--border-light)',
                 fontWeight: 500,
               }}>
                 {selectedThread.partnerName}
@@ -235,8 +235,8 @@ export default function ChatPage() {
                           maxWidth: '70%',
                           padding: '8px 12px',
                           borderRadius: 12,
-                          background: isMe ? '#1677ff' : '#f0f0f0',
-                          color: isMe ? '#fff' : '#000',
+                          background: isMe ? '#1677ff' : 'var(--bg-elevated)',
+                          color: isMe ? '#fff' : 'var(--text-primary)',
                         }}
                       >
                         <div>{msg.text}</div>
@@ -258,7 +258,7 @@ export default function ChatPage() {
               {/* Input */}
               <div style={{
                 padding: '12px 16px',
-                borderTop: '1px solid #f0f0f0',
+                borderTop: '1px solid var(--border-light)',
                 display: 'flex',
                 gap: 8,
               }}>

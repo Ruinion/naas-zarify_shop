@@ -184,7 +184,7 @@ export default function ProductsPage() {
         <span style={{ width: 60, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
           {variant.thumbnailUrl ? (
             <img src={variant.thumbnailUrl} alt="" width={28} height={28}
-              style={{ borderRadius: 3, objectFit: 'cover', border: '1px solid #f0f0f0' }} />
+              style={{ borderRadius: 3, objectFit: 'cover', border: '1px solid var(--border-light)' }} />
           ) : (
             <span style={{ width: 28, height: 28, background: 'var(--bg-elevated)', borderRadius: 3, display: 'inline-block', border: '1px solid var(--border-light)' }} />
           )}

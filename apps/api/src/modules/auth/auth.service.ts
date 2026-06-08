@@ -14,6 +14,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { RegisterDto, LoginDto, ChangePasswordDto } from './dto';
+import { AccountType } from './dto/register.dto';
 
 export interface TokenPair {
   accessToken: string;
@@ -43,30 +44,63 @@ export class AuthService {
   // ─── Register ───
 
   async register(dto: RegisterDto): Promise<TokenPair> {
-    // Check if email already exists
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const email = dto.email.toLowerCase();
 
-    if (existing) {
+    // Check email uniqueness
+    const existingByEmail = await this.prisma.user.findUnique({ where: { email } });
+    if (existingByEmail) {
       throw new ConflictException('Email is already registered');
     }
 
-    // Hash password
+    // Check phone uniqueness
+    if (dto.phone) {
+      const existingByPhone = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
+      if (existingByPhone) {
+        throw new ConflictException('Phone number is already registered');
+      }
+    }
+
+    // Validate consents
+    if (dto.accountType === AccountType.INDIVIDUAL) {
+      if (!dto.consentPersonalData || !dto.consentProcessing || !dto.consentOffer) {
+        throw new BadRequestException('All three consents are required for individual registration');
+      }
+    } else {
+      if (!dto.consentOffer) {
+        throw new BadRequestException('Offer consent is required');
+      }
+    }
+
+    // Build fullName from parts (individual) or leave undefined (legal)
+    const fullName =
+      dto.accountType === AccountType.INDIVIDUAL
+        ? [dto.lastName, dto.firstName, dto.middleName].filter(Boolean).join(' ') || undefined
+        : undefined;
+
     const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
-    // Create user
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email.toLowerCase(),
+        email,
         password: hashedPassword,
-        fullName: dto.fullName,
+        accountType: dto.accountType,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        middleName: dto.middleName,
+        fullName,
         companyName: dto.companyName,
+        inn: dto.inn,
         phone: dto.phone,
+        consentPersonalData: dto.consentPersonalData ?? false,
+        consentProcessing: dto.consentProcessing ?? false,
+        consentOffer: dto.consentOffer,
+        consentAt: new Date(),
       },
     });
 
-    this.logger.log(`User registered: ${user.email} (${user.role})`);
+    this.logger.log(
+      `User registered: ${user.email} | type=${user.accountType} | consents logged at ${user.consentAt?.toISOString()}`,
+    );
 
     return this.generateTokenPair(user.id, user.email, user.role);
   }

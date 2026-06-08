@@ -83,7 +83,12 @@ export class OrdersService {
           },
         },
         include: {
-          items: true,
+          items: {
+            include: {
+              variant: { select: { thumbnailUrl: true } },
+              product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+            },
+          },
           address: true,
           user: { select: { id: true, email: true, fullName: true, companyName: true } },
         },
@@ -130,8 +135,14 @@ export class OrdersService {
     const orders = await this.prisma.order.findMany({
       where,
       include: {
-        items: true,
+        items: {
+          include: {
+            variant: { select: { thumbnailUrl: true } },
+            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+          },
+        },
         user: { select: { id: true, email: true, fullName: true, companyName: true } },
+        address: { select: { city: true, street: true, building: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -142,7 +153,12 @@ export class OrdersService {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
-        items: true,
+        items: {
+          include: {
+            variant: { select: { thumbnailUrl: true } },
+            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+          },
+        },
         address: true,
         user: { select: { id: true, email: true, fullName: true, companyName: true } },
       },
@@ -177,7 +193,12 @@ export class OrdersService {
         ...(dto.status === OrderStatus.PAID && { paidAt: new Date() }),
       },
       include: {
-        items: true,
+        items: {
+          include: {
+            variant: { select: { thumbnailUrl: true } },
+            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+          },
+        },
         address: true,
         user: { select: { id: true, email: true, fullName: true, companyName: true } },
       },

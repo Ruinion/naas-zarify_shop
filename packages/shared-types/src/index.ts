@@ -18,6 +18,15 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+/** Tracks payment completion separately from order lifecycle. PARTIAL requires
+ *  a dedicated paidAmount column — currently UNPAID/PAID only, derived from
+ *  paidAt and the legacy PAID order status. */
+export enum PaymentStatus {
+  UNPAID = 'UNPAID',
+  PARTIAL = 'PARTIAL',
+  PAID = 'PAID',
+}
+
 /**
  * Lifecycle status of a product. Only ACTIVE is purchasable — buyer UI gates
  * the add-to-cart button on `status === ACTIVE`. The legacy `stock` integer is
@@ -124,7 +133,7 @@ export interface AddressDto {
   id: string;
   country: Country;
   city: string;
-  street: string;
+  street?: string;
   building?: string;
   apartment?: string;
   zipCode?: string;
@@ -360,11 +369,23 @@ export interface OrderListItem {
   id: string;
   orderNumber: string;
   status: OrderStatus;
+  paymentStatus: PaymentStatus;
   total: number;
   createdAt: string;
   itemCount: number;
+  /** Formatted delivery address (city, street, building). Present on manager-facing lists. */
+  deliveryAddress?: string | null;
   /** Present on manager-facing lists; optional because buyers see only their own orders. */
   buyer?: OrderBuyerInfo;
+}
+
+export interface OrderAddressFull {
+  city: string;
+  street: string | null;
+  building: string | null;
+  apartment: string | null;
+  zipCode: string | null;
+  label: string | null;
 }
 
 export interface OrderDetail extends OrderListItem {
@@ -376,6 +397,7 @@ export interface OrderDetail extends OrderListItem {
   /** ISO timestamp of when payment was recorded, or null if unpaid. */
   paidAt: string | null;
   items: OrderItemView[];
+  addressFull: OrderAddressFull | null;
 }
 
 export interface OrderItemView {
@@ -388,6 +410,8 @@ export interface OrderItemView {
   /** Snapshot of variant axes at order time, e.g. "Color: Red, Size: S".
    *  Stays readable even if the variant is later renamed or deleted. */
   variantLabel: string | null;
+  /** Variant thumbnail if set; otherwise falls back to the product's first photo. */
+  thumbnailUrl: string | null;
   quantity: number;
   unitPrice: number;
   total: number;

@@ -12,10 +12,10 @@ export class CreateAddressDto {
   @IsNotEmpty()
   city: string;
 
-  @ApiProperty({ example: 'ул. Тверская' })
+  @ApiPropertyOptional({ example: 'ул. Тверская' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  street: string;
+  street?: string;
 
   @ApiPropertyOptional({ example: '12' })
   @IsOptional()

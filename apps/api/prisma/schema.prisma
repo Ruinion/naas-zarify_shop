@@ -55,6 +55,11 @@ enum Currency {
   TRY
 }
 
+enum AccountType {
+  INDIVIDUAL
+  LEGAL
+}
+
 // ─── User ───
 
 model User {
@@ -66,14 +71,24 @@ model User {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   // Profile fields (Sprint 2)
+  accountType AccountType @default(INDIVIDUAL) @map("account_type")
+  firstName   String?  @map("first_name")
+  lastName    String?  @map("last_name")
+  middleName  String?  @map("middle_name")
   fullName    String?  @map("full_name")
   companyName String?  @map("company_name")
-  phone       String?
+  phone       String?  @unique
   inn         String?  // Tax ID
   kpp         String?  // Tax registration reason code
   legalName   String?  @map("legal_name")
   language    Language @default(RU)
   currency    Currency @default(RUB)
+
+  // Consent audit (Sprint 5)
+  consentPersonalData Boolean   @default(false) @map("consent_personal_data")
+  consentProcessing   Boolean   @default(false) @map("consent_processing")
+  consentOffer        Boolean   @default(false) @map("consent_offer")
+  consentAt           DateTime? @map("consent_at")
 
   // Relations
   addresses     Address[]
@@ -95,7 +110,7 @@ model Address {
   userId    String  @map("user_id")
   country   Country
   city      String
-  street    String
+  street    String?
   building  String?
   apartment String?
   zipCode   String? @map("zip_code")

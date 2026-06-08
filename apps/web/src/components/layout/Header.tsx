@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
 import { useCartStore } from '@/store/cart';
 import { useI18n, LOCALES, type Locale, type CurrencyCode } from '@/lib/i18n';
 import { ShoppingCart, User, LogOut, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { NotificationBell } from '@/components/ui/NotificationBell';
 
 function LangFlag({ countryCode, alt }: { countryCode: string; alt: string }) {
   return (
@@ -158,41 +161,89 @@ function CurrencySelector() {
 }
 
 export function Header() {
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const pathname = usePathname();
+  const { user, isAuthenticated, logout, loadUser } = useAuthStore();
   const cartCount = useCartStore((s) => s.itemCount());
+  const syncWithServer = useCartStore((s) => s.syncWithServer);
   const { t } = useI18n();
+
+  // Hydrate auth state from localStorage tokens on every page/tab load.
+  // Tokens are stored in localStorage (shared across same-origin tabs),
+  // but the Zustand store is in-memory — so new tabs always start blank
+  // until loadUser() re-validates the saved token and restores the session.
+  useEffect(() => {
+    loadUser();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Once auth is confirmed, sync the server-side cart into the local store.
+  useEffect(() => {
+    if (isAuthenticated) {
+      syncWithServer();
+    }
+  }, [isAuthenticated, syncWithServer]);
 
   return (
     <header className="sticky top-0 z-50 border-b border-primary/10 bg-surface-deep/95 backdrop-blur supports-[backdrop-filter]:bg-surface-deep/80">
       <div className="mx-auto flex h-16 max-w-[95rem] items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-3">
-          <span className="font-display text-2xl font-medium tracking-wider text-cream">
-            Zarify
-          </span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="relative block h-9 w-9 overflow-hidden rounded-full ring-1 ring-primary/30">
+              <Image
+                src="/logo.png"
+                alt="Zarify"
+                fill
+                sizes="36px"
+                priority
+                className="object-cover"
+              />
+            </span>
+            <span className="font-display text-2xl font-medium tracking-wider text-cream">
+              Zarify
+            </span>
+          </Link>
+          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
+          <Link
+            href="/catalog"
+            className={`rounded-md border px-3 py-1 text-sm font-medium transition-colors ${
+              pathname?.startsWith('/catalog')
+                ? 'border-primary/40 bg-primary/10 text-primary'
+                : 'border-primary/15 text-cream/60 hover:border-primary/30 hover:bg-primary/5 hover:text-cream'
+            }`}
+          >
+            {t('nav.catalog')}
+          </Link>
+        </div>
 
         <nav className="flex items-center gap-2">
-          <Link href="/catalog">
-            <Button variant="ghost" size="sm">{t('nav.catalog')}</Button>
+          {/* Cart + Orders */}
+          <Link href="/cart">
+            <Button variant="ghost" size={cartCount > 0 ? 'sm' : 'icon'} className="gap-1.5">
+              {cartCount > 0 && (
+                <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full border border-primary/50 px-1 text-[10px] font-bold text-primary">
+                  {cartCount}
+                </span>
+              )}
+              <ShoppingCart className="h-5 w-5" />
+            </Button>
           </Link>
+          {isAuthenticated && (
+            <Link href="/orders">
+              <Button variant="ghost" size="icon">
+                <Package className="h-5 w-5" />
+              </Button>
+            </Link>
+          )}
+          <NotificationBell authenticated={isAuthenticated} />
 
+          <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
+          <ThemeToggle />
+          <CurrencySelector />
+          <LanguageSelector />
+
+          {/* Account — far right */}
           {isAuthenticated ? (
             <>
-              <Link href="/cart" className="relative">
-                <Button variant="ghost" size="icon">
-                  <ShoppingCart className="h-5 w-5" />
-                  {cartCount > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-ink">
-                      {cartCount > 9 ? '9+' : cartCount}
-                    </span>
-                  )}
-                </Button>
-              </Link>
-              <Link href="/orders">
-                <Button variant="ghost" size="icon">
-                  <Package className="h-5 w-5" />
-                </Button>
-              </Link>
+              <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
               <Link href="/profile">
                 <Button variant="ghost" size="sm" className="gap-1.5">
                   <User className="h-4 w-4" />
@@ -205,26 +256,12 @@ export function Header() {
             </>
           ) : (
             <>
-              <Link href="/cart" className="relative">
-                <Button variant="ghost" size="icon">
-                  <ShoppingCart className="h-5 w-5" />
-                  {cartCount > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-ink">
-                      {cartCount > 9 ? '9+' : cartCount}
-                    </span>
-                  )}
-                </Button>
-              </Link>
+              <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
               <Link href="/login">
                 <Button size="sm">{t('nav.signIn')}</Button>
               </Link>
             </>
           )}
-
-          <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
-          <ThemeToggle />
-          <CurrencySelector />
-          <LanguageSelector />
         </nav>
       </div>
     </header>

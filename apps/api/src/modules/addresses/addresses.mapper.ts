@@ -11,7 +11,7 @@ export function toAddressDto(a: Address): AddressDto {
     id: a.id,
     country: a.country as Country,
     city: a.city,
-    street: a.street,
+    street: a.street ?? undefined,
     building: a.building ?? undefined,
     apartment: a.apartment ?? undefined,
     zipCode: a.zipCode ?? undefined,

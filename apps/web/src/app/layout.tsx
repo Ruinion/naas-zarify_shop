@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { Toaster } from '@/components/ui/Toaster';
 import { I18nProvider } from '@/lib/i18n';
 
 // Single, app-wide typeface. Exposed as --font-app and used everywhere
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />
+          <Toaster />
         </I18nProvider>
       </body>
     </html>

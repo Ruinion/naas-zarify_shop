@@ -149,7 +149,7 @@ export default function ProfilePage() {
               <div>
                 <p className="text-sm font-semibold text-cream">{addr.label || 'Address'}</p>
                 <p className="text-sm text-cream/40">
-                  {addr.city}, {addr.street}, {addr.building}
+                  {[{ RU: 'Россия', BY: 'Беларусь', TR: 'Турция' }[addr.country] ?? addr.country, addr.city, addr.street, addr.building].filter(Boolean).join(', ')}
                   {addr.apartment ? `, apt. ${addr.apartment}` : ''}
                 </p>
               </div>

@@ -309,4 +309,21 @@ export const deliveryApi = {
   },
 };
 
+export const notificationsApi = {
+  list: async (): Promise<NotificationItem[]> => {
+    const res = await api.get<NotificationItem[]>('/notifications');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  unreadCount: async (): Promise<number> => {
+    const res = await api.get<{ count: number }>('/notifications/unread-count');
+    return res.data.count ?? 0;
+  },
+  markRead: async (id: string): Promise<void> => {
+    await api.patch(`/notifications/${id}/read`);
+  },
+  markAllRead: async (): Promise<void> => {
+    await api.post('/notifications/read-all');
+  },
+};
+
 export default api;

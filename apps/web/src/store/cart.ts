@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { cartApi, type CartItem, type Product } from '@/lib/api';
+import { toast } from './toast';
 
 interface LocalCartItem {
   id: string;
@@ -20,6 +21,8 @@ interface LocalCartItem {
 interface CartState {
   items: LocalCartItem[];
   isLoading: boolean;
+  totalWeight: number;
+  totalVolume: number;
   /** For simple products: addItem(product, quantity). For variants:
    *  addItem(product, quantity, { id, label, price }). */
   addItem: (
@@ -38,6 +41,8 @@ interface CartState {
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
   isLoading: false,
+  totalWeight: 0,
+  totalVolume: 0,
 
   addItem: (product, quantity = 1, variant = null) => {
     // Two variants of the same product are two separate cart lines.
@@ -69,6 +74,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         ],
       };
     });
+    toast.success(`${product.name} добавлен в корзину`, 'В корзине');
   },
 
   removeItem: (productId, variantId = null) => {
@@ -77,6 +83,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         (i) => !(i.productId === productId && (i.variantId ?? null) === variantId),
       ),
     }));
+    toast.info('Товар удалён из корзины');
   },
 
   updateQuantity: (productId, quantity, variantId = null) => {
@@ -93,7 +100,10 @@ export const useCartStore = create<CartState>((set, get) => ({
     }));
   },
 
-  clearCart: () => set({ items: [] }),
+  clearCart: () => {
+    set({ items: [] });
+    toast.info('Корзина очищена');
+  },
 
   itemCount: () => get().items.length,
 
@@ -109,6 +119,8 @@ export const useCartStore = create<CartState>((set, get) => ({
         // `({} as Product)` placeholders — cart UI gets real thumbnails/names
         // even after a cold reload that never went through addItem().
         set({
+          totalWeight: cart.totalWeight ?? 0,
+          totalVolume: cart.totalVolume ?? 0,
           items: cart.items.map((ci) => ({
             id: ci.id,
             productId: ci.product.id,
