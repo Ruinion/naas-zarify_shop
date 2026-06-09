@@ -1,0 +1,580 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  App, Button, Card, Descriptions, Empty, Input, Modal, Spin, Table, Tabs, Tag, Tooltip,
+} from 'antd';
+import {
+  ArrowLeftOutlined, ArrowRightOutlined, EnvironmentOutlined,
+  KeyOutlined, LockOutlined, StarFilled, UnlockOutlined,
+} from '@ant-design/icons';
+import type { AdminUserDetail, AdminUserCartItem, OrderListItem } from '@zarify/shared-types';
+import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { useAdminI18n } from '@/lib/i18n';
+import { formatPhone } from '@/lib/formatPhone';
+
+const STATUS_COLOR: Record<string, string> = {
+  NEW: 'blue', PAID: 'green', PROCESSING: 'orange',
+  SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
+};
+const PAYMENT_COLOR: Record<string, string> = {
+  UNPAID: 'default', PARTIAL: 'orange', PAID: 'green',
+};
+
+function openMap(a: AdminUserDetail['addresses'][number]) {
+  if (a.latitude != null && a.longitude != null) {
+    window.open(`https://yandex.ru/maps/?ll=${a.longitude},${a.latitude}&z=17&pt=${a.longitude},${a.latitude},pm2rdm`, '_blank');
+  } else {
+    const parts = [a.street, a.building, a.city, a.country].filter(Boolean);
+    const query = encodeURIComponent(parts.join(', '));
+    window.open(`https://yandex.ru/maps/?text=${query}`, '_blank');
+  }
+}
+
+export default function UserDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { t } = useAdminI18n();
+  const { message, modal } = App.useApp();
+
+  const [detail, setDetail] = useState<AdminUserDetail | null>(null);
+  const [cart, setCart] = useState<AdminUserCartItem[]>([]);
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [coordEdits, setCoordEdits] = useState<Record<string, { lat: string; lng: string; saving: boolean }>>({});
+
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    Promise.all([
+      apiGet<AdminUserDetail>(`/users/${id}/detail`),
+      apiGet<AdminUserCartItem[]>(`/users/${id}/cart`),
+      apiGet<OrderListItem[]>(`/users/${id}/orders`),
+    ]).then(([d, c, o]) => {
+      setDetail(d);
+      setCart(c);
+      setOrders(o);
+    }).finally(() => setLoading(false));
+  }, [id]);
+
+  const displayName = detail
+    ? (detail.accountType === 'COMPANY'
+        ? (detail.companyName || detail.fullName || detail.email)
+        : (detail.fullName || detail.email))
+    : '';
+
+  const handleBlock = () => {
+    if (!detail) return;
+    const isBlocked = detail.isBlocked;
+    modal.confirm({
+      title: isBlocked ? t('users.unblockConfirm') : t('users.blockConfirm'),
+      okButtonProps: { danger: !isBlocked },
+      onOk: async () => {
+        setActionLoading(true);
+        try {
+          await apiPatch(`/users/${id}/block`, { isBlocked: !isBlocked });
+          setDetail((prev) => prev ? { ...prev, isBlocked: !isBlocked } : prev);
+          message.success(t('users.actionSuccess'));
+        } catch {
+          message.error(t('users.actionError'));
+        } finally {
+          setActionLoading(false);
+        }
+      },
+    });
+  };
+
+  const handleResetPassword = () => {
+    modal.confirm({
+      title: t('users.resetConfirm'),
+      onOk: async () => {
+        setActionLoading(true);
+        try {
+          const result = await apiPost<{ message: string }>(`/users/${id}/reset-password`, {});
+          Modal.success({ title: t('users.tempPasswordMsg'), content: result.message });
+        } catch {
+          message.error(t('users.actionError'));
+        } finally {
+          setActionLoading(false);
+        }
+      },
+    });
+  };
+
+  const initCoordEdit = (a: AdminUserDetail['addresses'][number]) => {
+    setCoordEdits((prev) => ({
+      ...prev,
+      [a.id]: {
+        lat: a.latitude != null ? String(a.latitude) : '',
+        lng: a.longitude != null ? String(a.longitude) : '',
+        saving: false,
+      },
+    }));
+  };
+
+  const geocodeAddress = async (a: AdminUserDetail['addresses'][number]) => {
+    const parts = [a.street, a.building, a.city, a.country].filter(Boolean);
+    const q = encodeURIComponent(parts.join(', '));
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
+        { headers: { 'Accept-Language': 'ru', 'User-Agent': 'ZarifyAdmin/1.0' } },
+      );
+      const json = await res.json();
+      if (!json.length) { message.warning('Адрес не найден'); return; }
+      const { lat, lon } = json[0];
+      setCoordEdits((prev) => ({
+        ...prev,
+        [a.id]: { lat: parseFloat(lat).toFixed(6), lng: parseFloat(lon).toFixed(6), saving: false },
+      }));
+    } catch {
+      message.error('Ошибка геокодирования');
+    }
+  };
+
+  const saveCoords = async (a: AdminUserDetail['addresses'][number]) => {
+    const edit = coordEdits[a.id];
+    if (!edit) return;
+    const lat = edit.lat.trim() === '' ? null : parseFloat(edit.lat);
+    const lng = edit.lng.trim() === '' ? null : parseFloat(edit.lng);
+    if ((lat != null && isNaN(lat)) || (lng != null && isNaN(lng))) {
+      message.error('Некорректные координаты');
+      return;
+    }
+    setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], saving: true } }));
+    try {
+      await apiPatch(`/users/addresses/${a.id}/coordinates`, { latitude: lat, longitude: lng });
+      setDetail((prev) => prev
+        ? { ...prev, addresses: prev.addresses.map((x) => x.id === a.id ? { ...x, latitude: lat, longitude: lng } : x) }
+        : prev);
+      setCoordEdits((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
+      message.success('Координаты сохранены');
+    } catch {
+      message.error('Ошибка сохранения');
+    } finally {
+      setCoordEdits((prev) => prev[a.id] ? { ...prev, [a.id]: { ...prev[a.id], saving: false } } : prev);
+    }
+  };
+
+  // ── Profile ──────────────────────────────────────────────────────────────────
+  const profileTab = !detail ? null : (
+    <Descriptions
+      bordered
+      size="small"
+      column={1}
+      labelStyle={{ width: 180, fontSize: 12, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}
+      contentStyle={{ fontSize: 13 }}
+    >
+      <Descriptions.Item label={t('users.colType')}>
+        <Tag color={detail.accountType === 'COMPANY' ? 'blue' : 'gold'}>
+          {detail.accountType === 'COMPANY' ? t('users.company') : t('users.individual')}
+        </Tag>
+      </Descriptions.Item>
+      {detail.fullName && (
+        <Descriptions.Item label={t('users.colName')}>{detail.fullName}</Descriptions.Item>
+      )}
+      {detail.companyName && (
+        <Descriptions.Item label={t('users.company')}>{detail.companyName}</Descriptions.Item>
+      )}
+      {detail.legalName && (
+        <Descriptions.Item label={t('users.drawer.legalName')}>{detail.legalName}</Descriptions.Item>
+      )}
+      {detail.inn && (
+        <Descriptions.Item label={t('users.colInn')}>
+          <span style={{ fontFamily: 'monospace' }}>{detail.inn}</span>
+        </Descriptions.Item>
+      )}
+      {detail.kpp && (
+        <Descriptions.Item label={t('users.drawer.kpp')}>
+          <span style={{ fontFamily: 'monospace' }}>{detail.kpp}</span>
+        </Descriptions.Item>
+      )}
+      <Descriptions.Item label={t('users.colEmail')}>{detail.email}</Descriptions.Item>
+      {detail.phone && (
+        <Descriptions.Item label={t('users.colPhone')}>{formatPhone(detail.phone)}</Descriptions.Item>
+      )}
+      <Descriptions.Item label={t('users.drawer.registered')}>
+        {new Date(detail.createdAt).toLocaleDateString('ru-RU', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+        })}
+      </Descriptions.Item>
+      <Descriptions.Item label={t('users.drawer.language')}>{detail.language}</Descriptions.Item>
+      <Descriptions.Item label={t('users.drawer.currency')}>{detail.currency}</Descriptions.Item>
+      <Descriptions.Item label={t('users.colStatus')}>
+        {detail.isBlocked
+          ? <Tag color="red">{t('users.statusBlocked')}</Tag>
+          : <Tag color="green">{t('users.statusActive')}</Tag>}
+      </Descriptions.Item>
+    </Descriptions>
+  );
+
+  // ── Addresses ─────────────────────────────────────────────────────────────────
+  const addressesTab = !detail ? null : detail.addresses.length === 0
+    ? <Empty description={t('users.drawer.noAddresses')} style={{ padding: '40px 0' }} />
+    : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {detail.addresses.map((a) => {
+          const lines = [
+            a.street
+              ? `${a.street}${a.building ? `, ${a.building}` : ''}${a.apartment ? `, кв. ${a.apartment}` : ''}`
+              : null,
+            `${a.zipCode ? `${a.zipCode}, ` : ''}${a.city}`,
+            a.country,
+          ].filter(Boolean) as string[];
+
+          const addressText = lines.join(', ');
+
+          return (
+            <div
+              key={a.id}
+              style={{
+                border: '1px solid var(--border-light)',
+                borderRadius: 8,
+                padding: '10px 14px',
+                background: a.isPrimary ? 'var(--bg-subtle, #fafafa)' : '#fff',
+              }}
+            >
+              {/* Main row — everything on one line */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {/* Left: icon + label */}
+                <EnvironmentOutlined style={{ color: 'var(--text-tertiary)', fontSize: 13, flexShrink: 0 }} />
+                <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                  {a.label || a.city}{a.country ? `, ${a.country}` : ''}
+                </span>
+                {a.isPrimary && (
+                  <Tag
+                    icon={<StarFilled style={{ fontSize: 10 }} />}
+                    color="gold"
+                    style={{ fontSize: 11, lineHeight: '18px', padding: '0 6px', marginInlineEnd: 0, flexShrink: 0 }}
+                  >
+                    {t('users.drawer.primaryBadge')}
+                  </Tag>
+                )}
+
+                {/* Address text */}
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{addressText}</span>
+
+                {/* Right side: coordinates + actions */}
+                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  {coordEdits[a.id] ? (
+                    <>
+                      <Input
+                        size="small"
+                        placeholder="Широта"
+                        value={coordEdits[a.id].lat}
+                        onChange={(e) => setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], lat: e.target.value } }))}
+                        style={{ width: 110, fontFamily: 'monospace', fontSize: 11 }}
+                      />
+                      <Input
+                        size="small"
+                        placeholder="Долгота"
+                        value={coordEdits[a.id].lng}
+                        onChange={(e) => setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], lng: e.target.value } }))}
+                        style={{ width: 110, fontFamily: 'monospace', fontSize: 11 }}
+                      />
+                      <Button size="small" onClick={() => geocodeAddress(a)}>
+                        Геокодировать
+                      </Button>
+                      <Button size="small" type="primary" loading={coordEdits[a.id].saving} onClick={() => saveCoords(a)}>
+                        Сохранить
+                      </Button>
+                      <Button size="small" onClick={() => setCoordEdits((prev) => { const next = { ...prev }; delete next[a.id]; return next; })}>
+                        ✕
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {a.latitude != null && a.longitude != null ? (
+                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                          {a.latitude.toFixed(5)}, {a.longitude.toFixed(5)}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>нет координат</span>
+                      )}
+                      <Button type="link" size="small" style={{ padding: 0, fontSize: 11 }} onClick={() => initCoordEdit(a)}>
+                        изменить
+                      </Button>
+                      <Tooltip title="Яндекс Карты">
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<EnvironmentOutlined />}
+                          onClick={() => openMap(a)}
+                          style={{ color: 'var(--text-tertiary)', padding: '0 4px' }}
+                        />
+                      </Tooltip>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+
+  // ── Cart ──────────────────────────────────────────────────────────────────────
+  const cartTotal = cart.reduce((s, i) => s + i.total, 0);
+
+  const cartColumns = [
+    {
+      title: t('users.drawer.colProduct'),
+      key: 'product',
+      render: (_: unknown, item: AdminUserCartItem) => (
+        <div>
+          <div style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }}>
+            {item.productName}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'monospace' }}>
+            {item.productSku}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: t('users.drawer.colQty'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 70,
+      align: 'right' as const,
+      render: (q: number) => <span style={{ fontSize: 13 }}>{q}</span>,
+    },
+    {
+      title: t('users.drawer.colPrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 130,
+      align: 'right' as const,
+      render: (p: number) => (
+        <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          {p.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      title: t('users.drawer.colSubtotal'),
+      dataIndex: 'total',
+      key: 'total',
+      width: 130,
+      align: 'right' as const,
+      render: (v: number) => (
+        <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
+          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+  ];
+
+  const cartTab = cart.length === 0
+    ? <Empty description={t('users.drawer.emptyCart')} style={{ padding: '40px 0' }} />
+    : (
+      <>
+        <Table
+          dataSource={cart}
+          columns={cartColumns}
+          rowKey="id"
+          size="small"
+          pagination={false}
+        />
+        <div style={{
+          display: 'flex', justifyContent: 'flex-end', alignItems: 'center',
+          gap: 8, marginTop: 12, paddingTop: 12,
+          borderTop: '1px solid var(--border-light)',
+        }}>
+          <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
+            {t('users.drawer.cartTotal')}:
+          </span>
+          <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>
+            {cartTotal.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+        </div>
+      </>
+    );
+
+  // ── Orders ────────────────────────────────────────────────────────────────────
+  const orderColumns = [
+    {
+      title: 'Заказ',
+      dataIndex: 'orderNumber',
+      key: 'orderNumber',
+      render: (n: string) => (
+        <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>{n}</span>
+      ),
+    },
+    {
+      title: 'Дата заказа',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 140,
+      render: (d: string) => (
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+          {new Date(d).toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit',
+          })}
+        </span>
+      ),
+    },
+    {
+      title: 'Статус заказа',
+      dataIndex: 'status',
+      key: 'status',
+      width: 140,
+      render: (s: string) => (
+        <Tag color={STATUS_COLOR[s] ?? 'default'}>
+          {t(`orders.statusLabels.${s}` as Parameters<typeof t>[0]) || s}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Статус оплаты',
+      dataIndex: 'paymentStatus',
+      key: 'paymentStatus',
+      width: 130,
+      render: (s: string) => (
+        <Tag color={PAYMENT_COLOR[s] ?? 'default'}>
+          {t(`orders.paymentStatus.${s}` as Parameters<typeof t>[0]) || s}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Сумма заказа',
+      dataIndex: 'total',
+      key: 'total',
+      width: 140,
+      align: 'right' as const,
+      render: (v: number) => (
+        <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
+          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽
+        </span>
+      ),
+    },
+    {
+      key: 'open',
+      width: 48,
+      render: (_: unknown, o: OrderListItem) => (
+        <Tooltip title={t('users.drawer.openOrder')}>
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowRightOutlined />}
+            onClick={(e) => { e.stopPropagation(); window.open(`/orders/${o.id}`, '_blank'); }}
+          />
+        </Tooltip>
+      ),
+    },
+  ];
+
+  const ordersTab = orders.length === 0
+    ? <Empty description={t('users.drawer.noOrders')} style={{ padding: '40px 0' }} />
+    : (
+      <Table
+        dataSource={orders}
+        columns={orderColumns}
+        rowKey="id"
+        size="small"
+        pagination={{ pageSize: 20, showSizeChanger: false }}
+        onRow={(o) => ({ onClick: () => window.open(`/orders/${o.id}`, '_blank'), style: { cursor: 'pointer' } })}
+      />
+    );
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────────
+  const tabItems = [
+    {
+      key: 'profile',
+      label: t('users.drawer.profile'),
+      children: <div style={{ paddingTop: 16 }}>{profileTab}</div>,
+    },
+    {
+      key: 'addresses',
+      label: detail ? `${t('users.drawer.addresses')} (${detail.addresses.length})` : t('users.drawer.addresses'),
+      children: <div style={{ paddingTop: 16 }}>{addressesTab}</div>,
+    },
+    {
+      key: 'cart',
+      label: cart.length ? `${t('users.drawer.cart')} (${cart.length})` : t('users.drawer.cart'),
+      children: <div style={{ paddingTop: 16 }}>{cartTab}</div>,
+    },
+    {
+      key: 'orders',
+      label: orders.length ? `${t('users.drawer.orders')} (${orders.length})` : t('users.drawer.orders'),
+      children: <div style={{ paddingTop: 16 }}>{ordersTab}</div>,
+    },
+  ];
+
+  return (
+    <div>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+        <Button
+          type="text"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => router.push('/users')}
+          style={{ color: 'var(--text-tertiary)', padding: '4px 8px', flexShrink: 0 }}
+        />
+        {loading || !detail ? (
+          <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-primary)' }}>
+            {t('users.title')}
+          </span>
+        ) : (
+          <>
+            <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-primary)' }}>
+              {displayName}
+            </span>
+            <Tag color={detail.accountType === 'COMPANY' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+              {detail.accountType === 'COMPANY' ? t('users.company') : t('users.individual')}
+            </Tag>
+            {detail.isBlocked
+              ? <Tag color="red" style={{ marginInlineEnd: 0 }}>{t('users.statusBlocked')}</Tag>
+              : <Tag color="green" style={{ marginInlineEnd: 0 }}>{t('users.statusActive')}</Tag>}
+            {detail.email !== displayName && (
+              <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>{detail.email}</span>
+            )}
+
+            {/* Action buttons — pushed to the right */}
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexShrink: 0 }}>
+              <Tooltip title={t('users.resetPassword')}>
+                <Button
+                  icon={<KeyOutlined />}
+                  size="small"
+                  loading={actionLoading}
+                  onClick={handleResetPassword}
+                >
+                  {t('users.resetPassword')}
+                </Button>
+              </Tooltip>
+              <Button
+                icon={detail.isBlocked ? <UnlockOutlined /> : <LockOutlined />}
+                size="small"
+                danger={!detail.isBlocked}
+                loading={actionLoading}
+                onClick={handleBlock}
+              >
+                {detail.isBlocked ? t('users.unblock') : t('users.block')}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Content */}
+      {loading
+        ? (
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 80 }}>
+            <Spin size="large" />
+          </div>
+        )
+        : (
+          <Card
+            size="small"
+            style={{ border: '1px solid var(--border-light)' }}
+            styles={{ body: { padding: '0 16px 20px' } }}
+          >
+            <Tabs items={tabItems} />
+          </Card>
+        )}
+    </div>
+  );
+}

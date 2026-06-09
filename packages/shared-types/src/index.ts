@@ -125,6 +125,66 @@ export interface UserProfile {
   currency: Currency;
 }
 
+export interface AdminUserListItem {
+  id: string;
+  email: string;
+  role: Role;
+  accountType: 'INDIVIDUAL' | 'COMPANY';
+  fullName: string | null;
+  companyName: string | null;
+  phone: string | null;
+  inn: string | null;
+  isBlocked: boolean;
+  createdAt: string;
+  ordersCount: number;
+  ordersTotal: number;
+}
+
+export interface AdminUserAddressItem {
+  id: string;
+  country: string;
+  city: string;
+  street: string | null;
+  building: string | null;
+  apartment: string | null;
+  zipCode: string | null;
+  label: string | null;
+  isPrimary: boolean;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface AdminUserDetail {
+  id: string;
+  email: string;
+  role: Role;
+  accountType: 'INDIVIDUAL' | 'COMPANY';
+  fullName: string | null;
+  companyName: string | null;
+  legalName: string | null;
+  phone: string | null;
+  inn: string | null;
+  kpp: string | null;
+  isBlocked: boolean;
+  createdAt: string;
+  language: string;
+  currency: string;
+  addresses: AdminUserAddressItem[];
+}
+
+export interface AdminUserCartItem {
+  id: string;
+  productId: string;
+  productName: string;
+  productSku: string;
+  variantId: string | null;
+  variantLabel: string | null;
+  thumbnailUrl: string | null;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
 // ─── Address ───
 
 export interface AddressDto {
@@ -363,6 +423,10 @@ export interface OrderBuyerInfo {
   email: string;
   fullName: string | null;
   companyName: string | null;
+  legalName: string | null;
+  phone: string | null;
+  inn: string | null;
+  kpp: string | null;
 }
 
 export interface OrderListItem {
@@ -415,6 +479,10 @@ export interface OrderItemView {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** Effective weight per unit (variant overrides product). Null if not set. */
+  weightKg: number | null;
+  /** Effective volume per unit (variant overrides product). Null if not set. */
+  volumeM3: number | null;
 }
 
 // ─── Delivery ───

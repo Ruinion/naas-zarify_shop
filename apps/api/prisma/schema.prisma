@@ -60,6 +60,12 @@ enum AccountType {
   LEGAL
 }
 
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
 // ─── User ───
 
 model User {
@@ -83,6 +89,9 @@ model User {
   legalName   String?  @map("legal_name")
   language    Language @default(RU)
   currency    Currency @default(RUB)
+
+  // Admin management
+  isBlocked Boolean @default(false) @map("is_blocked")
 
   // Consent audit (Sprint 5)
   consentPersonalData Boolean   @default(false) @map("consent_personal_data")
@@ -116,6 +125,8 @@ model Address {
   zipCode   String? @map("zip_code")
   label     String? // e.g. "Офис", "Склад"
   isPrimary Boolean @default(false) @map("is_primary")
+  latitude  Float?
+  longitude Float?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -425,8 +436,9 @@ model Order {
   subtotal      Decimal     @db.Decimal(14, 2) // сумма товаров
   deliveryCost  Decimal     @map("delivery_cost") @db.Decimal(14, 2)
   total         Decimal     @db.Decimal(14, 2) // итого
-  trackingNumber String?    @map("tracking_number")
-  paidAt        DateTime?   @map("paid_at")
+  trackingNumber String?       @map("tracking_number")
+  paymentStatus  PaymentStatus @default(UNPAID) @map("payment_status")
+  paidAt        DateTime?      @map("paid_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 

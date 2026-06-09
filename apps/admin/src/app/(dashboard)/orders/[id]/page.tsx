@@ -3,10 +3,16 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-  App, Button, Card, Col, Descriptions, Divider,
-  Row, Space, Spin, Table, Tag, Popconfirm,
+  App, Button, Card, Col, Dropdown,
+  Row, Space, Spin, Table, Tag,
 } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import type { MenuProps } from 'antd';
+import type React from 'react';
+import {
+  ArrowLeftOutlined, ArrowRightOutlined,
+  CheckOutlined, DownOutlined, MoreOutlined, StopOutlined,
+} from '@ant-design/icons';
+import { MapPin, Truck } from 'lucide-react';
 import type { OrderDetail, OrderItemView } from '@zarify/shared-types';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
@@ -20,13 +26,20 @@ const PAYMENT_STATUS_COLORS: Record<string, string> = {
   UNPAID: 'gold', PARTIAL: 'orange', PAID: 'green',
 };
 
-const NEXT_STATUSES: Record<string, string[]> = {
-  NEW: ['PAID', 'CANCELLED'],
-  PAID: ['PROCESSING', 'CANCELLED'],
-  PROCESSING: ['SHIPPED', 'CANCELLED'],
-  SHIPPED: ['DELIVERED'],
-  DELIVERED: [],
-  CANCELLED: [],
+// Next operational order status (excluding payment and cancel)
+const ORDER_OP_NEXT: Record<string, string | null> = {
+  NEW: null, PAID: 'PROCESSING', PROCESSING: 'SHIPPED',
+  SHIPPED: 'DELIVERED', DELIVERED: null, CANCELLED: null,
+};
+
+// CSS styles matching Ant Design preset tag colours
+const ANT_BTN_STYLE: Record<string, React.CSSProperties> = {
+  gold:   { color: '#d48806', borderColor: '#faad14', background: '#fffbe6' },
+  blue:   { color: '#1677ff', borderColor: '#91caff', background: '#e6f4ff' },
+  orange: { color: '#d46b08', borderColor: '#ffd591', background: '#fff7e6' },
+  cyan:   { color: '#08979c', borderColor: '#87e8de', background: '#e6fffb' },
+  green:  { color: '#389e0d', borderColor: '#b7eb8f', background: '#f6ffed' },
+  red:    { color: '#cf1322', borderColor: '#ffccc7', background: '#fff2f0' },
 };
 
 function formatRub(v: number): string {
@@ -112,7 +125,7 @@ export default function OrderDetailPage() {
   if (addr?.apartment) addrLines.push(`${t('orders.addressApartment')} ${addr.apartment}`);
 
   return (
-    <div style={{ padding: '24px 32px', maxWidth: 1200, margin: '0 auto' }}>
+    <div style={{ padding: '24px 0' }}>
 
       {/* ── Page header ── */}
       <div style={{
@@ -137,26 +150,102 @@ export default function OrderDetailPage() {
           </span>
         </Space>
 
-        {/* Status actions */}
-        {(NEXT_STATUSES[order.status]?.length ?? 0) > 0 && (
-          <Space wrap>
-            {NEXT_STATUSES[order.status].map((s) => (
-              <Popconfirm
-                key={s}
-                title={`${t('orders.changeStatusConfirm')} "${statusLabels[s]}"?`}
-                onConfirm={() => changeStatus(s)}
-              >
+        {/* ── Status action buttons ── */}
+        {(() => {
+          // Primary next step in the order workflow
+          const ORDER_WORKFLOW_NEXT: Record<string, string | null> = {
+            NEW: 'PROCESSING', PAID: 'PROCESSING',
+            PROCESSING: 'SHIPPED', SHIPPED: 'DELIVERED',
+            DELIVERED: null, CANCELLED: null,
+          };
+          const nextOrder = ORDER_WORKFLOW_NEXT[order.status] ?? null;
+          const isTerminal = order.status === 'DELIVERED' || order.status === 'CANCELLED';
+          // Next payment status in sequence: UNPAID → PARTIAL → PAID
+          const PAYMENT_NEXT: Record<string, string | null> = {
+            UNPAID: 'PARTIAL', PARTIAL: 'PAID', PAID: null,
+          };
+          const nextPayment = PAYMENT_NEXT[order.paymentStatus] ?? null;
+          const canAdvancePayment = !!nextPayment && !isTerminal;
+
+          // All order-lifecycle statuses available in the dropdown (CANCELLED stays in …)
+          const ORDER_STATUSES = ['NEW', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+          // All payment statuses in order
+          const PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID'];
+
+          const orderDropdownItems: MenuProps['items'] = ORDER_STATUSES.map((s) => ({
+            key: s,
+            disabled: s === order.status,
+            label: (
+              <span style={s !== order.status ? { color: ANT_BTN_STYLE[STATUS_COLORS[s]]?.color } : {}}>
+                {statusLabels[s]}
+              </span>
+            ),
+            onClick: () => s !== order.status && changeStatus(s),
+          }));
+
+          const paymentDropdownItems: MenuProps['items'] = PAYMENT_STATUSES.map((s) => ({
+            key: s,
+            disabled: s === order.paymentStatus || isTerminal,
+            label: (
+              <span style={s !== order.paymentStatus ? { color: ANT_BTN_STYLE[PAYMENT_STATUS_COLORS[s]]?.color } : {}}>
+                {t(`orders.paymentStatus.${s}`)}
+              </span>
+            ),
+            onClick: () => {
+              if (s !== order.paymentStatus && !isTerminal) changeStatus(s);
+            },
+          }));
+
+          const moreItems: MenuProps['items'] = order.status !== 'CANCELLED' ? [{
+            key: 'cancel',
+            label: statusLabels['CANCELLED'],
+            icon: <StopOutlined />,
+            danger: true,
+            onClick: () => changeStatus('CANCELLED'),
+          }] : [];
+
+          const payBtnStyle = canAdvancePayment ? ANT_BTN_STYLE[PAYMENT_STATUS_COLORS[nextPayment!]] : {};
+          const orderBtnStyle = nextOrder ? ANT_BTN_STYLE[STATUS_COLORS[nextOrder]] : {};
+
+          return (
+            <Space size={8}>
+              {/* Order status split button */}
+              <Space.Compact size="small">
                 <Button
-                  type={s === 'CANCELLED' ? 'default' : 'primary'}
-                  danger={s === 'CANCELLED'}
-                  size="small"
+                  icon={<ArrowRightOutlined />}
+                  disabled={!nextOrder}
+                  style={orderBtnStyle}
+                  onClick={() => nextOrder && changeStatus(nextOrder)}
                 >
-                  {statusLabels[s]}
+                  {nextOrder ? statusLabels[nextOrder] : statusLabels[order.status]}
                 </Button>
-              </Popconfirm>
-            ))}
-          </Space>
-        )}
+                <Dropdown menu={{ items: orderDropdownItems }} trigger={['click']}>
+                  <Button icon={<DownOutlined />} disabled={isTerminal} style={orderBtnStyle} />
+                </Dropdown>
+              </Space.Compact>
+
+              {/* Payment split button */}
+              <Space.Compact size="small">
+                <Button
+                  icon={<CheckOutlined />}
+                  disabled={!canAdvancePayment}
+                  style={payBtnStyle}
+                  onClick={() => canAdvancePayment && changeStatus(nextPayment!)}
+                >
+                  {nextPayment ? t(`orders.paymentStatus.${nextPayment}`) : t(`orders.paymentStatus.${order.paymentStatus}`)}
+                </Button>
+                <Dropdown menu={{ items: paymentDropdownItems }} trigger={['click']}>
+                  <Button icon={<DownOutlined />} style={payBtnStyle} />
+                </Dropdown>
+              </Space.Compact>
+
+              {/* More — always visible */}
+              <Dropdown menu={{ items: moreItems }} trigger={['click']}>
+                <Button size="small" icon={<MoreOutlined />} />
+              </Dropdown>
+            </Space>
+          );
+        })()}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -164,115 +253,245 @@ export default function OrderDetailPage() {
         {/* ── Buyer + Financial summary ── */}
         <Row gutter={16}>
           <Col xs={24} lg={12}>
-            <Card
-              size="small"
-              title={t('orders.customer')}
-              style={{ border: '1px solid var(--border-light)', height: '100%' }}
-            >
-              <Descriptions column={1} size="small">
-                <Descriptions.Item label={t('orders.customer')}>
-                  <span style={{ fontWeight: 600 }}>
-                    {order.buyer?.companyName || order.buyer?.fullName || '—'}
-                  </span>
-                  {order.buyer?.companyName && order.buyer?.fullName && (
-                    <span style={{ color: 'var(--text-secondary)', marginLeft: 8 }}>
-                      ({order.buyer.fullName})
+            {(() => {
+              const b = order.buyer;
+              const isCompany = !!(b?.companyName || b?.legalName || b?.inn);
+              const labelSt: React.CSSProperties = {
+                fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 2, display: 'block',
+              };
+              const valueSt: React.CSSProperties = {
+                fontSize: 13, color: 'var(--text-secondary)', minHeight: 20, display: 'block',
+              };
+              const fieldSt: React.CSSProperties = {
+                padding: '10px 16px', borderBottom: '1px solid var(--border-light)',
+              };
+              const rowSt: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr' };
+              const empty = (label: string) => (
+                <span style={{ color: 'var(--text-tertiary)' }}>—</span>
+              );
+              return (
+                <Card
+                  size="small"
+                  title={
+                    <span>
+                      {t('orders.customer')}
+                      <span style={{
+                        marginLeft: 8, fontSize: 11, fontWeight: 400,
+                        color: 'var(--text-tertiary)',
+                        background: 'rgba(0,0,0,0.04)',
+                        borderRadius: 4, padding: '1px 6px',
+                      }}>
+                        {isCompany ? t('orders.buyerCompany') : t('orders.buyerIndividual')}
+                      </span>
                     </span>
+                  }
+                  style={{ border: '1px solid var(--border-light)', height: '100%' }}
+                  styles={{ body: { padding: 0 } }}
+                >
+                  {/* Email — always, full width */}
+                  <div style={fieldSt}>
+                    <span style={labelSt}>{t('orders.buyerEmail')}</span>
+                    <span style={valueSt}>
+                      {b?.email
+                        ? <a href={`mailto:${b.email}`} style={{ color: 'var(--text-secondary)' }}>{b.email}</a>
+                        : empty('email')}
+                    </span>
+                  </div>
+
+                  {isCompany ? (
+                    <>
+                      {/* Company: Company name + Legal name */}
+                      <div style={rowSt}>
+                        <div style={{ ...fieldSt, borderRight: '1px solid var(--border-light)' }}>
+                          <span style={labelSt}>{t('orders.buyerCompanyName')}</span>
+                          <span style={valueSt}>{b?.companyName || empty('companyName')}</span>
+                        </div>
+                        <div style={fieldSt}>
+                          <span style={labelSt}>{t('orders.buyerLegalName')}</span>
+                          <span style={valueSt}>{b?.legalName || empty('legalName')}</span>
+                        </div>
+                      </div>
+                      {/* Company: INN + KPP */}
+                      <div style={rowSt}>
+                        <div style={{ ...fieldSt, borderRight: '1px solid var(--border-light)' }}>
+                          <span style={labelSt}>{t('orders.buyerInn')}</span>
+                          <span style={valueSt}>{b?.inn || empty('inn')}</span>
+                        </div>
+                        <div style={fieldSt}>
+                          <span style={labelSt}>{t('orders.buyerKpp')}</span>
+                          <span style={valueSt}>{b?.kpp || empty('kpp')}</span>
+                        </div>
+                      </div>
+                      {/* Company: Contact name + Phone */}
+                      <div style={rowSt}>
+                        <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                          <span style={labelSt}>{t('orders.buyerFullName')}</span>
+                          <span style={valueSt}>{b?.fullName || empty('fullName')}</span>
+                        </div>
+                        <div style={{ padding: '10px 16px' }}>
+                          <span style={labelSt}>{t('orders.buyerPhone')}</span>
+                          <span style={valueSt}>{b?.phone || empty('phone')}</span>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* Individual: Full name + Phone */}
+                      <div style={rowSt}>
+                        <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                          <span style={labelSt}>{t('orders.buyerFullName')}</span>
+                          <span style={valueSt}>{b?.fullName || empty('fullName')}</span>
+                        </div>
+                        <div style={{ padding: '10px 16px' }}>
+                          <span style={labelSt}>{t('orders.buyerPhone')}</span>
+                          <span style={valueSt}>{b?.phone || empty('phone')}</span>
+                        </div>
+                      </div>
+                    </>
                   )}
-                </Descriptions.Item>
-                <Descriptions.Item label="Email">
-                  {order.buyer?.email
-                    ? <a href={`mailto:${order.buyer.email}`}>{order.buyer.email}</a>
-                    : '—'}
-                </Descriptions.Item>
-              </Descriptions>
-            </Card>
+                </Card>
+              );
+            })()}
           </Col>
 
           <Col xs={24} lg={12}>
             <Card
               size="small"
-              title={t('orders.summary')}
-              style={{ border: '1px solid var(--border-light)', height: '100%' }}
+              title={t('orders.orderCostTitle')}
+              style={{ border: '1px solid var(--border-light)' }}
+              styles={{ body: { padding: 0 } }}
             >
-              <Descriptions column={2} size="small">
-                <Descriptions.Item label={t('orders.subtotal')}>
-                  {formatRub(order.subtotal)}
-                </Descriptions.Item>
-                <Descriptions.Item label={t('orders.deliveryCost')}>
-                  {formatRub(order.deliveryCost)}
-                </Descriptions.Item>
-                {order.paidAt && (
-                  <Descriptions.Item label={t('orders.paidAt')} span={2}>
-                    {new Date(order.paidAt).toLocaleString()}
-                  </Descriptions.Item>
-                )}
-                <Descriptions.Item label={t('orders.total')} span={2}>
-                  <span style={{ fontSize: 22, fontWeight: 700 }}>{formatRub(order.total)}</span>
-                </Descriptions.Item>
-              </Descriptions>
+              {/* Products cost + Delivery cost */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--border-light)' }}>
+                <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 2 }}>
+                    {t('orders.productsCost')}
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                    {formatRub(order.subtotal)}
+                  </div>
+                </div>
+                <div style={{ padding: '10px 16px' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 2 }}>
+                    {t('orders.deliveryCost')}
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                    {formatRub(order.deliveryCost)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Paid at (optional) */}
+              {order.paidAt && (
+                <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border-light)', fontSize: 12, color: 'var(--text-tertiary)' }}>
+                  {t('orders.paidAt')}: {new Date(order.paidAt).toLocaleString()}
+                </div>
+              )}
+
+              {/* Total */}
+              <div style={{
+                padding: '12px 16px',
+                borderTop: '1px solid var(--border-light)',
+                display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+              }}>
+                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                  {t('orders.total')}
+                </span>
+                <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {formatRub(order.total)}
+                </span>
+              </div>
             </Card>
           </Col>
         </Row>
 
         {/* ── Delivery + Address ── */}
-        <Card
-          size="small"
-          title={t('orders.delivery')}
-          style={{ border: '1px solid var(--border-light)' }}
-        >
-          <Row gutter={32}>
-            {/* Delivery method, country, tracking */}
-            <Col xs={24} md={10}>
-              <Descriptions column={1} size="small">
-                <Descriptions.Item label={t('orders.delivery')}>
-                  {deliveryLabels[order.deliveryType]}
-                </Descriptions.Item>
-                <Descriptions.Item label={t('orders.country')}>
-                  {countryLabels[order.country]}
-                </Descriptions.Item>
-                {order.trackingNumber && (
-                  <Descriptions.Item label={t('orders.trackingNumber')}>
-                    <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>
-                      {order.trackingNumber}
-                    </span>
-                  </Descriptions.Item>
-                )}
-              </Descriptions>
-            </Col>
+        {(order.deliveryType || order.addressFull) && (() => {
+          const totalWeight = (order.items ?? []).reduce((sum, item) =>
+            item.weightKg != null ? sum + item.weightKg * item.quantity : sum, 0);
+          const totalVolume = (order.items ?? []).reduce((sum, item) =>
+            item.volumeM3 != null ? sum + item.volumeM3 * item.quantity : sum, 0);
+          const countryName = countryLabels[order.country] ?? null;
+          const fullAddrLine = [countryName, ...addrLines].filter(Boolean).join(', ');
 
-            <Col xs={0} md={1} style={{ display: 'flex', justifyContent: 'center' }}>
-              <Divider type="vertical" style={{ height: '100%' }} />
-            </Col>
+          const colStyle: React.CSSProperties = {
+            display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 16px',
+          };
+          const labelStyle: React.CSSProperties = {
+            fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 3,
+          };
+          const valueStyle: React.CSSProperties = {
+            fontSize: 13, color: 'var(--text-secondary)',
+          };
 
-            {/* Full structured address */}
-            <Col xs={24} md={13}>
-              <div style={{
-                fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 8,
-                textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600,
-              }}>
-                {t('orders.address')}
-                {addr?.label && (
-                  <Tag style={{ marginLeft: 8 }} color="default">{addr.label}</Tag>
-                )}
-              </div>
-              {addrLines.length > 0 ? (
-                <div style={{ lineHeight: 1.9 }}>
-                  {addrLines.map((line, i) => (
-                    <div key={i} style={{
-                      color: i === 0 && addr?.zipCode ? 'var(--text-secondary)' : 'var(--text-primary)',
-                      fontWeight: i === 0 && addr?.zipCode ? 400 : 500,
-                    }}>
-                      {line}
-                    </div>
-                  ))}
+          return (
+            <Card
+              size="small"
+              title={t('orders.delivery')}
+              style={{ border: '1px solid var(--border-light)' }}
+              styles={{ body: { padding: 0 } }}
+            >
+            <div style={{
+              display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr',
+              borderTop: '1px solid var(--border-light)',
+            }}>
+              {/* Col 1 — Address */}
+              <div style={colStyle}>
+                <MapPin size={14} style={{ color: 'var(--text-tertiary)', marginTop: 2, flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={labelStyle}>{t('orders.address')}</div>
+                  {addr?.label && (
+                    <Tag color="default" style={{ marginBottom: 2, fontSize: 11 }}>{addr.label}</Tag>
+                  )}
+                  <div style={valueStyle}>
+                    {fullAddrLine || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
+                  </div>
                 </div>
-              ) : (
-                <span style={{ color: 'var(--text-tertiary)' }}>—</span>
-              )}
-            </Col>
-          </Row>
-        </Card>
+              </div>
+
+              {/* Col 2 — Composition */}
+              <div style={{ ...colStyle, borderLeft: '1px solid var(--border-light)', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{t('orders.orderParams')}</div>
+                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                  <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
+                    {t('orders.productsQty')}{' '}
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{(order.items ?? []).length}</span>{' '}
+                    {t('orders.pcs')}
+                  </span>
+                  {totalWeight > 0 && (
+                    <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
+                      {t('orders.weightLabel')}{' '}
+                      <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{totalWeight.toFixed(2)}</span>{' '}
+                      {t('orders.kg')}
+                    </span>
+                  )}
+                  {totalVolume > 0 && (
+                    <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
+                      {t('orders.volumeLabel')}{' '}
+                      <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{totalVolume.toFixed(3)}</span>{' '}
+                      {t('orders.m3')}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Col 3 — Delivery type */}
+              <div style={{ ...colStyle, borderLeft: '1px solid var(--border-light)' }}>
+                <Truck size={14} style={{ color: 'var(--text-tertiary)', marginTop: 2, flexShrink: 0 }} />
+                <div>
+                  <div style={labelStyle}>{t('orders.deliveryType')}</div>
+                  <div style={valueStyle}>{deliveryLabels[order.deliveryType]}</div>
+                  {order.trackingNumber && (
+                    <div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>
+                      {order.trackingNumber}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            </Card>
+          );
+        })()}
 
         {/* ── Products table ── */}
         <Card

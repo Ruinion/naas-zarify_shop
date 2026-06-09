@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Clock, CheckCircle, Package, Truck, XCircle, CreditCard } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle, Package, Truck, XCircle, CreditCard, MapPin } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { ordersApi, type OrderDetail, type OrderItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -121,8 +121,93 @@ export default function OrderDetailPage() {
       </div>
 
       <p className="mt-1 text-sm text-cream/40">
-        {t('orders.placedOn')} {date.toLocaleDateString('ru-RU', { month: 'long', day: 'numeric', year: 'numeric' })}
+        {t('orders.placedOn')}{' '}
+        {date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
+        {', '}
+        {date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
       </p>
+
+      {/* ── Delivery & Address card ── */}
+      {(order.deliveryType || order.addressFull) && (
+        <div className="mt-6 overflow-hidden rounded-xl border border-primary/10 bg-surface">
+          <div className="grid divide-y divide-primary/5 sm:divide-x sm:divide-y-0 sm:grid-cols-[2fr_1.2fr_1fr]">
+
+            {/* Col 1 — Delivery address */}
+            <div className="flex items-start gap-3 px-4 py-4">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-cream/30" />
+              <div className="min-w-0">
+                <p className="text-xs text-cream/40">{t('orders.deliveryAddress')}</p>
+                {order.addressFull ? (
+                  <div className="mt-0.5 text-sm">
+                    {order.addressFull.label && (
+                      <p className="text-xs font-medium text-primary/80">{order.addressFull.label}</p>
+                    )}
+                    <p className="text-cream/80">
+                      {[
+                        order.country === 'RU' ? t('orders.countryRU')
+                          : order.country === 'BY' ? t('orders.countryBY')
+                          : order.country === 'TR' ? t('orders.countryTR')
+                          : null,
+                        order.addressFull.zipCode,
+                        order.addressFull.city,
+                        order.addressFull.street,
+                        order.addressFull.building && `${t('orders.addressBuilding')} ${order.addressFull.building}`,
+                        order.addressFull.apartment && `${t('orders.addressApartment')} ${order.addressFull.apartment}`,
+                      ].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-0.5 text-sm text-cream/30">—</p>
+                )}
+              </div>
+            </div>
+
+            {/* Col 2 — Products / weight / volume (horizontal mini-stats) */}
+            {(() => {
+              const totalWeight = items.reduce((sum, item) =>
+                item.weightKg != null ? sum + item.weightKg * item.quantity : sum, 0);
+              const totalVolume = items.reduce((sum, item) =>
+                item.volumeM3 != null ? sum + item.volumeM3 * item.quantity : sum, 0);
+              return (
+                <div className="flex items-center gap-6 px-4 py-4">
+                  <div>
+                    <p className="text-xs text-cream/40">{t('orders.products')}</p>
+                    <p className="mt-0.5 text-sm text-cream/80">{items.length}</p>
+                  </div>
+                  {totalWeight > 0 && (
+                    <div>
+                      <p className="text-xs text-cream/40">{t('orders.weightLabel')}</p>
+                      <p className="mt-0.5 text-sm text-cream/80">{totalWeight.toFixed(2)} {t('orders.kg')}</p>
+                    </div>
+                  )}
+                  {totalVolume > 0 && (
+                    <div>
+                      <p className="text-xs text-cream/40">{t('orders.volumeLabel')}</p>
+                      <p className="mt-0.5 text-sm text-cream/80">{totalVolume.toFixed(3)} {t('orders.m3')}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Col 3 — Delivery type */}
+            <div className="flex items-start gap-3 px-4 py-4">
+              <Truck className="mt-0.5 h-4 w-4 shrink-0 text-cream/30" />
+              <div>
+                <p className="text-xs text-cream/40">{t('orders.deliveryType')}</p>
+                {order.deliveryType && (
+                  <p className="mt-0.5 text-sm text-cream/80">
+                    {order.deliveryType === 'TRUCK'   && t('orders.deliveryTruck')}
+                    {order.deliveryType === 'RAILWAY' && t('orders.deliveryRail')}
+                    {order.deliveryType === 'AIR'     && t('orders.deliveryAir')}
+                  </p>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
         {/* Product groups */}
@@ -145,7 +230,14 @@ export default function OrderDetailPage() {
                       </div>
                     )}
                   </div>
-                  <p className="text-sm font-semibold text-cream">{productName}</p>
+                  <Link
+                    href={`/product/${productId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-semibold text-primary transition-colors hover:text-primary/70"
+                  >
+                    {productName}
+                  </Link>
                 </div>
 
                 {/* Variants table */}

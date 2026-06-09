@@ -20,7 +20,7 @@ import { useI18n } from '@/lib/i18n';
 const PAGE_SIZE = 24;
 
 export function CatalogBrowser() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, locale } = useI18n();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCats, setLoadingCats] = useState(true);
@@ -33,12 +33,16 @@ export function CatalogBrowser() {
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [page, setPage] = useState(1);
 
+  // Search
+  const [search, setSearch] = useState('');
+
   // Price filter
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
 
   // Attribute / variant filter
   const [filterOptions, setFilterOptions] = useState<ProductFilterOptions | null>(null);
+  const [loadingFilters, setLoadingFilters] = useState(false);
   const [selectedValueIds, setSelectedValueIds] = useState<string[]>([]);
 
   // ── Load categories once ──────────────────────────────────────────────
@@ -52,7 +56,7 @@ export function CatalogBrowser() {
 
   // ── Load products ─────────────────────────────────────────────────────
   const loadProducts = useCallback(
-    async (subId: string, p: number, valueIds: string[]) => {
+    async (subId: string, p: number, valueIds: string[], searchTerm?: string) => {
       setLoadingProducts(true);
       try {
         const res = await productsApi.list({
@@ -60,6 +64,7 @@ export function CatalogBrowser() {
           page: p,
           pageSize: PAGE_SIZE,
           ...(valueIds.length > 0 && { characteristicValueIds: valueIds }),
+          ...(searchTerm && searchTerm.trim() && { search: searchTerm.trim() }),
         });
         setProducts(res.products);
         setTotal(res.total);
@@ -73,18 +78,29 @@ export function CatalogBrowser() {
     [],
   );
 
-  // Re-fetch immediately when selected filter values change
+  // Re-fetch when selected filter values change
   useEffect(() => {
     if (!activeSubcategory) return;
     setPage(1);
-    loadProducts(activeSubcategory.id, 1, selectedValueIds);
-  }, [selectedValueIds, activeSubcategory, loadProducts]);
+    loadProducts(activeSubcategory.id, 1, selectedValueIds, search);
+  }, [selectedValueIds, activeSubcategory, loadProducts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Re-fetch when search changes (debounce via separate effect)
+  useEffect(() => {
+    if (!activeSubcategory) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      loadProducts(activeSubcategory.id, 1, selectedValueIds, search);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Navigation ────────────────────────────────────────────────────────
   const openCategory = (cat: Category) => {
     setActiveCategory(cat);
     setActiveSubcategory(null);
     setFilterOptions(null);
+    setSearch('');
     resetFilters();
   };
 
@@ -93,11 +109,18 @@ export function CatalogBrowser() {
     setPage(1);
     resetFilters();
     loadProducts(sub.id, 1, []);
+    setLoadingFilters(true);
+    setFilterOptions(null);
     try {
-      const opts = await productsApi.filterOptions({ subcategoryId: sub.id });
+      const opts = await productsApi.filterOptions({
+        categoryId: activeCategory?.id,
+        subcategoryId: sub.id,
+      });
       setFilterOptions(opts);
     } catch {
       setFilterOptions(null);
+    } finally {
+      setLoadingFilters(false);
     }
   };
 
@@ -111,12 +134,14 @@ export function CatalogBrowser() {
     setActiveCategory(null);
     setActiveSubcategory(null);
     setFilterOptions(null);
+    setSearch('');
     resetFilters();
   };
 
   const backToCategory = () => {
     setActiveSubcategory(null);
     setFilterOptions(null);
+    setSearch('');
     resetFilters();
   };
 
@@ -125,6 +150,7 @@ export function CatalogBrowser() {
     setPriceMin('');
     setPriceMax('');
     setSelectedValueIds([]);
+    setSearch('');
   };
 
   const toggleValue = (id: string) => {
@@ -134,7 +160,7 @@ export function CatalogBrowser() {
   };
 
   const hasActiveFilters =
-    selectedValueIds.length > 0 || priceMin !== '' || priceMax !== '';
+    selectedValueIds.length > 0 || priceMin !== '' || priceMax !== '' || search !== '';
 
   // Client-side price filter on top of server results
   const minVal = parseFloat(priceMin);
@@ -185,7 +211,7 @@ export function CatalogBrowser() {
       {/* Level 1 — category cards */}
       {!activeCategory && (
         loadingCats ? <TileSkeletons /> : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {categories.map((cat) => (
               <TileButton key={cat.id} name={cat.name} iconUrl={cat.iconUrl} onClick={() => openCategory(cat)} />
             ))}
@@ -196,7 +222,7 @@ export function CatalogBrowser() {
       {/* Level 2 — subcategory cards */}
       {activeCategory && !activeSubcategory && (
         (activeCategory.subcategories?.length ?? 0) > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {activeCategory.subcategories!.map((sub) => (
               <TileButton key={sub.id} name={sub.name} iconUrl={sub.iconUrl} onClick={() => openSubcategory(sub)} />
             ))}
@@ -210,15 +236,35 @@ export function CatalogBrowser() {
       {activeSubcategory && (
         <div className="flex gap-8">
           {/* ── Filter sidebar ──────────────────────────────────────── */}
-          <aside className="w-52 shrink-0 space-y-6">
+          <aside className="w-56 shrink-0 space-y-5">
+
+            {/* Search */}
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/60">
+                {t('catalog.search')}
+              </p>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cream/30" />
+                <Input
+                  type="text"
+                  placeholder={t('catalog.searchPlaceholder')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-8 pl-8 text-sm"
+                />
+              </div>
+            </div>
 
             {/* Price */}
-            <FilterSection label="Price">
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/60">
+                {t('catalog.price')}
+              </p>
               <div className="space-y-2">
                 <Input
                   type="number"
                   min={0}
-                  placeholder="Min"
+                  placeholder={t('catalog.priceMin')}
                   value={priceMin}
                   onChange={(e) => setPriceMin(e.target.value)}
                   className="h-8 text-sm"
@@ -226,7 +272,7 @@ export function CatalogBrowser() {
                 <Input
                   type="number"
                   min={0}
-                  placeholder="Max"
+                  placeholder={t('catalog.priceMax')}
                   value={priceMax}
                   onChange={(e) => setPriceMax(e.target.value)}
                   className="h-8 text-sm"
@@ -239,37 +285,66 @@ export function CatalogBrowser() {
                   </p>
                 )}
               </div>
-            </FilterSection>
+            </div>
 
-            {/* Variant selectors (shown when category + subcategory selected) */}
-            {filterOptions?.variants.map((opt) => (
-              <FilterGroup
-                key={opt.id}
-                option={opt}
-                selectedIds={selectedValueIds}
-                onToggle={toggleValue}
-              />
-            ))}
+            {/* Filter options loading skeleton */}
+            {loadingFilters && (
+              <div className="space-y-4 animate-pulse">
+                {[1, 2].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="h-2.5 w-16 rounded bg-cream/10" />
+                    <div className="h-4 w-full rounded bg-cream/5" />
+                    <div className="h-4 w-4/5 rounded bg-cream/5" />
+                    <div className="h-4 w-3/5 rounded bg-cream/5" />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            {/* Attribute selectors */}
-            {filterOptions?.attributes.map((opt) => (
-              <FilterGroup
-                key={opt.id}
-                option={opt}
-                selectedIds={selectedValueIds}
-                onToggle={toggleValue}
-              />
-            ))}
+            {/* Variants */}
+            {!loadingFilters && filterOptions?.variants && filterOptions.variants.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
+                  {t('catalog.variants')}
+                </p>
+                {filterOptions.variants.map((opt) => (
+                  <FilterGroup
+                    key={opt.id}
+                    option={opt}
+                    selectedIds={selectedValueIds}
+                    onToggle={toggleValue}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            )}
 
-            {/* Clear filters — only shown when something is active */}
+            {/* Attributes */}
+            {!loadingFilters && filterOptions?.attributes && filterOptions.attributes.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
+                  {t('catalog.attributes')}
+                </p>
+                {filterOptions.attributes.map((opt) => (
+                  <FilterGroup
+                    key={opt.id}
+                    option={opt}
+                    selectedIds={selectedValueIds}
+                    onToggle={toggleValue}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Clear */}
             {hasActiveFilters && (
-              <button
-                onClick={resetFilters}
-                className="flex items-center gap-1.5 text-xs text-cream/40 transition-colors hover:text-primary"
-              >
-                <X className="h-3 w-3" />
-                Clear filters
-              </button>
+              <div className="border-t border-primary/10 pt-4">
+                <Button size="sm" variant="outline" className="w-full" onClick={resetFilters}>
+                  <X className="mr-1.5 h-3 w-3" />
+                  {t('catalog.clearFilter')}
+                </Button>
+              </div>
             )}
 
             <p className="text-xs text-cream/25">
@@ -315,28 +390,30 @@ export function CatalogBrowser() {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function FilterSection({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
-        {label}
-      </p>
-      {children}
-    </div>
-  );
-}
-
 function FilterGroup({
   option,
   selectedIds,
   onToggle,
+  locale,
 }: {
   option: FilterOption;
   selectedIds: string[];
   onToggle: (id: string) => void;
+  locale: string;
 }) {
+  const groupName =
+    locale === 'ru' ? (option.nameRu ?? option.name)
+    : locale === 'tr' ? (option.nameTr ?? option.nameRu ?? option.name)
+    : option.name;
+
+  const valueName = (v: FilterOption['values'][number]) =>
+    locale === 'ru' ? (v.valueRu ?? v.value)
+    : locale === 'tr' ? (v.valueTr ?? v.valueRu ?? v.value)
+    : v.value;
+
   return (
-    <FilterSection label={option.nameRu ?? option.name}>
+    <div>
+      <p className="mb-2 text-xs text-cream/50">{groupName}</p>
       <div className="space-y-1.5">
         {option.values.map((v) => {
           const checked = selectedIds.includes(v.id);
@@ -368,13 +445,13 @@ function FilterGroup({
                 )}
               </span>
               <span className={`transition-colors ${checked ? 'text-cream' : 'text-cream/50 hover:text-cream/70'}`}>
-                <TranslatedText text={v.valueRu ?? v.value} />
+                {valueName(v)}
               </span>
             </label>
           );
         })}
       </div>
-    </FilterSection>
+    </div>
   );
 }
 
@@ -382,31 +459,43 @@ function TileButton({ name, iconUrl, onClick }: { name: string; iconUrl?: string
   return (
     <button
       onClick={onClick}
-      className="group flex items-center gap-4 rounded-xl border border-primary/10 bg-surface p-5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/30"
+      className="group overflow-hidden rounded-2xl border border-primary/10 bg-surface text-left transition-all duration-200 hover:-translate-y-1 hover:border-primary/20 hover:shadow-lg hover:shadow-black/8"
     >
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-deep text-primary">
+      {/* Photo area */}
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-elevated">
         {iconUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={iconUrl} alt="" className="h-7 w-7 object-contain" />
+          <img
+            src={iconUrl}
+            alt=""
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          />
         ) : (
-          <Layers className="h-6 w-6" />
+          <div className="flex h-full w-full items-center justify-center">
+            <Layers className="h-14 w-14 text-primary/15" />
+          </div>
         )}
       </div>
-      <span className="flex-1 font-display text-base font-medium text-cream transition-colors group-hover:text-primary">
-        <TranslatedText text={name} />
-      </span>
-      <ChevronRight className="h-5 w-5 text-cream/25 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
+
+      {/* Name */}
+      <div className="px-4 py-3.5 text-center">
+        <span className="font-display text-sm font-medium text-cream transition-colors group-hover:text-primary">
+          <TranslatedText text={name} />
+        </span>
+      </div>
     </button>
   );
 }
 
 function TileSkeletons() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-4 rounded-xl border border-primary/10 bg-surface p-5">
-          <div className="h-12 w-12 shrink-0 animate-pulse rounded-lg bg-surface-elevated" />
-          <div className="h-4 w-1/2 animate-pulse rounded bg-surface-elevated" />
+    <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {Array.from({ length: 10 }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-2xl border border-primary/10 bg-surface">
+          <div className="aspect-[4/5] w-full animate-pulse bg-surface-elevated" />
+          <div className="px-4 py-3.5 flex justify-center">
+            <div className="h-4 w-2/3 animate-pulse rounded bg-surface-elevated" />
+          </div>
         </div>
       ))}
     </div>

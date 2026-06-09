@@ -4,7 +4,7 @@ import { Layout, Menu, Typography } from 'antd';
 import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
-  FilterOutlined,
+  FilterOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -26,6 +26,7 @@ export default function Sidebar() {
       { type: 'divider' as const },
     ] : []),
     { key: '/orders',     icon: <ShoppingCartOutlined />, label: t('nav.orders') },
+    { key: '/users',      icon: <TeamOutlined />,         label: t('nav.users') },
     { key: '/chat',       icon: <MessageOutlined />,      label: t('nav.chat') },
     { type: 'divider' as const },
     { key: '/categories',      icon: <AppstoreOutlined />, label: t('nav.categories') },

@@ -11,6 +11,30 @@ const MAX_ADDRESSES = 10;
 export class AddressesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Fire-and-forget: geocode via Nominatim and write lat/lng to DB. */
+  private geocodeAsync(addressId: string, parts: (string | null | undefined)[]): void {
+    const query = parts.filter(Boolean).join(', ');
+    if (!query) return;
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
+    import('https').then(({ get }) => {
+      const opts = { headers: { 'User-Agent': 'ZarifyAdmin/1.0', 'Accept-Language': 'ru' } };
+      get(url, opts, (res) => {
+        let raw = '';
+        res.on('data', (c: string) => (raw += c));
+        res.on('end', () => {
+          try {
+            const [hit] = JSON.parse(raw);
+            if (!hit) return;
+            this.prisma.address.update({
+              where: { id: addressId },
+              data: { latitude: parseFloat(hit.lat), longitude: parseFloat(hit.lon) },
+            }).catch(() => {/* ignore */});
+          } catch {/* ignore */}
+        });
+      }).on('error', () => {/* ignore */});
+    });
+  }
+
   async findAll(userId: string): Promise<AddressDto[]> {
     const addresses = await this.prisma.address.findMany({
       where: { userId },
@@ -75,6 +99,7 @@ export class AddressesService {
         },
       });
     });
+    this.geocodeAsync(created.id, [created.street, created.building, created.city, created.country]);
     return toAddressDto(created);
   }
 
@@ -95,6 +120,7 @@ export class AddressesService {
         data: dto,
       });
     });
+    this.geocodeAsync(updated.id, [updated.street, updated.building, updated.city, updated.country]);
     return toAddressDto(updated);
   }
 

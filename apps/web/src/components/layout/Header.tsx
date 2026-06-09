@@ -233,17 +233,18 @@ export function Header() {
               </Button>
             </Link>
           )}
-          <NotificationBell authenticated={isAuthenticated} />
-
           <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
-          <ThemeToggle />
           <CurrencySelector />
           <LanguageSelector />
+          <ThemeToggle />
+
+          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
+          <NotificationBell authenticated={isAuthenticated} />
+          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
 
           {/* Account — far right */}
           {isAuthenticated ? (
             <>
-              <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
               <Link href="/profile">
                 <Button variant="ghost" size="sm" className="gap-1.5">
                   <User className="h-4 w-4" />
@@ -256,7 +257,6 @@ export function Header() {
             </>
           ) : (
             <>
-              <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
               <Link href="/login">
                 <Button size="sm">{t('nav.signIn')}</Button>
               </Link>

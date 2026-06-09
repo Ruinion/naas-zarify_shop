@@ -7,6 +7,19 @@ import type { NotificationItem } from '@zarify/shared-types';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
+/**
+ * Insert non-breaking-space thousands separators into price-like tokens
+ * (4+ digits followed by exactly two decimal places, e.g. "527675.00").
+ * Leaves order IDs and other digit sequences untouched.
+ */
+function formatPricesInText(text: string): string {
+  return text.replace(/\d{4,}\.\d{2}/g, (match) => {
+    const [intPart, decPart] = match.split('.');
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return `${grouped}.${decPart}`;
+  });
+}
+
 function formatDate(iso: string): string {
   const d = new Date(iso);
   const hh = String(d.getHours()).padStart(2, '0');
@@ -39,14 +52,14 @@ function NotificationRow({
       className={[
         'w-full text-left px-4 py-3 flex items-start gap-3 transition-colors',
         item.isRead
-          ? 'hover:bg-white/5'
+          ? 'hover:bg-cream/5'
           : 'bg-primary/5 hover:bg-primary/10',
       ].join(' ')}
     >
       <span className={[
         'mt-0.5 flex-shrink-0 rounded-full p-1.5',
         item.isRead
-          ? 'bg-white/10 text-white/40'
+          ? 'bg-cream/10 text-cream/40'
           : 'bg-primary/20 text-primary',
       ].join(' ')}>
         <Icon className="h-3.5 w-3.5" />
@@ -55,16 +68,16 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span className={[
           'block text-sm leading-snug truncate',
-          item.isRead ? 'text-white/50' : 'text-cream font-medium',
+          item.isRead ? 'text-cream/50' : 'text-cream font-medium',
         ].join(' ')}>
           {item.title}
         </span>
         {item.body && (
-          <span className="block text-xs text-white/40 mt-0.5 line-clamp-2">
-            {item.body}
+          <span className="block text-xs text-cream/40 mt-0.5 line-clamp-2">
+            {formatPricesInText(item.body)}
           </span>
         )}
-        <span className="block text-[11px] text-white/30 mt-1">
+        <span className="block text-[11px] text-cream/30 mt-1">
           {formatDate(item.createdAt)}
         </span>
       </span>
@@ -126,7 +139,7 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
         onClick={() => setOpen((v) => !v)}
         aria-label="Уведомления"
         aria-expanded={open}
-        className="relative flex items-center justify-center rounded-full w-9 h-9 text-white/60 hover:text-cream hover:bg-white/10 transition-colors"
+        className="relative flex items-center justify-center rounded-full w-9 h-9 text-cream/70 hover:bg-cream/5 transition-colors"
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
@@ -136,14 +149,14 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
         )}
       </button>
 
-      {/* Dropdown panel */}
+      {/* Dropdown panel — right edge aligned with logout icon */}
       {open && (
         <div
           ref={panelRef}
-          className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-white/10 bg-[#1a1a2e] shadow-2xl z-50 overflow-hidden"
+          className="absolute right-[-240px] top-full mt-2 w-[32rem] rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden"
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-primary/10">
             <span className="text-sm font-semibold text-cream">
               Уведомления
               {unread > 0 && (
@@ -156,7 +169,7 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
               <button
                 type="button"
                 onClick={markAllRead}
-                className="flex items-center gap-1 text-xs text-white/40 hover:text-primary transition-colors"
+                className="flex items-center gap-1 text-xs text-cream/40 hover:text-primary transition-colors"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Прочитать все
@@ -165,9 +178,9 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
           </div>
 
           {/* List */}
-          <div className="max-h-[22rem] overflow-y-auto divide-y divide-white/5">
+          <div className="max-h-[22rem] overflow-y-auto divide-y divide-primary/5">
             {items.length === 0 ? (
-              <div className="py-10 text-center text-white/30 text-sm">
+              <div className="py-10 text-center text-cream/30 text-sm">
                 Нет уведомлений
               </div>
             ) : (

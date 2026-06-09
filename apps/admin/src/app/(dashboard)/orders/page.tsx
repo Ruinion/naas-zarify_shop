@@ -506,27 +506,31 @@ export default function OrdersPage() {
             onChange={(f, t) => setFilters((prev) => ({ ...prev, dateFrom: f, dateTo: t }))}
           />
 
-          <InputNumber
-            size="small"
-            placeholder={t('orders.filter.priceMin')}
-            value={filters.priceMin}
-            onChange={(v) => setFilters((f) => ({ ...f, priceMin: v }))}
-            formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
-            parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
-            addonAfter="₽"
-            style={{ width: 140 }}
-          />
+          <Space.Compact size="small">
+            <InputNumber
+              size="small"
+              placeholder={t('orders.filter.priceMin')}
+              value={filters.priceMin}
+              onChange={(v) => setFilters((f) => ({ ...f, priceMin: v }))}
+              formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
+              parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
+              style={{ width: 120 }}
+            />
+            <Button size="small" disabled style={{ cursor: 'default', color: 'rgba(0,0,0,0.45)' }}>₽</Button>
+          </Space.Compact>
           <span style={{ color: '#8c8c8c' }}>—</span>
-          <InputNumber
-            size="small"
-            placeholder={t('orders.filter.priceMax')}
-            value={filters.priceMax}
-            onChange={(v) => setFilters((f) => ({ ...f, priceMax: v }))}
-            formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
-            parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
-            addonAfter="₽"
-            style={{ width: 140 }}
-          />
+          <Space.Compact size="small">
+            <InputNumber
+              size="small"
+              placeholder={t('orders.filter.priceMax')}
+              value={filters.priceMax}
+              onChange={(v) => setFilters((f) => ({ ...f, priceMax: v }))}
+              formatter={(v) => v != null ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''}
+              parser={(v) => Number((v ?? '').replace(/\s/g, '')) as any}
+              style={{ width: 120 }}
+            />
+            <Button size="small" disabled style={{ cursor: 'default', color: 'rgba(0,0,0,0.45)' }}>₽</Button>
+          </Space.Compact>
 
           <Select
             mode="multiple"

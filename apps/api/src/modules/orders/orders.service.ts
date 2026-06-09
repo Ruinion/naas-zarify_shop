@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrderStatus, Role } from '@prisma/client';
+import { Currency, OrderStatus, PaymentStatus, Role } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import type { OrderDetail, OrderListItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,15 +9,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { toOrderDetail, toOrderListItem } from './orders.mapper';
 
-// Valid status transitions
-const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  NEW: [OrderStatus.PAID, OrderStatus.CANCELLED],
-  PAID: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
-  PROCESSING: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
-  SHIPPED: [OrderStatus.DELIVERED],
-  DELIVERED: [],
-  CANCELLED: [],
-};
+// Admin can move an order to any status from any state.
+// Workflow direction is enforced by the UI, not the API.
+const ALL_ORDER_STATUSES = Object.values(OrderStatus);
+const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = Object.fromEntries(
+  ALL_ORDER_STATUSES.map((s) => [s, ALL_ORDER_STATUSES.filter((t) => t !== s)]),
+) as Record<OrderStatus, OrderStatus[]>;
 
 @Injectable()
 export class OrdersService {
@@ -85,12 +82,12 @@ export class OrdersService {
         include: {
           items: {
             include: {
-              variant: { select: { thumbnailUrl: true } },
+              variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
               product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
             },
           },
           address: true,
-          user: { select: { id: true, email: true, fullName: true, companyName: true } },
+          user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
         },
       });
 
@@ -102,12 +99,21 @@ export class OrdersService {
     // order ledger — kept outside the transaction so a notification hiccup never
     // rolls back a paid-for order.
 
+    // Snapshot the buyer's currency at order creation time so the notification
+    // always shows the currency that was active when they placed the order,
+    // regardless of later currency-selector changes.
+    const buyer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { currency: true },
+    });
+    const currency: string = buyer?.currency ?? Currency.RUB;
+
     // Send notification
     await this.notifications.create(userId, {
       title: 'Заказ создан',
-      body: `Заказ ${orderNumber} на сумму ${total.toFixed(2)} создан. Ожидает оплаты.`,
+      body: `Заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency} создан. Ожидает оплаты.`,
       type: 'order_status',
-      metadata: { orderId: order.id, orderNumber, status: 'NEW' },
+      metadata: { orderId: order.id, orderNumber, status: 'NEW', currency },
     });
 
     // Notify manager(s)
@@ -118,9 +124,9 @@ export class OrdersService {
     for (const mgr of managers) {
       await this.notifications.create(mgr.id, {
         title: 'Новый заказ',
-        body: `Получен заказ ${orderNumber} на сумму ${total.toFixed(2)}`,
+        body: `Получен заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency}`,
         type: 'new_order',
-        metadata: { orderId: order.id, orderNumber },
+        metadata: { orderId: order.id, orderNumber, currency },
       });
     }
 
@@ -137,11 +143,11 @@ export class OrdersService {
       include: {
         items: {
           include: {
-            variant: { select: { thumbnailUrl: true } },
+            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
             product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
           },
         },
-        user: { select: { id: true, email: true, fullName: true, companyName: true } },
+        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
         address: { select: { city: true, street: true, building: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -155,12 +161,12 @@ export class OrdersService {
       include: {
         items: {
           include: {
-            variant: { select: { thumbnailUrl: true } },
+            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
             product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
           },
         },
         address: true,
-        user: { select: { id: true, email: true, fullName: true, companyName: true } },
+        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
       },
     });
 
@@ -178,8 +184,39 @@ export class OrdersService {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found');
 
+    // Detect whether the caller is changing the payment status or the order status.
+    const PAYMENT_STATUS_VALUES = Object.values(PaymentStatus) as string[];
+    const isPaymentUpdate = PAYMENT_STATUS_VALUES.includes(dto.status as string);
+
+    if (isPaymentUpdate) {
+      const updated = await this.prisma.order.update({
+        where: { id: orderId },
+        data: {
+          paymentStatus: dto.status as PaymentStatus,
+          ...(dto.status === PaymentStatus.PAID && { paidAt: new Date() }),
+        },
+        include: {
+          items: {
+            include: {
+              variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
+              product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+            },
+          },
+          address: true,
+          user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
+        },
+      });
+      await this.notifications.create(order.userId, {
+        title: 'Статус оплаты изменён',
+        body: `Заказ ${order.orderNumber}: статус оплаты → ${dto.status}`,
+        type: 'order_status',
+        metadata: { orderId, orderNumber: order.orderNumber, status: dto.status },
+      });
+      return toOrderDetail(updated);
+    }
+
     const allowed = STATUS_TRANSITIONS[order.status];
-    if (!allowed.includes(dto.status)) {
+    if (!allowed.includes(dto.status as OrderStatus)) {
       throw new BadRequestException(
         `Cannot transition from ${order.status} to ${dto.status}. Allowed: ${allowed.join(', ') || 'none'}`,
       );
@@ -188,19 +225,18 @@ export class OrdersService {
     const updated = await this.prisma.order.update({
       where: { id: orderId },
       data: {
-        status: dto.status,
+        status: dto.status as OrderStatus,
         ...(dto.trackingNumber && { trackingNumber: dto.trackingNumber }),
-        ...(dto.status === OrderStatus.PAID && { paidAt: new Date() }),
       },
       include: {
         items: {
           include: {
-            variant: { select: { thumbnailUrl: true } },
+            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
             product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
           },
         },
         address: true,
-        user: { select: { id: true, email: true, fullName: true, companyName: true } },
+        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
       },
     });
 

@@ -20,11 +20,11 @@ type OrderListRow = Prisma.OrderGetPayload<{
   include: {
     items: {
       include: {
-        variant: { select: { thumbnailUrl: true } };
+        variant: { select: { thumbnailUrl: true; weightKgOverride: true; volumeM3Override: true } };
         product: { include: { media: { where: { type: 'photo' }; orderBy: { sortOrder: 'asc' }; take: 1 } } };
       };
     };
-    user: { select: { id: true; email: true; fullName: true; companyName: true } };
+    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true } };
     address: { select: { city: true; street: true; building: true } };
   };
 }>;
@@ -34,11 +34,11 @@ type OrderDetailRow = Prisma.OrderGetPayload<{
   include: {
     items: {
       include: {
-        variant: { select: { thumbnailUrl: true } };
+        variant: { select: { thumbnailUrl: true; weightKgOverride: true; volumeM3Override: true } };
         product: { include: { media: { where: { type: 'photo' }; orderBy: { sortOrder: 'asc' }; take: 1 } } };
       };
     };
-    user: { select: { id: true; email: true; fullName: true; companyName: true } };
+    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true } };
     address: true;
   };
 }>;
@@ -57,11 +57,21 @@ function toBuyerInfo(u: OrderListRow['user']): OrderBuyerInfo {
     email: u.email,
     fullName: u.fullName,
     companyName: u.companyName,
+    legalName: u.legalName,
+    phone: u.phone,
+    inn: u.inn,
+    kpp: u.kpp,
   };
 }
 
 function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
   const thumbnailUrl = i.variant?.thumbnailUrl ?? i.product.media[0]?.url ?? null;
+  const weightKg = i.variant?.weightKgOverride != null
+    ? Number(i.variant.weightKgOverride)
+    : i.product.weightKg != null ? Number(i.product.weightKg) : null;
+  const volumeM3 = i.variant?.volumeM3Override != null
+    ? Number(i.variant.volumeM3Override)
+    : i.product.volumeM3 != null ? Number(i.product.volumeM3) : null;
   return {
     id: i.id,
     productId: i.productId,
@@ -73,14 +83,9 @@ function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
     quantity: i.quantity,
     unitPrice: Number(i.unitPrice),
     total: Number(i.total),
+    weightKg,
+    volumeM3,
   };
-}
-
-function derivePaymentStatus(o: OrderListRow): PaymentStatus {
-  if (o.paidAt !== null || (o.status as string) === 'PAID') {
-    return 'PAID' as PaymentStatus;
-  }
-  return 'UNPAID' as PaymentStatus;
 }
 
 export function toOrderListItem(o: OrderListRow): OrderListItem {
@@ -88,7 +93,7 @@ export function toOrderListItem(o: OrderListRow): OrderListItem {
     id: o.id,
     orderNumber: o.orderNumber,
     status: o.status as OrderStatus,
-    paymentStatus: derivePaymentStatus(o),
+    paymentStatus: o.paymentStatus as PaymentStatus,
     total: Number(o.total),
     createdAt: o.createdAt.toISOString(),
     itemCount: o.items.length,

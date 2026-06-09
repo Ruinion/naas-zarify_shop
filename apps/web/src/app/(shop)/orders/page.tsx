@@ -319,7 +319,7 @@ export default function OrdersPage() {
                 href={`/orders/${order.id}`}
                 className="group flex items-center gap-3 rounded-xl border border-primary/10 bg-surface px-5 py-3.5 transition-all hover:border-primary/25 hover:bg-surface-elevated"
               >
-                <span className="shrink-0 text-sm font-semibold text-cream">
+                <span className="shrink-0 text-sm text-cream/80">
                   {order.orderNumber ?? `#${order.id.slice(0, 8)}`}
                 </span>
 
