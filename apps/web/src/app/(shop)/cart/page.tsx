@@ -1,11 +1,11 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowDown, ArrowUp, ArrowUpDown, ShoppingBag, Trash2 } from 'lucide-react';
 import { QuantityInput } from '@/components/ui/quantity-input';
-import { Button } from '@/components/ui/button';
+import { Button } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { useI18n } from '@/lib/i18n';

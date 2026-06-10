@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
@@ -8,7 +8,7 @@ import { useAuthStore } from '@/store/auth';
 import { useCartStore } from '@/store/cart';
 import { useI18n, LOCALES, type Locale, type CurrencyCode } from '@/lib/i18n';
 import { ShoppingCart, User, LogOut, Package } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@zarify/ui';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 

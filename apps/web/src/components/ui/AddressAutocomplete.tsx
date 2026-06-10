@@ -1,7 +1,7 @@
-'use client';
+﻿'use client';
 import { useState, useRef, useEffect } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Input } from '@zarify/ui';
 import { useYandexSuggest, parseYandexAddress, type ParsedAddress } from '@/hooks/useYandexSuggest';
 
 interface Props {

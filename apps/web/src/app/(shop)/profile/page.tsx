@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, MapPin, LogOut, Pencil, Trash2, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@zarify/ui';
+import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
 import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapForm';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';

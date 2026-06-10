@@ -1,7 +1,7 @@
-'use client';
+﻿'use client';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, MapPin, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@zarify/ui';
 import { useYandexMap } from '@/hooks/useYandexMap';
 import { reverseGeocode, type GeocodedAddress } from '@/lib/yandexGeocode';
 import { useI18n } from '@/lib/i18n';

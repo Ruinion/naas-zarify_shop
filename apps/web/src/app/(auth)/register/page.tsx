@@ -1,13 +1,13 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore, type RegisterDto } from '@/store/auth';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@zarify/ui';
+import { Input } from '@zarify/ui';
+import { Label } from '@zarify/ui';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@zarify/ui';
 import { useI18n } from '@/lib/i18n';
 
 type AccountType = 'INDIVIDUAL' | 'LEGAL';

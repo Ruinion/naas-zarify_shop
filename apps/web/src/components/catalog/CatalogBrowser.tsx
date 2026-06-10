@@ -1,9 +1,9 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Layers, ChevronRight, Search, X } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { Input } from '@zarify/ui';
+import { Button } from '@zarify/ui';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { TranslatedText } from '@/components/i18n/TranslatedText';
 import {

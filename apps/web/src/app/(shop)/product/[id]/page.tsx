@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, ShoppingCart, Plus, Minus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@zarify/ui';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { toast } from '@/store/toast';
