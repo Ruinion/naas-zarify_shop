@@ -114,8 +114,9 @@ export default function ProductDetailPage() {
         await cartApi.addItem(product.id, qty, variantId);
       }
       await syncCart();
+      toast.success(`${product.name} добавлен в корзину`, 'В корзине');
     } catch {
-      // keep selections on failure
+      toast.error('Не удалось добавить товар в корзину');
     } finally {
       setIsAddingVariants(false);
     }
