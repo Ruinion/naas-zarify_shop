@@ -114,9 +114,9 @@ export default function ProductDetailPage() {
         await cartApi.addItem(product.id, qty, variantId);
       }
       await syncCart();
-      toast.success(`${product.name} добавлен в корзину`, 'В корзине');
+      toast.success(`${product.name} ${t('product.addedToCart')}`, t('product.inCart'));
     } catch {
-      toast.error('Не удалось добавить товар в корзину');
+      toast.error(t('product.addToCartError'));
     } finally {
       setIsAddingVariants(false);
     }
@@ -383,7 +383,7 @@ export default function ProductDetailPage() {
           <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
             <div>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
-                Скидка от объема
+                {t('product.volumePricingTitle')}
               </h2>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -423,23 +423,23 @@ export default function ProductDetailPage() {
       <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
 
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-primary">
-          Итого товаров
+          {t('product.orderSummaryTitle')}
         </h2>
 
         {hasVariants ? (
           selectedLines.length === 0 ? (
             <p className="py-6 text-center text-sm text-cream/25">
-              Пока ничего не выбрано
+              {t('product.noneSelected')}
             </p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-primary/10 text-[11px] text-cream/40">
                   <th className="pb-2 w-8 text-left font-normal">№</th>
-                  <th className="pb-2 text-left font-normal">Позиция</th>
-                  <th className="pb-2 pr-3 text-right font-normal">Цена за единицу</th>
-                  <th className="pb-2 pr-3 text-right font-normal">Кол-во</th>
-                  <th className="pb-2 text-right font-normal">Итого за позицию</th>
+                  <th className="pb-2 text-left font-normal">{t('product.position')}</th>
+                  <th className="pb-2 pr-3 text-right font-normal">{t('product.pricePerUnit')}</th>
+                  <th className="pb-2 pr-3 text-right font-normal">{t('cart.qty')}</th>
+                  <th className="pb-2 text-right font-normal">{t('product.lineTotal')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-primary/5">
@@ -463,7 +463,7 @@ export default function ProductDetailPage() {
                 <tr className="border-t-2 border-primary/20">
                   <td colSpan={2} />
                   <td className="pt-4 pr-3 text-right text-sm font-semibold text-cream">
-                    Итого
+                    {t('cart.total')}
                   </td>
                   <td className="pt-4 pr-3 text-right tabular-nums text-sm text-cream">
                     {totalVariantQty} {t('product.units')}
@@ -482,10 +482,10 @@ export default function ProductDetailPage() {
             <thead>
               <tr className="border-b border-primary/10 text-[11px] text-cream/40">
                 <th className="pb-2 w-8 text-left font-normal">№</th>
-                <th className="pb-2 text-left font-normal">Позиция</th>
-                <th className="pb-2 pr-3 text-right font-normal">Цена за единицу</th>
-                <th className="pb-2 pr-3 text-right font-normal">Кол-во</th>
-                <th className="pb-2 text-right font-normal">Итого за позицию</th>
+                <th className="pb-2 text-left font-normal">{t('product.position')}</th>
+                <th className="pb-2 pr-3 text-right font-normal">{t('product.pricePerUnit')}</th>
+                <th className="pb-2 pr-3 text-right font-normal">{t('cart.qty')}</th>
+                <th className="pb-2 text-right font-normal">{t('product.lineTotal')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-primary/5">

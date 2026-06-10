@@ -296,15 +296,14 @@ export default function UserDetailPage() {
                       <Button type="link" size="small" style={{ padding: 0, fontSize: 11 }} onClick={() => initCoordEdit(a)}>
                         изменить
                       </Button>
-                      <Tooltip title="Яндекс Карты">
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<EnvironmentOutlined />}
-                          onClick={() => openMap(a)}
-                          style={{ color: 'var(--text-tertiary)', padding: '0 4px' }}
-                        />
-                      </Tooltip>
+                      <a
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); openMap(a); }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#1677ff', textDecoration: 'none' }}
+                      >
+                        <EnvironmentOutlined />
+                        Открыть на карте
+                      </a>
                     </>
                   )}
                 </div>

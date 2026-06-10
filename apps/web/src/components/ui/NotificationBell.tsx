@@ -3,20 +3,74 @@
 import { useEffect, useRef } from 'react';
 import { Bell, Package, Megaphone, MessageCircle, CheckCheck } from 'lucide-react';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useI18n } from '@/lib/i18n';
 import type { NotificationItem } from '@zarify/shared-types';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-/**
- * Insert non-breaking-space thousands separators into price-like tokens
- * (4+ digits followed by exactly two decimal places, e.g. "527675.00").
- * Leaves order IDs and other digit sequences untouched.
- */
-function formatPricesInText(text: string): string {
-  return text.replace(/\d{4,}\.\d{2}/g, (match) => {
-    const [intPart, decPart] = match.split('.');
-    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    return `${grouped}.${decPart}`;
+function formatTotal(n: number): string {
+  const [int, dec] = n.toFixed(2).split('.');
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '.' + dec;
+}
+
+const ORDER_STATUS_MAP: Record<string, string> = {
+  NEW: 'orders.status.new',
+  PROCESSING: 'orders.status.processing',
+  SHIPPED: 'orders.status.shipped',
+  DELIVERED: 'orders.status.delivered',
+  CANCELLED: 'orders.status.cancelled',
+  PAID: 'orders.status.paid',
+};
+
+const PAYMENT_STATUS_MAP: Record<string, string> = {
+  UNPAID: 'orders.paymentStatus.unpaid',
+  PARTIAL: 'orders.paymentStatus.partial',
+  PAID: 'orders.paymentStatus.paid',
+};
+
+function buildBody(item: NotificationItem, t: (k: string) => string): string | null {
+  const meta = (item.metadata ?? {}) as Record<string, unknown>;
+  const orderNum = meta.orderNumber as string | undefined;
+  const isPayment = meta.isPaymentUpdate === true;
+
+  if (orderNum && item.type === 'order_status') {
+    const toStatus = meta.status as string | undefined;
+
+    if (isPayment && toStatus) {
+      const label = t(PAYMENT_STATUS_MAP[toStatus] ?? `orders.paymentStatus.${toStatus.toLowerCase()}`);
+      return `${t('notifications.order')} ${orderNum}: ${t('notifications.paymentStatusLabel')} → ${label}`;
+    }
+
+    const fromStatus = meta.fromStatus as string | undefined;
+    if (fromStatus && toStatus) {
+      const from = t(ORDER_STATUS_MAP[fromStatus] ?? `orders.status.${fromStatus.toLowerCase()}`);
+      const to = t(ORDER_STATUS_MAP[toStatus] ?? `orders.status.${toStatus.toLowerCase()}`);
+      return `${t('notifications.order')} ${orderNum}: ${from} → ${to}`;
+    }
+
+    // Creation notification (status NEW, has total)
+    const total = meta.total as number | undefined;
+    const currency = meta.currency as string | undefined;
+    if (total !== undefined && currency) {
+      return `${t('notifications.order')} ${orderNum}: ${formatTotal(total)} ${currency} — ${t('notifications.createdAwaitingPayment')}`;
+    }
+  }
+
+  if (orderNum && item.type === 'new_order') {
+    const total = meta.total as number | undefined;
+    const currency = meta.currency as string | undefined;
+    if (total !== undefined && currency) {
+      return `${t('notifications.newOrderReceived')} ${orderNum}: ${formatTotal(total)} ${currency}`;
+    }
+  }
+
+  // Fallback for old notifications: translate status tokens in stored body
+  if (!item.body) return null;
+  return item.body.replace(/\b(NEW|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
+    const key = isPayment
+      ? (PAYMENT_STATUS_MAP[token] ?? ORDER_STATUS_MAP[token])
+      : (ORDER_STATUS_MAP[token] ?? PAYMENT_STATUS_MAP[token]);
+    return key ? t(key) : token;
   });
 }
 
@@ -39,11 +93,26 @@ const TYPE_ICON: Record<string, React.ElementType> = {
 function NotificationRow({
   item,
   onRead,
+  t,
 }: {
   item: NotificationItem;
   onRead: (id: string) => void;
+  t: (k: string) => string;
 }) {
   const Icon = TYPE_ICON[item.type] ?? Megaphone;
+  const meta = (item.metadata ?? {}) as Record<string, unknown>;
+  const isPaymentUpdate = meta.isPaymentUpdate === true;
+
+  let displayTitle = item.title;
+  if (item.type === 'order_status') {
+    displayTitle = isPaymentUpdate
+      ? t('notifications.paymentStatusTitle')
+      : t('notifications.orderStatusTitle');
+  } else if (item.type === 'new_order') {
+    displayTitle = t('notifications.newOrderTitle');
+  }
+
+  const displayBody = buildBody(item, t);
 
   return (
     <button
@@ -70,11 +139,11 @@ function NotificationRow({
           'block text-sm leading-snug truncate',
           item.isRead ? 'text-cream/50' : 'text-cream font-medium',
         ].join(' ')}>
-          {item.title}
+          {displayTitle}
         </span>
-        {item.body && (
+        {displayBody && (
           <span className="block text-xs text-cream/40 mt-0.5 line-clamp-2">
-            {formatPricesInText(item.body)}
+            {displayBody}
           </span>
         )}
         <span className="block text-[11px] text-cream/30 mt-1">
@@ -92,18 +161,17 @@ function NotificationRow({
 // ── main component ─────────────────────────────────────────────────────────
 
 interface NotificationBellProps {
-  /** Pass false when the user is not authenticated */
   authenticated?: boolean;
 }
 
 export function NotificationBell({ authenticated = true }: NotificationBellProps) {
   const { items, unread, open, setOpen, markRead, markAllRead } =
     useNotifications(authenticated);
+  const { t } = useI18n();
 
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Close on outside click
   useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
@@ -120,7 +188,6 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
     return () => document.removeEventListener('mousedown', handleClick);
   }, [open, setOpen]);
 
-  // Close on Escape
   useEffect(() => {
     if (!open) return;
     function handleKey(e: KeyboardEvent) {
@@ -132,12 +199,11 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
 
   return (
     <div className="relative">
-      {/* Bell button */}
       <button
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Уведомления"
+        aria-label={t('notifications.panelTitle')}
         aria-expanded={open}
         className="relative flex items-center justify-center rounded-full w-9 h-9 text-cream/70 hover:bg-cream/5 transition-colors"
       >
@@ -149,16 +215,14 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
         )}
       </button>
 
-      {/* Dropdown panel — right edge aligned with logout icon */}
       {open && (
         <div
           ref={panelRef}
           className="absolute right-[-240px] top-full mt-2 w-[32rem] rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden"
         >
-          {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-primary/10">
             <span className="text-sm font-semibold text-cream">
-              Уведомления
+              {t('notifications.panelTitle')}
               {unread > 0 && (
                 <span className="ml-1.5 rounded-full bg-primary/20 text-primary text-xs px-1.5 py-0.5">
                   {unread}
@@ -172,20 +236,19 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
                 className="flex items-center gap-1 text-xs text-cream/40 hover:text-primary transition-colors"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                Прочитать все
+                {t('notifications.markAllRead')}
               </button>
             )}
           </div>
 
-          {/* List */}
           <div className="max-h-[22rem] overflow-y-auto divide-y divide-primary/5">
             {items.length === 0 ? (
               <div className="py-10 text-center text-cream/30 text-sm">
-                Нет уведомлений
+                {t('notifications.empty')}
               </div>
             ) : (
               items.map((item) => (
-                <NotificationRow key={item.id} item={item} onRead={markRead} />
+                <NotificationRow key={item.id} item={item} onRead={markRead} t={t} />
               ))
             )}
           </div>

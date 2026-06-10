@@ -181,8 +181,11 @@ export default function OrdersPage() {
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiGet<AdminOrderListItem[]>('/orders');
-      setOrders(data);
+      // GET /orders now returns a { data, meta } envelope. Without pagination
+      // params the full list is returned, so the client-side filters/aggregations
+      // below operate over the complete dataset exactly as before.
+      const res = await apiGet<{ data: AdminOrderListItem[] }>('/orders');
+      setOrders(res.data);
     } catch {
       message.error(t('orders.loadError'));
     } finally {

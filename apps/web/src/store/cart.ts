@@ -1,7 +1,8 @@
 'use client';
 
 import { create } from 'zustand';
-import { cartApi, type CartItem, type Product } from '@/lib/api';
+import { cartApi, type CartView, type Product } from '@/lib/api';
+import { useAuthStore } from './auth';
 import { toast } from './toast';
 
 interface LocalCartItem {
@@ -29,24 +30,46 @@ interface CartState {
     product: Product,
     quantity?: number,
     variant?: { id: string; label: string; price: number } | null,
-  ) => void;
-  removeItem: (productId: string, variantId?: string | null) => void;
-  updateQuantity: (productId: string, quantity: number, variantId?: string | null) => void;
-  clearCart: () => void;
+  ) => Promise<void>;
+  removeItem: (productId: string, variantId?: string | null) => Promise<void>;
+  updateQuantity: (productId: string, quantity: number, variantId?: string | null) => Promise<void>;
+  clearCart: () => Promise<void>;
   itemCount: () => number;
   total: () => number;
   syncWithServer: () => Promise<void>;
+  /** Push the local (guest) cart to the server on sign-in, then reconcile.
+   *  Call exactly once on the login/register transition. */
+  mergeLocalCartToServer: () => Promise<void>;
 }
 
-export const useCartStore = create<CartState>((set, get) => ({
-  items: [],
-  isLoading: false,
-  totalWeight: 0,
-  totalVolume: 0,
+function isAuthenticated(): boolean {
+  return useAuthStore.getState().isAuthenticated;
+}
 
-  addItem: (product, quantity = 1, variant = null) => {
-    // Two variants of the same product are two separate cart lines.
-    // Same-variant adds sum quantities; null-variant matches the simple-product case.
+/** Map the authoritative server CartView into the local store shape. */
+function fromCartView(cart: CartView): Pick<CartState, 'items' | 'totalWeight' | 'totalVolume'> {
+  return {
+    totalWeight: cart.totalWeight ?? 0,
+    totalVolume: cart.totalVolume ?? 0,
+    items: cart.items.map((ci) => ({
+      id: ci.id,
+      productId: ci.product.id,
+      variantId: ci.variant?.id ?? null,
+      variantLabel: ci.variantLabel ?? null,
+      unitPrice: ci.unitPrice,
+      quantity: ci.quantity,
+      product: ci.product,
+    })),
+  };
+}
+
+export const useCartStore = create<CartState>((set, get) => {
+  /** Optimistic, local-only add used for guests (no server cart exists yet). */
+  const addLocal = (
+    product: Product,
+    quantity: number,
+    variant: { id: string; label: string; price: number } | null,
+  ) => {
     const variantId = variant?.id ?? null;
     set((state) => {
       const existing = state.items.find(
@@ -74,68 +97,129 @@ export const useCartStore = create<CartState>((set, get) => ({
         ],
       };
     });
-    toast.success(`${product.name} добавлен в корзину`, 'В корзине');
-  },
+  };
 
-  removeItem: (productId, variantId = null) => {
-    set((state) => ({
-      items: state.items.filter(
-        (i) => !(i.productId === productId && (i.variantId ?? null) === variantId),
-      ),
-    }));
-    toast.info('Товар удалён из корзины');
-  },
+  /** Resolve the server cart-line id for a (product, variant) pair from current state. */
+  const findItemId = (productId: string, variantId: string | null): string | undefined =>
+    get().items.find((i) => i.productId === productId && (i.variantId ?? null) === variantId)?.id;
 
-  updateQuantity: (productId, quantity, variantId = null) => {
-    if (quantity <= 0) {
-      get().removeItem(productId, variantId);
-      return;
-    }
-    set((state) => ({
-      items: state.items.map((i) =>
-        i.productId === productId && (i.variantId ?? null) === variantId
-          ? { ...i, quantity }
-          : i,
-      ),
-    }));
-  },
+  return {
+    items: [],
+    isLoading: false,
+    totalWeight: 0,
+    totalVolume: 0,
 
-  clearCart: () => {
-    set({ items: [] });
-    toast.info('Корзина очищена');
-  },
-
-  itemCount: () => get().items.length,
-
-  total: () =>
-    get().items.reduce((sum, i) => sum + (i.unitPrice ?? i.product.basePrice) * i.quantity, 0),
-
-  syncWithServer: async () => {
-    set({ isLoading: true });
-    try {
-      const cart = await cartApi.get();
-      if (cart.items.length > 0) {
-        // API now nests the full ProductListItem on each cart item, so no more
-        // `({} as Product)` placeholders — cart UI gets real thumbnails/names
-        // even after a cold reload that never went through addItem().
-        set({
-          totalWeight: cart.totalWeight ?? 0,
-          totalVolume: cart.totalVolume ?? 0,
-          items: cart.items.map((ci) => ({
-            id: ci.id,
-            productId: ci.product.id,
-            variantId: ci.variant?.id ?? null,
-            variantLabel: ci.variantLabel ?? null,
-            unitPrice: ci.unitPrice,
-            quantity: ci.quantity,
-            product: ci.product,
-          })),
-        });
+    addItem: async (product, quantity = 1, variant = null) => {
+      // Guests have no server cart — keep the optimistic local behaviour.
+      if (!isAuthenticated()) {
+        addLocal(product, quantity, variant);
+        toast.success(`${product.name} добавлен в корзину`, 'В корзине');
+        return;
       }
-    } catch {
-      // keep local cart on error
-    } finally {
-      set({ isLoading: false });
-    }
-  },
-}));
+      // Authenticated: the server is the source of truth. Persist, then mirror
+      // the returned CartView so totals (and the order built at checkout) match.
+      try {
+        const cart = await cartApi.addItem(product.id, quantity, variant?.id ?? undefined);
+        set(fromCartView(cart));
+        toast.success(`${product.name} добавлен в корзину`, 'В корзине');
+      } catch {
+        toast.error('Не удалось добавить товар в корзину');
+      }
+    },
+
+    removeItem: async (productId, variantId = null) => {
+      const vid = variantId ?? null;
+      if (!isAuthenticated()) {
+        set((state) => ({
+          items: state.items.filter(
+            (i) => !(i.productId === productId && (i.variantId ?? null) === vid),
+          ),
+        }));
+        toast.info('Товар удалён из корзины');
+        return;
+      }
+      const itemId = findItemId(productId, vid);
+      if (!itemId) return;
+      try {
+        await cartApi.removeItem(itemId);
+        // DELETE returns no body — drop the line locally to match the server.
+        set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
+        toast.info('Товар удалён из корзины');
+      } catch {
+        toast.error('Не удалось удалить товар');
+      }
+    },
+
+    updateQuantity: async (productId, quantity, variantId = null) => {
+      const vid = variantId ?? null;
+      if (quantity <= 0) {
+        await get().removeItem(productId, vid);
+        return;
+      }
+      if (!isAuthenticated()) {
+        set((state) => ({
+          items: state.items.map((i) =>
+            i.productId === productId && (i.variantId ?? null) === vid ? { ...i, quantity } : i,
+          ),
+        }));
+        return;
+      }
+      const itemId = findItemId(productId, vid);
+      if (!itemId) return;
+      try {
+        const cart = await cartApi.updateItem(itemId, quantity);
+        set(fromCartView(cart));
+      } catch {
+        toast.error('Не удалось обновить количество');
+      }
+    },
+
+    clearCart: async () => {
+      if (isAuthenticated()) {
+        try {
+          await cartApi.clear();
+        } catch {
+          // best-effort; still clear the local view below
+        }
+      }
+      set({ items: [], totalWeight: 0, totalVolume: 0 });
+      toast.info('Корзина очищена');
+    },
+
+    itemCount: () => get().items.length,
+
+    total: () =>
+      get().items.reduce((sum, i) => sum + (i.unitPrice ?? i.product.basePrice) * i.quantity, 0),
+
+    syncWithServer: async () => {
+      // Only authenticated users have a server cart; guests keep their local one.
+      if (!isAuthenticated()) return;
+      set({ isLoading: true });
+      try {
+        const cart = await cartApi.get();
+        // Reconcile to the server view unconditionally — including the empty
+        // case, so a server-side removal/clear is reflected after a cold reload.
+        set(fromCartView(cart));
+      } catch {
+        // keep local cart on error
+      } finally {
+        set({ isLoading: false });
+      }
+    },
+
+    mergeLocalCartToServer: async () => {
+      // One-time guest → signed-in transition: push the local cart to the
+      // server (server sums same-variant quantities) so it survives login and
+      // reaches checkout, then reconcile to the authoritative view.
+      const local = get().items;
+      try {
+        for (const item of local) {
+          await cartApi.addItem(item.productId, item.quantity, item.variantId ?? undefined);
+        }
+      } catch {
+        // ignore individual merge failures; sync still reconciles below
+      }
+      await get().syncWithServer();
+    },
+  };
+});

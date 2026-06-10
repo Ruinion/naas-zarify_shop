@@ -1,13 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Currency, OrderStatus, PaymentStatus, Role } from '@prisma/client';
+import { Currency, OrderStatus, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
-import type { OrderDetail, OrderListItem } from '@zarify/shared-types';
+import type { ApiResponse, OrderDetail, OrderListItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CartService } from '../cart/cart.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { CreateOrderDto, QueryOrdersDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { toOrderDetail, toOrderListItem } from './orders.mapper';
+import { ORDER_DETAIL_INCLUDE, ORDER_LIST_INCLUDE } from './orders.includes';
 
 // Admin can move an order to any status from any state.
 // Workflow direction is enforced by the UI, not the API.
@@ -45,55 +46,66 @@ export class OrdersService {
     // Sum with Decimal to avoid float drift; Prisma stores it in the Decimal
     // column and `.toFixed(2)` below yields the same string as before.
     const total = new Decimal(subtotal).add(delivery.cost);
-    const orderNumber = await this.generateOrderNumber();
 
-    // Create order (with cart-item snapshot) and clear the cart atomically.
-    // Previously these were two independent writes: a failure between them left
-    // an order whose cart was never cleared (or vice versa).
-    const order = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.order.create({
-        data: {
-          orderNumber,
-          userId,
-          addressId: dto.addressId,
-          status: OrderStatus.NEW,
-          country: dto.country,
-          deliveryType: dto.deliveryType,
-          subtotal,
-          deliveryCost: delivery.cost,
-          total,
-          items: {
-            create: cart.items.map((item) => ({
-              // Snapshot product + variant identifiers and display strings so the
-              // order remains readable even after the variant is renamed/deleted.
-              productId: item.product.id,
-              variantId: item.variant?.id ?? null,
-              name: item.variant
-                ? `${item.product.name} — ${item.variantLabel ?? ''}`.trim()
-                : item.product.name,
-              sku: item.variant?.sku ?? item.product.sku,
-              variantLabel: item.variantLabel ?? null,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              total: item.total,
-            })),
-          },
-        },
-        include: {
-          items: {
-            include: {
-              variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
-              product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
+    // `generateOrderNumber` derives the sequence from count(today)+1 outside any
+    // lock, so two concurrent creates can compute the same number and collide on
+    // the unique constraint. Retry on that collision with a freshly generated
+    // number before surfacing the error.
+    const MAX_ORDER_NUMBER_ATTEMPTS = 5;
+    let order!: OrderDetail;
+    let orderNumber!: string;
+    for (let attempt = 1; ; attempt++) {
+      orderNumber = await this.generateOrderNumber();
+      try {
+        // Create order (with cart-item snapshot) and clear the cart atomically.
+        // Previously these were two independent writes: a failure between them left
+        // an order whose cart was never cleared (or vice versa).
+        order = await this.prisma.$transaction(async (tx) => {
+          const created = await tx.order.create({
+            data: {
+              orderNumber,
+              userId,
+              addressId: dto.addressId,
+              status: OrderStatus.NEW,
+              country: dto.country,
+              deliveryType: dto.deliveryType,
+              subtotal,
+              deliveryCost: delivery.cost,
+              total,
+              items: {
+                create: cart.items.map((item) => ({
+                  // Snapshot product + variant identifiers and display strings so the
+                  // order remains readable even after the variant is renamed/deleted.
+                  productId: item.product.id,
+                  variantId: item.variant?.id ?? null,
+                  name: item.variant
+                    ? `${item.product.name} — ${item.variantLabel ?? ''}`.trim()
+                    : item.product.name,
+                  sku: item.variant?.sku ?? item.product.sku,
+                  variantLabel: item.variantLabel ?? null,
+                  quantity: item.quantity,
+                  unitPrice: item.unitPrice,
+                  total: item.total,
+                })),
+              },
             },
-          },
-          address: true,
-          user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
-        },
-      });
+            include: ORDER_DETAIL_INCLUDE,
+          });
 
-      await tx.cartItem.deleteMany({ where: { userId } });
-      return toOrderDetail(created);
-    });
+          await tx.cartItem.deleteMany({ where: { userId } });
+          return toOrderDetail(created);
+        });
+        break;
+      } catch (err) {
+        // P2002 = unique constraint violation (the orderNumber collided).
+        const isCollision =
+          err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+        if (isCollision && attempt < MAX_ORDER_NUMBER_ATTEMPTS) {
+          continue;
+        }
+        throw err;
+      }
+    }
 
     // Notifications are post-commit side effects (push delivery), not part of the
     // order ledger — kept outside the transaction so a notification hiccup never
@@ -113,61 +125,71 @@ export class OrdersService {
       title: 'Заказ создан',
       body: `Заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency} создан. Ожидает оплаты.`,
       type: 'order_status',
-      metadata: { orderId: order.id, orderNumber, status: 'NEW', currency },
+      metadata: { orderId: order.id, orderNumber, status: 'NEW', currency, total: Number(total), titleKey: 'notifications.orderStatusTitle' },
     });
 
-    // Notify manager(s)
+    // Notify manager(s). Fan out concurrently rather than awaiting each in series:
+    // with M managers the sequential loop added M round-trips after every order.
+    // Per-notification side effects (push delivery) are preserved — only the
+    // round-trips are parallelised.
     const managers = await this.prisma.user.findMany({
       where: { role: { in: [Role.MANAGER, Role.OWNER] } },
       select: { id: true },
     });
-    for (const mgr of managers) {
-      await this.notifications.create(mgr.id, {
-        title: 'Новый заказ',
-        body: `Получен заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency}`,
-        type: 'new_order',
-        metadata: { orderId: order.id, orderNumber, currency },
-      });
-    }
+    await Promise.all(
+      managers.map((mgr) =>
+        this.notifications.create(mgr.id, {
+          title: 'Новый заказ',
+          body: `Получен заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency}`,
+          type: 'new_order',
+          metadata: { orderId: order.id, orderNumber, currency, total: Number(total), titleKey: 'notifications.newOrderTitle' },
+        }),
+      ),
+    );
 
     return order;
   }
 
   // ─── List orders ───
 
-  async findAll(userId: string, role: string): Promise<OrderListItem[]> {
+  async findAll(
+    userId: string,
+    role: string,
+    query: QueryOrdersDto = {},
+  ): Promise<ApiResponse<OrderListItem[]>> {
     const where = role === Role.BUYER ? { userId } : {};
 
-    const orders = await this.prisma.order.findMany({
-      where,
-      include: {
-        items: {
-          include: {
-            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
-            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
-          },
-        },
-        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
-        address: { select: { city: true, street: true, building: true } },
+    // Paginate only when the caller opts in; otherwise return the full list so
+    // the admin's full-dataset filtering/aggregations keep working unchanged.
+    const paginate = query.page !== undefined || query.pageSize !== undefined;
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+
+    const [orders, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: ORDER_LIST_INCLUDE,
+        orderBy: { createdAt: 'desc' },
+        ...(paginate ? { take: pageSize, skip: (page - 1) * pageSize } : {}),
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      data: orders.map(toOrderListItem),
+      meta: {
+        total,
+        page: paginate ? page : 1,
+        pageSize: paginate ? pageSize : total,
+        totalPages: paginate ? Math.ceil(total / pageSize) : 1,
       },
-      orderBy: { createdAt: 'desc' },
-    });
-    return orders.map(toOrderListItem);
+    };
   }
 
   async findOne(orderId: string, userId: string, role: string): Promise<OrderDetail> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: {
-        items: {
-          include: {
-            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
-            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
-          },
-        },
-        address: true,
-        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
-      },
+      include: ORDER_DETAIL_INCLUDE,
     });
 
     if (!order) throw new NotFoundException('Order not found');
@@ -195,22 +217,13 @@ export class OrdersService {
           paymentStatus: dto.status as PaymentStatus,
           ...(dto.status === PaymentStatus.PAID && { paidAt: new Date() }),
         },
-        include: {
-          items: {
-            include: {
-              variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
-              product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
-            },
-          },
-          address: true,
-          user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
-        },
+        include: ORDER_DETAIL_INCLUDE,
       });
       await this.notifications.create(order.userId, {
         title: 'Статус оплаты изменён',
         body: `Заказ ${order.orderNumber}: статус оплаты → ${dto.status}`,
         type: 'order_status',
-        metadata: { orderId, orderNumber: order.orderNumber, status: dto.status },
+        metadata: { orderId, orderNumber: order.orderNumber, status: dto.status, titleKey: 'notifications.paymentStatusTitle', isPaymentUpdate: true },
       });
       return toOrderDetail(updated);
     }
@@ -228,16 +241,7 @@ export class OrdersService {
         status: dto.status as OrderStatus,
         ...(dto.trackingNumber && { trackingNumber: dto.trackingNumber }),
       },
-      include: {
-        items: {
-          include: {
-            variant: { select: { thumbnailUrl: true, weightKgOverride: true, volumeM3Override: true } },
-            product: { include: { media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
-          },
-        },
-        address: true,
-        user: { select: { id: true, email: true, fullName: true, companyName: true, legalName: true, phone: true, inn: true, kpp: true } },
-      },
+      include: ORDER_DETAIL_INCLUDE,
     });
 
     // Notify buyer
@@ -245,7 +249,7 @@ export class OrdersService {
       title: 'Статус заказа изменён',
       body: `Заказ ${order.orderNumber}: ${order.status} → ${dto.status}`,
       type: 'order_status',
-      metadata: { orderId, orderNumber: order.orderNumber, status: dto.status },
+      metadata: { orderId, orderNumber: order.orderNumber, fromStatus: order.status, status: dto.status, titleKey: 'notifications.orderStatusTitle' },
     });
 
     return toOrderDetail(updated);

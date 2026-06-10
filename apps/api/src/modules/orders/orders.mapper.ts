@@ -120,6 +120,8 @@ export function toOrderDetail(o: OrderDetailRow): OrderDetail {
           apartment: o.address.apartment,
           zipCode: o.address.zipCode,
           label: o.address.label,
+          latitude: o.address.latitude ?? null,
+          longitude: o.address.longitude ?? null,
         }
       : null,
   };

@@ -146,13 +146,15 @@ export class CartService {
 
     // Upsert per (user, product, variant). Two variants of the same product are
     // two separate cart lines (matches the buyer-UX decision).
-    const existing = await this.prisma.cartItem.findUnique({
+    // NOTE: findUnique on a composite key rejects a null member (Prisma throws
+    // "Argument variantId must not be null"), which 500'd every simple-product
+    // add. findFirst accepts a null filter and still returns the single row,
+    // since (userId, productId, variantId) is unique.
+    const existing = await this.prisma.cartItem.findFirst({
       where: {
-        userId_productId_variantId: {
-          userId,
-          productId: dto.productId,
-          variantId: variantId as string, // null is a valid composite key value in Prisma
-        },
+        userId,
+        productId: dto.productId,
+        variantId: variantId ?? null,
       },
     });
 

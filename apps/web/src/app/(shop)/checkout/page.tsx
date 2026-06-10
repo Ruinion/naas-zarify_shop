@@ -300,15 +300,15 @@ export default function CheckoutPage() {
               {/* Order parameters */}
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-cream/40">Количество</span>
+                  <span className="text-cream/40">{t('checkout.quantity')}</span>
                   <span className="text-cream/70">{totalQty} {t('checkout.items')}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-cream/40">Вес</span>
+                  <span className="text-cream/40">{t('checkout.weight')}</span>
                   <span className="text-cream/70">{shippingWeight} {t('checkout.weightKg')}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-cream/40">Объём</span>
+                  <span className="text-cream/40">{t('checkout.volume')}</span>
                   <span className="text-cream/70">{shippingVolume} {t('checkout.volumeM3')}</span>
                 </div>
               </div>

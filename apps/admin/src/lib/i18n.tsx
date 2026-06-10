@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 
@@ -366,6 +366,15 @@ const translations = {
       refreshSuccess: 'Rates updated from the CBR',
       refreshError: 'Failed to update rates from the CBR',
     },
+    notifications: {
+      orderStatusTitle: 'Order status changed',
+      paymentStatusTitle: 'Payment status changed',
+      newOrderTitle: 'New order',
+      order: 'Order',
+      paymentStatusLabel: 'payment status',
+      createdAwaitingPayment: 'created. Awaiting payment.',
+      newOrderReceived: 'Order received',
+    },
   },
 
   ru: {
@@ -723,6 +732,15 @@ const translations = {
       refreshSuccess: 'Курсы обновлены из ЦБ РФ',
       refreshError: 'Не удалось обновить курсы из ЦБ РФ',
     },
+    notifications: {
+      orderStatusTitle: 'Статус заказа изменён',
+      paymentStatusTitle: 'Статус оплаты изменён',
+      newOrderTitle: 'Новый заказ',
+      order: 'Заказ',
+      paymentStatusLabel: 'статус оплаты',
+      createdAwaitingPayment: 'создан. Ожидает оплаты.',
+      newOrderReceived: 'Получен заказ',
+    },
   },
 
   tr: {
@@ -827,8 +845,8 @@ const translations = {
       generate: 'Varyantları oluştur',
       generated: 'Varyantlar yenilendi',
       generateError: 'Varyantlar oluşturulamadı',
-      empty: 'Varyant yok — özellik seçip Oluştur’a basın',
-      emptyAfterAxes: 'Seçili eksenler için varyant yok — Oluştur’a basın',
+      empty: "Varyant yok — özellik seçip Oluştur'a basın",
+      emptyAfterAxes: "Seçili eksenler için varyant yok — Oluştur'a basın",
       pickAxes: 'Varyant ekseni olarak özellikleri seçin',
       axesHelp: 'Her varyant seçili eksenlerin bir kombinasyonudur (örn. Renk × Beden = Kırmızı/S, Kırmızı/M, …).',
       sku: 'SKU',
@@ -1067,7 +1085,7 @@ const translations = {
       rateOn: 'kur tarihi',
       updated: 'güncellendi',
       refresh: 'Kurları manuel güncelle',
-      refreshTooltip: 'Güncel kurları Rusya Merkez Bankası’ndan manuel yükle',
+      refreshTooltip: "Güncel kurları Rusya Merkez Bankası'ndan manuel yükle",
       payableGroup: 'Ödeme için kullanılabilir',
       infoGroup: 'Bilgi amaçlı para birimleri (yalnızca görüntüleme)',
       colCurrency: 'Para birimi',
@@ -1077,8 +1095,17 @@ const translations = {
       colRateCny: '¥ (CNY) kuru',
       unavailable: 'Kurlar mevcut değil',
       loadError: 'CBR kurları yüklenemedi',
-      refreshSuccess: 'Kurlar CBR’den güncellendi',
-      refreshError: 'Kurlar CBR’den güncellenemedi',
+      refreshSuccess: "Kurlar CBR'den güncellendi",
+      refreshError: "Kurlar CBR'den güncellenemedi",
+    },
+    notifications: {
+      orderStatusTitle: 'Sipariş durumu değişti',
+      paymentStatusTitle: 'Ödeme durumu değişti',
+      newOrderTitle: 'Yeni sipariş',
+      order: 'Sipariş',
+      paymentStatusLabel: 'ödeme durumu',
+      createdAwaitingPayment: 'oluşturuldu. Ödeme bekleniyor.',
+      newOrderReceived: 'Sipariş alındı',
     },
   },
 };

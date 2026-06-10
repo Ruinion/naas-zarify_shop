@@ -19,6 +19,86 @@ const { Text } = Typography;
 
 type Notification = NotificationItem;
 
+const ADMIN_ORDER_STATUS_MAP: Record<string, string> = {
+  NEW: 'orders.statusLabels.NEW',
+  PROCESSING: 'orders.statusLabels.PROCESSING',
+  SHIPPED: 'orders.statusLabels.SHIPPED',
+  DELIVERED: 'orders.statusLabels.DELIVERED',
+  CANCELLED: 'orders.statusLabels.CANCELLED',
+  PAID: 'orders.statusLabels.PAID',
+};
+
+const ADMIN_PAYMENT_STATUS_MAP: Record<string, string> = {
+  UNPAID: 'orders.paymentStatus.UNPAID',
+  PARTIAL: 'orders.paymentStatus.PARTIAL',
+  PAID: 'orders.paymentStatus.PAID',
+};
+
+function getNotifTitle(item: Notification, t: (k: string) => string): string {
+  if (item.type === 'order_status') {
+    const isPayment = (item.metadata as Record<string, unknown> | null)?.isPaymentUpdate === true;
+    return isPayment ? t('notifications.paymentStatusTitle') : t('notifications.orderStatusTitle');
+  }
+  if (item.type === 'new_order') return t('notifications.newOrderTitle');
+  return item.title;
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  RUB: '₽', USD: '$', EUR: '€', CNY: '¥', TRY: '₺',
+};
+
+function formatTotal(n: number, currencyCode?: string): string {
+  const [int, dec] = n.toFixed(2).split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const symbol = currencyCode ? (CURRENCY_SYMBOLS[currencyCode] ?? currencyCode) : '';
+  return symbol ? `${grouped}.${dec} ${symbol}` : `${grouped}.${dec}`;
+}
+
+function buildAdminBody(item: Notification, t: (k: string) => string): string | null {
+  const meta = (item.metadata as Record<string, unknown> | null) ?? {};
+  const orderNum = meta.orderNumber as string | undefined;
+  const isPayment = meta.isPaymentUpdate === true;
+
+  if (orderNum && item.type === 'order_status') {
+    const toStatus = meta.status as string | undefined;
+
+    if (isPayment && toStatus) {
+      const label = t(ADMIN_PAYMENT_STATUS_MAP[toStatus] ?? `orders.paymentStatus.${toStatus}`);
+      return `${t('notifications.order')} ${orderNum}: ${t('notifications.paymentStatusLabel')} → ${label}`;
+    }
+
+    const fromStatus = meta.fromStatus as string | undefined;
+    if (fromStatus && toStatus) {
+      const from = t(ADMIN_ORDER_STATUS_MAP[fromStatus] ?? `orders.statusLabels.${fromStatus}`);
+      const to = t(ADMIN_ORDER_STATUS_MAP[toStatus] ?? `orders.statusLabels.${toStatus}`);
+      return `${t('notifications.order')} ${orderNum}: ${from} → ${to}`;
+    }
+
+    const total = meta.total as number | undefined;
+    const currency = meta.currency as string | undefined;
+    if (total !== undefined && currency) {
+      return `${t('notifications.order')} ${orderNum}: ${formatTotal(total, currency)} — ${t('notifications.createdAwaitingPayment')}`;
+    }
+  }
+
+  if (orderNum && item.type === 'new_order') {
+    const total = meta.total as number | undefined;
+    const currency = meta.currency as string | undefined;
+    if (total !== undefined && currency) {
+      return `${t('notifications.newOrderReceived')} ${orderNum}: ${formatTotal(total, currency)}`;
+    }
+  }
+
+  // Fallback: translate status tokens in stored body
+  if (!item.body) return null;
+  return item.body.replace(/\b(NEW|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
+    const key = isPayment
+      ? (ADMIN_PAYMENT_STATUS_MAP[token] ?? ADMIN_ORDER_STATUS_MAP[token])
+      : (ADMIN_ORDER_STATUS_MAP[token] ?? ADMIN_PAYMENT_STATUS_MAP[token]);
+    return key ? t(key) : token;
+  });
+}
+
 export default function Header() {
   const { user, logout } = useAuth();
   const { t, locale, setLocale } = useAdminI18n();
@@ -101,10 +181,12 @@ export default function Header() {
               }}
             >
               <List.Item.Meta
-                title={<Text style={{ fontSize: 13 }}>{item.title}</Text>}
+                title={<Text style={{ fontSize: 13 }}>{getNotifTitle(item, t)}</Text>}
                 description={
                   <div>
-                    <Text style={{ fontSize: 12, color: '#A09880' }}>{item.body}</Text>
+                    <Text style={{ fontSize: 12, color: '#A09880' }}>
+                      {buildAdminBody(item, t)}
+                    </Text>
                     <br />
                     <Text style={{ fontSize: 11, color: '#6B6355' }}>{formatTime(item.createdAt)}</Text>
                   </div>

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
+import { useCartStore } from './cart';
 import { toast } from './toast';
 
 export interface RegisterDto {
@@ -42,6 +43,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       setTokens(tokens);
       const user = await authApi.me();
       set({ user, isAuthenticated: true, isLoading: false });
+      // Carry any guest cart into the now-authenticated server cart.
+      await useCartStore.getState().mergeLocalCartToServer();
       toast.success(`С возвращением${user.fullName ? ', ' + user.fullName : ''}!`, 'Вход выполнен');
     } catch (error) {
       set({ isLoading: false });
@@ -57,6 +60,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       setTokens(tokens);
       const user = await authApi.me();
       set({ user, isAuthenticated: true, isLoading: false });
+      // Carry any guest cart into the now-authenticated server cart.
+      await useCartStore.getState().mergeLocalCartToServer();
       toast.success('Аккаунт успешно создан', 'Добро пожаловать в Zarify');
     } catch (error) {
       set({ isLoading: false });

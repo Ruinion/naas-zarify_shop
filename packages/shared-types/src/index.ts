@@ -450,6 +450,8 @@ export interface OrderAddressFull {
   apartment: string | null;
   zipCode: string | null;
   label: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface OrderDetail extends OrderListItem {

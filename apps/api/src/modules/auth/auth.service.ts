@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -137,6 +138,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    // Reject blocked accounts (admins can block via the users module)
+    if (user.isBlocked) {
+      throw new ForbiddenException('Account is blocked');
+    }
+
     this.logger.log(`User logged in: ${user.email}`);
 
     return this.generateTokenPair(user.id, user.email, user.role);
@@ -173,6 +179,12 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user) {
       throw new UnauthorizedException('User not found');
+    }
+
+    // A user blocked mid-session cannot rotate to a fresh token pair
+    if (user.isBlocked) {
+      await this.redis.deleteAllRefreshTokens(user.id);
+      throw new ForbiddenException('Account is blocked');
     }
 
     // Generate new pair

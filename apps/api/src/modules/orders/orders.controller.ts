@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { OrdersService } from './orders.service';
-import { CreateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { CreateOrderDto, QueryOrdersDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { CurrentUser, JwtUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 
@@ -20,8 +20,8 @@ export class OrdersController {
 
   @Get()
   @ApiOperation({ summary: 'List orders (buyer sees own, manager sees all)' })
-  async findAll(@CurrentUser() user: JwtUser) {
-    return this.ordersService.findAll(user.sub, user.role);
+  async findAll(@CurrentUser() user: JwtUser, @Query() query: QueryOrdersDto) {
+    return this.ordersService.findAll(user.sub, user.role, query);
   }
 
   @Get(':id')

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   App, Button, Card, Col, Dropdown,
-  Row, Space, Spin, Table, Tag,
+  Row, Space, Spin, Table, Tag, Tooltip,
 } from 'antd';
 import type { MenuProps } from 'antd';
 import type React from 'react';
@@ -16,6 +16,17 @@ import { MapPin, Truck } from 'lucide-react';
 import type { OrderDetail, OrderItemView } from '@zarify/shared-types';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
+
+function openOrderMap(addr: NonNullable<OrderDetail['addressFull']>, addressText: string) {
+  if (addr.latitude != null && addr.longitude != null) {
+    window.open(
+      `https://yandex.ru/maps/?ll=${addr.longitude},${addr.latitude}&z=17&pt=${addr.longitude},${addr.latitude},pm2rdm`,
+      '_blank',
+    );
+  } else {
+    window.open(`https://yandex.ru/maps/?text=${encodeURIComponent(addressText)}`, '_blank');
+  }
+}
 
 const STATUS_COLORS: Record<string, string> = {
   NEW: 'gold', PAID: 'blue', PROCESSING: 'orange',
@@ -438,7 +449,7 @@ export default function OrderDetailPage() {
               {/* Col 1 — Address */}
               <div style={colStyle}>
                 <MapPin size={14} style={{ color: 'var(--text-tertiary)', marginTop: 2, flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={labelStyle}>{t('orders.address')}</div>
                   {addr?.label && (
                     <Tag color="default" style={{ marginBottom: 2, fontSize: 11 }}>{addr.label}</Tag>
@@ -446,6 +457,16 @@ export default function OrderDetailPage() {
                   <div style={valueStyle}>
                     {fullAddrLine || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
                   </div>
+                  {addr && (
+                    <a
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); openOrderMap(addr, fullAddrLine); }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4, fontSize: 11, color: '#1677ff', textDecoration: 'none' }}
+                    >
+                      <MapPin size={12} />
+                      Открыть на карте
+                    </a>
+                  )}
                 </div>
               </div>
 
