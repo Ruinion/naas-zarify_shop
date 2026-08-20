@@ -25,7 +25,9 @@ async function bootstrap() {
   app.enableCors({
     origin: [
       'http://localhost:3001', // Admin panel (Next.js)
+      'http://127.0.0.1:3001', // Admin panel (Next.js, IPv4 host)
       'http://localhost:3002', // Web buyer storefront (Next.js)
+      'http://127.0.0.1:3002', // Web buyer storefront (Next.js, IPv4 host)
       'http://localhost:19006', // Expo web (legacy port)
       'http://localhost:8081', // Expo web (Metro default)
       'http://localhost:8082', // Expo web (fallback)

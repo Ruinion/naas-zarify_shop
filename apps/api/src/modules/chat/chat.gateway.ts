@@ -20,7 +20,13 @@ interface AuthenticatedSocket extends Socket {
 
 @WebSocketGateway({
   cors: {
-    origin: ['http://localhost:3001', 'http://localhost:3002', 'http://localhost:19006'],
+    origin: [
+      'http://localhost:3001',
+      'http://127.0.0.1:3001',
+      'http://localhost:3002',
+      'http://127.0.0.1:3002',
+      'http://localhost:19006',
+    ],
     credentials: true,
   },
   namespace: '/chat',
