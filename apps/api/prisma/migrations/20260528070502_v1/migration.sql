@@ -5,7 +5,7 @@
 
 */
 -- DropIndex
-DROP INDEX "idx_products_search_vector";
+DROP INDEX IF EXISTS "idx_products_search_vector";
 
 -- AlterTable
-ALTER TABLE "products" DROP COLUMN "search_vector";
+ALTER TABLE "products" DROP COLUMN IF EXISTS "search_vector";
