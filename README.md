@@ -16,6 +16,9 @@ Single-vendor wholesale platform serving buyers in Russia, Belarus, and Turkey. 
 
 ## Quick Start
 
+> Want to run each app (API, Admin, Web, Mobile) individually instead of the
+> all-in-Docker path below? See [MANUAL_SETUP.md](./MANUAL_SETUP.md).
+
 ### Prerequisites
 
 - **Docker Desktop** 4.x (8 GB RAM allocated)
