@@ -1,0 +1,496 @@
+import '../helpers/disable-expo-lazy-fetch';
+import { AxiosHeaders } from 'axios';
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
+import api, {
+  authApi,
+  productsApi,
+  categoriesApi,
+  cartApi,
+  addressApi,
+  deliveryApi,
+  ordersApi,
+  notificationsApi,
+  chatApi,
+} from '@/lib/api';
+import type { CartItem, ProductDetailWire } from '@/types';
+
+// The 401 interceptor lazily imports './session' on forced logout. These tests
+// never hit that path, but keep the mock so an accidental hit fails loudly.
+jest.mock('@/lib/session', () => ({
+  performLogout: jest.fn(() => Promise.resolve()),
+  queryClient: { clear: jest.fn() },
+}));
+
+// ---------------------------------------------------------------------------
+// Adapter harness — swaps the axios transport so every wrapper runs through
+// the real request pipeline while the test scripts the HTTP responses.
+// ---------------------------------------------------------------------------
+
+interface RecordedCall {
+  method: string;
+  url: string;
+  data?: unknown;
+  params?: unknown;
+}
+
+type Responder = (call: RecordedCall) => unknown;
+
+const originalAdapter = api.defaults.adapter;
+let calls: RecordedCall[] = [];
+
+function installAdapter(respond: Responder = () => ({})): void {
+  const adapter: AxiosAdapter = (cfg: InternalAxiosRequestConfig) => {
+    const call: RecordedCall = {
+      method: (cfg.method ?? 'get').toLowerCase(),
+      url: cfg.url ?? '',
+      data: typeof cfg.data === 'string' ? JSON.parse(cfg.data) : cfg.data,
+      params: cfg.params as unknown,
+    };
+    calls.push(call);
+    return Promise.resolve({
+      data: respond(call),
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config: cfg,
+    });
+  };
+  api.defaults.adapter = adapter;
+}
+
+beforeEach(() => {
+  calls = [];
+  installAdapter();
+});
+
+afterEach(() => {
+  api.defaults.adapter = originalAdapter;
+  jest.clearAllMocks();
+});
+
+// ---------------------------------------------------------------------------
+// authApi
+// ---------------------------------------------------------------------------
+
+describe('authApi', () => {
+  it('login posts credentials and returns the token pair', async () => {
+    const tokens = { accessToken: 'a1', refreshToken: 'r1' };
+    installAdapter(() => tokens);
+
+    const result = await authApi.login({ email: 'user@example.com', password: 'secret123' });
+
+    expect(result).toEqual(tokens);
+    expect(calls[0]).toMatchObject({
+      method: 'post',
+      url: '/auth/login',
+      data: { email: 'user@example.com', password: 'secret123' },
+    });
+  });
+
+  it('register posts the registration dto and returns the token pair', async () => {
+    const tokens = { accessToken: 'a2', refreshToken: 'r2' };
+    installAdapter(() => tokens);
+    const dto = { email: 'new@example.com', password: 'secret123', fullName: 'New User' };
+
+    const result = await authApi.register(dto);
+
+    expect(result).toEqual(tokens);
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/auth/register', data: dto });
+  });
+
+  it('logout posts the refresh token for revocation', async () => {
+    await authApi.logout('refresh-9');
+
+    expect(calls[0]).toMatchObject({
+      method: 'post',
+      url: '/auth/logout',
+      data: { refreshToken: 'refresh-9' },
+    });
+  });
+
+  it('changePassword posts both passwords', async () => {
+    await authApi.changePassword('oldpass', 'newpass123');
+
+    expect(calls[0]).toMatchObject({
+      method: 'post',
+      url: '/auth/change-password',
+      data: { oldPassword: 'oldpass', newPassword: 'newpass123' },
+    });
+  });
+
+  it('me fetches the profile', async () => {
+    const profile = { id: 'u1', email: 'user@example.com' };
+    installAdapter(() => profile);
+
+    const result = await authApi.me();
+
+    expect(result).toEqual(profile);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/profile' });
+  });
+
+  it('updateProfile patches the profile with the partial dto', async () => {
+    const updated = { id: 'u1', fullName: 'Renamed' };
+    installAdapter(() => updated);
+
+    const result = await authApi.updateProfile({ fullName: 'Renamed' });
+
+    expect(result).toEqual(updated);
+    expect(calls[0]).toMatchObject({
+      method: 'patch',
+      url: '/profile',
+      data: { fullName: 'Renamed' },
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// productsApi
+// ---------------------------------------------------------------------------
+
+describe('productsApi', () => {
+  it('get maps the wire detail through mapDetail', async () => {
+    const wire: ProductDetailWire = {
+      id: 'prod-9',
+      name: 'Ring',
+      sku: 'SKU-9',
+      basePrice: 500,
+      minOrderQty: 1,
+      thumbnailUrl: 'https://cdn/thumb.jpg',
+      stock: 0,
+      status: 'ACTIVE',
+      isActive: true,
+      categoryName: 'Jewelry',
+      subcategoryName: null,
+      subSubcategoryName: null,
+      priceTiers: [],
+      variantsCount: 0,
+      description: 'Shiny',
+      weightKg: 0.1,
+      volumeM3: 0.001,
+      media: [{ id: 'm1', url: 'https://cdn/1.jpg', type: 'photo', sortOrder: 0 }],
+    };
+    installAdapter(() => wire);
+
+    const product = await productsApi.get('prod-9');
+
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/products/prod-9' });
+    expect(product).toMatchObject({
+      id: 'prod-9',
+      description: 'Shiny',
+      images: ['https://cdn/1.jpg'],
+      weightKg: 0.1,
+      inStock: true,
+    });
+  });
+
+  it('list passes pageSize through and never sends a raw sort key', async () => {
+    installAdapter(() => ({ data: [] }));
+
+    await productsApi.list({ page: 1, pageSize: 12 });
+
+    expect(calls[0].params).toEqual({ page: 1, pageSize: 12 });
+    expect(calls[0].params).not.toHaveProperty('sort');
+    expect(calls[0].params).not.toHaveProperty('sortBy');
+  });
+
+  it('list returns an empty result when the envelope has no data array', async () => {
+    installAdapter(() => ({}));
+
+    const result = await productsApi.list();
+
+    expect(result).toEqual({ products: [], total: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// categoriesApi
+// ---------------------------------------------------------------------------
+
+describe('categoriesApi', () => {
+  it('list returns the category array as-is', async () => {
+    const categories = [{ id: 'c1', name: 'Jewelry' }];
+    installAdapter(() => categories);
+
+    expect(await categoriesApi.list()).toEqual(categories);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/categories' });
+  });
+
+  it('list returns an empty array for a non-array payload', async () => {
+    installAdapter(() => null);
+
+    expect(await categoriesApi.list()).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// cartApi
+// ---------------------------------------------------------------------------
+
+function makeCartItem(productId: string, quantity: number): CartItem {
+  return { product: { id: productId }, quantity } as CartItem;
+}
+
+describe('cartApi', () => {
+  it('get fetches the server cart view', async () => {
+    const view = { items: [], subtotal: 0 };
+    installAdapter(() => view);
+
+    expect(await cartApi.get()).toEqual(view);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/cart' });
+  });
+
+  it('addItem posts productId and quantity without a variantId key by default', async () => {
+    await cartApi.addItem('prod-1', 3);
+
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/cart' });
+    expect(calls[0].data).toEqual({ productId: 'prod-1', quantity: 3 });
+  });
+
+  it('addItem includes variantId when one is given', async () => {
+    await cartApi.addItem('prod-1', 2, 'variant-7');
+
+    expect(calls[0].data).toEqual({ productId: 'prod-1', quantity: 2, variantId: 'variant-7' });
+  });
+
+  it('clear issues DELETE /cart', async () => {
+    await cartApi.clear();
+
+    expect(calls[0]).toMatchObject({ method: 'delete', url: '/cart' });
+  });
+
+  it('syncFromLocal clears, re-adds every item in order, then fetches the cart', async () => {
+    const view = { items: [{ productId: 'prod-1' }, { productId: 'prod-2' }] };
+    installAdapter((call) => (call.method === 'get' ? view : {}));
+
+    const result = await cartApi.syncFromLocal([
+      makeCartItem('prod-1', 5),
+      makeCartItem('prod-2', 1),
+    ]);
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'delete /cart',
+      'post /cart',
+      'post /cart',
+      'get /cart',
+    ]);
+    expect(calls[1].data).toEqual({ productId: 'prod-1', quantity: 5 });
+    expect(calls[2].data).toEqual({ productId: 'prod-2', quantity: 1 });
+    expect(result).toEqual(view);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// addressApi
+// ---------------------------------------------------------------------------
+
+describe('addressApi', () => {
+  it('list returns the address array as-is', async () => {
+    const addresses = [{ id: 'a1', city: 'Moscow' }];
+    installAdapter(() => addresses);
+
+    expect(await addressApi.list()).toEqual(addresses);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/addresses' });
+  });
+
+  it('list returns an empty array for a non-array payload', async () => {
+    installAdapter(() => ({ error: 'nope' }));
+
+    expect(await addressApi.list()).toEqual([]);
+  });
+
+  it('create posts the new address and returns the created row', async () => {
+    const created = { id: 'a2', city: 'Minsk' };
+    installAdapter(() => created);
+    const dto = { label: 'Office', country: 'BY', city: 'Minsk', street: '', zipCode: '' };
+
+    const result = await addressApi.create(dto as never);
+
+    expect(result).toEqual(created);
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/addresses', data: dto });
+  });
+
+  it('update patches the address by id', async () => {
+    installAdapter(() => ({ id: 'a1', city: 'Kazan' }));
+
+    await addressApi.update('a1', { city: 'Kazan' } as never);
+
+    expect(calls[0]).toMatchObject({
+      method: 'patch',
+      url: '/addresses/a1',
+      data: { city: 'Kazan' },
+    });
+  });
+
+  it('remove deletes the address by id', async () => {
+    await addressApi.remove('a1');
+
+    expect(calls[0]).toMatchObject({ method: 'delete', url: '/addresses/a1' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// deliveryApi
+// ---------------------------------------------------------------------------
+
+describe('deliveryApi', () => {
+  it('tariffs returns the tariff array as-is', async () => {
+    const tariffs = [{ id: 't1', country: 'RU' }];
+    installAdapter(() => tariffs);
+
+    expect(await deliveryApi.tariffs()).toEqual(tariffs);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/delivery/tariffs' });
+  });
+
+  it('tariffs returns an empty array for a non-array payload', async () => {
+    installAdapter(() => null);
+
+    expect(await deliveryApi.tariffs()).toEqual([]);
+  });
+
+  it('calculate posts the shipment parameters and returns the calc result', async () => {
+    const calc = { cost: 120, currency: 'RUB' };
+    installAdapter(() => calc);
+    const params = {
+      country: 'RU',
+      deliveryType: 'truck',
+      totalWeightKg: 12,
+      totalVolumeM3: 0.4,
+    };
+
+    const result = await deliveryApi.calculate(params as never);
+
+    expect(result).toEqual(calc);
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/delivery/calculate', data: params });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ordersApi
+// ---------------------------------------------------------------------------
+
+describe('ordersApi', () => {
+  it('list unwraps a {data: [...]} envelope', async () => {
+    const orders = [{ id: 'o1' }, { id: 'o2' }];
+    installAdapter(() => ({ data: orders }));
+
+    expect(await ordersApi.list()).toEqual(orders);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/orders' });
+  });
+
+  it('list passes a plain array response through', async () => {
+    const orders = [{ id: 'o1' }];
+    installAdapter(() => orders);
+
+    expect(await ordersApi.list()).toEqual(orders);
+  });
+
+  it('list returns an empty array when the envelope has no data', async () => {
+    installAdapter(() => ({}));
+
+    expect(await ordersApi.list()).toEqual([]);
+  });
+
+  it('get fetches an order by id', async () => {
+    const order = { id: 'o1', items: [] };
+    installAdapter(() => order);
+
+    expect(await ordersApi.get('o1')).toEqual(order);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/orders/o1' });
+  });
+
+  it('create posts the order dto and returns the created order', async () => {
+    const order = { id: 'o9' };
+    installAdapter(() => order);
+    const dto = { addressId: 'a1', deliveryType: 'truck' };
+
+    const result = await ordersApi.create(dto as never);
+
+    expect(result).toEqual(order);
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/orders', data: dto });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// notificationsApi
+// ---------------------------------------------------------------------------
+
+describe('notificationsApi', () => {
+  it('list returns the notification array as-is', async () => {
+    const items = [{ id: 'n1', title: 'Order shipped' }];
+    installAdapter(() => items);
+
+    expect(await notificationsApi.list()).toEqual(items);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/notifications' });
+  });
+
+  it('list returns an empty array for a non-array payload', async () => {
+    installAdapter(() => null);
+
+    expect(await notificationsApi.list()).toEqual([]);
+  });
+
+  it('unreadCount returns the reported count', async () => {
+    installAdapter(() => ({ count: 7 }));
+
+    expect(await notificationsApi.unreadCount()).toBe(7);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/notifications/unread-count' });
+  });
+
+  it('unreadCount falls back to 0 when the payload is empty', async () => {
+    installAdapter(() => null);
+
+    expect(await notificationsApi.unreadCount()).toBe(0);
+  });
+
+  it('unreadCount falls back to 0 when count is missing', async () => {
+    installAdapter(() => ({}));
+
+    expect(await notificationsApi.unreadCount()).toBe(0);
+  });
+
+  it('markRead patches the notification read endpoint', async () => {
+    await notificationsApi.markRead('n1');
+
+    expect(calls[0]).toMatchObject({ method: 'patch', url: '/notifications/n1/read' });
+  });
+
+  it('markAllRead posts to the read-all endpoint', async () => {
+    await notificationsApi.markAllRead();
+
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/notifications/read-all' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// chatApi
+// ---------------------------------------------------------------------------
+
+describe('chatApi', () => {
+  it('threads returns the thread array as-is', async () => {
+    const threads = [{ partnerId: 'admin-1' }];
+    installAdapter(() => threads);
+
+    expect(await chatApi.threads()).toEqual(threads);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/chat/threads' });
+  });
+
+  it('threads returns an empty array for a non-array payload', async () => {
+    installAdapter(() => null);
+
+    expect(await chatApi.threads()).toEqual([]);
+  });
+
+  it('messages fetches the conversation with the given partner', async () => {
+    const messages = [{ id: 'm1', text: 'hi' }];
+    installAdapter(() => messages);
+
+    expect(await chatApi.messages('admin-1')).toEqual(messages);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/chat/messages/admin-1' });
+  });
+
+  it('messages returns an empty array for a non-array payload', async () => {
+    installAdapter(() => null);
+
+    expect(await chatApi.messages('admin-1')).toEqual([]);
+  });
+});

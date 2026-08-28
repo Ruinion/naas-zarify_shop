@@ -1,6 +1,5 @@
 module.exports = {
   preset: 'jest-expo',
-  setupFilesAfterFramework: ['@testing-library/jest-native/extend-expect'],
   setupFiles: ['./jest.setup.ts'],
   moduleNameMapper: {
     // Path alias matching tsconfig "@/*" → "src/*"
@@ -8,10 +7,21 @@ module.exports = {
     // Use the official in-memory AsyncStorage mock
     '^@react-native-async-storage/async-storage$':
       '@react-native-async-storage/async-storage/jest/async-storage-mock',
+    // npm nests @react-native/assets-registry under react-native at the
+    // monorepo root; jest-expo's preset setup jest.mock()s it by name and
+    // cannot resolve it without this mapping.
+    '^@react-native/assets-registry/(.*)$':
+      '<rootDir>/../../node_modules/react-native/node_modules/@react-native/assets-registry/$1',
   },
-  testPathPattern: '__tests__',
+  // No <rootDir> prefix: jest's glob translation mis-escapes dots in paths
+  // containing dot-directories (e.g. git worktrees under .claude/), matching
+  // zero files. The bare pattern is still scoped to rootDir.
+  testMatch: ['**/__tests__/**/*.test.{ts,tsx}'],
+  // Coverage gate covers the logic layer (stores + lib). UI components/screens
+  // are exercised via RNTL/E2E, not line-coverage-gated here.
   collectCoverageFrom: [
-    'src/**/*.{ts,tsx}',
+    'src/lib/**/*.ts',
+    'src/store/**/*.ts',
     '!src/**/*.d.ts',
   ],
   coverageThreshold: {

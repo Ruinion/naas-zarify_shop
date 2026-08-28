@@ -1,3 +1,4 @@
+import '../helpers/disable-expo-lazy-fetch';
 import { useSearchStore } from '@/store/search';
 
 // Reset store state before every test so tests are fully isolated.
@@ -89,6 +90,24 @@ describe('search store', () => {
       useSearchStore.getState().addRecent('bags');
 
       useSearchStore.getState().clearAll();
+
+      expect(useSearchStore.getState().recent).toEqual([]);
+    });
+  });
+
+  describe('reset', () => {
+    it('clears the history so it cannot leak to the next account', () => {
+      useSearchStore.getState().addRecent('shoes');
+      useSearchStore.getState().addRecent('bags');
+
+      useSearchStore.getState().reset();
+
+      expect(useSearchStore.getState().recent).toEqual([]);
+    });
+
+    it('is idempotent on an already-empty store', () => {
+      useSearchStore.getState().reset();
+      useSearchStore.getState().reset();
 
       expect(useSearchStore.getState().recent).toEqual([]);
     });

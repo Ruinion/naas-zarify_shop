@@ -1,3 +1,4 @@
+import '../helpers/disable-expo-lazy-fetch';
 import { useCartStore } from '@/store/cart';
 import type { Product } from '@/types';
 
@@ -5,29 +6,27 @@ import type { Product } from '@/types';
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const p1: Product = {
-  id: 'p1',
-  name: 'Widget A',
-  description: 'A test widget',
-  price: 9.99,
-  images: [],
-  category: 'widgets',
-  stock: 10,
-  rating: 4.5,
-  reviewCount: 12,
-};
+function makeProduct(overrides: Partial<Product> = {}): Product {
+  return {
+    id: 'p1',
+    name: 'Widget A',
+    description: 'A test widget',
+    price: 9.99,
+    images: [],
+    category: 'widgets',
+    status: 'ACTIVE',
+    inStock: true,
+    minOrderQty: 1,
+    weightKg: null,
+    volumeM3: null,
+    priceTiers: [],
+    ...overrides,
+  };
+}
 
-const p2: Product = {
-  id: 'p2',
-  name: 'Widget B',
-  description: 'Another widget',
-  price: 19.99,
-  images: [],
-  category: 'widgets',
-  stock: 5,
-  rating: 4.0,
-  reviewCount: 7,
-};
+const p1 = makeProduct();
+const p2 = makeProduct({ id: 'p2', name: 'Widget B', price: 19.99 });
+const bulk = makeProduct({ id: 'p3', name: 'Bulk Widget', price: 4.5, minOrderQty: 10 });
 
 // Reset store state before every test so tests are fully isolated.
 beforeEach(() => {
@@ -40,7 +39,7 @@ beforeEach(() => {
 
 describe('cart store', () => {
   describe('addItem', () => {
-    it('adds a new product with default quantity of 1', () => {
+    it('adds a new product with default quantity of 1 when minOrderQty is 1', () => {
       useCartStore.getState().addItem(p1);
 
       const { items } = useCartStore.getState();
@@ -49,10 +48,22 @@ describe('cart store', () => {
       expect(items[0].quantity).toBe(1);
     });
 
+    it('starts a new line at minOrderQty when no quantity is given', () => {
+      useCartStore.getState().addItem(bulk);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(10);
+    });
+
     it('adds a new product with a custom quantity', () => {
       useCartStore.getState().addItem(p1, 3);
 
       expect(useCartStore.getState().items[0].quantity).toBe(3);
+    });
+
+    it('clamps an explicit quantity below minOrderQty up to the minimum', () => {
+      useCartStore.getState().addItem(bulk, 3);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(10);
     });
 
     it('merges quantity when the same product is added again', () => {
@@ -62,6 +73,27 @@ describe('cart store', () => {
       const { items } = useCartStore.getState();
       expect(items).toHaveLength(1);
       expect(items[0].quantity).toBe(5);
+    });
+
+    it('clamps merged increments to the 9999 ceiling', () => {
+      useCartStore.getState().addItem(p1, 6000);
+      useCartStore.getState().addItem(p1, 6000);
+
+      const { items } = useCartStore.getState();
+      expect(items).toHaveLength(1);
+      expect(items[0].quantity).toBe(9999);
+    });
+
+    it('falls back to minOrderQty when quantity is NaN', () => {
+      useCartStore.getState().addItem(bulk, NaN);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(10);
+    });
+
+    it('floors fractional quantities to whole units', () => {
+      useCartStore.getState().addItem(p1, 3.9);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(3);
     });
 
     it('creates a separate entry for a different product', () => {
@@ -121,6 +153,50 @@ describe('cart store', () => {
       useCartStore.getState().updateQuantity(id, -2);
 
       expect(useCartStore.getState().items).toHaveLength(0);
+    });
+
+    it('removes the item when quantity drops below minOrderQty', () => {
+      useCartStore.getState().addItem(bulk);
+      const { id } = useCartStore.getState().items[0];
+
+      useCartStore.getState().updateQuantity(id, 9);
+
+      expect(useCartStore.getState().items).toHaveLength(0);
+    });
+
+    it('keeps the item when quantity equals minOrderQty exactly', () => {
+      useCartStore.getState().addItem(bulk, 50);
+      const { id } = useCartStore.getState().items[0];
+
+      useCartStore.getState().updateQuantity(id, 10);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(10);
+    });
+
+    it('removes the item when quantity is NaN', () => {
+      useCartStore.getState().addItem(p1);
+      const { id } = useCartStore.getState().items[0];
+
+      useCartStore.getState().updateQuantity(id, NaN);
+
+      expect(useCartStore.getState().items).toHaveLength(0);
+    });
+
+    it('clamps quantities above the ceiling down to 9999', () => {
+      useCartStore.getState().addItem(p1);
+      const { id } = useCartStore.getState().items[0];
+
+      useCartStore.getState().updateQuantity(id, 20000);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(9999);
+    });
+
+    it('is a no-op for an unknown item id', () => {
+      useCartStore.getState().addItem(p1);
+
+      useCartStore.getState().updateQuantity('missing', 5);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(1);
     });
   });
 
