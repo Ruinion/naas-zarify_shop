@@ -25,6 +25,12 @@ EXPO_PUBLIC_API_URL=http://192.168.1.50:3000
 
 (put it in `.env` or the shell environment — Expo inlines `EXPO_PUBLIC_*` at bundle time).
 
+**Expo Go on Android**: remote push notifications were removed from Expo Go in
+SDK 53 — `expo-notifications` throws if imported there. The app therefore
+never imports it statically; `src/lib/notifications.ts` lazy-loads it only
+where push is supported, so the app runs normally in Expo Go (a dev-console
+warning notes push is off). Use a development build to actually test push.
+
 ## Dependency policy
 
 Native-module versions are pinned to the Expo SDK 56 set from

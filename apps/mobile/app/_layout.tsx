@@ -1,10 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
-import * as Notifications from 'expo-notifications';
 import { useFonts } from 'expo-font';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,9 +17,14 @@ import '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { queryClient } from '@/lib/session';
+// expo-notifications is NEVER imported directly here: it throws at import time
+// in Expo Go on Android (SDK 53+). All push wiring goes through the lazy,
+// environment-gated gateway in @/lib/notifications.
 import {
   registerForPushNotificationsAsync,
   sendPushTokenToServer,
+  addOrderUpdateListeners,
+  checkColdStartOrderTap,
 } from '@/lib/notifications';
 import { useNotificationsStore } from '@/store/notifications';
 
@@ -28,19 +32,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash may already be hidden (e.g. Fast Refresh) — nothing to do.
 });
 
-function isOrderUpdate(data: unknown): boolean {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    (data as Record<string, unknown>).type === 'order_update'
-  );
-}
-
 export default function RootLayout() {
   const { t } = useTranslation();
   const incrementOrderBadge = useNotificationsStore((s) => s.incrementOrderBadge);
-  const notificationListener = useRef<Notifications.Subscription | null>(null);
-  const responseListener = useRef<Notifications.Subscription | null>(null);
 
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -71,40 +65,18 @@ export default function RootLayout() {
         if (__DEV__) console.warn('[push] registration failed:', error);
       });
 
-    // Foreground notification — increment Orders badge for order_update type
-    notificationListener.current = Notifications.addNotificationReceivedListener(
-      (notification) => {
-        if (isOrderUpdate(notification.request.content.data)) {
-          incrementOrderBadge();
-        }
-      }
-    );
+    // Foreground badge + tap navigation for order_update pushes; no-op cleanup
+    // where push is unsupported (web, Expo Go on Android).
+    const removeListeners = addOrderUpdateListeners({
+      onReceived: () => incrementOrderBadge(),
+      onTapped: () => router.push('/(tabs)/orders'),
+    });
 
-    // Notification tap while the app is alive — navigate to Orders tab
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        if (isOrderUpdate(response.notification.request.content.data)) {
-          router.push('/(tabs)/orders');
-        }
-      }
-    );
+    // Cold start from a notification tap: the listeners above were not yet
+    // attached when the tap happened.
+    checkColdStartOrderTap(() => router.push('/(tabs)/orders'));
 
-    // Cold start from a notification tap: the response listener above is not
-    // yet attached when the tap happens, so check the last response explicitly.
-    Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
-        if (response && isOrderUpdate(response.notification.request.content.data)) {
-          router.push('/(tabs)/orders');
-        }
-      })
-      .catch(() => {
-        // No stored response — normal cold start.
-      });
-
-    return () => {
-      notificationListener.current?.remove();
-      responseListener.current?.remove();
-    };
+    return removeListeners;
   }, [incrementOrderBadge]);
 
   // Hold the (already visible) native splash until fonts resolve so no text

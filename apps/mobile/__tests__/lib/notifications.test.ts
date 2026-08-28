@@ -8,11 +8,11 @@ import {
   sendPushTokenToServer,
 } from '@/lib/notifications';
 
-// All Expo modules here are mocked globally in jest.setup.ts. Importing the
-// module under test registers the foreground handler — capture that call
-// before any beforeEach clears mock state.
-const foregroundHandler = (Notifications.setNotificationHandler as jest.Mock).mock
-  .calls[0]?.[0] as { handleNotification: () => Promise<Record<string, boolean>> } | undefined;
+// All Expo modules here are mocked globally in jest.setup.ts. The module under
+// test loads expo-notifications LAZILY (Expo Go on Android throws on static
+// import), so the foreground handler registers on the first successful load,
+// not at import time.
+const setHandlerMock = Notifications.setNotificationHandler as jest.Mock;
 
 const getPermissionsMock = Notifications.getPermissionsAsync as jest.Mock;
 const requestPermissionsMock = Notifications.requestPermissionsAsync as jest.Mock;
@@ -59,8 +59,15 @@ afterEach(() => {
   }
 });
 
-describe('module initialization', () => {
-  it('registers a foreground handler that shows alert, sound, and badge', async () => {
+describe('lazy initialization', () => {
+  // Runs first in this file: the initial registerForPushNotificationsAsync()
+  // call performs the one-time lazy load that registers the handler.
+  it('registers a foreground handler showing alert, sound, and badge on first load', async () => {
+    await registerForPushNotificationsAsync();
+
+    const foregroundHandler = setHandlerMock.mock.calls[0]?.[0] as
+      | { handleNotification: () => Promise<Record<string, boolean>> }
+      | undefined;
     expect(foregroundHandler).toBeDefined();
 
     const behavior = await foregroundHandler!.handleNotification();
