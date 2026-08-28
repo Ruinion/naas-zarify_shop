@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/lib/api';
-import { clearTokens } from '@/lib/auth';
+import { performLogout } from '@/lib/session';
 import { COLORS } from '@/lib/config';
 
 export default function ProfileScreen() {
@@ -15,20 +15,24 @@ export default function ProfileScreen() {
   });
 
   const handleLogout = () => {
-    Alert.alert(t('auth.logout'), 'Are you sure you want to logout?', [
+    Alert.alert(t('auth.logout'), t('profile.logoutConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('auth.logout'),
         style: 'destructive',
-        onPress: async () => {
-          await clearTokens();
-          router.replace('/(auth)/login');
+        onPress: () => {
+          // performLogout revokes the refresh token, clears tokens/stores/cache
+          // and routes to the login screen.
+          performLogout().catch(() => {
+            Alert.alert(t('common.errorTitle'), t('profile.logoutError'));
+          });
         },
       },
     ]);
   };
 
-  const initial = user?.name?.charAt(0)?.toUpperCase() ?? '?';
+  const displayName = user?.fullName ?? user?.companyName ?? user?.email ?? t('profile.guest');
+  const initial = displayName.charAt(0).toUpperCase() || '?';
 
   return (
     <View style={styles.container}>
@@ -39,11 +43,11 @@ export default function ProfileScreen() {
           <Text style={styles.avatarText}>{initial}</Text>
         )}
       </View>
-      <Text style={styles.name}>{user?.name ?? 'Guest'}</Text>
+      <Text style={styles.name}>{displayName}</Text>
       <Text style={styles.email}>{user?.email ?? ''}</Text>
 
       <View style={styles.menu}>
-        <MenuItem label={t('profile.edit')} icon="✏️" onPress={() => router.push('/profile/edit')} />
+        <MenuItem label={t('profile.editProfile')} icon="✏️" onPress={() => router.push('/profile/edit')} />
         <MenuItem label={t('profile.addresses')} icon="📍" onPress={() => router.push('/profile/addresses')} />
         <MenuItem label={t('profile.orders')} icon="📦" onPress={() => router.push('/(tabs)/orders')} />
         <MenuItem label={t('profile.settings')} icon="⚙️" onPress={() => router.push('/settings')} />

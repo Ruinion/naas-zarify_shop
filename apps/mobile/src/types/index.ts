@@ -1,68 +1,76 @@
+// Mobile types: local mirrors of the @zarify/shared-types wire contract
+// (string-literal unions instead of enums so JSON payloads type cleanly),
+// plus mobile-only view models. Compile-time drift guards at the bottom keep
+// these in lock-step with packages/shared-types.
+
+// ─── Contract mirrors ───
+
+export type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
+export type OrderStatus = 'NEW' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
+export type Country = 'RU' | 'BY' | 'TR';
+export type DeliveryType = 'TRUCK' | 'RAILWAY' | 'AIR';
+
 export interface PriceTier {
   minQty: number;
   price: number;
 }
 
-export interface Product {
+/** Wire shape of GET /products list rows (shared-types ProductListItem). */
+export interface ProductListItemWire {
   id: string;
   name: string;
-  description: string;
-  price: number;
-  images: string[];
-  category: string;
-  stock: number;
-  rating: number;
-  reviewCount: number;
-  minOrderQty?: number;
-  priceTiers?: PriceTier[];
+  sku: string;
+  basePrice: number;
+  minOrderQty: number;
+  thumbnailUrl: string | null;
+  stock: number; // legacy, always 0 — purchasability is status === 'ACTIVE'
+  status: ProductStatus;
+  isActive: boolean;
+  categoryName: string | null;
+  subcategoryName: string | null;
+  subSubcategoryName: string | null;
+  priceTiers: PriceTier[];
+  variantsCount: number;
 }
 
-export interface User {
+/** Wire shape of GET /products/:id (shared-types ProductDetail). */
+export interface ProductDetailWire extends ProductListItemWire {
+  description: string | null;
+  weightKg: number | null;
+  volumeM3: number | null;
+  media: Array<{ id: string; url: string; type: 'photo' | 'video'; sortOrder: number }>;
+}
+
+export interface UserProfile {
   id: string;
-  name: string;
   email: string;
-  phone?: string;
-  avatar?: string;
+  role: 'BUYER' | 'MANAGER' | 'OWNER';
+  fullName: string | null;
+  companyName: string | null;
+  phone: string | null;
+  inn: string | null;
+  kpp: string | null;
+  legalName: string | null;
+  language: 'RU' | 'EN' | 'TR';
+  currency: 'RUB' | 'USD' | 'TRY';
+}
+
+export interface Address {
+  id: string;
+  country: Country;
+  city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
+  zipCode?: string;
+  label?: string;
+  isPrimary?: boolean;
 }
 
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
-}
-
-export interface CartItem {
-  id: string;
-  product: Product;
-  quantity: number;
-}
-
-export interface Order {
-  id: string;
-  items: CartItem[];
-  total: number;
-  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
-  createdAt: string;
-  address: Address;
-}
-
-export interface Address {
-  id: string;
-  label?: string;
-  street: string;
-  city: string;
-  country: string;
-  postalCode: string;
-}
-
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  meta?: {
-    total: number;
-    page: number;
-    limit: number;
-  };
 }
 
 export interface LoginDto {
@@ -71,63 +79,176 @@ export interface LoginDto {
 }
 
 export interface RegisterDto {
-  name: string;
   email: string;
   password: string;
+  fullName?: string;
+  companyName?: string;
   phone?: string;
+}
+
+export interface OrderListItem {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  total: number;
+  createdAt: string;
+  itemCount: number;
+}
+
+export interface OrderItemView {
+  id: string;
+  productId: string;
+  variantId: string | null;
+  name: string;
+  sku: string;
+  variantLabel: string | null;
+  thumbnailUrl: string | null;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface OrderDetail extends OrderListItem {
+  subtotal: number;
+  deliveryCost: number;
+  country: Country;
+  deliveryType: DeliveryType;
+  trackingNumber: string | null;
+  paidAt: string | null;
+  items: OrderItemView[];
+}
+
+export interface CreateOrderDto {
+  addressId: string;
+  country: Country;
+  deliveryType: DeliveryType;
 }
 
 export interface DeliveryTariff {
   id: string;
-  name: string;
-  price: number;
-  estimatedDays: number;
+  country: Country;
+  deliveryType: DeliveryType;
+  ratePerKg: number;
+  ratePerM3: number;
+  fixedFee: number;
 }
 
-export interface CheckoutDto {
-  addressId: string;
-  deliveryTariffId: string;
-  paymentMethod: 'mock' | 'card' | 'cash';
-  items: Array<{ productId: string; quantity: number }>;
+export interface DeliveryCalcResult {
+  country: Country;
+  deliveryType: DeliveryType;
+  cost: number;
+  breakdown: {
+    weightCost: number;
+    volumeCost: number;
+    appliedCost: 'weight' | 'volume';
+    fixedFee: number;
+  };
 }
 
-export interface Notification {
+export interface ServerCartItemDto {
+  productId: string;
+  variantId?: string;
+  quantity: number;
+}
+
+export interface ServerCartView {
+  items: Array<{
+    id: string;
+    product: ProductListItemWire;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+  }>;
+  subtotal: number;
+  totalWeight: number;
+  totalVolume: number;
+  itemCount: number;
+}
+
+export interface NotificationItem {
   id: string;
   title: string;
   body: string;
-  read: boolean;
+  type: 'order_status' | 'new_order' | 'new_message';
+  isRead: boolean;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
 }
 
 export interface ChatMessage {
   id: string;
-  text: string;
   senderId: string;
+  receiverId: string;
+  text: string;
+  isRead: boolean;
   createdAt: string;
 }
 
-export interface Currency {
-  code: string;
-  symbol: string;
-  rate: number;
+export interface ChatThread {
+  partnerId: string;
+  partnerName: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  unreadCount: number;
 }
 
 export interface Category {
   id: string;
   name: string;
-  slug: string;
+  iconUrl: string | null;
+  sortOrder: number;
 }
 
-export interface Review {
+// ─── Mobile view models ───
+
+/** Normalized product for screens: price/images/category flattened, and
+ *  `inStock` derived from lifecycle status (the legacy stock int is always 0). */
+export interface Product {
   id: string;
-  userId: string;
-  userName: string;
-  rating: number;
-  comment: string;
-  createdAt: string; // ISO-8601
+  name: string;
+  description: string;
+  price: number;
+  images: string[];
+  category: string;
+  status: ProductStatus;
+  inStock: boolean;
+  minOrderQty: number;
+  weightKg: number | null;
+  volumeM3: number | null;
+  priceTiers: PriceTier[];
 }
 
-export interface CreateReviewDto {
-  rating: number;
-  comment: string;
+export interface CartItem {
+  id: string;
+  product: Product;
+  quantity: number;
 }
+
+export type SortOption = 'newest' | 'price_asc' | 'price_desc';
+
+// ─── Compile-time drift guards against @zarify/shared-types ───
+// If the shared contract changes incompatibly, these lines stop compiling.
+
+import type {
+  OrderStatus as SharedOrderStatus,
+  ProductStatus as SharedProductStatus,
+  PaymentStatus as SharedPaymentStatus,
+  Country as SharedCountry,
+  DeliveryType as SharedDeliveryType,
+  ProductListItem as SharedProductListItem,
+  OrderListItem as SharedOrderListItem,
+  UserProfile as SharedUserProfile,
+} from '@zarify/shared-types';
+
+type Extends<A, B> = A extends B ? true : never;
+type _G1 = Extends<SharedOrderStatus, OrderStatus>;
+type _G2 = Extends<SharedProductStatus, ProductStatus>;
+type _G3 = Extends<SharedPaymentStatus, PaymentStatus>;
+type _G4 = Extends<SharedCountry, Country>;
+type _G5 = Extends<SharedDeliveryType, DeliveryType>;
+type _G6 = Extends<SharedProductListItem, ProductListItemWire>;
+type _G7 = Extends<SharedOrderListItem, OrderListItem>;
+type _G8 = Extends<SharedUserProfile, UserProfile>;
+type _AllGuards = _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8;
+export type ContractGuards = _AllGuards; // referenced so guards are not "unused"

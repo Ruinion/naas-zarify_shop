@@ -1,16 +1,67 @@
 import { useState } from 'react';
 import {
   View, Text, TouchableOpacity, TextInput,
-  StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
+  StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
+import i18n from '@/lib/i18n';
 import { COLORS } from '@/lib/config';
-import type { Address } from '@/types';
-import { AddressAutocomplete } from 'components/AddressAutocomplete';
+import type { Address, Country } from '@/types';
+import { AddressAutocomplete } from '@/components/AddressAutocomplete';
+
+const COUNTRY_CODES: readonly Country[] = ['RU', 'BY', 'TR'];
+
+const TEXT_FIELDS = [
+  { key: 'label', placeholderKey: 'addresses.fields.label' },
+  { key: 'city', placeholderKey: 'addresses.fields.city' },
+  { key: 'street', placeholderKey: 'addresses.fields.street' },
+  { key: 'building', placeholderKey: 'addresses.fields.building' },
+  { key: 'apartment', placeholderKey: 'addresses.fields.apartment' },
+  { key: 'zipCode', placeholderKey: 'addresses.fields.zipCode' },
+] as const;
+
+interface AddressFormState {
+  label: string;
+  city: string;
+  street: string;
+  building: string;
+  apartment: string;
+  zipCode: string;
+  country: Country;
+}
+
+const BLANK_FORM: AddressFormState = {
+  label: '', city: '', street: '', building: '', apartment: '', zipCode: '', country: 'RU',
+};
+
+function toCreateDto(form: AddressFormState): Omit<Address, 'id'> {
+  return {
+    country: form.country,
+    city: form.city.trim(),
+    ...(form.street.trim() ? { street: form.street.trim() } : {}),
+    ...(form.building.trim() ? { building: form.building.trim() } : {}),
+    ...(form.apartment.trim() ? { apartment: form.apartment.trim() } : {}),
+    ...(form.zipCode.trim() ? { zipCode: form.zipCode.trim() } : {}),
+    ...(form.label.trim() ? { label: form.label.trim() } : {}),
+  };
+}
+
+function getApiErrorMessage(error: unknown): string {
+  if (isAxiosError(error)) {
+    const message = (error.response?.data as { message?: string | string[] } | undefined)?.message;
+    if (Array.isArray(message)) return message.join('\n');
+    if (typeof message === 'string') return message;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return i18n.t('common.genericError');
+}
 
 export default function AddressScreen() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ['addresses'],
@@ -19,21 +70,36 @@ export default function AddressScreen() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ label: '', street: '', city: '', country: '', postalCode: '' });
+  const [form, setForm] = useState<AddressFormState>(BLANK_FORM);
 
   const create = useMutation({
-    mutationFn: () => addressApi.create(form),
+    mutationFn: () => addressApi.create(toCreateDto(form)),
     onSuccess: (addr) => {
       qc.invalidateQueries({ queryKey: ['addresses'] });
       setSelected(addr.id);
       setAdding(false);
-      setForm({ label: '', street: '', city: '', country: '', postalCode: '' });
+      setForm(BLANK_FORM);
     },
+    onError: (error: unknown) => Alert.alert(t('addresses.saveError'), getApiErrorMessage(error)),
   });
 
+  const handleSave = () => {
+    if (!form.city.trim()) {
+      Alert.alert(t('addresses.cityRequiredTitle'), t('addresses.cityRequiredBody'));
+      return;
+    }
+    create.mutate();
+  };
+
+  const selectedAddress = addresses.find((a) => a.id === selected);
+
   const handleNext = () => {
-    if (!selected) return;
-    router.push({ pathname: '/checkout/delivery', params: { addressId: selected } });
+    if (!selectedAddress) return;
+    // The delivery step needs the destination country to filter tariffs.
+    router.push({
+      pathname: '/checkout/delivery',
+      params: { addressId: selectedAddress.id, country: selectedAddress.country },
+    });
   };
 
   if (isLoading) {
@@ -42,66 +108,88 @@ export default function AddressScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {(addresses as Address[]).map((addr) => (
-          <TouchableOpacity
-            key={addr.id}
-            style={[styles.card, selected === addr.id && styles.cardSelected]}
-            onPress={() => setSelected(addr.id)}
-          >
-            <View style={styles.radio}>
-              {selected === addr.id && <View style={styles.radioDot} />}
-            </View>
-            <View style={styles.cardBody}>
-              {addr.label ? <Text style={styles.label}>{addr.label}</Text> : null}
-              <Text style={styles.line}>{addr.street}</Text>
-              <Text style={styles.line}>{addr.city}, {addr.country} {addr.postalCode}</Text>
-            </View>
-          </TouchableOpacity>
-        ))}
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {addresses.map((addr) => {
+          const streetLine = [addr.street, addr.building, addr.apartment].filter(Boolean).join(', ');
+          return (
+            <TouchableOpacity
+              key={addr.id}
+              style={[styles.card, selected === addr.id && styles.cardSelected]}
+              onPress={() => setSelected(addr.id)}
+            >
+              <View style={styles.radio}>
+                {selected === addr.id && <View style={styles.radioDot} />}
+              </View>
+              <View style={styles.cardBody}>
+                {addr.label ? <Text style={styles.label}>{addr.label}</Text> : null}
+                {streetLine ? <Text style={styles.line}>{streetLine}</Text> : null}
+                <Text style={styles.line}>
+                  {addr.city}, {t(`countries.${addr.country}`)}{addr.zipCode ? ` ${addr.zipCode}` : ''}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
 
         {adding ? (
           <View style={styles.formBox}>
-            <Text style={styles.formTitle}>New Address</Text>
+            <Text style={styles.formTitle}>{t('checkout.newAddress')}</Text>
+            <View style={styles.segmentRow}>
+              {COUNTRY_CODES.map((code) => (
+                <TouchableOpacity
+                  key={code}
+                  style={[styles.segment, form.country === code && styles.segmentActive]}
+                  onPress={() => setForm((f) => ({ ...f, country: code }))}
+                >
+                  <Text style={[styles.segmentText, form.country === code && styles.segmentTextActive]}>
+                    {t(`countries.${code}`)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <AddressAutocomplete
-              onSelect={(a) => setForm((f) => ({ ...f, city: a.city, street: a.street, postalCode: a.zipCode }))}
+              onSelect={(a) => setForm((f) => ({ ...f, city: a.city, street: a.street, zipCode: a.zipCode }))}
             />
-            {(['label', 'street', 'city', 'country', 'postalCode'] as const).map((field) => (
+            {TEXT_FIELDS.map(({ key, placeholderKey }) => (
               <TextInput
-                key={field}
+                key={key}
                 style={styles.input}
-                placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
-                value={form[field]}
-                onChangeText={(v) => setForm((f) => ({ ...f, [field]: v }))}
+                placeholder={t(placeholderKey)}
+                placeholderTextColor={COLORS.gray400}
+                value={form[key]}
+                onChangeText={(v) => setForm((f) => ({ ...f, [key]: v }))}
               />
             ))}
             <View style={styles.formActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setAdding(false)}>
-                <Text style={styles.cancelText}>Cancel</Text>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => { setAdding(false); setForm(BLANK_FORM); }}
+              >
+                <Text style={styles.cancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.saveBtn, create.isPending && styles.btnDisabled]}
-                onPress={() => create.mutate()}
+                onPress={handleSave}
                 disabled={create.isPending}
               >
-                <Text style={styles.saveBtnText}>{create.isPending ? '…' : 'Save'}</Text>
+                <Text style={styles.saveBtnText}>{create.isPending ? '…' : t('common.save')}</Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <TouchableOpacity style={styles.addBtn} onPress={() => setAdding(true)}>
-            <Text style={styles.addBtnText}>+ Add New Address</Text>
+            <Text style={styles.addBtnText}>+ {t('addresses.add')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
 
       <View style={styles.footer}>
         <TouchableOpacity
-          style={[styles.nextBtn, !selected && styles.nextBtnDisabled]}
+          style={[styles.nextBtn, !selectedAddress && styles.nextBtnDisabled]}
           onPress={handleNext}
-          disabled={!selected}
+          disabled={!selectedAddress}
         >
-          <Text style={styles.nextBtnText}>Continue to Delivery →</Text>
+          <Text style={styles.nextBtnText}>{t('checkout.continueToDelivery')} →</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -128,9 +216,17 @@ const styles = StyleSheet.create({
   line: { fontSize: 14, color: COLORS.gray800 },
   formBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 16, gap: 10 },
   formTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800 },
+  segmentRow: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1,
+    borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
+  },
+  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
+  segmentText: { fontSize: 14, color: COLORS.gray600 },
+  segmentTextActive: { color: COLORS.primary, fontWeight: '700' },
   input: {
     backgroundColor: COLORS.gray100, borderRadius: 10, padding: 12,
-    fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200,
+    fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800,
   },
   formActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: { flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.gray200, alignItems: 'center' },

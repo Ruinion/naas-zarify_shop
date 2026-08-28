@@ -2,6 +2,21 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS } from '@/lib/config';
 
+/**
+ * Central crash-report hook point.
+ *
+ * Production integration goes here — e.g.:
+ *   Sentry.captureException(error, { extra: { componentStack: info.componentStack } });
+ * or Bugsnag.notify(error, (event) => event.addMetadata('react', info));
+ *
+ * Until an SDK is wired up, crashes are only surfaced in development builds.
+ */
+function reportCrash(error: Error, info: React.ErrorInfo): void {
+  if (__DEV__) {
+    console.warn('[ErrorBoundary]', error.message, info.componentStack);
+  }
+}
+
 interface Props {
   children: React.ReactNode;
 }
@@ -23,8 +38,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // Replace with a real logger (Sentry, Bugsnag, …) in production.
-    console.error('[ErrorBoundary]', error.message, info.componentStack);
+    reportCrash(error, info);
   }
 
   handleReset = () => {

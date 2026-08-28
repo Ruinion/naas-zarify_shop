@@ -61,7 +61,7 @@ export default function LoginScreen() {
       await setTokens(tokens);
       router.replace('/(tabs)');
     } catch {
-      Alert.alert('Error', t('auth.loginError'));
+      Alert.alert(t('common.errorTitle'), t('auth.loginError'));
     } finally {
       setLoading(false);
     }
@@ -74,7 +74,7 @@ export default function LoginScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.logo}>Zarify</Text>
-        <Text style={styles.subtitle}>Shop smarter, live better</Text>
+        <Text style={styles.subtitle}>{t('auth.tagline')}</Text>
       </View>
 
       <View style={styles.form}>

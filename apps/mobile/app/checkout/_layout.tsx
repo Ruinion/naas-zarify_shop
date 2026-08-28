@@ -1,18 +1,25 @@
 import { Stack } from 'expo-router';
-import { COLORS } from '@/lib/config';
+import { useTranslation } from 'react-i18next';
+import { COLORS, FONTS } from '@/lib/config';
 
+// The root Stack hides headers globally, so this nested stack must render its
+// own: each checkout step gets a visible header with native back navigation
+// and a step title, so users are never trapped mid-flow.
 export default function CheckoutLayout() {
+  const { t } = useTranslation();
+
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.primary },
+        headerShown: true,
+        headerStyle: { backgroundColor: COLORS.obsidian },
         headerTintColor: COLORS.white,
-        headerTitleStyle: { fontWeight: 'bold' },
+        headerTitleStyle: { fontFamily: FONTS.serifBold },
       }}
     >
-      <Stack.Screen name="address" options={{ title: 'Delivery Address' }} />
-      <Stack.Screen name="delivery" options={{ title: 'Delivery Method' }} />
-      <Stack.Screen name="confirm" options={{ title: 'Confirm Order' }} />
+      <Stack.Screen name="address" options={{ title: t('checkout.stepAddress') }} />
+      <Stack.Screen name="delivery" options={{ title: t('checkout.stepDelivery') }} />
+      <Stack.Screen name="confirm" options={{ title: t('checkout.stepConfirm') }} />
     </Stack>
   );
 }

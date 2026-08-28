@@ -4,54 +4,167 @@ import {
   StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
+import i18n from '@/lib/i18n';
 import { COLORS } from '@/lib/config';
-import type { Address } from '@/types';
-import { AddressAutocomplete } from 'components/AddressAutocomplete';
+import type { Address, Country } from '@/types';
+import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
-const BLANK = { label: '', street: '', city: '', country: '', postalCode: '' };
+const COUNTRY_CODES: readonly Country[] = ['RU', 'BY', 'TR'];
+
+const TEXT_FIELDS = [
+  { key: 'label', placeholderKey: 'addresses.fields.label' },
+  { key: 'city', placeholderKey: 'addresses.fields.city' },
+  { key: 'street', placeholderKey: 'addresses.fields.street' },
+  { key: 'building', placeholderKey: 'addresses.fields.building' },
+  { key: 'apartment', placeholderKey: 'addresses.fields.apartment' },
+  { key: 'zipCode', placeholderKey: 'addresses.fields.zipCode' },
+] as const;
+
+interface AddressFormState {
+  label: string;
+  city: string;
+  street: string;
+  building: string;
+  apartment: string;
+  zipCode: string;
+  country: Country;
+}
+
+const BLANK_FORM: AddressFormState = {
+  label: '', city: '', street: '', building: '', apartment: '', zipCode: '', country: 'RU',
+};
+
+function toDto(form: AddressFormState): Omit<Address, 'id'> {
+  return {
+    country: form.country,
+    city: form.city.trim(),
+    ...(form.street.trim() ? { street: form.street.trim() } : {}),
+    ...(form.building.trim() ? { building: form.building.trim() } : {}),
+    ...(form.apartment.trim() ? { apartment: form.apartment.trim() } : {}),
+    ...(form.zipCode.trim() ? { zipCode: form.zipCode.trim() } : {}),
+    ...(form.label.trim() ? { label: form.label.trim() } : {}),
+  };
+}
+
+function getApiErrorMessage(error: unknown): string {
+  if (isAxiosError(error)) {
+    const message = (error.response?.data as { message?: string | string[] } | undefined)?.message;
+    if (Array.isArray(message)) return message.join('\n');
+    if (typeof message === 'string') return message;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return i18n.t('common.genericError');
+}
 
 export default function AddressesScreen() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: addresses = [], isLoading } = useQuery({ queryKey: ['addresses'], queryFn: addressApi.list });
 
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState(BLANK);
+  const [form, setForm] = useState<AddressFormState>(BLANK_FORM);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['addresses'] });
 
-  const create = useMutation({ mutationFn: () => addressApi.create(form), onSuccess: () => { invalidate(); setAdding(false); setForm(BLANK); } });
-  const update = useMutation({ mutationFn: () => addressApi.update(editing!, form), onSuccess: () => { invalidate(); setEditing(null); setForm(BLANK); } });
-  const remove = useMutation({ mutationFn: (id: string) => addressApi.remove(id), onSuccess: invalidate });
+  const create = useMutation({
+    mutationFn: () => addressApi.create(toDto(form)),
+    onSuccess: () => { invalidate(); setAdding(false); setForm(BLANK_FORM); },
+    onError: (error: unknown) => Alert.alert(t('addresses.saveError'), getApiErrorMessage(error)),
+  });
+  const update = useMutation({
+    mutationFn: () => {
+      if (!editing) throw new Error('No address selected for editing');
+      return addressApi.update(editing, toDto(form));
+    },
+    onSuccess: () => { invalidate(); setEditing(null); setForm(BLANK_FORM); },
+    onError: (error: unknown) => Alert.alert(t('addresses.updateError'), getApiErrorMessage(error)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => addressApi.remove(id),
+    onSuccess: invalidate,
+    onError: (error: unknown) => Alert.alert(t('addresses.deleteError'), getApiErrorMessage(error)),
+  });
+
+  const isSaving = create.isPending || update.isPending;
 
   const handleEdit = (addr: Address) => {
     setEditing(addr.id);
     setAdding(false);
-    setForm({ label: addr.label ?? '', street: addr.street, city: addr.city, country: addr.country, postalCode: addr.postalCode });
+    setForm({
+      label: addr.label ?? '',
+      city: addr.city,
+      street: addr.street ?? '',
+      building: addr.building ?? '',
+      apartment: addr.apartment ?? '',
+      zipCode: addr.zipCode ?? '',
+      country: addr.country,
+    });
+  };
+
+  const handleSave = () => {
+    if (!form.city.trim()) {
+      Alert.alert(t('addresses.cityRequiredTitle'), t('addresses.cityRequiredBody'));
+      return;
+    }
+    if (editing) {
+      update.mutate();
+    } else {
+      create.mutate();
+    }
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert('Delete address?', '', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(id) },
+    Alert.alert(t('addresses.deleteConfirm'), '', [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.delete'), style: 'destructive', onPress: () => remove.mutate(id) },
     ]);
   };
 
   const FormView = (
     <View style={styles.formBox}>
+      <View style={styles.segmentRow}>
+        {COUNTRY_CODES.map((code) => (
+          <TouchableOpacity
+            key={code}
+            style={[styles.segment, form.country === code && styles.segmentActive]}
+            onPress={() => setForm((p) => ({ ...p, country: code }))}
+          >
+            <Text style={[styles.segmentText, form.country === code && styles.segmentTextActive]}>
+              {t(`countries.${code}`)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
       <AddressAutocomplete
-        onSelect={(a) => setForm((p) => ({ ...p, city: a.city, street: a.street, postalCode: a.zipCode }))}
+        onSelect={(a) => setForm((p) => ({ ...p, city: a.city, street: a.street, zipCode: a.zipCode }))}
       />
-      {(['label', 'street', 'city', 'country', 'postalCode'] as const).map((f) => (
-        <TextInput key={f} style={styles.input} placeholder={f.charAt(0).toUpperCase() + f.slice(1)} value={form[f]} onChangeText={(v) => setForm((p) => ({ ...p, [f]: v }))} />
+      {TEXT_FIELDS.map(({ key, placeholderKey }) => (
+        <TextInput
+          key={key}
+          style={styles.input}
+          placeholder={t(placeholderKey)}
+          placeholderTextColor={COLORS.gray400}
+          value={form[key]}
+          onChangeText={(v) => setForm((p) => ({ ...p, [key]: v }))}
+        />
       ))}
       <View style={styles.row}>
-        <TouchableOpacity style={styles.cancelBtn} onPress={() => { setAdding(false); setEditing(null); setForm(BLANK); }}>
-          <Text style={styles.cancelText}>Cancel</Text>
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={() => { setAdding(false); setEditing(null); setForm(BLANK_FORM); }}
+        >
+          <Text style={styles.cancelText}>{t('common.cancel')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.saveBtn} onPress={() => editing ? update.mutate() : create.mutate()}>
-          <Text style={styles.saveBtnText}>{editing || create.isPending || update.isPending ? '…' : 'Save'}</Text>
+        <TouchableOpacity
+          style={[styles.saveBtn, isSaving && styles.btnDisabled]}
+          onPress={handleSave}
+          disabled={isSaving}
+        >
+          <Text style={styles.saveBtnText}>{isSaving ? '…' : t('common.save')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -62,29 +175,39 @@ export default function AddressesScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <FlatList
-        data={addresses as Address[]}
+        data={addresses}
         keyExtractor={(a) => a.id}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           adding || editing ? FormView : (
             <TouchableOpacity style={styles.addBtn} onPress={() => { setAdding(true); setEditing(null); }}>
-              <Text style={styles.addBtnText}>+ Add Address</Text>
+              <Text style={styles.addBtnText}>+ {t('addresses.add')}</Text>
             </TouchableOpacity>
           )
         }
-        renderItem={({ item }) => (
-          <View style={[styles.card, editing === item.id && styles.cardEditing]}>
-            <View style={styles.cardBody}>
-              {item.label ? <Text style={styles.cardLabel}>{item.label}</Text> : null}
-              <Text style={styles.cardLine}>{item.street}</Text>
-              <Text style={styles.cardLine}>{item.city}, {item.country} {item.postalCode}</Text>
+        renderItem={({ item }) => {
+          const streetLine = [item.street, item.building, item.apartment].filter(Boolean).join(', ');
+          return (
+            <View style={[styles.card, editing === item.id && styles.cardEditing]}>
+              <View style={styles.cardBody}>
+                {item.label ? <Text style={styles.cardLabel}>{item.label}</Text> : null}
+                {streetLine ? <Text style={styles.cardLine}>{streetLine}</Text> : null}
+                <Text style={styles.cardLine}>
+                  {item.city}, {t(`countries.${item.country}`)}{item.zipCode ? ` ${item.zipCode}` : ''}
+                </Text>
+              </View>
+              <View style={styles.cardActions}>
+                <TouchableOpacity onPress={() => handleEdit(item)}>
+                  <Text style={styles.editBtn}>{t('common.edit')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleDelete(item.id)} disabled={remove.isPending}>
+                  <Text style={[styles.deleteBtn, remove.isPending && styles.btnDisabled]}>{t('common.delete')}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            <View style={styles.cardActions}>
-              <TouchableOpacity onPress={() => handleEdit(item)}><Text style={styles.editBtn}>Edit</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => handleDelete(item.id)}><Text style={styles.deleteBtn}>Delete</Text></TouchableOpacity>
-            </View>
-          </View>
-        )}
+          );
+        }}
       />
     </KeyboardAvoidingView>
   );
@@ -97,12 +220,21 @@ const styles = StyleSheet.create({
   addBtn: { borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 4 },
   addBtnText: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
   formBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 16, gap: 10, marginBottom: 4 },
-  input: { backgroundColor: COLORS.gray100, borderRadius: 10, padding: 12, fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200 },
+  segmentRow: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1,
+    borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
+  },
+  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
+  segmentText: { fontSize: 14, color: COLORS.gray600 },
+  segmentTextActive: { color: COLORS.primary, fontWeight: '700' },
+  input: { backgroundColor: COLORS.gray100, borderRadius: 10, padding: 12, fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800 },
   row: { flexDirection: 'row', gap: 10 },
   cancelBtn: { flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.gray200, alignItems: 'center' },
   cancelText: { color: COLORS.gray600 },
   saveBtn: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: COLORS.primary, alignItems: 'center' },
   saveBtnText: { color: COLORS.white, fontWeight: 'bold' },
+  btnDisabled: { opacity: 0.5 },
   card: { backgroundColor: COLORS.white, borderRadius: 12, padding: 14, gap: 8 },
   cardEditing: { borderWidth: 2, borderColor: COLORS.primary },
   cardBody: { gap: 2 },

@@ -1,58 +1,225 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, FlatList, TextInput, TouchableOpacity,
-  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator,
+  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { authApi } from '@/lib/api';
-import { getSocket, disconnectSocket } from '@/lib/socket';
+import type { Socket } from 'socket.io-client';
+import { useTranslation } from 'react-i18next';
+import { authApi, chatApi } from '@/lib/api';
+import { getSocket } from '@/lib/socket';
 import { COLORS } from '@/lib/config';
 import type { ChatMessage } from '@/types';
 
+// How long to wait for the gateway's send acknowledgement before treating the
+// message as undelivered.
+const SEND_TIMEOUT_MS = 5000;
+
 export default function ChatScreen() {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [connected, setConnected] = useState(false);
-  const listRef = useRef<FlatList>(null);
+  const [socketFailed, setSocketFailed] = useState(false);
+  const [socketAttempt, setSocketAttempt] = useState(0);
 
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const meId = me?.id ?? null;
 
+  const {
+    data: threads,
+    isLoading: threadsLoading,
+    isError: threadsError,
+    refetch: refetchThreads,
+  } = useQuery({ queryKey: ['chat', 'threads'], queryFn: chatApi.threads });
+
+  // Buyers cannot start a thread — the first message always comes from a
+  // manager, so the only conversation (if any) is threads[0].
+  const partner = threads?.[0] ?? null;
+  const partnerId = partner?.partnerId ?? null;
+
+  const { data: history, isLoading: historyLoading } = useQuery({
+    queryKey: ['chat', 'messages', partnerId],
+    queryFn: () => chatApi.messages(partnerId as string),
+    enabled: partnerId !== null,
+  });
+
+  // Seed local state from history. GET /chat/messages/:partnerId already marks
+  // incoming messages read server-side (chat.service.ts getMessages).
   useEffect(() => {
-    let mounted = true;
+    if (history) setMessages(history);
+  }, [history]);
 
-    getSocket().then((socket) => {
-      if (!mounted) return;
-      setConnected(socket.connected);
+  // Refs so the long-lived socket handlers always see current values.
+  const partnerIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    partnerIdRef.current = partnerId;
+  }, [partnerId]);
 
-      socket.on('connect', () => setConnected(true));
-      socket.on('disconnect', () => setConnected(false));
-      socket.on('chat:history', (history: ChatMessage[]) => {
-        if (mounted) setMessages(history);
+  // ─── Socket lifecycle ───
+  useEffect(() => {
+    if (!meId) return;
+    let disposed = false;
+    let boundSocket: Socket | null = null;
+
+    const handleConnect = () => setConnected(true);
+    const handleDisconnect = () => setConnected(false);
+    const handleConnectError = () => setConnected(false);
+    const handleNewMessage = (msg: ChatMessage) => {
+      const currentPartner = partnerIdRef.current;
+      if (!currentPartner) {
+        // First-ever message: a thread now exists on the server.
+        void refetchThreads();
+        return;
+      }
+      if (msg.senderId !== currentPartner && msg.receiverId !== meId) return;
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+      if (msg.senderId === currentPartner) {
+        // We are looking at the conversation — mark it read and notify sender.
+        boundSocket?.emit('mark_read', { partnerId: currentPartner });
+      }
+    };
+
+    getSocket()
+      .then((socket) => {
+        if (disposed) return;
+        boundSocket = socket;
+        setSocketFailed(false);
+        setConnected(socket.connected);
+        socket.on('connect', handleConnect);
+        socket.on('disconnect', handleDisconnect);
+        socket.on('connect_error', handleConnectError);
+        socket.on('new_message', handleNewMessage);
+      })
+      .catch(() => {
+        if (!disposed) setSocketFailed(true);
       });
-      socket.on('chat:message', (msg: ChatMessage) => {
-        if (mounted) setMessages((prev) => [...prev, msg]);
-      });
-
-      socket.emit('chat:join');
-    });
 
     return () => {
-      mounted = false;
-      disconnectSocket();
+      disposed = true;
+      if (boundSocket) {
+        boundSocket.off('connect', handleConnect);
+        boundSocket.off('disconnect', handleDisconnect);
+        boundSocket.off('connect_error', handleConnectError);
+        boundSocket.off('new_message', handleNewMessage);
+      }
     };
-  }, []);
+  }, [meId, refetchThreads, socketAttempt]);
 
+  // Notify the partner their messages were read once history is on screen
+  // (the DB rows were already flipped by the REST fetch above).
   useEffect(() => {
-    if (messages.length > 0) listRef.current?.scrollToEnd({ animated: true });
-  }, [messages]);
+    if (!partnerId || !history || history.length === 0) return;
+    getSocket()
+      .then((socket) => socket.emit('mark_read', { partnerId }))
+      .catch(() => {
+        // Socket unavailable — the REST fetch already marked them read.
+      });
+  }, [partnerId, history]);
+
+  const rollbackSend = useCallback((tempId: string, originalText: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== tempId));
+    setText(originalText);
+    Alert.alert(t('common.errorTitle'), t('chat.sendFailed'));
+  }, [t]);
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || !partnerId || !meId) return;
+
+    const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const optimistic: ChatMessage = {
+      id: tempId,
+      senderId: meId,
+      receiverId: partnerId,
+      text: trimmed,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
     setText('');
-    const socket = await getSocket();
-    socket.emit('chat:send', { text: trimmed });
-  }, [text]);
+    setMessages((prev) => [...prev, optimistic]);
+
+    try {
+      const socket = await getSocket();
+      // The gateway returns the persisted message as the emit acknowledgement
+      // (chat.gateway.ts handleMessage `return message`) — the sender gets no
+      // separate 'new_message' event, so reconcile the optimistic bubble here.
+      socket
+        .timeout(SEND_TIMEOUT_MS)
+        .emit(
+          'send_message',
+          { receiverId: partnerId, text: trimmed },
+          (err: Error | null, response?: ChatMessage) => {
+            if (err || !response?.id) {
+              rollbackSend(tempId, trimmed);
+              return;
+            }
+            setMessages((prev) =>
+              prev.some((m) => m.id === response.id)
+                ? prev.filter((m) => m.id !== tempId)
+                : prev.map((m) => (m.id === tempId ? response : m))
+            );
+          }
+        );
+    } catch {
+      rollbackSend(tempId, trimmed);
+    }
+  }, [text, partnerId, meId, rollbackSend]);
+
+  // Inverted FlatList wants newest-first data.
+  const invertedMessages = useMemo(() => [...messages].reverse(), [messages]);
+
+  const isInitialLoading =
+    threadsLoading || (partnerId !== null && historyLoading && messages.length === 0);
+  const hasThread = partnerId !== null;
+  const canSend = hasThread && meId !== null && connected;
+
+  const renderBody = () => {
+    if (isInitialLoading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator color={COLORS.primary} />
+        </View>
+      );
+    }
+    if (threadsError) {
+      return (
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>{t('common.error')}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => refetchThreads()}>
+            <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    if (!hasThread) {
+      return (
+        <View style={styles.centered}>
+          <Text style={styles.emptyTitle}>{t('chat.noThreadTitle')}</Text>
+          <Text style={styles.emptyText}>{t('chat.noThreadText')}</Text>
+        </View>
+      );
+    }
+    return (
+      <FlatList
+        data={invertedMessages}
+        inverted
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => {
+          const isMine = item.senderId === meId;
+          return (
+            <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
+              <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>{item.text}</Text>
+              <Text style={[styles.bubbleTime, isMine && styles.bubbleTimeMine]}>
+                {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </Text>
+            </View>
+          );
+        }}
+      />
+    );
+  };
 
   return (
     <KeyboardAvoidingView
@@ -60,54 +227,41 @@ export default function ChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={90}
     >
-      <View style={styles.statusBar}>
-        <View style={[styles.dot, connected ? styles.dotOnline : styles.dotOffline]} />
-        <Text style={styles.statusText}>{connected ? 'Support Online' : 'Connecting…'}</Text>
-      </View>
-
-      {messages.length === 0 && !connected ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color={COLORS.primary} />
+      {hasThread && (
+        <View style={styles.statusBar}>
+          <View style={[styles.dot, connected ? styles.dotOnline : styles.dotOffline]} />
+          <Text style={styles.statusText}>
+            {connected ? partner?.partnerName ?? t('chat.online') : t('chat.connecting')}
+          </Text>
         </View>
-      ) : (
-        <FlatList
-          ref={listRef}
-          data={messages}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <View style={styles.centered}>
-              <Text style={styles.emptyText}>No messages yet. Say hello!</Text>
-            </View>
-          }
-          renderItem={({ item }) => {
-            const isMine = item.senderId === me?.id;
-            return (
-              <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
-                <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>{item.text}</Text>
-                <Text style={[styles.bubbleTime, isMine && styles.bubbleTimeMine]}>
-                  {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
-              </View>
-            );
-          }}
-        />
       )}
+
+      {socketFailed && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{t('chat.connectionFailed')}</Text>
+          <TouchableOpacity onPress={() => setSocketAttempt((n) => n + 1)}>
+            <Text style={styles.errorBannerRetry}>{t('common.retry')}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {renderBody()}
 
       <View style={styles.inputRow}>
         <TextInput
-          style={styles.input}
-          placeholder="Message…"
+          style={[styles.input, !hasThread && styles.inputDisabled]}
+          placeholder={t('chat.inputPlaceholder')}
           value={text}
           onChangeText={setText}
           multiline
+          editable={hasThread}
           returnKeyType="send"
           onSubmitEditing={handleSend}
         />
         <TouchableOpacity
-          style={[styles.sendBtn, !text.trim() && styles.sendBtnDisabled]}
+          style={[styles.sendBtn, (!text.trim() || !canSend) && styles.sendBtnDisabled]}
           onPress={handleSend}
-          disabled={!text.trim()}
+          disabled={!text.trim() || !canSend}
         >
           <Text style={styles.sendBtnText}>↑</Text>
         </TouchableOpacity>
@@ -127,9 +281,22 @@ const styles = StyleSheet.create({
   dotOnline: { backgroundColor: COLORS.success },
   dotOffline: { backgroundColor: COLORS.gray400 },
   statusText: { fontSize: 13, color: COLORS.gray600 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  errorBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#FDECEA', paddingHorizontal: 16, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: COLORS.gray200,
+  },
+  errorBannerText: { fontSize: 13, color: '#B3261E' },
+  errorBannerRetry: { fontSize: 13, fontWeight: 'bold', color: '#B3261E' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
   list: { padding: 12, gap: 8, flexGrow: 1 },
-  emptyText: { color: COLORS.gray600, fontSize: 15 },
+  emptyTitle: { color: COLORS.gray800, fontSize: 17, fontWeight: '600' },
+  emptyText: { color: COLORS.gray600, fontSize: 15, textAlign: 'center' },
+  retryBtn: {
+    marginTop: 8, paddingHorizontal: 24, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: COLORS.primary,
+  },
+  retryBtnText: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, gap: 4 },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: '#1A1A14', borderBottomRightRadius: 4 },
   bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.cream, borderBottomLeftRadius: 4 },
@@ -147,6 +314,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 10, fontSize: 15,
     maxHeight: 120, borderWidth: 1, borderColor: COLORS.gray200,
   },
+  inputDisabled: { opacity: 0.5 },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: COLORS.gray400 },
   sendBtnText: { color: COLORS.white, fontSize: 20, fontWeight: 'bold' },

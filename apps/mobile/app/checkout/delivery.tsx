@@ -2,65 +2,207 @@ import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { deliveryApi } from '@/lib/api';
+import { useTranslation } from 'react-i18next';
+import { cartApi, deliveryApi } from '@/lib/api';
+import { useCartStore } from '@/store/cart';
 import { COLORS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
-import type { DeliveryTariff } from '@/types';
+import type { Country, DeliveryType } from '@/types';
+
+const COUNTRIES: readonly Country[] = ['RU', 'BY', 'TR'];
+const DELIVERY_TYPES: readonly DeliveryType[] = ['TRUCK', 'RAILWAY', 'AIR'];
+
+function isCountry(value: unknown): value is Country {
+  return typeof value === 'string' && (COUNTRIES as readonly string[]).includes(value);
+}
 
 export default function DeliveryScreen() {
-  const { addressId } = useLocalSearchParams<{ addressId: string }>();
-  const [selected, setSelected] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const params = useLocalSearchParams<{ addressId?: string; country?: string }>();
+  const addressId =
+    typeof params.addressId === 'string' && params.addressId.length > 0 ? params.addressId : null;
+  const country = isCountry(params.country) ? params.country : null;
+  const paramsValid = addressId !== null && country !== null;
 
-  const { data: tariffs = [], isLoading } = useQuery({
+  const itemCount = useCartStore((s) => s.items.length);
+  const [selectedType, setSelectedType] = useState<DeliveryType | null>(null);
+
+  // Push the local cart up to the server: POST /orders later builds the order
+  // from the SERVER cart, and the returned view carries the totalWeight /
+  // totalVolume the delivery calculator needs.
+  const syncQuery = useQuery({
+    queryKey: ['checkout', 'cart-sync'],
+    queryFn: () => cartApi.syncFromLocal(useCartStore.getState().items),
+    enabled: paramsValid && itemCount > 0,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const cart = syncQuery.data;
+
+  const tariffsQuery = useQuery({
     queryKey: ['delivery-tariffs'],
     queryFn: deliveryApi.tariffs,
+    enabled: paramsValid,
+  });
+  const tariffs = tariffsQuery.data ?? [];
+
+  // Only offer delivery types that actually have a tariff for the destination.
+  const availableTypes = DELIVERY_TYPES.filter((type) =>
+    tariffs.some((t) => t.country === country && t.deliveryType === type)
+  );
+
+  const calcQuery = useQuery({
+    queryKey: ['delivery-calc', country, selectedType, cart?.totalWeight, cart?.totalVolume],
+    queryFn: () => {
+      if (!country || !selectedType || !cart) throw new Error('Delivery calculation is not ready');
+      return deliveryApi.calculate({
+        country,
+        deliveryType: selectedType,
+        totalWeightKg: cart.totalWeight,
+        totalVolumeM3: cart.totalVolume,
+      });
+    },
+    enabled: paramsValid && selectedType !== null && cart !== undefined,
+    retry: false,
   });
 
-  const selectedTariff = (tariffs as DeliveryTariff[]).find((t) => t.id === selected);
+  const canContinue = selectedType !== null && calcQuery.isSuccess && !calcQuery.isFetching;
 
   const handleNext = () => {
-    if (!selected) return;
-    router.push({ pathname: '/checkout/confirm', params: { addressId, tariffId: selected } });
+    if (!paramsValid || !selectedType || !canContinue) return;
+    router.push({
+      pathname: '/checkout/confirm',
+      params: { addressId, country, deliveryType: selectedType },
+    });
   };
 
-  if (isLoading) {
+  if (!paramsValid) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorTitle}>{t('checkout.missingData')}</Text>
+        <Text style={styles.errorText}>{t('checkout.pickAddressFirst')}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => router.replace('/checkout/address')}>
+          <Text style={styles.retryBtnText}>{t('checkout.chooseAddress')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (itemCount === 0) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorTitle}>{t('cart.empty')}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => router.replace('/(tabs)/cart')}>
+          <Text style={styles.retryBtnText}>{t('checkout.backToCart')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (syncQuery.isError) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorTitle}>{t('checkout.syncFailed')}</Text>
+        <Text style={styles.errorText}>{t('checkout.checkConnection')}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => syncQuery.refetch()}>
+          <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (tariffsQuery.isError) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorTitle}>{t('checkout.tariffsFailed')}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => tariffsQuery.refetch()}>
+          <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (syncQuery.isPending || tariffsQuery.isPending) {
     return <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
   }
 
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {(tariffs as DeliveryTariff[]).map((tariff) => (
-          <TouchableOpacity
-            key={tariff.id}
-            style={[styles.card, selected === tariff.id && styles.cardSelected]}
-            onPress={() => setSelected(tariff.id)}
-          >
-            <View style={styles.radio}>
-              {selected === tariff.id && <View style={styles.radioDot} />}
-            </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.tariffName}>{tariff.name}</Text>
-              <Text style={styles.tariffDays}>~{tariff.estimatedDays} days</Text>
-            </View>
-            <Text style={styles.tariffPrice}>{formatPrice(tariff.price)}</Text>
-          </TouchableOpacity>
-        ))}
+        <View style={styles.cargoBox}>
+          <Text style={styles.cargoTitle}>{t('checkout.shipment')}</Text>
+          <Text style={styles.cargoLine}>
+            {t('checkout.shipmentLine', {
+              count: cart?.itemCount ?? 0,
+              weight: cart?.totalWeight ?? 0,
+              volume: cart?.totalVolume ?? 0,
+            })}
+          </Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>{t('checkout.deliveryMethod')}</Text>
+        {availableTypes.length === 0 ? (
+          <Text style={styles.emptyText}>{t('checkout.noDeliveryOptions')}</Text>
+        ) : (
+          availableTypes.map((type) => {
+            const tariff = tariffs.find((t) => t.country === country && t.deliveryType === type);
+            return (
+              <TouchableOpacity
+                key={type}
+                style={[styles.card, selectedType === type && styles.cardSelected]}
+                onPress={() => setSelectedType(type)}
+              >
+                <View style={styles.radio}>
+                  {selectedType === type && <View style={styles.radioDot} />}
+                </View>
+                <View style={styles.cardBody}>
+                  <Text style={styles.tariffName}>{t(`checkout.deliveryTypes.${type.toLowerCase()}`)}</Text>
+                  {tariff ? (
+                    <Text style={styles.tariffRates}>
+                      {t('checkout.tariffRates', {
+                        kg: formatPrice(tariff.ratePerKg),
+                        m3: formatPrice(tariff.ratePerM3),
+                      })}
+                      {tariff.fixedFee > 0
+                        ? t('checkout.tariffFee', { fee: formatPrice(tariff.fixedFee) })
+                        : ''}
+                    </Text>
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
-        {selectedTariff && (
+        {selectedType !== null && calcQuery.isFetching && (
           <View style={styles.summary}>
-            <Text style={styles.summaryLabel}>Delivery cost</Text>
-            <Text style={styles.summaryValue}>{formatPrice(selectedTariff.price)}</Text>
+            <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
+            <ActivityIndicator size="small" color={COLORS.primary} />
+          </View>
+        )}
+        {selectedType !== null && !calcQuery.isFetching && calcQuery.isError && (
+          <View style={styles.summary}>
+            <Text style={styles.summaryError}>{t('checkout.calcFailed')}</Text>
+            <TouchableOpacity onPress={() => calcQuery.refetch()}>
+              <Text style={styles.retryLink}>{t('common.retry')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {selectedType !== null && !calcQuery.isFetching && calcQuery.isSuccess && (
+          <View style={styles.summary}>
+            <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
+            <Text style={styles.summaryValue}>{formatPrice(calcQuery.data.cost)}</Text>
           </View>
         )}
         <TouchableOpacity
-          style={[styles.nextBtn, !selected && styles.nextBtnDisabled]}
+          style={[styles.nextBtn, !canContinue && styles.nextBtnDisabled]}
           onPress={handleNext}
-          disabled={!selected}
+          disabled={!canContinue}
         >
-          <Text style={styles.nextBtnText}>Continue to Confirm →</Text>
+          <Text style={styles.nextBtnText}>{t('checkout.continueToConfirm')} →</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -69,8 +211,20 @@ export default function DeliveryScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.gray100 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
+  errorTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, textAlign: 'center' },
+  errorText: { fontSize: 14, color: COLORS.gray600, textAlign: 'center' },
+  retryBtn: {
+    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: 10,
+    paddingVertical: 12, paddingHorizontal: 24,
+  },
+  retryBtnText: { color: COLORS.white, fontSize: 15, fontWeight: 'bold' },
   scroll: { padding: 16, gap: 10 },
+  cargoBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 14, gap: 4 },
+  cargoTitle: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  cargoLine: { fontSize: 14, color: COLORS.gray800 },
+  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, marginTop: 8 },
+  emptyText: { fontSize: 14, color: COLORS.gray600 },
   card: {
     backgroundColor: COLORS.white, borderRadius: 12, padding: 14,
     flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -84,12 +238,13 @@ const styles = StyleSheet.create({
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
   cardBody: { flex: 1 },
   tariffName: { fontSize: 15, fontWeight: '600', color: COLORS.gray800 },
-  tariffDays: { fontSize: 13, color: COLORS.gray600, marginTop: 2 },
-  tariffPrice: { fontSize: 16, fontWeight: 'bold', color: COLORS.primary },
+  tariffRates: { fontSize: 13, color: COLORS.gray600, marginTop: 2 },
   footer: { padding: 16, gap: 12, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  summary: { flexDirection: 'row', justifyContent: 'space-between' },
+  summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   summaryLabel: { fontSize: 15, color: COLORS.gray600 },
   summaryValue: { fontSize: 15, fontWeight: 'bold', color: COLORS.gray800 },
+  summaryError: { fontSize: 14, color: COLORS.error },
+  retryLink: { fontSize: 14, color: COLORS.primary, fontWeight: '700' },
   nextBtn: { backgroundColor: COLORS.primary, borderRadius: 12, padding: 16, alignItems: 'center' },
   nextBtnDisabled: { backgroundColor: COLORS.gray400 },
   nextBtnText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },

@@ -14,14 +14,19 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.zarify.shop"
+      "bundleIdentifier": "com.zarify.shop",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FF6A00"
       },
-      "package": "com.zarify.shop"
+      "package": "com.zarify.shop",
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",

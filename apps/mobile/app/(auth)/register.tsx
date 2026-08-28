@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,6 @@ import {
   Platform,
   Alert,
   ScrollView,
-  BackHandler,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -19,32 +18,28 @@ import { COLORS, FONTS } from '@/lib/config';
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
-  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => sub.remove();
-  }, []);
-
   const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || !password.trim()) return;
+    if (!fullName.trim() || !email.trim() || !password.trim()) return;
     setLoading(true);
     try {
       const tokens = await authApi.register({
-        name: name.trim(),
         email: email.trim(),
         password,
+        fullName: fullName.trim(),
+        companyName: companyName.trim() || undefined,
         phone: phone.trim() || undefined,
       });
       await setTokens(tokens);
       router.replace('/(tabs)');
     } catch {
-      Alert.alert('Error', t('auth.registerError'));
+      Alert.alert(t('common.errorTitle'), t('auth.registerError'));
     } finally {
       setLoading(false);
     }
@@ -57,15 +52,22 @@ export default function RegisterScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.logo}>Zarify</Text>
-        <Text style={styles.subtitle}>Create your account</Text>
+        <Text style={styles.subtitle}>{t('auth.createAccount')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.form}>
         <TextInput
           style={styles.input}
           placeholder={t('auth.name')}
-          value={name}
-          onChangeText={setName}
+          value={fullName}
+          onChangeText={setFullName}
+          autoCorrect={false}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder={t('auth.companyName')}
+          value={companyName}
+          onChangeText={setCompanyName}
           autoCorrect={false}
         />
         <TextInput

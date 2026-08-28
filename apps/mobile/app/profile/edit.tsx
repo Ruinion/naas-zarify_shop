@@ -1,29 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { authApi } from '@/lib/api';
 import { COLORS } from '@/lib/config';
-import api from '@/lib/api';
 
 export default function EditProfileScreen() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: user, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me });
 
-  const [name, setName] = useState(user?.name ?? '');
-  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [phone, setPhone] = useState('');
+
+  // Seed the form when the profile arrives — the ['me'] query is usually not
+  // resolved yet on first render, so initial useState values would stay empty.
+  useEffect(() => {
+    if (!user) return;
+    setFullName(user.fullName ?? '');
+    setCompanyName(user.companyName ?? '');
+    setPhone(user.phone ?? '');
+  }, [user]);
 
   const save = useMutation({
-    mutationFn: () => api.patch('/users/profile', { name, phone }),
+    mutationFn: () =>
+      authApi.updateProfile({
+        fullName: fullName.trim() || null,
+        companyName: companyName.trim() || null,
+        phone: phone.trim() || null,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['me'] });
-      Alert.alert('Saved', 'Profile updated.', [{ text: 'OK', onPress: () => router.back() }]);
+      Alert.alert(t('profile.savedTitle'), t('profile.savedBody'), [
+        { text: t('common.ok'), onPress: () => router.back() },
+      ]);
     },
-    onError: () => Alert.alert('Error', 'Failed to update profile.'),
+    onError: () => Alert.alert(t('common.errorTitle'), t('profile.saveError')),
   });
+
+  const isSaveDisabled = save.isPending || isLoading || !user;
 
   if (isLoading) {
     return <View style={styles.centered}><ActivityIndicator color={COLORS.primary} /></View>;
@@ -33,20 +53,28 @@ export default function EditProfileScreen() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.avatarWrap}>
-          <Text style={styles.avatarText}>{(name || user?.name || '?').charAt(0).toUpperCase()}</Text>
+          <Text style={styles.avatarText}>
+            {(fullName || companyName || user?.email || '?').charAt(0).toUpperCase()}
+          </Text>
         </View>
         <View style={styles.form}>
-          <Text style={styles.label}>Full Name</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" />
-          <Text style={styles.label}>Email</Text>
+          <Text style={styles.label}>{t('auth.name')}</Text>
+          <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder={t('profile.namePlaceholder')} autoCapitalize="words" />
+          <Text style={styles.label}>{t('auth.companyName')}</Text>
+          <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder={t('profile.companyPlaceholder')} autoCapitalize="words" />
+          <Text style={styles.label}>{t('auth.email')}</Text>
           <TextInput style={[styles.input, styles.inputDisabled]} value={user?.email ?? ''} editable={false} />
-          <Text style={styles.label}>Phone</Text>
-          <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="+1 234 567 8900" keyboardType="phone-pad" />
+          <Text style={styles.label}>{t('auth.phone')}</Text>
+          <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder={t('profile.phonePlaceholder')} keyboardType="phone-pad" />
         </View>
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={[styles.saveBtn, save.isPending && styles.btnDisabled]} onPress={() => save.mutate()} disabled={save.isPending}>
-          {save.isPending ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>Save Changes</Text>}
+        <TouchableOpacity
+          style={[styles.saveBtn, isSaveDisabled && styles.btnDisabled]}
+          onPress={() => save.mutate()}
+          disabled={isSaveDisabled}
+        >
+          {save.isPending ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>{t('profile.saveChanges')}</Text>}
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

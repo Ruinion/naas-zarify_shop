@@ -1,15 +1,16 @@
-import { useState, memo } from 'react';
+import { useState, useEffect, memo } from 'react';
 import {
   View,
   Text,
   TextInput,
   FlatList,
   TouchableOpacity,
-  Image,
   StyleSheet,
   RefreshControl,
   ScrollView,
+  Alert,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -20,19 +21,25 @@ import { COLORS, FONTS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import { ProductCardSkeleton } from '@/components/Skeleton';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
-import type { Product } from '@/types';
+import type { Product, SortOption } from '@/types';
 
-type SortOption = 'newest' | 'price_asc' | 'price_desc' | 'rating';
+const SEARCH_DEBOUNCE_MS = 400;
 
 export default function HomeScreen() {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [focused, setFocused] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [sort, setSort] = useState<SortOption>('newest');
   const [refreshing, setRefreshing] = useState(false);
   const addItem = useCartStore((s) => s.addItem);
   const { recent, addRecent, removeRecent, clearAll } = useSearchStore();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const { data: categoriesData } = useQuery({
     queryKey: ['categories'],
@@ -42,10 +49,10 @@ export default function HomeScreen() {
   const categories = categoriesData ?? [];
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['products', search, activeCategory, sort],
+    queryKey: ['products', debouncedSearch, activeCategory, sort],
     queryFn: () =>
       productsApi.list({
-        search,
+        search: debouncedSearch,
         categoryId: activeCategory ?? undefined,
         sort,
         limit: 20,
@@ -53,7 +60,13 @@ export default function HomeScreen() {
     placeholderData: (prev) => prev,
   });
 
-  const products: Product[] = (data as any)?.products ?? data ?? [];
+  const products: Product[] = data?.products ?? [];
+
+  const handleAddToCart = (product: Product) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    addItem(product);
+    Alert.alert('', `${t('product.addToCart')} ✓`, [], { cancelable: true });
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -76,7 +89,6 @@ export default function HomeScreen() {
     { key: 'newest', label: t('home.sortNewest') },
     { key: 'price_asc', label: t('home.sortPriceLow') },
     { key: 'price_desc', label: t('home.sortPriceHigh') },
-    { key: 'rating', label: t('home.sortRating') },
   ];
 
   const showRecent = focused && search === '' && recent.length > 0;
@@ -203,7 +215,7 @@ export default function HomeScreen() {
             <ProductCard
               product={item}
               onPress={() => router.push(`/product/${item.id}`)}
-              onAddToCart={() => addItem(item)}
+              onAddToCart={() => handleAddToCart(item)}
             />
           )}
         />
@@ -220,7 +232,7 @@ interface ProductCardProps {
 
 const ProductCard = memo(function ProductCard({ product, onPress, onAddToCart }: ProductCardProps) {
   const { t } = useTranslation();
-  const inStock = product.stock > 0;
+  const inStock = product.inStock;
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>

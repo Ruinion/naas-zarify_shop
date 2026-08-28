@@ -3,7 +3,6 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  Image,
   StyleSheet,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
@@ -12,6 +11,11 @@ import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { COLORS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
+import { QuantitySelector } from '@/components/QuantitySelector';
+
+// Mirrors the cart store's hard ceiling so the selector can't request more.
+const MAX_QUANTITY = 9999;
 
 export default function CartScreen() {
   const { t } = useTranslation();
@@ -46,13 +50,13 @@ export default function CartScreen() {
                 onPress={() => removeItem(item.id)}
               >
                 <Text style={styles.deleteActionText}>🗑</Text>
-                <Text style={styles.deleteActionLabel}>Delete</Text>
+                <Text style={styles.deleteActionLabel}>{t('common.delete')}</Text>
               </TouchableOpacity>
             )}
           >
             <View style={styles.card}>
-              <Image
-                source={{ uri: item.product.images[0] }}
+              <PlaceholderImage
+                uri={item.product.images?.[0]}
                 style={styles.image}
                 resizeMode="cover"
               />
@@ -61,21 +65,12 @@ export default function CartScreen() {
                   {item.product.name}
                 </Text>
                 <Text style={styles.price}>{formatPrice(item.product.price)}</Text>
-                <View style={styles.qtyRow}>
-                  <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => updateQuantity(item.id, item.quantity - 1)}
-                  >
-                    <Text style={styles.qtyBtnText}>−</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.qtyText}>{item.quantity}</Text>
-                  <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => updateQuantity(item.id, item.quantity + 1)}
-                  >
-                    <Text style={styles.qtyBtnText}>+</Text>
-                  </TouchableOpacity>
-                </View>
+                <QuantitySelector
+                  value={item.quantity}
+                  onChange={(quantity) => updateQuantity(item.id, quantity)}
+                  min={item.product.minOrderQty}
+                  max={MAX_QUANTITY}
+                />
               </View>
             </View>
           </Swipeable>
@@ -129,17 +124,6 @@ const styles = StyleSheet.create({
   info: { flex: 1, padding: 10, gap: 4 },
   name: { fontSize: 13, fontWeight: '600', color: COLORS.gray800 },
   price: { fontSize: 15, fontWeight: 'bold', color: COLORS.primary },
-  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  qtyBtn: {
-    backgroundColor: COLORS.gray100,
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qtyBtnText: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800 },
-  qtyText: { fontSize: 15, fontWeight: 'bold', color: COLORS.gray800 },
   deleteAction: {
     backgroundColor: COLORS.error,
     justifyContent: 'center',

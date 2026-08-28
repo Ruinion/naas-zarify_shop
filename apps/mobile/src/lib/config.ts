@@ -1,9 +1,35 @@
+import { Platform } from 'react-native';
+
+// API base URL resolution:
+//  - EXPO_PUBLIC_API_URL is inlined at build time (EAS env / .env). Always wins.
+//  - In dev without it, fall back to the local API: the Android emulator reaches
+//    the host machine via 10.0.2.2, everything else via localhost.
+//  - A release build without an explicit URL is a misconfiguration — fail fast
+//    with a descriptive error instead of silently talking to localhost.
+const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
+
+const devFallbackApiUrl = Platform.select({
+  android: 'http://10.0.2.2:3000',
+  default: 'http://localhost:3000',
+});
+
+function resolveApiUrl(): string {
+  if (envApiUrl) return envApiUrl.replace(/\/+$/, '');
+  if (__DEV__) return devFallbackApiUrl as string;
+  throw new Error(
+    'EXPO_PUBLIC_API_URL is not set. Production builds must define the API base URL at build time.'
+  );
+}
+
 export const CONFIG = {
-  API_URL: 'http://localhost:3000',
+  API_URL: resolveApiUrl(),
   BRAND_COLOR: '#0A0A0A',
   TOKEN_KEY: 'zarify_access_token',
   REFRESH_TOKEN_KEY: 'zarify_refresh_token',
+  LANGUAGE_KEY: 'zarify_language',
   QUERY_STALE_TIME: 5 * 60 * 1000,
+  /** Store currency — the backend prices everything in RUB. */
+  CURRENCY_SYMBOL: '₽',
 } as const;
 
 // Unified app-wide font: Inter, matching the storefront + admin panel.

@@ -1,10 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { CONFIG } from './config';
-import { getAccessToken, getRefreshToken, setTokens, clearTokens } from './auth';
+import { getAccessToken, getRefreshToken, setTokens } from './auth';
 import type {
-  Product, User, AuthTokens, LoginDto, RegisterDto,
-  CartItem, Order, Address, DeliveryTariff, CheckoutDto,
-  Category, Review, CreateReviewDto,
+  Product, ProductListItemWire, ProductDetailWire, UserProfile, AuthTokens,
+  LoginDto, RegisterDto, CartItem, OrderListItem, OrderDetail, CreateOrderDto,
+  Address, DeliveryTariff, DeliveryCalcResult, Category, Country, DeliveryType,
+  NotificationItem, ChatMessage, ChatThread, ServerCartView, SortOption,
 } from '@/types';
 
 const api = axios.create({
@@ -21,9 +22,18 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
-// -- Token refresh with concurrent-request queue --
+// ─── Token refresh with concurrent-request queue ───
 let isRefreshing = false;
 let refreshQueue: Array<(token: string | null) => void> = [];
+
+// Every exit from the refresh cycle MUST drain the queue: a resolver left
+// behind would hang its request forever and then replay it out-of-context on
+// the next successful refresh.
+function drainRefreshQueue(token: string | null): void {
+  const queue = refreshQueue;
+  refreshQueue = [];
+  queue.forEach((cb) => cb(token));
+}
 
 api.interceptors.response.use(
   (response) => response,
@@ -50,30 +60,35 @@ api.interceptors.response.use(
 
     try {
       const refreshToken = await getRefreshToken();
-      if (!refreshToken) throw new Error('no_refresh_token');
+      if (!refreshToken) {
+        drainRefreshQueue(null);
+        await forceLogout();
+        return Promise.reject(error);
+      }
 
-      // Use a plain axios call (not `api`) to avoid interceptor loops
+      // Plain axios (not `api`) to avoid interceptor loops
       const { data } = await axios.post<AuthTokens>(
         `${CONFIG.API_URL}/auth/refresh`,
         { refreshToken },
-        { headers: { 'Content-Type': 'application/json' } }
+        { headers: { 'Content-Type': 'application/json' }, timeout: 15000 }
       );
 
       await setTokens(data);
 
-      refreshQueue.forEach((cb) => cb(data.accessToken));
-      refreshQueue = [];
+      drainRefreshQueue(data.accessToken);
 
       original.headers['Authorization'] = `Bearer ${data.accessToken}`;
       return api(original);
-    } catch {
-      refreshQueue.forEach((cb) => cb(null));
-      refreshQueue = [];
-      await clearTokens();
+    } catch (refreshError) {
+      drainRefreshQueue(null);
 
-      // Lazy import avoids circular-dep / init-order issues
-      const { router } = await import('expo-router');
-      router.replace('/(auth)/login');
+      // Only a definitive rejection of the refresh token ends the session.
+      // Network failures / 5xx leave tokens intact so the next request can
+      // retry the refresh instead of dumping the user to the login screen.
+      const status = (refreshError as AxiosError).response?.status;
+      if (status === 401 || status === 403) {
+        await forceLogout();
+      }
 
       return Promise.reject(error);
     } finally {
@@ -82,14 +97,26 @@ api.interceptors.response.use(
   }
 );
 
-// -- Retry on network errors and 5xx (max 3 attempts, exponential back-off: 1s / 2s / 4s) --
-// 4xx client errors are never retried — they indicate a permanent request problem.
+async function forceLogout(): Promise<void> {
+  // Lazy import: session.ts also imports api.ts for the revoke call.
+  const { performLogout } = await import('./session');
+  await performLogout({ revoke: false });
+}
+
+// ─── Retry on network errors and 5xx — idempotent (GET) requests only ───
+// Retrying POST/PATCH/DELETE after a timeout can duplicate side effects
+// (e.g. a second order): those surface the error to the caller instead.
+const RETRY_MAX_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 1000;
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const config = error.config as InternalAxiosRequestConfig & { _retryCount?: number };
 
-    if (!config) return Promise.reject(error);
+    if (!config || (config.method ?? 'get').toLowerCase() !== 'get') {
+      return Promise.reject(error);
+    }
 
     const status = error.response?.status;
     const isNetworkError = !error.response;
@@ -101,19 +128,64 @@ api.interceptors.response.use(
 
     config._retryCount = (config._retryCount ?? 0) + 1;
 
-    if (config._retryCount > 3) {
+    if (config._retryCount > RETRY_MAX_ATTEMPTS) {
       return Promise.reject(error);
     }
 
-    const backoff = 1000 * Math.pow(2, config._retryCount - 1); // 1s → 2s → 4s
+    const backoff = RETRY_BASE_DELAY_MS * Math.pow(2, config._retryCount - 1); // 1s → 2s → 4s
     await new Promise<void>((resolve) => setTimeout(resolve, backoff));
 
     return api(config);
   }
 );
 
-// The API returns plain objects / { data: T[], meta: {...} } for lists.
-// No { success, data } envelope — just unwrap .data from axios directly.
+// ─── Wire → view-model mappers ───
+// The backend serves @zarify/shared-types shapes: list rows carry thumbnailUrl
+// and category names; details add media[] and description. The legacy `stock`
+// int is always 0 — purchasability is `status === 'ACTIVE'`.
+
+// Exported for unit tests (behavior unchanged).
+export function mapListItem(p: ProductListItemWire): Product {
+  return {
+    id: p.id,
+    name: p.name,
+    description: '',
+    price: Number(p.basePrice ?? 0),
+    images: p.thumbnailUrl ? [p.thumbnailUrl] : [],
+    category: p.subcategoryName ?? p.categoryName ?? '',
+    status: p.status,
+    inStock: p.status === 'ACTIVE',
+    minOrderQty: p.minOrderQty ?? 1,
+    weightKg: null,
+    volumeM3: null,
+    priceTiers: p.priceTiers ?? [],
+  };
+}
+
+// Exported for unit tests (behavior unchanged).
+export function mapDetail(p: ProductDetailWire): Product {
+  const photos = (p.media ?? [])
+    .filter((m) => m.type === 'photo')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((m) => m.url);
+  return {
+    ...mapListItem(p),
+    description: p.description ?? '',
+    images: photos.length > 0 ? photos : p.thumbnailUrl ? [p.thumbnailUrl] : [],
+    weightKg: p.weightKg,
+    volumeM3: p.volumeM3,
+  };
+}
+
+// UI sort options → backend sortBy/sortOrder (ValidationPipe whitelists params,
+// so unknown keys like a raw `sort` would 400 the request).
+export const SORT_PARAMS: Record<SortOption, { sortBy?: string; sortOrder?: 'asc' | 'desc' }> = {
+  newest: { sortBy: 'createdAt', sortOrder: 'desc' },
+  price_asc: { sortBy: 'basePrice', sortOrder: 'asc' },
+  price_desc: { sortBy: 'basePrice', sortOrder: 'desc' },
+};
+
+// ─── Auth / profile ───
 
 export const authApi = {
   login: async (dto: LoginDto): Promise<AuthTokens> => {
@@ -124,11 +196,23 @@ export const authApi = {
     const res = await api.post<AuthTokens>('/auth/register', dto);
     return res.data;
   },
-  me: async (): Promise<User> => {
-    const res = await api.get<User>('/auth/me');
+  logout: async (refreshToken: string): Promise<void> => {
+    await api.post('/auth/logout', { refreshToken });
+  },
+  changePassword: async (oldPassword: string, newPassword: string): Promise<void> => {
+    await api.post('/auth/change-password', { oldPassword, newPassword });
+  },
+  me: async (): Promise<UserProfile> => {
+    const res = await api.get<UserProfile>('/profile');
+    return res.data;
+  },
+  updateProfile: async (dto: Partial<Pick<UserProfile, 'fullName' | 'companyName' | 'phone' | 'inn' | 'kpp' | 'legalName'>>): Promise<UserProfile> => {
+    const res = await api.patch<UserProfile>('/profile', dto);
     return res.data;
   },
 };
+
+// ─── Products / categories ───
 
 export const productsApi = {
   list: async (params?: {
@@ -138,76 +222,24 @@ export const productsApi = {
     search?: string;
     categoryId?: string;
     subcategoryId?: string;
-    sort?: 'newest' | 'price_asc' | 'price_desc' | 'rating';
+    sort?: SortOption;
   }): Promise<{ products: Product[]; total: number }> => {
-    const { sort: _sort, limit, ...rest } = params ?? {};
-    const query = { ...rest, pageSize: limit ?? rest.pageSize };
-    const res = await api.get<{ data: any[]; meta: { total: number } }>('/products', { params: query });
-    const products: Product[] = (res.data.data ?? []).map((p: any) => ({
-      id: p.id,
-      name: p.name,
-      description: p.description ?? '',
-      price: Number(p.basePrice ?? p.price ?? 0),
-      images: p.media?.map((m: any) => m.url) ?? p.images ?? [],
-      category: p.subcategory?.name ?? p.category ?? '',
-      stock: p.stock ?? 0,
-      rating: p.rating ?? 0,
-      reviewCount: p.reviewCount ?? 0,
-      minOrderQty: p.minOrderQty,
-      priceTiers: p.priceTiers,
-    }));
-    return { products, total: res.data.meta?.total ?? 0 };
+    const { sort, limit, ...rest } = params ?? {};
+    const query = {
+      ...rest,
+      pageSize: limit ?? rest.pageSize,
+      ...(sort ? SORT_PARAMS[sort] : {}),
+    };
+    const res = await api.get<{ data: ProductListItemWire[]; meta?: { total: number } }>(
+      '/products',
+      { params: query }
+    );
+    const products = (res.data.data ?? []).map(mapListItem);
+    return { products, total: res.data.meta?.total ?? products.length };
   },
   get: async (id: string): Promise<Product> => {
-    const res = await api.get<Product>(`/products/${id}`);
-    return res.data;
-  },
-};
-
-export const cartApi = {
-  get: async (): Promise<CartItem[]> => {
-    const res = await api.get<CartItem[]>('/cart');
-    return Array.isArray(res.data) ? res.data : [];
-  },
-  addItem: async (productId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.post<CartItem>('/cart/items', { productId, quantity });
-    return res.data;
-  },
-  updateItem: async (itemId: string, quantity: number): Promise<CartItem> => {
-    const res = await api.patch<CartItem>(`/cart/items/${itemId}`, { quantity });
-    return res.data;
-  },
-  removeItem: async (itemId: string): Promise<void> => {
-    await api.delete(`/cart/items/${itemId}`);
-  },
-};
-
-export const addressApi = {
-  list: async (): Promise<Address[]> => {
-    const res = await api.get<Address[]>('/users/addresses');
-    return Array.isArray(res.data) ? res.data : [];
-  },
-  create: async (dto: Omit<Address, 'id'>): Promise<Address> => {
-    const res = await api.post<Address>('/users/addresses', dto);
-    return res.data;
-  },
-  update: async (id: string, dto: Partial<Address>): Promise<Address> => {
-    const res = await api.patch<Address>(`/users/addresses/${id}`, dto);
-    return res.data;
-  },
-  remove: async (id: string): Promise<void> => {
-    await api.delete(`/users/addresses/${id}`);
-  },
-};
-
-export const deliveryApi = {
-  tariffs: async (): Promise<DeliveryTariff[]> => {
-    const res = await api.get<DeliveryTariff[]>('/delivery/tariffs');
-    return Array.isArray(res.data) ? res.data : [];
-  },
-  calculate: async (tariffId: string, addressId: string): Promise<{ price: number; estimatedDays: number }> => {
-    const res = await api.post<{ price: number; estimatedDays: number }>('/delivery/calculate', { tariffId, addressId });
-    return res.data;
+    const res = await api.get<ProductDetailWire>(`/products/${id}`);
+    return mapDetail(res.data);
   },
 };
 
@@ -218,29 +250,115 @@ export const categoriesApi = {
   },
 };
 
-export const reviewsApi = {
-  list: async (productId: string): Promise<Review[]> => {
-    const res = await api.get<Review[]>(`/products/${productId}/reviews`);
+// ─── Server cart (source of truth for order creation) ───
+// POST /orders builds the order from the SERVER-side cart, so checkout must
+// sync the local cart up before creating the order.
+
+export const cartApi = {
+  get: async (): Promise<ServerCartView> => {
+    const res = await api.get<ServerCartView>('/cart');
+    return res.data;
+  },
+  addItem: async (productId: string, quantity: number, variantId?: string): Promise<void> => {
+    await api.post('/cart', { productId, quantity, ...(variantId ? { variantId } : {}) });
+  },
+  clear: async (): Promise<void> => {
+    await api.delete('/cart');
+  },
+  /** Replace the server cart with the local cart's contents. */
+  syncFromLocal: async (items: CartItem[]): Promise<ServerCartView> => {
+    await cartApi.clear();
+    for (const item of items) {
+      await cartApi.addItem(item.product.id, item.quantity);
+    }
+    return cartApi.get();
+  },
+};
+
+// ─── Addresses ───
+
+export const addressApi = {
+  list: async (): Promise<Address[]> => {
+    const res = await api.get<Address[]>('/addresses');
     return Array.isArray(res.data) ? res.data : [];
   },
-  create: async (productId: string, dto: CreateReviewDto): Promise<Review> => {
-    const res = await api.post<Review>(`/products/${productId}/reviews`, dto);
+  create: async (dto: Omit<Address, 'id'>): Promise<Address> => {
+    const res = await api.post<Address>('/addresses', dto);
+    return res.data;
+  },
+  update: async (id: string, dto: Partial<Omit<Address, 'id'>>): Promise<Address> => {
+    const res = await api.patch<Address>(`/addresses/${id}`, dto);
+    return res.data;
+  },
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/addresses/${id}`);
+  },
+};
+
+// ─── Delivery ───
+
+export const deliveryApi = {
+  tariffs: async (): Promise<DeliveryTariff[]> => {
+    const res = await api.get<DeliveryTariff[]>('/delivery/tariffs');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  calculate: async (params: {
+    country: Country;
+    deliveryType: DeliveryType;
+    totalWeightKg: number;
+    totalVolumeM3: number;
+  }): Promise<DeliveryCalcResult> => {
+    const res = await api.post<DeliveryCalcResult>('/delivery/calculate', params);
     return res.data;
   },
 };
 
+// ─── Orders ───
+
 export const ordersApi = {
-  list: async (): Promise<Order[]> => {
-    const res = await api.get<Order[] | { data: Order[] }>('/orders');
-    return Array.isArray(res.data) ? res.data : (res.data as { data: Order[] }).data ?? [];
+  list: async (): Promise<OrderListItem[]> => {
+    const res = await api.get<{ data: OrderListItem[] } | OrderListItem[]>('/orders');
+    return Array.isArray(res.data) ? res.data : res.data.data ?? [];
   },
-  get: async (id: string): Promise<Order> => {
-    const res = await api.get<Order>(`/orders/${id}`);
+  get: async (id: string): Promise<OrderDetail> => {
+    const res = await api.get<OrderDetail>(`/orders/${id}`);
     return res.data;
   },
-  create: async (dto: CheckoutDto): Promise<Order> => {
-    const res = await api.post<Order>('/orders', dto);
+  create: async (dto: CreateOrderDto): Promise<OrderDetail> => {
+    const res = await api.post<OrderDetail>('/orders', dto);
     return res.data;
+  },
+};
+
+// ─── Notifications (in-app) ───
+
+export const notificationsApi = {
+  list: async (): Promise<NotificationItem[]> => {
+    const res = await api.get<NotificationItem[]>('/notifications');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  unreadCount: async (): Promise<number> => {
+    const res = await api.get<{ count: number }>('/notifications/unread-count');
+    return res.data?.count ?? 0;
+  },
+  markRead: async (id: string): Promise<void> => {
+    await api.patch(`/notifications/${id}/read`);
+  },
+  markAllRead: async (): Promise<void> => {
+    await api.post('/notifications/read-all');
+  },
+};
+
+// ─── Chat (REST side; realtime lives in socket.ts) ───
+
+export const chatApi = {
+  threads: async (): Promise<ChatThread[]> => {
+    const res = await api.get<ChatThread[]>('/chat/threads');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  messages: async (partnerId: string): Promise<ChatMessage[]> => {
+    const res = await api.get<ChatMessage[]>(`/chat/messages/${partnerId}`);
+    return Array.isArray(res.data) ? res.data : [];
   },
 };
 

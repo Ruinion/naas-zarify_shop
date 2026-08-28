@@ -4,17 +4,20 @@ import {
   StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { COLORS } from '@/lib/config';
 import api from '@/lib/api';
-import i18n from '@/lib/i18n';
+import i18n, { setAppLanguage, type AppLanguage } from '@/lib/i18n';
 
-const LANGUAGES = [
+// Must match the languages that actually have resource bundles in i18n.ts.
+const LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
   { code: 'en', label: 'English' },
-  { code: 'ar', label: 'العربية' },
+  { code: 'ru', label: 'Русский' },
   { code: 'tr', label: 'Türkçe' },
 ];
 
 export default function SettingsScreen() {
+  const { t } = useTranslation();
   const [currentLang, setCurrentLang] = useState(i18n.language ?? 'en');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -24,17 +27,17 @@ export default function SettingsScreen() {
     mutationFn: () => api.post('/auth/change-password', { oldPassword, newPassword }),
     onSuccess: () => {
       setOldPassword(''); setNewPassword(''); setShowPwForm(false);
-      Alert.alert('Done', 'Password changed successfully.');
+      Alert.alert(t('common.done'), t('settings.passwordChanged'));
     },
-    onError: () => Alert.alert('Error', 'Current password is incorrect.'),
+    onError: () => Alert.alert(t('common.errorTitle'), t('settings.passwordIncorrect')),
   });
 
   return (
     <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
-      <Text style={styles.section}>Language</Text>
+      <Text style={styles.section}>{t('settings.language')}</Text>
       <View style={styles.card}>
         {LANGUAGES.map((lang) => (
-          <TouchableOpacity key={lang.code} style={styles.row} onPress={() => { setCurrentLang(lang.code); i18n.changeLanguage(lang.code); }}>
+          <TouchableOpacity key={lang.code} style={styles.row} onPress={() => { setCurrentLang(lang.code); setAppLanguage(lang.code); }}>
             <Text style={styles.rowLabel}>{lang.label}</Text>
             <View style={[styles.radio, currentLang === lang.code && styles.radioActive]}>
               {currentLang === lang.code && <View style={styles.radioDot} />}
@@ -43,31 +46,31 @@ export default function SettingsScreen() {
         ))}
       </View>
 
-      <Text style={styles.section}>Security</Text>
+      <Text style={styles.section}>{t('settings.security')}</Text>
       <View style={styles.card}>
         <TouchableOpacity style={styles.row} onPress={() => setShowPwForm((v) => !v)}>
-          <Text style={styles.rowLabel}>Change Password</Text>
+          <Text style={styles.rowLabel}>{t('settings.changePassword')}</Text>
           <Text style={styles.chevron}>{showPwForm ? '∧' : '›'}</Text>
         </TouchableOpacity>
         {showPwForm && (
           <View style={styles.pwForm}>
-            <TextInput style={styles.input} placeholder="Current password" secureTextEntry value={oldPassword} onChangeText={setOldPassword} />
-            <TextInput style={styles.input} placeholder="New password (min 8 chars)" secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+            <TextInput style={styles.input} placeholder={t('settings.currentPassword')} secureTextEntry value={oldPassword} onChangeText={setOldPassword} />
+            <TextInput style={styles.input} placeholder={t('settings.newPassword')} secureTextEntry value={newPassword} onChangeText={setNewPassword} />
             <TouchableOpacity
               style={[styles.saveBtn, changePassword.isPending && styles.btnDisabled]}
-              onPress={() => { if (newPassword.length < 8) { Alert.alert('Too short', 'Min 8 characters.'); return; } changePassword.mutate(); }}
+              onPress={() => { if (newPassword.length < 8) { Alert.alert(t('settings.passwordTooShortTitle'), t('settings.passwordTooShort')); return; } changePassword.mutate(); }}
               disabled={changePassword.isPending}
             >
-              {changePassword.isPending ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>Update Password</Text>}
+              {changePassword.isPending ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>{t('settings.updatePassword')}</Text>}
             </TouchableOpacity>
           </View>
         )}
       </View>
 
-      <Text style={styles.section}>About</Text>
+      <Text style={styles.section}>{t('settings.about')}</Text>
       <View style={styles.card}>
         <View style={styles.row}>
-          <Text style={styles.rowLabel}>Version</Text>
+          <Text style={styles.rowLabel}>{t('settings.version')}</Text>
           <Text style={styles.rowValue}>1.0.0</Text>
         </View>
       </View>

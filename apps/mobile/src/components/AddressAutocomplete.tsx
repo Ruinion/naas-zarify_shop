@@ -1,10 +1,13 @@
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View, TextInput, Text, FlatList, TouchableOpacity,
   StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { COLORS } from '@/lib/config';
 import { fetchYandexSuggestions, parseYandexAddress, type SuggestResult, type ParsedAddress } from '@/lib/yandexSuggest';
+
+const DEBOUNCE_MS = 300;
+const MIN_QUERY_LENGTH = 3;
 
 interface Props {
   onSelect: (addr: ParsedAddress) => void;
@@ -18,18 +21,42 @@ export function AddressAutocomplete({ onSelect, lang = 'ru_RU', placeholder = 'S
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Monotonic sequence number: only the response matching the latest request
+  // may update state, so out-of-order network responses are ignored.
+  const requestSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      // Invalidate any in-flight request so it can never setState after unmount.
+      requestSeqRef.current += 1;
+    };
+  }, []);
 
   const handleChange = (text: string) => {
     setQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (text.length < 3) { setResults([]); setOpen(false); return; }
+    // Any earlier in-flight fetch is now stale.
+    requestSeqRef.current += 1;
+    if (text.length < MIN_QUERY_LENGTH) {
+      setResults([]);
+      setOpen(false);
+      setLoading(false);
+      return;
+    }
+    const seq = requestSeqRef.current;
     debounceRef.current = setTimeout(async () => {
+      if (!isMountedRef.current || seq !== requestSeqRef.current) return;
       setLoading(true);
       const data = await fetchYandexSuggestions(text, lang);
+      if (!isMountedRef.current || seq !== requestSeqRef.current) return;
       setResults(data);
       setOpen(data.length > 0);
       setLoading(false);
-    }, 300);
+    }, DEBOUNCE_MS);
   };
 
   const handleSelect = (r: SuggestResult) => {

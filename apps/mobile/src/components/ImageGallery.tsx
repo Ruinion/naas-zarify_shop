@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Dimensions, FlatList, Image, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { COLORS } from '@/lib/config';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IMAGE_HEIGHT = 300;
 
 interface ImageGalleryProps {
@@ -11,15 +11,20 @@ interface ImageGalleryProps {
 
 export function ImageGallery({ images }: ImageGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<FlatList<string>>(null);
+  // Live window width so paging math survives rotation / foldable resizes.
+  const { width } = useWindowDimensions();
+  const imageStyle = { width, height: IMAGE_HEIGHT };
 
-  if (!images || images.length === 0) return null;
+  if (!images || images.length === 0) {
+    return <PlaceholderImage style={imageStyle} />;
+  }
 
   if (images.length === 1) {
     return (
-      <Image
-        source={{ uri: images[0] }}
-        style={styles.singleImage}
+      <PlaceholderImage
+        uri={images[0]}
+        style={imageStyle}
         resizeMode="cover"
       />
     );
@@ -35,13 +40,13 @@ export function ImageGallery({ images }: ImageGalleryProps) {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(e) => {
-          const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-          setActiveIndex(index);
+          const index = Math.round(e.nativeEvent.contentOffset.x / width);
+          setActiveIndex(Math.min(Math.max(index, 0), images.length - 1));
         }}
         renderItem={({ item }) => (
-          <Image
-            source={{ uri: item }}
-            style={styles.image}
+          <PlaceholderImage
+            uri={item}
+            style={imageStyle}
             resizeMode="cover"
           />
         )}
@@ -59,8 +64,6 @@ export function ImageGallery({ images }: ImageGalleryProps) {
 }
 
 const styles = StyleSheet.create({
-  singleImage: { width: SCREEN_WIDTH, height: IMAGE_HEIGHT },
-  image: { width: SCREEN_WIDTH, height: IMAGE_HEIGHT },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',

@@ -9,6 +9,8 @@ interface SearchState {
   addRecent: (term: string) => void;
   removeRecent: (term: string) => void;
   clearAll: () => void;
+  /** Full reset on logout so search history never leaks to the next account. */
+  reset: () => void;
 }
 
 export const useSearchStore = create<SearchState>()(
@@ -28,6 +30,8 @@ export const useSearchStore = create<SearchState>()(
         set((s) => ({ recent: s.recent.filter((r) => r !== term) })),
 
       clearAll: () => set({ recent: [] }),
+
+      reset: () => set({ recent: [] }),
     }),
     {
       name: 'zarify-search',

@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { ordersApi } from '@/lib/api';
 import { COLORS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
-import type { Order } from '@/types';
+import type { OrderStatus } from '@/types';
 
-const STATUS_COLOR: Record<Order['status'], string> = {
-  pending: '#F59E0B',
-  confirmed: '#3B82F6',
-  shipped: '#8B5CF6',
-  delivered: COLORS.success,
-  cancelled: COLORS.error,
+const STATUS_COLOR: Record<OrderStatus, string> = {
+  NEW: '#F59E0B',
+  PAID: '#3B82F6',
+  PROCESSING: '#3B82F6',
+  SHIPPED: '#8B5CF6',
+  DELIVERED: COLORS.success,
+  CANCELLED: COLORS.error,
 };
 
 export default function OrdersScreen() {
@@ -45,18 +46,23 @@ export default function OrdersScreen() {
         </View>
       }
       renderItem={({ item }) => (
-        <TouchableOpacity style={styles.card} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={styles.card}
+          activeOpacity={0.8}
+          // Cast: .expo/types typed routes are stale until `expo start` regenerates them.
+          onPress={() => router.push(`/orders/${item.id}` as never)}
+        >
           <View style={styles.cardTop}>
-            <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
+            <Text style={styles.orderId}>{item.orderNumber}</Text>
             <View style={[styles.badge, { backgroundColor: STATUS_COLOR[item.status] + '22' }]}>
               <Text style={[styles.badgeText, { color: STATUS_COLOR[item.status] }]}>
-                {t(`orders.status.${item.status}`)}
+                {t(`orders.status.${item.status.toLowerCase()}`, { defaultValue: item.status })}
               </Text>
             </View>
           </View>
           <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
           <View style={styles.cardBottom}>
-            <Text style={styles.itemCount}>{item.items.length} {t('orders.items')}</Text>
+            <Text style={styles.itemCount}>{item.itemCount} {t('orders.items')}</Text>
             <Text style={styles.total}>{formatPrice(item.total)}</Text>
           </View>
         </TouchableOpacity>
