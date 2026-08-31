@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { COLORS } from '@/lib/config';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from 'react-i18next';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 
 interface QuantitySelectorProps {
   value: number;
@@ -18,6 +20,7 @@ function clamp(raw: number, min: number, max?: number): number {
 }
 
 export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySelectorProps) {
+  const { t } = useTranslation();
   const [text, setText] = useState(String(value));
 
   // Keep the typed text in sync when the value changes from outside
@@ -43,14 +46,14 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
         onPress={() => canDecrement && onChange(clamp(value - 1, min, max))}
         disabled={!canDecrement}
       >
-        <Text style={styles.btnText}>−</Text>
+        <Ionicons name="remove" size={20} color={COLORS.gray800} />
       </TouchableOpacity>
 
       <View style={styles.valueWrap}>
         <TextInput
           style={styles.valueInput}
           value={text}
-          onChangeText={(t) => setText(t.replace(/[^0-9]/g, ''))}
+          onChangeText={(next) => setText(next.replace(/[^0-9]/g, ''))}
           onBlur={commitTypedValue}
           onSubmitEditing={commitTypedValue}
           keyboardType="number-pad"
@@ -58,9 +61,11 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
           selectTextOnFocus
           maxLength={4}
         />
-        {min > 1 && (
-          <Text style={styles.minLabel}>min {min}</Text>
-        )}
+        {/* The label slot is always reserved so rows using the selector keep
+            one height whether or not a min-quantity hint is shown. */}
+        <Text style={styles.minLabel} numberOfLines={1}>
+          {min > 1 ? t('product.minShort', { count: min }) : ' '}
+        </Text>
       </View>
 
       <TouchableOpacity
@@ -68,7 +73,7 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
         onPress={() => canIncrement && onChange(clamp(value + 1, min, max))}
         disabled={!canIncrement}
       >
-        <Text style={styles.btnText}>+</Text>
+        <Ionicons name="add" size={20} color={COLORS.gray800} />
       </TouchableOpacity>
     </View>
   );
@@ -78,12 +83,12 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   btn: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: RADIUS.input,
     backgroundColor: COLORS.gray100,
     alignItems: 'center',
     justifyContent: 'center',
@@ -91,15 +96,20 @@ const styles = StyleSheet.create({
     borderColor: COLORS.gray200,
   },
   btnDisabled: { opacity: 0.4 },
-  btnText: { fontSize: 20, fontWeight: 'bold', color: COLORS.gray800 },
-  valueWrap: { alignItems: 'center', minWidth: 40 },
+  valueWrap: { alignItems: 'center', width: 56 },
   valueInput: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 18,
+    fontFamily: FONTS.serifBold,
     color: COLORS.gray800,
     textAlign: 'center',
-    minWidth: 40,
+    width: 56,
     padding: 0,
   },
-  minLabel: { fontSize: 10, color: COLORS.gray600, marginTop: 2 },
+  minLabel: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontFamily: FONTS.serifMedium,
+    color: COLORS.gray600,
+    marginTop: 1,
+  },
 });

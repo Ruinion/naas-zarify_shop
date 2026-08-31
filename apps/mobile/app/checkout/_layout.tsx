@@ -13,8 +13,8 @@ export default function CheckoutLayout() {
       screenOptions={{
         headerShown: true,
         headerStyle: { backgroundColor: COLORS.obsidian },
-        headerTintColor: COLORS.white,
-        headerTitleStyle: { fontFamily: FONTS.serifBold },
+        headerTintColor: COLORS.primary,
+        headerTitleStyle: { fontFamily: FONTS.serifSemiBold, color: COLORS.white },
       }}
     >
       <Stack.Screen name="address" options={{ title: t('checkout.stepAddress') }} />

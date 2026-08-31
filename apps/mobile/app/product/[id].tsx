@@ -5,25 +5,30 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
-import { COLORS, FONTS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import { ImageGallery } from '@/components/ImageGallery';
 import { QuantitySelector } from '@/components/QuantitySelector';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const addItem = useCartStore((s) => s.addItem);
+  // Lift the toast above the sticky footer (qty row + CTA + safe area) so the
+  // confirmation never covers the button that was just tapped.
+  const { toast, showToast } = useToast(140 + insets.bottom);
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ['product', id],
@@ -59,12 +64,15 @@ export default function ProductScreen() {
   const handleAddToCart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product, quantity);
-    Alert.alert('', `${t('product.addToCart')} ✓  (×${quantity})`, [], { cancelable: true });
+    showToast(t('product.addedToCart'));
   };
 
   return (
     <View style={styles.container}>
-      <ScrollView>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <ImageGallery images={product.images} />
 
         <View style={styles.body}>
@@ -102,7 +110,7 @@ export default function ProductScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={styles.footerTop}>
           <Text style={styles.qtyLabel}>{t('product.quantity')}</Text>
           <QuantitySelector
@@ -123,6 +131,8 @@ export default function ProductScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {toast}
     </View>
   );
 }
@@ -136,15 +146,15 @@ const styles = StyleSheet.create({
   name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   price: { fontSize: 28, fontFamily: FONTS.serifBold, color: COLORS.primary },
-  stockLabel: { fontSize: 13, fontWeight: '600', color: COLORS.success },
+  stockLabel: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.success },
   outOfStock: { color: COLORS.error },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, marginTop: 4 },
-  description: { fontSize: 14, color: COLORS.gray600, lineHeight: 22 },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, marginTop: 4 },
+  description: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, lineHeight: 22 },
 
   // Price tiers
   tiersBox: { gap: 8 },
   tiersTable: {
-    borderRadius: 10,
+    borderRadius: RADIUS.input,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.gray200,
@@ -153,15 +163,22 @@ const styles = StyleSheet.create({
   tierHeaderCell: {
     flex: 1,
     padding: 8,
-    color: COLORS.white,
-    fontWeight: 'bold',
+    color: COLORS.obsidian,
+    fontFamily: FONTS.serifBold,
     fontSize: 13,
     textAlign: 'center',
   },
   tierRow: { flexDirection: 'row', backgroundColor: COLORS.white },
   tierRowAlt: { backgroundColor: COLORS.gray100 },
-  tierCell: { flex: 1, padding: 8, fontSize: 14, color: COLORS.gray800, textAlign: 'center' },
-  tierPrice: { fontWeight: 'bold', color: COLORS.primary },
+  tierCell: {
+    flex: 1,
+    padding: 8,
+    fontSize: 14,
+    fontFamily: FONTS.serif,
+    color: COLORS.gray800,
+    textAlign: 'center',
+  },
+  tierPrice: { fontFamily: FONTS.serifBold, color: COLORS.primary },
 
   // Footer
   footer: {
@@ -172,9 +189,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   footerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  qtyLabel: { fontSize: 15, fontWeight: '600', color: COLORS.gray800 },
-  addBtn: { backgroundColor: COLORS.primary, borderRadius: 12, padding: 16, alignItems: 'center' },
+  qtyLabel: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800, flexShrink: 1 },
+  addBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.button,
+    padding: 16,
+    alignItems: 'center',
+  },
   addBtnDisabled: { backgroundColor: COLORS.gray400 },
-  addBtnText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
-  errorText: { fontSize: 16, color: COLORS.error },
+  addBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  errorText: { fontSize: 16, fontFamily: FONTS.serif, color: COLORS.error },
 });

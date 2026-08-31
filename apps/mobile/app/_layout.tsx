@@ -17,6 +17,7 @@ import '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { queryClient } from '@/lib/session';
+import { COLORS, FONTS } from '@/lib/config';
 // expo-notifications is NEVER imported directly here: it throws at import time
 // in Expo Go on Android (SDK 53+). All push wiring goes through the lazy,
 // environment-gated gateway in @/lib/notifications.
@@ -90,7 +91,20 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false }}>
+          {/* Screens that opt back into a header (product, order details,
+              settings, profile subpages) inherit the obsidian brand header
+              used by the tabs and checkout stacks. */}
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              headerStyle: { backgroundColor: COLORS.obsidian },
+              headerTintColor: COLORS.primary,
+              headerTitleStyle: {
+                fontFamily: FONTS.serifSemiBold,
+                color: COLORS.white,
+              },
+            }}
+          >
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen

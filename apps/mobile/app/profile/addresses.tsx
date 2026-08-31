@@ -3,12 +3,14 @@ import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addressApi } from '@/lib/api';
 import i18n from '@/lib/i18n';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -61,6 +63,7 @@ function getApiErrorMessage(error: unknown): string {
 
 export default function AddressesScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const { data: addresses = [], isLoading } = useQuery({ queryKey: ['addresses'], queryFn: addressApi.list });
 
@@ -164,7 +167,11 @@ export default function AddressesScreen() {
           onPress={handleSave}
           disabled={isSaving}
         >
-          <Text style={styles.saveBtnText}>{isSaving ? '…' : t('common.save')}</Text>
+          {isSaving ? (
+            <ActivityIndicator size="small" color={COLORS.obsidian} />
+          ) : (
+            <Text style={styles.saveBtnText}>{t('common.save')}</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -173,7 +180,13 @@ export default function AddressesScreen() {
   if (isLoading) return <View style={styles.centered}><ActivityIndicator color={COLORS.primary} /></View>;
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // Native-stack header sits above this screen; without the offset the
+      // keyboard hides the focused input.
+      keyboardVerticalOffset={insets.top + 44}
+    >
       <FlatList
         data={addresses}
         keyExtractor={(a) => a.id}
@@ -182,8 +195,17 @@ export default function AddressesScreen() {
         ListHeaderComponent={
           adding || editing ? FormView : (
             <TouchableOpacity style={styles.addBtn} onPress={() => { setAdding(true); setEditing(null); }}>
-              <Text style={styles.addBtnText}>+ {t('addresses.add')}</Text>
+              <Ionicons name="add" size={18} color={COLORS.primaryDark} />
+              <Text style={styles.addBtnText}>{t('addresses.add')}</Text>
             </TouchableOpacity>
+          )
+        }
+        ListEmptyComponent={
+          adding || editing ? null : (
+            <View style={styles.emptyWrap}>
+              <Ionicons name="location-outline" size={44} color={COLORS.gray400} />
+              <Text style={styles.emptyText}>{t('addresses.empty')}</Text>
+            </View>
           )
         }
         renderItem={({ item }) => {
@@ -202,7 +224,10 @@ export default function AddressesScreen() {
                   <Text style={styles.editBtn}>{t('common.edit')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleDelete(item.id)} disabled={remove.isPending}>
-                  <Text style={[styles.deleteBtn, remove.isPending && styles.btnDisabled]}>{t('common.delete')}</Text>
+                  {/* Only the card actually being deleted greys out; others stay visually idle. */}
+                  <Text style={[styles.deleteBtn, remove.isPending && remove.variables === item.id && styles.btnDisabled]}>
+                    {t('common.delete')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -217,30 +242,42 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.gray100 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   list: { padding: 16, gap: 10 },
-  addBtn: { borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 4 },
-  addBtnText: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
-  formBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 16, gap: 10, marginBottom: 4 },
+  addBtn: {
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
+    borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed',
+    borderRadius: RADIUS.card, padding: 16, marginBottom: 4,
+  },
+  addBtnText: { color: COLORS.primaryDark, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  emptyWrap: { alignItems: 'center', gap: 8, paddingTop: 48 },
+  emptyText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  formBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 16, gap: 10, marginBottom: 4 },
   segmentRow: { flexDirection: 'row', gap: 8 },
   segment: {
-    flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1,
+    flex: 1, paddingVertical: 10, borderRadius: RADIUS.input, borderWidth: 1,
     borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
   },
   segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
-  segmentText: { fontSize: 14, color: COLORS.gray600 },
-  segmentTextActive: { color: COLORS.primary, fontWeight: '700' },
-  input: { backgroundColor: COLORS.gray100, borderRadius: 10, padding: 12, fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800 },
+  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  segmentTextActive: { color: COLORS.primaryDark, fontFamily: FONTS.serifBold },
+  input: { backgroundColor: COLORS.gray100, borderRadius: RADIUS.input, padding: 12, fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800 },
   row: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.gray200, alignItems: 'center' },
-  cancelText: { color: COLORS.gray600 },
-  saveBtn: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: COLORS.primary, alignItems: 'center' },
-  saveBtnText: { color: COLORS.white, fontWeight: 'bold' },
+  cancelBtn: {
+    flex: 1, height: 46, borderRadius: RADIUS.input, borderWidth: 1,
+    borderColor: COLORS.gray200, alignItems: 'center', justifyContent: 'center',
+  },
+  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  saveBtn: {
+    flex: 1, height: 46, borderRadius: RADIUS.input, backgroundColor: COLORS.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  saveBtnText: { fontSize: 15, color: COLORS.obsidian, fontFamily: FONTS.serifSemiBold },
   btnDisabled: { opacity: 0.5 },
-  card: { backgroundColor: COLORS.white, borderRadius: 12, padding: 14, gap: 8 },
+  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 8 },
   cardEditing: { borderWidth: 2, borderColor: COLORS.primary },
   cardBody: { gap: 2 },
-  cardLabel: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
-  cardLine: { fontSize: 14, color: COLORS.gray800 },
+  cardLabel: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryDark },
+  cardLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
   cardActions: { flexDirection: 'row', gap: 16 },
-  editBtn: { fontSize: 14, color: COLORS.primary, fontWeight: '600' },
-  deleteBtn: { fontSize: 14, color: COLORS.error, fontWeight: '600' },
+  editBtn: { fontSize: 14, color: COLORS.primaryDark, fontFamily: FONTS.serifSemiBold },
+  deleteBtn: { fontSize: 14, color: COLORS.error, fontFamily: FONTS.serifSemiBold },
 });

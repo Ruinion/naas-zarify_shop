@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { COLORS } from '@/lib/config';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import i18n from '@/lib/i18n';
+import { COLORS, RADIUS } from '@/lib/config';
 
 /**
  * Central crash-report hook point.
@@ -49,13 +51,16 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <Text style={styles.icon}>⚠️</Text>
-          <Text style={styles.title}>Something went wrong</Text>
+          <Ionicons name="warning-outline" size={48} color={COLORS.primaryDark} />
+          {/* Class component outside the react-i18next provider tree — use the
+              i18n instance directly. System fonts on purpose: this screen must
+              render even when custom font loading is part of the failure. */}
+          <Text style={styles.title}>{i18n.t('common.error')}</Text>
           {this.state.error?.message ? (
             <Text style={styles.message}>{this.state.error.message}</Text>
           ) : null}
           <TouchableOpacity style={styles.btn} onPress={this.handleReset}>
-            <Text style={styles.btnText}>Try Again</Text>
+            <Text style={styles.btnText}>{i18n.t('common.retry')}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -74,7 +79,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     gap: 16,
   },
-  icon: { fontSize: 48 },
   title: {
     fontSize: 20,
     fontWeight: 'bold',
@@ -91,8 +95,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     paddingHorizontal: 32,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: RADIUS.button,
     marginTop: 8,
   },
-  btnText: { color: COLORS.white, fontWeight: 'bold', fontSize: 15 },
+  btnText: { color: COLORS.obsidian, fontWeight: 'bold', fontSize: 15 },
 });

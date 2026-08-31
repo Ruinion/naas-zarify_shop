@@ -6,10 +6,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { QuantitySelector } from '@/components/QuantitySelector';
@@ -24,7 +25,7 @@ export default function CartScreen() {
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyIcon}>🛒</Text>
+        <Ionicons name="cart-outline" size={48} color={COLORS.gray400} />
         <Text style={styles.emptyText}>{t('cart.empty')}</Text>
         <TouchableOpacity
           style={styles.shopBtn}
@@ -42,6 +43,7 @@ export default function CartScreen() {
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <Swipeable
             renderRightActions={() => (
@@ -49,7 +51,7 @@ export default function CartScreen() {
                 style={styles.deleteAction}
                 onPress={() => removeItem(item.id)}
               >
-                <Text style={styles.deleteActionText}>🗑</Text>
+                <Ionicons name="trash-outline" size={22} color={COLORS.white} />
                 <Text style={styles.deleteActionLabel}>{t('common.delete')}</Text>
               </TouchableOpacity>
             )}
@@ -77,6 +79,8 @@ export default function CartScreen() {
         )}
       />
 
+      {/* Tab screens sit above the tab bar, which already absorbs the
+          home-indicator inset — a flat padding avoids double-counting it. */}
       <View style={styles.footer}>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>{t('cart.total')}</Text>
@@ -99,42 +103,40 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 24,
   },
-  emptyIcon: { fontSize: 64 },
-  emptyText: { fontSize: 18, color: COLORS.gray600 },
+  emptyText: { fontSize: 18, fontFamily: FONTS.serif, color: COLORS.gray600 },
   shopBtn: {
     backgroundColor: COLORS.primary,
     paddingHorizontal: 28,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: RADIUS.button,
   },
-  shopBtnText: { color: COLORS.white, fontWeight: 'bold', fontSize: 15 },
+  shopBtnText: { color: COLORS.obsidian, fontFamily: FONTS.serifBold, fontSize: 15 },
   list: { padding: 12, gap: 10 },
   card: {
     backgroundColor: COLORS.white,
-    borderRadius: 12,
+    borderRadius: RADIUS.card,
     flexDirection: 'row',
+    alignItems: 'flex-start',
     overflow: 'hidden',
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: COLORS.black,
     shadowOpacity: 0.06,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
   image: { width: 90, height: 90 },
   info: { flex: 1, padding: 10, gap: 4 },
-  name: { fontSize: 13, fontWeight: '600', color: COLORS.gray800 },
-  price: { fontSize: 15, fontWeight: 'bold', color: COLORS.primary },
+  name: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
+  price: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primary },
   deleteAction: {
     backgroundColor: COLORS.error,
     justifyContent: 'center',
     alignItems: 'center',
     width: 72,
-    marginVertical: 4,
-    borderRadius: 12,
+    borderRadius: RADIUS.card,
     marginLeft: 4,
   },
-  deleteActionText: { fontSize: 22 },
-  deleteActionLabel: { fontSize: 11, color: COLORS.white, fontWeight: '600', marginTop: 2 },
+  deleteActionLabel: { fontSize: 11, color: COLORS.white, fontFamily: FONTS.serifSemiBold, marginTop: 2 },
   footer: {
     backgroundColor: COLORS.white,
     padding: 16,
@@ -147,13 +149,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  totalLabel: { fontSize: 16, color: COLORS.gray600 },
-  totalValue: { fontSize: 22, fontWeight: 'bold', color: COLORS.gray800 },
+  totalLabel: { fontSize: 16, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  totalValue: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
   checkoutBtn: {
     backgroundColor: COLORS.primary,
-    borderRadius: 12,
+    borderRadius: RADIUS.button,
     padding: 16,
     alignItems: 'center',
   },
-  checkoutText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
+  checkoutText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
 });

@@ -1,10 +1,26 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import type { ColorValue } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { useNotificationsStore } from '@/store/notifications';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
+
+type IoniconName = keyof typeof Ionicons.glyphMap;
+
+interface TabIconProps {
+  focused: boolean;
+  color: ColorValue;
+  active: IoniconName;
+  idle: IoniconName;
+}
+
+// Filled glyph for the active tab, outline for idle ones — the standard
+// iOS/Android affordance the emoji icons could not provide.
+function TabIcon({ focused, color, active, idle }: TabIconProps) {
+  return <Ionicons name={focused ? active : idle} size={24} color={color} />;
+}
 
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -16,16 +32,27 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: COLORS.primary,
+        tabBarActiveTintColor: COLORS.primaryDark,
         tabBarInactiveTintColor: COLORS.gray400,
         tabBarStyle: {
+          backgroundColor: COLORS.white,
           borderTopColor: COLORS.gray200,
-          paddingBottom: insets.bottom,
-          height: 56 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 6),
+          height: 60 + Math.max(insets.bottom, 6),
         },
-        headerStyle: { backgroundColor: '#0A0A0A' },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: FONTS.serifMedium,
+          marginTop: 2,
+        },
+        headerStyle: { backgroundColor: COLORS.obsidian },
         headerTintColor: COLORS.primary,
-        headerTitleStyle: { fontWeight: '600', fontSize: 18, color: COLORS.white },
+        headerTitleStyle: {
+          fontFamily: FONTS.serifSemiBold,
+          fontSize: 18,
+          color: COLORS.white,
+        },
       }}
     >
       <Tabs.Screen
@@ -33,8 +60,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.home'),
           headerTitle: t('home.title'),
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 22 }}>🏠</Text>
+          tabBarIcon: (props) => (
+            <TabIcon {...props} active="home" idle="home-outline" />
           ),
         }}
       />
@@ -43,10 +70,17 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.cart'),
           headerTitle: t('cart.title'),
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 22 }}>🛒</Text>
+          tabBarIcon: (props) => (
+            <TabIcon {...props} active="cart" idle="cart-outline" />
           ),
           tabBarBadge: itemCount > 0 ? itemCount : undefined,
+          // Item count is informational, not an alert — brand gold, not red.
+          tabBarBadgeStyle: {
+            backgroundColor: COLORS.primary,
+            color: COLORS.obsidian,
+            fontFamily: FONTS.serifSemiBold,
+            fontSize: 11,
+          },
         }}
       />
       <Tabs.Screen
@@ -54,8 +88,12 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.chat'),
           headerTitle: t('chat.title'),
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 22 }}>💬</Text>
+          tabBarIcon: (props) => (
+            <TabIcon
+              {...props}
+              active="chatbubble-ellipses"
+              idle="chatbubble-ellipses-outline"
+            />
           ),
         }}
       />
@@ -64,11 +102,16 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.orders'),
           headerTitle: t('orders.title'),
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 22 }}>📦</Text>
+          tabBarIcon: (props) => (
+            <TabIcon {...props} active="cube" idle="cube-outline" />
           ),
           tabBarBadge: orderBadge > 0 ? orderBadge : undefined,
-          tabBarBadgeStyle: { backgroundColor: COLORS.error },
+          tabBarBadgeStyle: {
+            backgroundColor: COLORS.error,
+            color: COLORS.white,
+            fontFamily: FONTS.serifSemiBold,
+            fontSize: 11,
+          },
         }}
         listeners={{ tabPress: clearOrderBadge }}
       />
@@ -77,8 +120,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.profile'),
           headerTitle: t('profile.title'),
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 22 }}>👤</Text>
+          tabBarIcon: (props) => (
+            <TabIcon {...props} active="person" idle="person-outline" />
           ),
         }}
       />

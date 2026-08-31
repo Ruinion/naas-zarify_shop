@@ -6,9 +6,11 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { Socket } from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi, chatApi } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import type { ChatMessage } from '@/types';
 
 // How long to wait for the gateway's send acknowledgement before treating the
@@ -17,6 +19,7 @@ const SEND_TIMEOUT_MS = 5000;
 
 export default function ChatScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [connected, setConnected] = useState(false);
@@ -173,6 +176,7 @@ export default function ChatScreen() {
     threadsLoading || (partnerId !== null && historyLoading && messages.length === 0);
   const hasThread = partnerId !== null;
   const canSend = hasThread && meId !== null && connected;
+  const sendDisabled = !text.trim() || !canSend;
 
   const renderBody = () => {
     if (isInitialLoading) {
@@ -205,6 +209,7 @@ export default function ChatScreen() {
         data={invertedMessages}
         inverted
         keyExtractor={(m) => m.id}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
         renderItem={({ item }) => {
           const isMine = item.senderId === meId;
@@ -225,7 +230,7 @@ export default function ChatScreen() {
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={90}
+      keyboardVerticalOffset={insets.top + 44}
     >
       {hasThread && (
         <View style={styles.statusBar}>
@@ -247,6 +252,7 @@ export default function ChatScreen() {
 
       {renderBody()}
 
+      {/* Tab bar below already absorbs the home-indicator inset. */}
       <View style={styles.inputRow}>
         <TextInput
           style={[styles.input, !hasThread && styles.inputDisabled]}
@@ -259,11 +265,11 @@ export default function ChatScreen() {
           onSubmitEditing={handleSend}
         />
         <TouchableOpacity
-          style={[styles.sendBtn, (!text.trim() || !canSend) && styles.sendBtnDisabled]}
+          style={[styles.sendBtn, sendDisabled && styles.sendBtnDisabled]}
           onPress={handleSend}
-          disabled={!text.trim() || !canSend}
+          disabled={sendDisabled}
         >
-          <Text style={styles.sendBtnText}>↑</Text>
+          <Ionicons name="arrow-up" size={20} color={sendDisabled ? COLORS.white : COLORS.obsidian} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -280,29 +286,29 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotOnline: { backgroundColor: COLORS.success },
   dotOffline: { backgroundColor: COLORS.gray400 },
-  statusText: { fontSize: 13, color: COLORS.gray600 },
+  statusText: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#FDECEA', paddingHorizontal: 16, paddingVertical: 10,
+    backgroundColor: COLORS.errorSoft, paddingHorizontal: 16, paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: COLORS.gray200,
   },
-  errorBannerText: { fontSize: 13, color: '#B3261E' },
-  errorBannerRetry: { fontSize: 13, fontWeight: 'bold', color: '#B3261E' },
+  errorBannerText: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.error },
+  errorBannerRetry: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.error },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
   list: { padding: 12, gap: 8, flexGrow: 1 },
-  emptyTitle: { color: COLORS.gray800, fontSize: 17, fontWeight: '600' },
-  emptyText: { color: COLORS.gray600, fontSize: 15, textAlign: 'center' },
+  emptyTitle: { color: COLORS.gray800, fontSize: 17, fontFamily: FONTS.serifSemiBold },
+  emptyText: { color: COLORS.gray600, fontSize: 15, fontFamily: FONTS.serif, textAlign: 'center' },
   retryBtn: {
     marginTop: 8, paddingHorizontal: 24, paddingVertical: 10,
-    borderRadius: 12, backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.button, backgroundColor: COLORS.primary,
   },
-  retryBtnText: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
-  bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, gap: 4 },
-  bubbleMine: { alignSelf: 'flex-end', backgroundColor: '#1A1A14', borderBottomRightRadius: 4 },
+  retryBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: RADIUS.bubble, gap: 4 },
+  bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.gray800, borderBottomRightRadius: 4 },
   bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.cream, borderBottomLeftRadius: 4 },
-  bubbleText: { fontSize: 15, color: COLORS.gray800 },
+  bubbleText: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray800 },
   bubbleTextMine: { color: COLORS.white },
-  bubbleTime: { fontSize: 11, color: COLORS.gray400, alignSelf: 'flex-end' },
+  bubbleTime: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.gray400, alignSelf: 'flex-end' },
   bubbleTimeMine: { color: 'rgba(255,255,255,0.7)' },
   inputRow: {
     flexDirection: 'row', alignItems: 'flex-end', gap: 8,
@@ -310,12 +316,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: COLORS.gray200,
   },
   input: {
-    flex: 1, backgroundColor: COLORS.gray100, borderRadius: 22,
-    paddingHorizontal: 16, paddingVertical: 10, fontSize: 15,
+    flex: 1, backgroundColor: COLORS.gray100, borderRadius: RADIUS.pill,
+    paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: FONTS.serif,
     maxHeight: 120, borderWidth: 1, borderColor: COLORS.gray200,
   },
   inputDisabled: { opacity: 0.5 },
-  sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { width: 42, height: 42, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: COLORS.gray400 },
-  sendBtnText: { color: COLORS.white, fontSize: 20, fontWeight: 'bold' },
 });

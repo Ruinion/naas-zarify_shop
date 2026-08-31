@@ -1,10 +1,13 @@
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS } from '@/lib/config';
+
+type IoniconName = keyof typeof Ionicons.glyphMap;
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
@@ -47,11 +50,11 @@ export default function ProfileScreen() {
       <Text style={styles.email}>{user?.email ?? ''}</Text>
 
       <View style={styles.menu}>
-        <MenuItem label={t('profile.editProfile')} icon="✏️" onPress={() => router.push('/profile/edit')} />
-        <MenuItem label={t('profile.addresses')} icon="📍" onPress={() => router.push('/profile/addresses')} />
-        <MenuItem label={t('profile.orders')} icon="📦" onPress={() => router.push('/(tabs)/orders')} />
-        <MenuItem label={t('profile.settings')} icon="⚙️" onPress={() => router.push('/settings')} />
-        <MenuItem label={t('auth.logout')} icon="🚪" onPress={handleLogout} danger />
+        <MenuItem label={t('profile.editProfile')} icon="create-outline" onPress={() => router.push('/profile/edit')} />
+        <MenuItem label={t('profile.addresses')} icon="location-outline" onPress={() => router.push('/profile/addresses')} />
+        <MenuItem label={t('profile.orders')} icon="cube-outline" onPress={() => router.push('/(tabs)/orders')} />
+        <MenuItem label={t('profile.settings')} icon="settings-outline" onPress={() => router.push('/settings')} />
+        <MenuItem label={t('auth.logout')} icon="log-out-outline" onPress={handleLogout} danger />
       </View>
     </View>
   );
@@ -59,19 +62,20 @@ export default function ProfileScreen() {
 
 interface MenuItemProps {
   label: string;
-  icon: string;
+  icon: IoniconName;
   onPress: () => void;
   danger?: boolean;
 }
 
 function MenuItem({ label, icon, onPress, danger }: MenuItemProps) {
+  const color = danger ? COLORS.error : COLORS.gray600;
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.7}>
-      <Text style={styles.menuIcon}>{icon}</Text>
+      <Ionicons name={icon} size={22} color={color} />
       <Text style={[styles.menuLabel, danger && styles.menuLabelDanger]}>
         {label}
       </Text>
-      <Text style={styles.chevron}>›</Text>
+      <Ionicons name="chevron-forward" size={18} color={COLORS.gray400} />
     </TouchableOpacity>
   );
 }
@@ -92,9 +96,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  avatarText: { fontSize: 32, fontWeight: 'bold', color: COLORS.white },
-  name: { fontSize: 20, fontWeight: 'bold', color: COLORS.gray800 },
-  email: { fontSize: 14, color: COLORS.gray600, marginTop: 4, marginBottom: 32 },
+  avatarText: { fontSize: 32, fontFamily: FONTS.serifBold, color: COLORS.white },
+  name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
+  email: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, marginTop: 4, marginBottom: 32 },
   menu: {
     width: '100%',
     backgroundColor: COLORS.white,
@@ -111,8 +115,6 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.gray100,
     gap: 12,
   },
-  menuIcon: { fontSize: 20 },
-  menuLabel: { flex: 1, fontSize: 16, color: COLORS.gray800 },
+  menuLabel: { flex: 1, fontSize: 16, fontFamily: FONTS.serifMedium, color: COLORS.gray800 },
   menuLabelDanger: { color: COLORS.error },
-  chevron: { fontSize: 20, color: COLORS.gray400 },
 });

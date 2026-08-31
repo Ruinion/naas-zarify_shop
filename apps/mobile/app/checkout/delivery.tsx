@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { cartApi, deliveryApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import type { Country, DeliveryType } from '@/types';
 
@@ -18,6 +20,7 @@ function isCountry(value: unknown): value is Country {
 
 export default function DeliveryScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ addressId?: string; country?: string }>();
   const addressId =
     typeof params.addressId === 'string' && params.addressId.length > 0 ? params.addressId : null;
@@ -129,7 +132,7 @@ export default function DeliveryScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.cargoBox}>
           <Text style={styles.cargoTitle}>{t('checkout.shipment')}</Text>
           <Text style={styles.cargoLine}>
@@ -176,7 +179,7 @@ export default function DeliveryScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {selectedType !== null && calcQuery.isFetching && (
           <View style={styles.summary}>
             <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
@@ -202,7 +205,8 @@ export default function DeliveryScreen() {
           onPress={handleNext}
           disabled={!canContinue}
         >
-          <Text style={styles.nextBtnText}>{t('checkout.continueToConfirm')} →</Text>
+          <Text style={styles.nextBtnText}>{t('checkout.continueToConfirm')}</Text>
+          <Ionicons name="arrow-forward" size={18} color={COLORS.obsidian} />
         </TouchableOpacity>
       </View>
     </View>
@@ -212,21 +216,21 @@ export default function DeliveryScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.gray100 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
-  errorTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, textAlign: 'center' },
-  errorText: { fontSize: 14, color: COLORS.gray600, textAlign: 'center' },
+  errorTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, textAlign: 'center' },
+  errorText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, textAlign: 'center' },
   retryBtn: {
-    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: 10,
+    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: RADIUS.input,
     paddingVertical: 12, paddingHorizontal: 24,
   },
-  retryBtnText: { color: COLORS.white, fontSize: 15, fontWeight: 'bold' },
+  retryBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifBold },
   scroll: { padding: 16, gap: 10 },
-  cargoBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 14, gap: 4 },
-  cargoTitle: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
-  cargoLine: { fontSize: 14, color: COLORS.gray800 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, marginTop: 8 },
-  emptyText: { fontSize: 14, color: COLORS.gray600 },
+  cargoBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 4 },
+  cargoTitle: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primary },
+  cargoLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, marginTop: 8 },
+  emptyText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600 },
   card: {
-    backgroundColor: COLORS.white, borderRadius: 12, padding: 14,
+    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14,
     flexDirection: 'row', alignItems: 'center', gap: 12,
     borderWidth: 2, borderColor: 'transparent',
   },
@@ -237,15 +241,18 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
   cardBody: { flex: 1 },
-  tariffName: { fontSize: 15, fontWeight: '600', color: COLORS.gray800 },
-  tariffRates: { fontSize: 13, color: COLORS.gray600, marginTop: 2 },
+  tariffName: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
+  tariffRates: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600, marginTop: 2 },
   footer: { padding: 16, gap: 12, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
   summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryLabel: { fontSize: 15, color: COLORS.gray600 },
-  summaryValue: { fontSize: 15, fontWeight: 'bold', color: COLORS.gray800 },
-  summaryError: { fontSize: 14, color: COLORS.error },
-  retryLink: { fontSize: 14, color: COLORS.primary, fontWeight: '700' },
-  nextBtn: { backgroundColor: COLORS.primary, borderRadius: 12, padding: 16, alignItems: 'center' },
+  summaryLabel: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  summaryValue: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
+  summaryError: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.error },
+  retryLink: { fontSize: 14, color: COLORS.primary, fontFamily: FONTS.serifBold },
+  nextBtn: {
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16,
+  },
   nextBtnDisabled: { backgroundColor: COLORS.gray400 },
-  nextBtnText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
+  nextBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
 });

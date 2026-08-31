@@ -1,6 +1,7 @@
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { COLORS } from './config';
 
 // expo-notifications must NEVER be imported statically anywhere in the app:
 // since SDK 53, Expo Go on Android has no remote-push support and the package
@@ -79,7 +80,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       name: 'Order Updates',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#D4AF37',
+      lightColor: COLORS.primary,
       sound: 'default',
     });
   }

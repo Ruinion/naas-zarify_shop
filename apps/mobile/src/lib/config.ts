@@ -56,5 +56,20 @@ export const COLORS = {
   gray600: '#757575',
   gray800: '#1A1A1A',       // near-black text
   error: '#D32F2F',
+  errorSoft: '#FDECEA',     // error banner background
   success: '#388E3C',
+  warning: '#F59E0B',       // order status: new
+  info: '#3B82F6',          // order status: paid / processing
+  accent: '#8B5CF6',        // order status: shipped
+} as const;
+
+// One radius scale for the whole app: cards and buttons sit on 12, inputs and
+// nested controls on 10, chips are full pills, chat bubbles keep their own
+// softer shape.
+export const RADIUS = {
+  card: 12,
+  button: 12,
+  input: 10,
+  bubble: 18,
+  pill: 999,
 } as const;

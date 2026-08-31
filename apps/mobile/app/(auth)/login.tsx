@@ -9,9 +9,12 @@ import {
   Platform,
   Alert,
   BackHandler,
+  ScrollView,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { authApi } from '@/lib/api';
 import {
   setTokens,
@@ -19,10 +22,11 @@ import {
   canUseBiometrics,
   authenticateWithBiometrics,
 } from '@/lib/auth';
-import { COLORS, FONTS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -72,12 +76,15 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 40 }]}>
         <Text style={styles.logo}>Zarify</Text>
         <Text style={styles.subtitle}>{t('auth.tagline')}</Text>
       </View>
 
-      <View style={styles.form}>
+      <ScrollView
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+      >
         <TextInput
           style={styles.input}
           placeholder={t('auth.email')}
@@ -113,11 +120,11 @@ export default function LoginScreen() {
 
         {biometricAvailable && (
           <TouchableOpacity style={styles.bioButton} onPress={handleBiometricLogin}>
-            <Text style={styles.bioIcon}>🔐</Text>
+            <Ionicons name="finger-print" size={20} color={COLORS.gray800} />
             <Text style={styles.bioText}>{t('auth.biometric')}</Text>
           </TouchableOpacity>
         )}
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -125,34 +132,33 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
-    backgroundColor: '#0A0A0A',
-    paddingTop: 80,
+    backgroundColor: COLORS.obsidian,
     paddingBottom: 40,
     paddingHorizontal: 24,
     alignItems: 'center',
   },
-  logo: { fontSize: 40, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
-  subtitle: { fontSize: 12, color: 'rgba(212,175,55,0.6)', marginTop: 8, letterSpacing: 2, textTransform: 'uppercase' },
-  form: { flex: 1, padding: 24, gap: 16 },
+  logo: { fontSize: 38, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
+  subtitle: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.primary, opacity: 0.6, marginTop: 8, letterSpacing: 2, textTransform: 'uppercase' },
+  form: { flexGrow: 1, padding: 24, gap: 16 },
   input: {
     borderWidth: 1,
     borderColor: COLORS.gray200,
-    borderRadius: 12,
+    borderRadius: RADIUS.input,
     padding: 16,
     fontSize: 16,
     backgroundColor: COLORS.gray100,
   },
   button: {
     backgroundColor: COLORS.primary,
-    borderRadius: 12,
+    borderRadius: RADIUS.button,
     padding: 16,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
-  link: { textAlign: 'center', color: COLORS.gray600, marginTop: 8 },
-  linkBold: { color: COLORS.primary, fontWeight: 'bold' },
+  buttonText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  link: { textAlign: 'center', fontFamily: FONTS.serif, color: COLORS.gray600, marginTop: 8 },
+  linkBold: { color: COLORS.primary, fontFamily: FONTS.serifBold },
   bioButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -160,11 +166,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 16,
     padding: 14,
-    borderRadius: 12,
+    borderRadius: RADIUS.input,
     borderWidth: 1,
     borderColor: COLORS.gray200,
     backgroundColor: COLORS.gray100,
   },
-  bioIcon: { fontSize: 20 },
-  bioText: { fontSize: 15, fontWeight: '600', color: COLORS.gray800 },
+  bioText: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
 });

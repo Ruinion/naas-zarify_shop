@@ -4,12 +4,14 @@ import {
   StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Alert,
 } from 'react-native';
 import { router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
 import i18n from '@/lib/i18n';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -62,6 +64,7 @@ function getApiErrorMessage(error: unknown): string {
 
 export default function AddressScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ['addresses'],
@@ -107,7 +110,13 @@ export default function AddressScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // Native-stack header sits above this screen; without the offset the
+      // keyboard hides the focused input behind the footer.
+      keyboardVerticalOffset={insets.top + 44}
+    >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {addresses.map((addr) => {
           const streetLine = [addr.street, addr.building, addr.apartment].filter(Boolean).join(', ');
@@ -172,24 +181,30 @@ export default function AddressScreen() {
                 onPress={handleSave}
                 disabled={create.isPending}
               >
-                <Text style={styles.saveBtnText}>{create.isPending ? '…' : t('common.save')}</Text>
+                {create.isPending ? (
+                  <ActivityIndicator size="small" color={COLORS.obsidian} />
+                ) : (
+                  <Text style={styles.saveBtnText}>{t('common.save')}</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <TouchableOpacity style={styles.addBtn} onPress={() => setAdding(true)}>
-            <Text style={styles.addBtnText}>+ {t('addresses.add')}</Text>
+            <Ionicons name="add" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.addBtnText}>{t('addresses.add')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <TouchableOpacity
           style={[styles.nextBtn, !selectedAddress && styles.nextBtnDisabled]}
           onPress={handleNext}
           disabled={!selectedAddress}
         >
-          <Text style={styles.nextBtnText}>{t('checkout.continueToDelivery')} →</Text>
+          <Text style={styles.nextBtnText}>{t('checkout.continueToDelivery')}</Text>
+          <Ionicons name="arrow-forward" size={18} color={COLORS.obsidian} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -199,9 +214,9 @@ export default function AddressScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.gray100 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scroll: { padding: 16, gap: 10, paddingBottom: 24 },
+  scroll: { padding: 16, gap: 10, paddingBottom: 32 },
   card: {
-    backgroundColor: COLORS.white, borderRadius: 12, padding: 14,
+    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14,
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
     borderWidth: 2, borderColor: 'transparent',
   },
@@ -212,35 +227,49 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
   cardBody: { flex: 1, gap: 2 },
-  label: { fontSize: 13, fontWeight: '700', color: COLORS.primary, marginBottom: 2 },
-  line: { fontSize: 14, color: COLORS.gray800 },
-  formBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 16, gap: 10 },
-  formTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800 },
+  label: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryDark, marginBottom: 2 },
+  line: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
+  formBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 16, gap: 10 },
+  formTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
   segmentRow: { flexDirection: 'row', gap: 8 },
   segment: {
-    flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1,
+    flex: 1, paddingVertical: 10, borderRadius: RADIUS.input, borderWidth: 1,
     borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
   },
   segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
-  segmentText: { fontSize: 14, color: COLORS.gray600 },
-  segmentTextActive: { color: COLORS.primary, fontWeight: '700' },
+  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  segmentTextActive: { color: COLORS.primaryDark, fontFamily: FONTS.serifBold },
   input: {
-    backgroundColor: COLORS.gray100, borderRadius: 10, padding: 12,
-    fontSize: 15, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800,
+    backgroundColor: COLORS.gray100, borderRadius: RADIUS.input, padding: 12,
+    fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800,
   },
   formActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  cancelBtn: { flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.gray200, alignItems: 'center' },
-  cancelText: { fontSize: 15, color: COLORS.gray600 },
-  saveBtn: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: COLORS.primary, alignItems: 'center' },
-  saveBtnText: { fontSize: 15, color: COLORS.white, fontWeight: 'bold' },
+  cancelBtn: {
+    flex: 1, height: 46, borderRadius: RADIUS.input, borderWidth: 1,
+    borderColor: COLORS.gray200, alignItems: 'center', justifyContent: 'center',
+  },
+  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  saveBtn: {
+    flex: 1, height: 46, borderRadius: RADIUS.input,
+    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
+  },
+  saveBtnText: { fontSize: 15, color: COLORS.obsidian, fontFamily: FONTS.serifSemiBold },
   btnDisabled: { opacity: 0.5 },
   addBtn: {
+    flexDirection: 'row', justifyContent: 'center', gap: 6,
     borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed',
-    borderRadius: 12, padding: 16, alignItems: 'center',
+    borderRadius: RADIUS.card, padding: 16, alignItems: 'center',
   },
-  addBtnText: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
-  footer: { padding: 16, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  nextBtn: { backgroundColor: COLORS.primary, borderRadius: 12, padding: 16, alignItems: 'center' },
+  addBtnText: { color: COLORS.primaryDark, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  footer: {
+    padding: 16, backgroundColor: COLORS.white,
+    borderTopWidth: 1, borderTopColor: COLORS.gray200,
+  },
+  nextBtn: {
+    flexDirection: 'row', justifyContent: 'center', gap: 8,
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.button,
+    padding: 16, alignItems: 'center',
+  },
   nextBtnDisabled: { backgroundColor: COLORS.gray400 },
-  nextBtnText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
+  nextBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
 });

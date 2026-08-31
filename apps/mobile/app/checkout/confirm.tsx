@@ -1,12 +1,13 @@
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
 import { cartApi, deliveryApi, ordersApi } from '@/lib/api';
 import i18n from '@/lib/i18n';
 import { useCartStore } from '@/store/cart';
-import { COLORS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import type { Country, DeliveryType } from '@/types';
 
@@ -33,6 +34,7 @@ function getApiErrorMessage(error: unknown): string {
 
 export default function ConfirmScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ addressId?: string; country?: string; deliveryType?: string }>();
   const addressId =
     typeof params.addressId === 'string' && params.addressId.length > 0 ? params.addressId : null;
@@ -131,7 +133,7 @@ export default function ConfirmScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>{t('checkout.orderSummary')}</Text>
         {items.map((item) => (
           <View key={item.id} style={styles.row}>
@@ -160,22 +162,24 @@ export default function ConfirmScreen() {
           </View>
           <View style={styles.row}>
             <Text style={styles.totalLabel}>{t('checkout.deliveryCost')}</Text>
-            {calcQuery.isFetching ? (
-              <ActivityIndicator size="small" color={COLORS.primary} />
-            ) : calcQuery.isError ? (
-              <TouchableOpacity onPress={() => calcQuery.refetch()}>
-                <Text style={styles.retryLink}>{t('common.retry')}</Text>
-              </TouchableOpacity>
-            ) : (
-              <Text style={styles.totalValue}>
-                {typeof deliveryCost === 'number' ? formatPrice(deliveryCost) : '—'}
-              </Text>
-            )}
+            <View style={styles.costCell}>
+              {calcQuery.isFetching ? (
+                <ActivityIndicator size="small" color={COLORS.primary} />
+              ) : calcQuery.isError ? (
+                <TouchableOpacity onPress={() => calcQuery.refetch()}>
+                  <Text style={styles.retryLink}>{t('common.retry')}</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.totalValue}>
+                  {typeof deliveryCost === 'number' ? formatPrice(deliveryCost) : '—'}
+                </Text>
+              )}
+            </View>
           </View>
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={styles.row}>
           <Text style={styles.totalLabel}>{t('cart.total')}</Text>
           <Text style={styles.grandTotal}>
@@ -191,7 +195,7 @@ export default function ConfirmScreen() {
           disabled={place.isPending || items.length === 0}
         >
           {place.isPending
-            ? <ActivityIndicator color={COLORS.white} />
+            ? <ActivityIndicator color={COLORS.obsidian} />
             : <Text style={styles.placeBtnText}>{t('checkout.placeOrder')}</Text>}
         </TouchableOpacity>
       </View>
@@ -202,28 +206,29 @@ export default function ConfirmScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.gray100 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
-  errorTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, textAlign: 'center' },
-  errorText: { fontSize: 14, color: COLORS.gray600, textAlign: 'center' },
+  errorTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, textAlign: 'center' },
+  errorText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, textAlign: 'center' },
   retryBtn: {
-    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: 10,
+    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: RADIUS.input,
     paddingVertical: 12, paddingHorizontal: 24,
   },
-  retryBtnText: { color: COLORS.white, fontSize: 15, fontWeight: 'bold' },
+  retryBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifBold },
   scroll: { padding: 16, gap: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.gray800, marginTop: 8 },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  itemName: { flex: 1, fontSize: 14, color: COLORS.gray800 },
-  itemQty: { fontSize: 14, color: COLORS.gray600, minWidth: 30 },
-  itemPrice: { fontSize: 14, fontWeight: '600', color: COLORS.gray800 },
+  itemName: { flex: 1, fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
+  itemQty: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, minWidth: 40 },
+  itemPrice: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
   divider: { height: 1, backgroundColor: COLORS.gray200, marginVertical: 4 },
-  totalLabel: { flex: 1, fontSize: 15, color: COLORS.gray600 },
-  totalValue: { fontSize: 15, fontWeight: 'bold', color: COLORS.gray800 },
-  totalHint: { fontSize: 12, color: COLORS.gray600 },
-  deliveryBox: { backgroundColor: COLORS.white, borderRadius: 12, padding: 14, gap: 10 },
-  retryLink: { fontSize: 14, color: COLORS.primary, fontWeight: '700' },
+  totalLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  totalValue: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
+  totalHint: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  deliveryBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 10 },
+  costCell: { minHeight: 20, justifyContent: 'center', alignItems: 'flex-end' },
+  retryLink: { fontSize: 14, color: COLORS.primary, fontFamily: FONTS.serifBold },
   footer: { padding: 16, gap: 12, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  grandTotal: { fontSize: 22, fontWeight: 'bold', color: COLORS.primary },
-  placeBtn: { backgroundColor: COLORS.primary, borderRadius: 12, padding: 16, alignItems: 'center' },
+  grandTotal: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.primary },
+  placeBtn: { backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
-  placeBtnText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
+  placeBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
 });
