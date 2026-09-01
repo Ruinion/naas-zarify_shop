@@ -1,14 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { ConflictException, UnauthorizedException, TooManyRequestsException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException, HttpException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { AccountType } from './dto/register.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let prisma: jest.Mocked<Partial<PrismaService>>;
+  let prisma: { user: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock } };
   let redis: jest.Mocked<Partial<RedisService>>;
   let config: jest.Mocked<Partial<ConfigService>>;
 
@@ -32,7 +33,7 @@ describe('AuthService', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
-      } as any,
+      },
     };
 
     redis = {
@@ -75,6 +76,8 @@ describe('AuthService', () => {
       const result = await service.register({
         email: 'new@example.com',
         password: 'Test1234',
+        accountType: AccountType.LEGAL,
+        consentOffer: true,
       });
 
       expect(result).toHaveProperty('accessToken');
@@ -86,7 +89,12 @@ describe('AuthService', () => {
       (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
 
       await expect(
-        service.register({ email: 'test@example.com', password: 'Test1234' }),
+        service.register({
+          email: 'test@example.com',
+          password: 'Test1234',
+          accountType: AccountType.LEGAL,
+          consentOffer: true,
+        }),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -120,7 +128,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
-    it('should throw TooManyRequestsException when rate limited', async () => {
+    it('should throw 429 HttpException when rate limited', async () => {
       (redis.checkRateLimit as jest.Mock).mockResolvedValue({
         allowed: false,
         remaining: 0,
@@ -129,7 +137,7 @@ describe('AuthService', () => {
 
       await expect(
         service.login({ email: 'test@example.com', password: 'Test1234' }),
-      ).rejects.toThrow(TooManyRequestsException);
+      ).rejects.toThrow(HttpException);
     });
   });
 

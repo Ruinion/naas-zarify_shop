@@ -103,6 +103,9 @@ export default function RootLayout() {
                 fontFamily: FONTS.serifSemiBold,
                 color: COLORS.white,
               },
+              // Chevron-only back button: without this iOS labels it with the
+              // previous route's name, which surfaces as a literal "(tabs)".
+              headerBackButtonDisplayMode: 'minimal',
             }}
           >
             <Stack.Screen name="(auth)" />

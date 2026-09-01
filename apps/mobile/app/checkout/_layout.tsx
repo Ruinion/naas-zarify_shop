@@ -15,6 +15,8 @@ export default function CheckoutLayout() {
         headerStyle: { backgroundColor: COLORS.obsidian },
         headerTintColor: COLORS.primary,
         headerTitleStyle: { fontFamily: FONTS.serifSemiBold, color: COLORS.white },
+        // Chevron-only back button — step titles are long enough already.
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Screen name="address" options={{ title: t('checkout.stepAddress') }} />

@@ -79,19 +79,21 @@ export class ProductsService {
       where.subSubcategory = { subcategory: { categoryId: query.categoryId } };
     }
 
-    // Full-text search using PostgreSQL raw query
-    if (query.search) {
-      const searchTerms = query.search
-        .trim()
-        .split(/\s+/)
-        .map((t) => `${t}:*`)
-        .join(' & ');
-
-      where.OR = [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { sku: { contains: query.search, mode: 'insensitive' } },
-        { keywords: { has: query.search.toLowerCase() } },
-      ];
+    // Text search: every whitespace-separated word must match the name, SKU,
+    // or a keyword — order-independent and case-insensitive, so "кроссовки
+    // тип" finds "Кроссовки (тип B)". Leading/trailing/duplicate whitespace
+    // is ignored; a whitespace-only query is treated as no search at all.
+    const searchWords = (query.search ?? '').trim().split(/\s+/).filter(Boolean);
+    if (searchWords.length > 0) {
+      where.AND = searchWords.map(
+        (word): Prisma.ProductWhereInput => ({
+          OR: [
+            { name: { contains: word, mode: 'insensitive' } },
+            { sku: { contains: word, mode: 'insensitive' } },
+            { keywords: { has: word.toLowerCase() } },
+          ],
+        }),
+      );
     }
 
     // Characteristic value filter — group by characteristic, then AND across distinct characteristics.
@@ -126,7 +128,10 @@ export class ProductsService {
           });
         }
       }
-      if (andClauses.length > 0) where.AND = andClauses;
+      // Merge with any AND clauses the text search already added.
+      if (andClauses.length > 0) {
+        where.AND = [...((where.AND as Prisma.ProductWhereInput[]) ?? []), ...andClauses];
+      }
     }
 
     // Build server-side sort order from query params

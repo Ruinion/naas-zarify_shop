@@ -19,6 +19,7 @@ import { useCartStore } from '@/store/cart';
 import { useSearchStore } from '@/store/search';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
+import { normalizeSearchQuery } from '@/lib/search';
 import { ProductCardSkeleton } from '@/components/Skeleton';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { useToast } from '@/components/Toast';
@@ -50,11 +51,16 @@ export default function HomeScreen() {
   });
   const categories = categoriesData ?? [];
 
+  // The input keeps whatever the user typed; the query itself runs on the
+  // normalized form, so " Кроссовки " and "Кроссовки" share one cache entry
+  // and stray spaces can never produce an empty result.
+  const normalizedSearch = normalizeSearchQuery(debouncedSearch);
+
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['products', debouncedSearch, activeCategory, sort],
+    queryKey: ['products', normalizedSearch, activeCategory, sort],
     queryFn: () =>
       productsApi.list({
-        search: debouncedSearch,
+        search: normalizedSearch || undefined,
         categoryId: activeCategory ?? undefined,
         sort,
         limit: 20,
@@ -77,7 +83,8 @@ export default function HomeScreen() {
   };
 
   const handleSearchSubmit = () => {
-    if (search.trim()) addRecent(search.trim());
+    const normalized = normalizeSearchQuery(search);
+    if (normalized) addRecent(normalized);
     setFocused(false);
   };
 
