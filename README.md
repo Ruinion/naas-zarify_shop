@@ -19,6 +19,10 @@ Single-vendor wholesale platform serving buyers in Russia, Belarus, and Turkey. 
 > Want to run each app (API, Admin, Web, Mobile) individually instead of the
 > all-in-Docker path below? See [MANUAL_SETUP.md](./MANUAL_SETUP.md).
 
+> Running the stack from a clone of this repo? `make sync` pulls the latest
+> `main`, refreshes dependencies and rebuilds/restarts the containers on it —
+> a clone that only ever runs `docker compose up` keeps serving old code.
+
 ### Prerequisites
 
 - **Docker Desktop** 4.x (8 GB RAM allocated)

@@ -1,4 +1,4 @@
-.PHONY: up down logs restart build seed migrate studio reset clean test lint help
+.PHONY: up down logs restart build seed migrate studio reset clean test lint help sync
 
 # ─── Colors ───
 GREEN  := \033[0;32m
@@ -27,6 +27,11 @@ up: ## Start all services (core + dev tools)
 up-core: ## Start core services only (no Adminer/MailHog)
 	docker compose up -d
 	@echo "$(GREEN)✓ Core stack is up$(NC)"
+
+sync: ## Pull latest main, refresh deps, rebuild + restart the stack on it
+	git pull --ff-only
+	npm ci --no-audit --no-fund
+	docker compose --profile dev up -d --build
 
 down: ## Stop all services
 	docker compose --profile dev down
