@@ -1,0 +1,13 @@
+# Root build context for apps/api/Dockerfile — keep it lean.
+.git
+**/node_modules
+**/dist
+**/.expo
+**/coverage
+**/.next
+*.zip
+*.md
+!README.md
+.env
+.env.*
+!.env.example

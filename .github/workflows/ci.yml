@@ -81,7 +81,9 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Build API Docker image
-        run: docker build -t zarify-api:${{ github.sha }} ./apps/api
+        # Root context: the API is an npm workspace (root lockfile + sibling
+        # @zarify/shared-types package), see the Dockerfile header.
+        run: docker build -f apps/api/Dockerfile -t zarify-api:${{ github.sha }} .
 
       - name: Verify image
         run: docker images zarify-api:${{ github.sha }}
