@@ -5,16 +5,19 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addressApi } from '@/lib/api';
-import i18n from '@/lib/i18n';
+import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
 const COUNTRY_CODES: readonly Country[] = ['RU', 'BY', 'TR'];
+
+// Edit / Delete are plain text links; the slop lifts each one to the 44pt
+// touch-target minimum without inflating the row visually.
+const ACTION_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 const TEXT_FIELDS = [
   { key: 'label', placeholderKey: 'addresses.fields.label' },
@@ -51,16 +54,6 @@ function toDto(form: AddressFormState): Omit<Address, 'id'> {
   };
 }
 
-function getApiErrorMessage(error: unknown): string {
-  if (isAxiosError(error)) {
-    const message = (error.response?.data as { message?: string | string[] } | undefined)?.message;
-    if (Array.isArray(message)) return message.join('\n');
-    if (typeof message === 'string') return message;
-  }
-  if (error instanceof Error && error.message) return error.message;
-  return i18n.t('common.genericError');
-}
-
 export default function AddressesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -72,24 +65,25 @@ export default function AddressesScreen() {
   const [form, setForm] = useState<AddressFormState>(BLANK_FORM);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['addresses'] });
+  const errorText = (error: unknown) => getUserErrorMessage(error, t('common.genericError'));
 
   const create = useMutation({
     mutationFn: () => addressApi.create(toDto(form)),
     onSuccess: () => { invalidate(); setAdding(false); setForm(BLANK_FORM); },
-    onError: (error: unknown) => Alert.alert(t('addresses.saveError'), getApiErrorMessage(error)),
+    onError: (error: unknown) => Alert.alert(t('addresses.saveError'), errorText(error)),
   });
   const update = useMutation({
     mutationFn: () => {
-      if (!editing) throw new Error('No address selected for editing');
+      if (!editing) throw new Error(t('addresses.noneSelected'));
       return addressApi.update(editing, toDto(form));
     },
     onSuccess: () => { invalidate(); setEditing(null); setForm(BLANK_FORM); },
-    onError: (error: unknown) => Alert.alert(t('addresses.updateError'), getApiErrorMessage(error)),
+    onError: (error: unknown) => Alert.alert(t('addresses.updateError'), errorText(error)),
   });
   const remove = useMutation({
     mutationFn: (id: string) => addressApi.remove(id),
     onSuccess: invalidate,
-    onError: (error: unknown) => Alert.alert(t('addresses.deleteError'), getApiErrorMessage(error)),
+    onError: (error: unknown) => Alert.alert(t('addresses.deleteError'), errorText(error)),
   });
 
   const isSaving = create.isPending || update.isPending;
@@ -130,17 +124,22 @@ export default function AddressesScreen() {
   const FormView = (
     <View style={styles.formBox}>
       <View style={styles.segmentRow}>
-        {COUNTRY_CODES.map((code) => (
-          <TouchableOpacity
-            key={code}
-            style={[styles.segment, form.country === code && styles.segmentActive]}
-            onPress={() => setForm((p) => ({ ...p, country: code }))}
-          >
-            <Text style={[styles.segmentText, form.country === code && styles.segmentTextActive]}>
-              {t(`countries.${code}`)}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {COUNTRY_CODES.map((code) => {
+          const active = form.country === code;
+          return (
+            <TouchableOpacity
+              key={code}
+              style={[styles.segment, active && styles.segmentActive]}
+              onPress={() => setForm((p) => ({ ...p, country: code }))}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
+                {t(`countries.${code}`)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
       <AddressAutocomplete
         onSelect={(a) => setForm((p) => ({ ...p, city: a.city, street: a.street, zipCode: a.zipCode }))}
@@ -150,7 +149,7 @@ export default function AddressesScreen() {
           key={key}
           style={styles.input}
           placeholder={t(placeholderKey)}
-          placeholderTextColor={COLORS.gray400}
+          placeholderTextColor={COLORS.textMuted}
           value={form[key]}
           onChangeText={(v) => setForm((p) => ({ ...p, [key]: v }))}
         />
@@ -159,6 +158,7 @@ export default function AddressesScreen() {
         <TouchableOpacity
           style={styles.cancelBtn}
           onPress={() => { setAdding(false); setEditing(null); setForm(BLANK_FORM); }}
+          accessibilityRole="button"
         >
           <Text style={styles.cancelText}>{t('common.cancel')}</Text>
         </TouchableOpacity>
@@ -166,9 +166,11 @@ export default function AddressesScreen() {
           style={[styles.saveBtn, isSaving && styles.btnDisabled]}
           onPress={handleSave}
           disabled={isSaving}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isSaving }}
         >
           {isSaving ? (
-            <ActivityIndicator size="small" color={COLORS.obsidian} />
+            <ActivityIndicator size="small" color={COLORS.ink} />
           ) : (
             <Text style={styles.saveBtnText}>{t('common.save')}</Text>
           )}
@@ -190,12 +192,16 @@ export default function AddressesScreen() {
       <FlatList
         data={addresses}
         keyExtractor={(a) => a.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, addresses.length === 0 && styles.listEmpty]}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           adding || editing ? FormView : (
-            <TouchableOpacity style={styles.addBtn} onPress={() => { setAdding(true); setEditing(null); }}>
-              <Ionicons name="add" size={18} color={COLORS.primaryDark} />
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={() => { setAdding(true); setEditing(null); }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={18} color={COLORS.primaryLight} />
               <Text style={styles.addBtnText}>{t('addresses.add')}</Text>
             </TouchableOpacity>
           )
@@ -203,29 +209,44 @@ export default function AddressesScreen() {
         ListEmptyComponent={
           adding || editing ? null : (
             <View style={styles.emptyWrap}>
-              <Ionicons name="location-outline" size={44} color={COLORS.gray400} />
+              <Ionicons name="location-outline" size={44} color={COLORS.textMuted} />
               <Text style={styles.emptyText}>{t('addresses.empty')}</Text>
             </View>
           )
         }
         renderItem={({ item }) => {
           const streetLine = [item.street, item.building, item.apartment].filter(Boolean).join(', ');
+          const isDeleting = remove.isPending && remove.variables === item.id;
           return (
             <View style={[styles.card, editing === item.id && styles.cardEditing]}>
               <View style={styles.cardBody}>
-                {item.label ? <Text style={styles.cardLabel}>{item.label}</Text> : null}
+                {item.label ? <Text style={styles.cardLabel} numberOfLines={1}>{item.label}</Text> : null}
                 {streetLine ? <Text style={styles.cardLine}>{streetLine}</Text> : null}
                 <Text style={styles.cardLine}>
                   {item.city}, {t(`countries.${item.country}`)}{item.zipCode ? ` ${item.zipCode}` : ''}
                 </Text>
               </View>
               <View style={styles.cardActions}>
-                <TouchableOpacity onPress={() => handleEdit(item)}>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() => handleEdit(item)}
+                  hitSlop={ACTION_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.edit')}
+                >
                   <Text style={styles.editBtn}>{t('common.edit')}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => handleDelete(item.id)} disabled={remove.isPending}>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() => handleDelete(item.id)}
+                  disabled={remove.isPending}
+                  hitSlop={ACTION_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.delete')}
+                  accessibilityState={{ disabled: remove.isPending }}
+                >
                   {/* Only the card actually being deleted greys out; others stay visually idle. */}
-                  <Text style={[styles.deleteBtn, remove.isPending && remove.variables === item.id && styles.btnDisabled]}>
+                  <Text style={[styles.deleteBtn, isDeleting && styles.btnDisabled]}>
                     {t('common.delete')}
                   </Text>
                 </TouchableOpacity>
@@ -239,45 +260,81 @@ export default function AddressesScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  list: { padding: 16, gap: 10 },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  centered: {
+    flex: 1, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: COLORS.surfaceDeep,
+  },
+  // Extra bottom slack so the last input can scroll clear of the keyboard
+  // when the header offset above is a few points off on a given device.
+  list: { padding: 16, paddingBottom: 24, gap: 10 },
+  // Lets the empty state take the remaining height and centre itself.
+  listEmpty: { flexGrow: 1 },
   addBtn: {
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
+    minHeight: 52,
     borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed',
     borderRadius: RADIUS.card, padding: 16, marginBottom: 4,
   },
-  addBtnText: { color: COLORS.primaryDark, fontSize: 15, fontFamily: FONTS.serifSemiBold },
-  emptyWrap: { alignItems: 'center', gap: 8, paddingTop: 48 },
-  emptyText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
-  formBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 16, gap: 10, marginBottom: 4 },
+  addBtnText: { color: COLORS.primaryLight, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  emptyWrap: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    gap: 8, paddingHorizontal: 24,
+  },
+  emptyText: {
+    fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.creamDim,
+    textAlign: 'center',
+  },
+  formBox: {
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card,
+    borderWidth: 1, borderColor: COLORS.border,
+    padding: 16, gap: 10, marginBottom: 4,
+  },
   segmentRow: { flexDirection: 'row', gap: 8 },
   segment: {
-    flex: 1, paddingVertical: 10, borderRadius: RADIUS.input, borderWidth: 1,
-    borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
+    flex: 1, minHeight: 44, paddingVertical: 10, paddingHorizontal: 8,
+    borderRadius: RADIUS.input, borderWidth: 1, borderColor: COLORS.border,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: COLORS.surfaceElevated,
   },
-  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
-  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
-  segmentTextActive: { color: COLORS.primaryDark, fontFamily: FONTS.serifBold },
-  input: { backgroundColor: COLORS.gray100, borderRadius: RADIUS.input, padding: 12, fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800 },
+  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primary },
+  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
+  segmentTextActive: { color: COLORS.ink, fontFamily: FONTS.serifBold },
+  input: {
+    backgroundColor: COLORS.field, borderRadius: RADIUS.input, padding: 12,
+    fontSize: 15, fontFamily: FONTS.serif,
+    borderWidth: 1, borderColor: COLORS.border, color: COLORS.cream,
+  },
   row: { flexDirection: 'row', gap: 10 },
   cancelBtn: {
     flex: 1, height: 46, borderRadius: RADIUS.input, borderWidth: 1,
-    borderColor: COLORS.gray200, alignItems: 'center', justifyContent: 'center',
+    borderColor: COLORS.borderStrong, alignItems: 'center', justifyContent: 'center',
   },
-  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
   saveBtn: {
     flex: 1, height: 46, borderRadius: RADIUS.input, backgroundColor: COLORS.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  saveBtnText: { fontSize: 15, color: COLORS.obsidian, fontFamily: FONTS.serifSemiBold },
+  saveBtnText: { fontSize: 15, color: COLORS.ink, fontFamily: FONTS.serifSemiBold },
   btnDisabled: { opacity: 0.5 },
-  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 8 },
-  cardEditing: { borderWidth: 2, borderColor: COLORS.primary },
+  // Border width is constant so a card does not grow by a point when it
+  // becomes the one being edited — only the colour switches to gold.
+  // Bottom padding is smaller because the 44pt action row already centres
+  // its text with ~13pt of air below it — 8 + 13 matches the 8-gap + 13
+  // above, so the card reads balanced.
+  card: {
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card,
+    borderWidth: 1, borderColor: COLORS.border,
+    padding: 16, paddingBottom: 8, gap: 8,
+  },
+  cardEditing: { borderColor: COLORS.primary },
   cardBody: { gap: 2 },
-  cardLabel: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryDark },
-  cardLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
-  cardActions: { flexDirection: 'row', gap: 16 },
-  editBtn: { fontSize: 14, color: COLORS.primaryDark, fontFamily: FONTS.serifSemiBold },
+  cardLabel: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  cardLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
+  cardActions: { flexDirection: 'row', gap: 24 },
+  // 44pt tall touch target; no horizontal padding so "Edit" stays flush with
+  // the address text above it.
+  actionBtn: { minHeight: 44, justifyContent: 'center' },
+  editBtn: { fontSize: 14, color: COLORS.primaryLight, fontFamily: FONTS.serifSemiBold },
   deleteBtn: { fontSize: 14, color: COLORS.error, fontFamily: FONTS.serifSemiBold },
 });

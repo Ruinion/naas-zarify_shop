@@ -42,7 +42,7 @@ export function ProductCardSkeleton() {
         <Skeleton height={14} width="90%" />
         <Skeleton height={14} width="60%" />
         <Skeleton height={18} width="50%" style={styles.mt8} />
-        <Skeleton height={36} borderRadius={RADIUS.input} style={styles.mt8} />
+        <Skeleton height={40} borderRadius={RADIUS.input} style={styles.mt8} />
       </View>
     </View>
   );
@@ -65,8 +65,8 @@ export function ProductDetailSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  base: { backgroundColor: COLORS.gray200 },
-  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, overflow: 'hidden' },
+  base: { backgroundColor: COLORS.surfaceElevated },
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card, overflow: 'hidden' },
   cardImage: { width: '100%', aspectRatio: 1 },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, height: 'auto' },
   cardBody: { padding: 10, gap: 4 },

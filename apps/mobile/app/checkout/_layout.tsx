@@ -12,9 +12,11 @@ export default function CheckoutLayout() {
     <Stack
       screenOptions={{
         headerShown: true,
-        headerStyle: { backgroundColor: COLORS.obsidian },
+        headerStyle: { backgroundColor: COLORS.surfaceDeep },
+        headerShadowVisible: false,
         headerTintColor: COLORS.primary,
-        headerTitleStyle: { fontFamily: FONTS.serifSemiBold, color: COLORS.white },
+        headerTitleStyle: { fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+        contentStyle: { backgroundColor: COLORS.surfaceDeep },
         // Chevron-only back button — step titles are long enough already.
         headerBackButtonDisplayMode: 'minimal',
       }}

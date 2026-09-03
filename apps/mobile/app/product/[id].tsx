@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
+  type LayoutChangeEvent,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -20,17 +24,28 @@ import { QuantitySelector } from '@/components/QuantitySelector';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 
+// Stack header height below the status bar; KeyboardAvoidingView needs it so
+// the padding it adds matches the real distance to the screen bottom.
+const HEADER_HEIGHT = 44;
+// Breathing room between the measured sticky footer and the toast pill.
+const TOAST_FOOTER_GAP = 8;
+// Tier table rows: header and body share one row height so the header never
+// reads shorter than the data below it.
+const TIER_ROW_MIN_HEIGHT = 36;
+
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const addItem = useCartStore((s) => s.addItem);
-  // Lift the toast above the sticky footer (qty row + CTA + safe area) so the
-  // confirmation never covers the button that was just tapped.
-  const { toast, showToast } = useToast(140 + insets.bottom);
+  // The sticky footer is measured on layout (qty row + CTA + safe area) so
+  // the toast always clears it — whether the CTA label wraps, the min-qty
+  // hint shows, or the user runs a larger accessibility font.
+  const [footerHeight, setFooterHeight] = useState(0);
+  const { toast, showToast } = useToast(footerHeight + TOAST_FOOTER_GAP);
 
-  const { data: product, isLoading, isError } = useQuery({
+  const { data: product, isLoading, isError, refetch } = useQuery({
     queryKey: ['product', id],
     queryFn: () => productsApi.get(id),
     enabled: !!id,
@@ -54,12 +69,24 @@ export default function ProductScreen() {
   if (isError || !product) {
     return (
       <View style={styles.centered}>
+        <Ionicons name="alert-circle-outline" size={44} color={COLORS.textMuted} />
         <Text style={styles.errorText}>{t('common.error')}</Text>
+        <Text style={styles.errorHint}>{t('common.genericError')}</Text>
+        <TouchableOpacity
+          style={styles.retryBtn}
+          onPress={() => refetch()}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.retry')}
+        >
+          <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
+        </TouchableOpacity>
       </View>
     );
   }
 
   const inStock = product.inStock;
+  const total = product.price * quantity;
 
   const handleAddToCart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -67,10 +94,21 @@ export default function ProductScreen() {
     showToast(t('product.addedToCart'));
   };
 
+  const handleFooterLayout = (event: LayoutChangeEvent) => {
+    setFooterHeight(event.nativeEvent.layout.height);
+  };
+
   return (
-    <View style={styles.container}>
+    // The quantity input sits in the sticky footer; on iOS the number pad
+    // would cover it (and the CTA) without this, and the padding behaviour
+    // lifts the whole footer instead of scrolling the gallery away.
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={insets.top + HEADER_HEIGHT}
+    >
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         <ImageGallery images={product.images} />
@@ -78,8 +116,12 @@ export default function ProductScreen() {
         <View style={styles.body}>
           <Text style={styles.name}>{product.name}</Text>
 
+          {/* Baseline-aligned so the 13pt stock label sits on the price's
+              baseline instead of floating mid-x-height of the 28pt digits. */}
           <View style={styles.priceRow}>
-            <Text style={styles.price}>{formatPrice(product.price)}</Text>
+            <Text style={styles.price} numberOfLines={1}>
+              {formatPrice(product.price)}
+            </Text>
             <Text style={[styles.stockLabel, !inStock && styles.outOfStock]}>
               {inStock ? t('product.inStock') : t('product.outOfStock')}
             </Text>
@@ -90,12 +132,28 @@ export default function ProductScreen() {
               <Text style={styles.sectionTitle}>{t('product.priceTiers')}</Text>
               <View style={styles.tiersTable}>
                 <View style={styles.tierHeader}>
-                  <Text style={styles.tierHeaderCell}>{t('product.minQty')}</Text>
-                  <Text style={styles.tierHeaderCell}>{t('product.unitPrice')}</Text>
+                  <Text
+                    style={styles.tierHeaderCell}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {t('product.minQty')}
+                  </Text>
+                  <Text
+                    style={styles.tierHeaderCell}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {t('product.unitPrice')}
+                  </Text>
                 </View>
                 {product.priceTiers.map((tier, i) => (
                   <View key={i} style={[styles.tierRow, i % 2 === 1 && styles.tierRowAlt]}>
-                    <Text style={styles.tierCell}>{tier.minQty}+</Text>
+                    <Text style={styles.tierCell}>
+                      {t('product.tierFrom', { count: tier.minQty })}
+                    </Text>
                     <Text style={[styles.tierCell, styles.tierPrice]}>
                       {formatPrice(tier.price)}
                     </Text>
@@ -110,7 +168,10 @@ export default function ProductScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View
+        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}
+        onLayout={handleFooterLayout}
+      >
         <View style={styles.footerTop}>
           <Text style={styles.qtyLabel}>{t('product.quantity')}</Text>
           <QuantitySelector
@@ -119,37 +180,79 @@ export default function ProductScreen() {
             min={product.minOrderQty}
           />
         </View>
+        {/* Label and price are separate Texts: the label may shrink and
+            ellipsize (RU/TR copy is long), the price never does, so the CTA
+            stays one line and the footer height stays predictable. */}
         <TouchableOpacity
-          style={[styles.addBtn, !inStock && styles.addBtnDisabled]}
+          style={[
+            styles.addBtn,
+            !inStock && styles.addBtnDisabled,
+            !inStock && styles.addBtnCentered,
+          ]}
           onPress={handleAddToCart}
           disabled={!inStock}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={
+            inStock
+              ? `${t('product.addToCart')}, ${formatPrice(total)}`
+              : t('product.outOfStock')
+          }
         >
-          <Text style={styles.addBtnText}>
-            {inStock
-              ? `${t('product.addToCart')} · ${formatPrice(product.price * quantity)}`
-              : t('product.outOfStock')}
-          </Text>
+          {inStock ? (
+            <>
+              <Text style={styles.addBtnText} numberOfLines={1}>
+                {t('product.addToCart')}
+              </Text>
+              <Text style={styles.addBtnPrice} numberOfLines={1}>
+                {formatPrice(total)}
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.addBtnText, styles.addBtnTextDisabled]} numberOfLines={1}>
+              {t('product.outOfStock')}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
 
       {toast}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.white },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  scrollContent: { paddingBottom: 24 },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 24,
+    backgroundColor: COLORS.surfaceDeep,
+  },
   body: { padding: 16, gap: 12 },
 
   // Product info
-  name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  price: { fontSize: 28, fontFamily: FONTS.serifBold, color: COLORS.primary },
-  stockLabel: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.success },
+  name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  price: {
+    fontSize: 28,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.primaryLight,
+    flexShrink: 1,
+  },
+  stockLabel: {
+    fontSize: 13,
+    fontFamily: FONTS.serifSemiBold,
+    color: COLORS.success,
+    flexShrink: 0,
+    marginLeft: 12,
+  },
   outOfStock: { color: COLORS.error },
-  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, marginTop: 4 },
-  description: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, lineHeight: 22 },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginTop: 4 },
+  description: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim, lineHeight: 22 },
 
   // Price tiers
   tiersBox: { gap: 8 },
@@ -157,46 +260,94 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.input,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: COLORS.gray200,
+    borderColor: COLORS.border,
   },
   tierHeader: { flexDirection: 'row', backgroundColor: COLORS.primary },
   tierHeaderCell: {
     flex: 1,
-    padding: 8,
-    color: COLORS.obsidian,
+    minHeight: TIER_ROW_MIN_HEIGHT,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    lineHeight: 20,
+    color: COLORS.ink,
     fontFamily: FONTS.serifBold,
     fontSize: 13,
     textAlign: 'center',
   },
-  tierRow: { flexDirection: 'row', backgroundColor: COLORS.white },
-  tierRowAlt: { backgroundColor: COLORS.gray100 },
+  tierRow: { flexDirection: 'row', backgroundColor: COLORS.surface },
+  tierRowAlt: { backgroundColor: COLORS.surfaceElevated },
   tierCell: {
     flex: 1,
-    padding: 8,
+    minHeight: TIER_ROW_MIN_HEIGHT,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    lineHeight: 20,
     fontSize: 14,
     fontFamily: FONTS.serif,
-    color: COLORS.gray800,
+    color: COLORS.cream,
     textAlign: 'center',
   },
-  tierPrice: { fontFamily: FONTS.serifBold, color: COLORS.primary },
+  tierPrice: { fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
 
   // Footer
   footer: {
     padding: 16,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.gray200,
-    backgroundColor: COLORS.white,
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.surface,
   },
   footerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  qtyLabel: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800, flexShrink: 1 },
+  qtyLabel: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream, flexShrink: 1 },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 52,
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,
-    padding: 16,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
-  addBtnDisabled: { backgroundColor: COLORS.gray400 },
-  addBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
-  errorText: { fontSize: 16, fontFamily: FONTS.serif, color: COLORS.error },
+  addBtnCentered: { justifyContent: 'center' },
+  addBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
+  addBtnText: {
+    color: COLORS.ink,
+    fontSize: 16,
+    fontFamily: FONTS.serifBold,
+    flexShrink: 1,
+  },
+  addBtnPrice: {
+    color: COLORS.ink,
+    fontSize: 16,
+    fontFamily: FONTS.serifBold,
+    flexShrink: 0,
+  },
+  addBtnTextDisabled: { color: COLORS.textMuted },
+
+  // Error state — mirrors the Home empty state (icon + title + hint).
+  errorText: {
+    fontSize: 16,
+    fontFamily: FONTS.serifSemiBold,
+    color: COLORS.creamDim,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  errorHint: {
+    fontSize: 13,
+    fontFamily: FONTS.serif,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    marginTop: 12,
+    minHeight: 44,
+    paddingHorizontal: 24,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
 });

@@ -9,6 +9,14 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { getUserErrorMessage } from '@/lib/errors';
+
+// Form and footer share one horizontal inset so the Save button lines up
+// with the input edges above it.
+const CONTENT_INSET = 16;
+// Save button keeps this height whether it shows text or the spinner, so the
+// footer never jumps while the mutation is pending.
+const SAVE_BTN_HEIGHT = 52;
 
 export default function EditProfileScreen() {
   const { t } = useTranslation();
@@ -42,7 +50,8 @@ export default function EditProfileScreen() {
         { text: t('common.ok'), onPress: () => router.back() },
       ]);
     },
-    onError: () => Alert.alert(t('common.errorTitle'), t('profile.saveError')),
+    onError: (error) =>
+      Alert.alert(t('common.errorTitle'), getUserErrorMessage(error, t('profile.saveError'))),
   });
 
   const isSaveDisabled = save.isPending || isLoading || !user;
@@ -65,22 +74,51 @@ export default function EditProfileScreen() {
         </View>
         <View style={styles.form}>
           <Text style={styles.label}>{t('auth.name')}</Text>
-          <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder={t('profile.namePlaceholder')} autoCapitalize="words" />
+          <TextInput
+            style={styles.input}
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder={t('profile.namePlaceholder')}
+            placeholderTextColor={COLORS.textMuted}
+            autoCapitalize="words"
+          />
           <Text style={styles.label}>{t('auth.companyName')}</Text>
-          <TextInput style={styles.input} value={companyName} onChangeText={setCompanyName} placeholder={t('profile.companyPlaceholder')} autoCapitalize="words" />
+          <TextInput
+            style={styles.input}
+            value={companyName}
+            onChangeText={setCompanyName}
+            placeholder={t('profile.companyPlaceholder')}
+            placeholderTextColor={COLORS.textMuted}
+            autoCapitalize="words"
+          />
           <Text style={styles.label}>{t('auth.email')}</Text>
-          <TextInput style={[styles.input, styles.inputDisabled]} value={user?.email ?? ''} editable={false} />
+          <TextInput
+            style={[styles.input, styles.inputDisabled]}
+            value={user?.email ?? ''}
+            editable={false}
+            accessibilityState={{ disabled: true }}
+          />
           <Text style={styles.label}>{t('auth.phone')}</Text>
-          <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder={t('profile.phonePlaceholder')} keyboardType="phone-pad" />
+          <TextInput
+            style={styles.input}
+            value={phone}
+            onChangeText={setPhone}
+            placeholder={t('profile.phonePlaceholder')}
+            placeholderTextColor={COLORS.textMuted}
+            keyboardType="phone-pad"
+          />
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, CONTENT_INSET) }]}>
         <TouchableOpacity
           style={[styles.saveBtn, isSaveDisabled && styles.btnDisabled]}
           onPress={() => save.mutate()}
           disabled={isSaveDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.saveChanges')}
+          accessibilityState={{ disabled: isSaveDisabled, busy: save.isPending }}
         >
-          {save.isPending ? <ActivityIndicator color={COLORS.obsidian} /> : <Text style={styles.saveBtnText}>{t('profile.saveChanges')}</Text>}
+          {save.isPending ? <ActivityIndicator color={COLORS.ink} /> : <Text style={styles.saveBtnText}>{t('profile.saveChanges')}</Text>}
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -88,17 +126,19 @@ export default function EditProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scroll: { padding: 20, alignItems: 'center' },
-  avatarWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
-  avatarText: { fontSize: 32, fontFamily: FONTS.serifBold, color: COLORS.white },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.surfaceDeep },
+  // Bottom slack keeps the last (phone) input clear of the keyboard when the
+  // hard-coded header offset above undershoots the real header height.
+  scroll: { paddingHorizontal: CONTENT_INSET, paddingTop: 20, paddingBottom: 24, alignItems: 'center' },
+  avatarWrap: { width: 80, height: 80, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
+  avatarText: { fontSize: 32, fontFamily: FONTS.serifBold, color: COLORS.ink },
   form: { width: '100%', gap: 6 },
-  label: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.gray600, marginTop: 12 },
-  input: { backgroundColor: COLORS.white, borderRadius: RADIUS.input, padding: 14, fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800 },
-  inputDisabled: { backgroundColor: COLORS.gray100, color: COLORS.gray400 },
-  footer: { padding: 16, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  saveBtn: { backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16, alignItems: 'center' },
+  label: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.creamDim, marginTop: 12 },
+  input: { backgroundColor: COLORS.field, borderRadius: RADIUS.input, padding: 14, fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.border, color: COLORS.cream },
+  inputDisabled: { backgroundColor: COLORS.surfaceElevated, color: COLORS.textMuted },
+  footer: { padding: CONTENT_INSET, backgroundColor: COLORS.surface, borderTopWidth: 1, borderTopColor: COLORS.border },
+  saveBtn: { minHeight: SAVE_BTN_HEIGHT, backgroundColor: COLORS.primary, borderRadius: RADIUS.button, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   btnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  saveBtnText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
 });

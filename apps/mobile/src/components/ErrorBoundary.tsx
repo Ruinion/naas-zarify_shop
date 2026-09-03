@@ -51,13 +51,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <Ionicons name="warning-outline" size={48} color={COLORS.primaryDark} />
+          <Ionicons name="warning-outline" size={48} color={COLORS.primary} />
           {/* Class component outside the react-i18next provider tree — use the
               i18n instance directly. System fonts on purpose: this screen must
               render even when custom font loading is part of the failure. */}
           <Text style={styles.title}>{i18n.t('common.error')}</Text>
-          {this.state.error?.message ? (
-            <Text style={styles.message}>{this.state.error.message}</Text>
+          <Text style={styles.message}>{i18n.t('common.genericError')}</Text>
+          {/* Raw exception text is developer information, not user copy. */}
+          {__DEV__ && this.state.error?.message ? (
+            <Text style={styles.devMessage}>{this.state.error.message}</Text>
           ) : null}
           <TouchableOpacity style={styles.btn} onPress={this.handleReset}>
             <Text style={styles.btnText}>{i18n.t('common.retry')}</Text>
@@ -76,20 +78,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surfaceDeep,
     gap: 16,
   },
   title: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: COLORS.gray800,
+    color: COLORS.cream,
     textAlign: 'center',
   },
   message: {
     fontSize: 14,
-    color: COLORS.gray600,
+    color: COLORS.creamDim,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  devMessage: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   btn: {
     backgroundColor: COLORS.primary,
@@ -98,5 +106,5 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     marginTop: 8,
   },
-  btnText: { color: COLORS.obsidian, fontWeight: 'bold', fontSize: 15 },
+  btnText: { color: COLORS.ink, fontWeight: 'bold', fontSize: 15 },
 });

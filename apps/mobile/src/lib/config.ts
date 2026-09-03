@@ -34,33 +34,58 @@ export const CONFIG = {
 
 // Unified app-wide font: Inter, matching the storefront + admin panel.
 // Keys are kept stable so existing call sites need no changes.
+//
+// The scale is deliberately one step heavier than the alias names suggest:
+// on near-black surfaces Inter reads a weight lighter than on white, so
+// labels/titles/prices are set one notch up. Body copy stays Regular.
+//   serif           400  body text, inputs
+//   serifMedium     600  labels, chips, tab labels, secondary emphasis
+//   serifSemiBold   700  titles, card names, header titles
+//   serifBold       800  prices, totals, CTA labels, section headings
+//   serifExtraBold  900  hero numbers, brand mark
 export const FONTS = {
   serif:          'Inter_400Regular',
-  serifMedium:    'Inter_500Medium',
-  serifSemiBold:  'Inter_600SemiBold',
-  serifBold:      'Inter_700Bold',
-  serifExtraBold: 'Inter_800ExtraBold',
+  serifMedium:    'Inter_600SemiBold',
+  serifSemiBold:  'Inter_700Bold',
+  serifBold:      'Inter_800ExtraBold',
+  serifExtraBold: 'Inter_900Black',
 } as const;
 
+// Zarify dark theme — mirrors apps/web/src/app/globals.css [data-theme=dark]
+// token for token (surface / surface-deep / surface-elevated, cream /
+// cream-dim, gold / gold-light, ink). Tokens are named by ROLE, never by
+// shade, so a screen reads as "text on surface" rather than "gray on white".
 export const COLORS = {
-  primary: '#D4AF37',       // 22k gold
-  primaryLight: '#E8C84D',
-  primaryDark: '#B8952A',
-  obsidian: '#0A0A0A',      // obsidian black
-  cream: '#F5F2E8',         // warm cream
+  // Brand gold
+  primary: '#D4AF37',        // gold fills: CTAs, active chips, badges
+  primaryLight: '#F0D060',   // gold text/icons on dark surfaces (links, labels, prices)
+  primaryDark: '#B8952A',    // pressed gold, secondary gold fills
+  ink: '#0A0A0A',            // text/icons ON gold
+  obsidian: '#0A0A0A',       // alias of ink — kept for existing call sites
+
+  // Surfaces, darkest to lightest
+  surfaceDeep: '#080808',    // screen background, headers, tab bar
+  surface: '#1F1F1F',        // cards, sheets, sticky footers, dropdowns
+  surfaceElevated: '#2C2C24', // warm raised: chips, pills, skeleton, bubbles, toast
+  field: '#141414',          // inputs recessed inside cards
+  border: '#2E2E2A',         // hairlines, card/input borders
+  borderStrong: '#3D3D38',   // focused/selected outlines that are not gold
+
+  // Text on dark surfaces
+  cream: '#F5F2E8',          // primary text
+  creamDim: '#AAAAAA',       // secondary text, inactive labels
+  textMuted: '#6B6B65',      // placeholders, disabled text, muted icons
+
   white: '#FFFFFF',
   black: '#000000',
-  gray100: '#FAFAF8',       // warm off-white background
-  gray200: '#EDE8DC',       // warm divider
-  gray400: '#BDBDBD',
-  gray600: '#757575',
-  gray800: '#1A1A1A',       // near-black text
-  error: '#D32F2F',
-  errorSoft: '#FDECEA',     // error banner background
-  success: '#388E3C',
-  warning: '#F59E0B',       // order status: new
-  info: '#3B82F6',          // order status: paid / processing
-  accent: '#8B5CF6',        // order status: shipped
+
+  // Status — lifted for contrast against near-black
+  error: '#E5484D',
+  errorSoft: '#3B1D1F',      // error banner background
+  success: '#4CAF50',
+  warning: '#F59E0B',        // order status: new
+  info: '#60A5FA',           // order status: paid / processing
+  accent: '#A78BFA',         // order status: shipped
 } as const;
 
 // One radius scale for the whole app: cards and buttons sit on 12, inputs and

@@ -62,7 +62,7 @@ export function PlaceholderImage({
 
 const styles = StyleSheet.create({
   placeholder: {
-    backgroundColor: COLORS.cream,
+    backgroundColor: COLORS.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',

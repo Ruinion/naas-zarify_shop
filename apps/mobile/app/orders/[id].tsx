@@ -35,20 +35,30 @@ export default function OrderDetailScreen() {
   if (!id) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="cube-outline" size={44} color={COLORS.gray400} />
+        <Ionicons name="cube-outline" size={44} color={COLORS.textMuted} />
         <Text style={styles.errorText}>{t('orders.notFound')}</Text>
       </View>
     );
   }
 
   if (isLoading) {
+    // Mirrors the loaded layout (three bordered cards, same padding and gap)
+    // so nothing shifts when real content replaces the placeholders.
     return (
       <View style={styles.skeletonWrap}>
-        <Skeleton height={22} width="55%" />
-        <Skeleton height={14} width="35%" style={styles.skeletonGap} />
-        <Skeleton height={72} borderRadius={RADIUS.card} style={styles.skeletonBlock} />
-        <Skeleton height={72} borderRadius={RADIUS.card} style={styles.skeletonGap} />
-        <Skeleton height={130} borderRadius={RADIUS.card} style={styles.skeletonBlock} />
+        <View style={styles.card}>
+          <Skeleton height={18} width="55%" />
+          <Skeleton height={13} width="35%" />
+        </View>
+        <View style={styles.card}>
+          <Skeleton height={56} borderRadius={RADIUS.input} />
+          <Skeleton height={56} borderRadius={RADIUS.input} />
+        </View>
+        <View style={styles.card}>
+          <Skeleton height={14} />
+          <Skeleton height={14} />
+          <Skeleton height={20} width="60%" />
+        </View>
       </View>
     );
   }
@@ -56,9 +66,13 @@ export default function OrderDetailScreen() {
   if (isError || !order) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="warning-outline" size={44} color={COLORS.gray400} />
+        <Ionicons name="warning-outline" size={44} color={COLORS.textMuted} />
         <Text style={styles.errorText}>{t('orders.loadError')}</Text>
-        <TouchableOpacity style={styles.retryBtn} onPress={() => refetch()}>
+        <TouchableOpacity
+          style={styles.retryBtn}
+          onPress={() => refetch()}
+          accessibilityRole="button"
+        >
           <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
         </TouchableOpacity>
       </View>
@@ -73,19 +87,29 @@ export default function OrderDetailScreen() {
       contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, 32) }]}
     >
       <View style={styles.card}>
+        {/* Order number yields to the status chip: the chip keeps its natural
+            width (flexShrink 0) while a long number truncates instead of
+            forcing a long RU/TR status label onto two lines. */}
         <View style={styles.headerRow}>
-          <Text style={styles.orderNumber}>{order.orderNumber}</Text>
+          <Text style={styles.orderNumber} numberOfLines={1}>
+            {order.orderNumber}
+          </Text>
           <View style={[styles.badge, { backgroundColor: statusColor + '22' }]}>
-            <Text style={[styles.badgeText, { color: statusColor }]}>
+            <Text style={[styles.badgeText, { color: statusColor }]} numberOfLines={1}>
               {t(`orders.status.${order.status.toLowerCase()}`, { defaultValue: order.status })}
             </Text>
           </View>
         </View>
         <Text style={styles.date}>{new Date(order.createdAt).toLocaleDateString()}</Text>
         {order.trackingNumber ? (
+          // The label keeps its width; the tracking number takes the rest and
+          // wraps rather than clipping — carriers issue 20-30 char codes and
+          // the user needs every character (selectable for copy-paste).
           <View style={styles.trackingRow}>
             <Text style={styles.trackingLabel}>{t('orders.tracking')}</Text>
-            <Text style={styles.trackingValue}>{order.trackingNumber}</Text>
+            <Text style={styles.trackingValue} selectable>
+              {order.trackingNumber}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -97,7 +121,7 @@ export default function OrderDetailScreen() {
             <View style={styles.itemInfo}>
               <Text style={styles.itemName} numberOfLines={2}>{line.name}</Text>
               {line.variantLabel ? (
-                <Text style={styles.itemVariant}>{line.variantLabel}</Text>
+                <Text style={styles.itemVariant} numberOfLines={1}>{line.variantLabel}</Text>
               ) : null}
               <Text style={styles.itemQty}>
                 {line.quantity} × {formatPrice(line.unitPrice)}
@@ -127,39 +151,107 @@ export default function OrderDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.gray100 },
+  container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   scroll: { padding: 12, gap: 10 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: COLORS.gray100 },
-  errorText: { fontSize: 16, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  retryBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: RADIUS.button, marginTop: 4 },
-  retryBtnText: { color: COLORS.obsidian, fontFamily: FONTS.serifBold, fontSize: 15 },
-  skeletonWrap: { flex: 1, backgroundColor: COLORS.gray100, padding: 16 },
-  skeletonGap: { marginTop: 10 },
-  skeletonBlock: { marginTop: 20 },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 24,
+    backgroundColor: COLORS.surfaceDeep,
+  },
+  errorText: {
+    fontSize: 16,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    borderRadius: RADIUS.button,
+    marginTop: 4,
+  },
+  retryBtnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
+  // Same padding/gap as `scroll` so the skeleton cards sit exactly where the
+  // real ones land.
+  skeletonWrap: { flex: 1, backgroundColor: COLORS.surfaceDeep, padding: 12, gap: 10 },
+  // Shadows vanish on a near-black ground, so the hairline border is what
+  // actually separates the card from the screen.
   card: {
-    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 6,
-    elevation: 2, shadowColor: COLORS.black, shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    gap: 6,
+    elevation: 2,
+    shadowColor: COLORS.black,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderNumber: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
+  orderNumber: {
+    flex: 1,
+    marginRight: 8,
+    fontSize: 16,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
+  badge: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
   badgeText: { fontSize: 12, fontFamily: FONTS.serifBold },
-  date: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  trackingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-  trackingLabel: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  trackingValue: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
+  date: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  trackingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginTop: 6,
+  },
+  trackingLabel: {
+    flexShrink: 0,
+    marginRight: 8,
+    fontSize: 13,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+  },
+  trackingValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontFamily: FONTS.serifSemiBold,
+    color: COLORS.cream,
+  },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  itemRowBorder: { borderTopWidth: 1, borderTopColor: COLORS.gray200 },
+  itemRowBorder: { borderTopWidth: 1, borderTopColor: COLORS.border },
   itemThumb: { width: 56, height: 56, borderRadius: RADIUS.input },
   itemInfo: { flex: 1, gap: 2 },
-  itemName: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
-  itemVariant: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  itemQty: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  itemTotal: { fontSize: 14, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  summaryLabel: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  summaryValue: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
-  totalRow: { borderTopWidth: 1, borderTopColor: COLORS.gray200, marginTop: 4, paddingTop: 10 },
-  totalLabel: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  totalValue: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primary },
+  itemName: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  itemVariant: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  itemQty: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  itemTotal: { flexShrink: 0, fontSize: 14, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  summaryLabel: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  summaryValue: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  // 16pt label next to an 18pt total: align on the text baseline so the two
+  // sizes read as one row instead of a vertically centered mismatch.
+  totalRow: {
+    alignItems: 'baseline',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    marginTop: 4,
+    paddingTop: 10,
+  },
+  totalLabel: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  totalValue: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
 });

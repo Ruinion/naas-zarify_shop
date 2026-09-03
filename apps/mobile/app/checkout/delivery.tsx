@@ -14,6 +14,13 @@ import type { Country, DeliveryType } from '@/types';
 const COUNTRIES: readonly Country[] = ['RU', 'BY', 'TR'];
 const DELIVERY_TYPES: readonly DeliveryType[] = ['TRUCK', 'RAILWAY', 'AIR'];
 
+// The footer summary row is always mounted at a fixed height so the Continue
+// button never shifts under the finger when a method is picked, the cost
+// loads, or the calculation fails. 28pt row + 8pt slop on both sides lifts the
+// inline Retry link to the 44pt touch-target minimum without growing the row.
+const SUMMARY_ROW_HEIGHT = 28;
+const RETRY_HIT_SLOP = { top: 8, bottom: 8, left: 12, right: 12 };
+
 function isCountry(value: unknown): value is Country {
   return typeof value === 'string' && (COUNTRIES as readonly string[]).includes(value);
 }
@@ -71,6 +78,7 @@ export default function DeliveryScreen() {
   });
 
   const canContinue = selectedType !== null && calcQuery.isSuccess && !calcQuery.isFetching;
+  const calcFailed = selectedType !== null && !calcQuery.isFetching && calcQuery.isError;
 
   const handleNext = () => {
     if (!paramsValid || !selectedType || !canContinue) return;
@@ -78,6 +86,15 @@ export default function DeliveryScreen() {
       pathname: '/checkout/confirm',
       params: { addressId, country, deliveryType: selectedType },
     });
+  };
+
+  const renderSummaryValue = () => {
+    if (selectedType === null) return <Text style={styles.summaryPlaceholder}>—</Text>;
+    if (calcQuery.isFetching) return <ActivityIndicator size="small" color={COLORS.primary} />;
+    if (calcQuery.isSuccess) {
+      return <Text style={styles.summaryValue}>{formatPrice(calcQuery.data.cost)}</Text>;
+    }
+    return <Text style={styles.summaryPlaceholder}>—</Text>;
   };
 
   if (!paramsValid) {
@@ -150,14 +167,17 @@ export default function DeliveryScreen() {
         ) : (
           availableTypes.map((type) => {
             const tariff = tariffs.find((t) => t.country === country && t.deliveryType === type);
+            const isSelected = selectedType === type;
             return (
               <TouchableOpacity
                 key={type}
-                style={[styles.card, selectedType === type && styles.cardSelected]}
+                style={[styles.card, isSelected && styles.cardSelected]}
                 onPress={() => setSelectedType(type)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
               >
-                <View style={styles.radio}>
-                  {selectedType === type && <View style={styles.radioDot} />}
+                <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                  {isSelected && <View style={styles.radioDot} />}
                 </View>
                 <View style={styles.cardBody}>
                   <Text style={styles.tariffName}>{t(`checkout.deliveryTypes.${type.toLowerCase()}`)}</Text>
@@ -180,33 +200,44 @@ export default function DeliveryScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        {selectedType !== null && calcQuery.isFetching && (
-          <View style={styles.summary}>
-            <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
-            <ActivityIndicator size="small" color={COLORS.primary} />
-          </View>
-        )}
-        {selectedType !== null && !calcQuery.isFetching && calcQuery.isError && (
-          <View style={styles.summary}>
-            <Text style={styles.summaryError}>{t('checkout.calcFailed')}</Text>
-            <TouchableOpacity onPress={() => calcQuery.refetch()}>
-              <Text style={styles.retryLink}>{t('common.retry')}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-        {selectedType !== null && !calcQuery.isFetching && calcQuery.isSuccess && (
-          <View style={styles.summary}>
-            <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
-            <Text style={styles.summaryValue}>{formatPrice(calcQuery.data.cost)}</Text>
-          </View>
-        )}
+        <View style={styles.summary}>
+          {calcFailed ? (
+            <>
+              <Text style={styles.summaryError} numberOfLines={2}>
+                {t('checkout.calcFailed')}
+              </Text>
+              <TouchableOpacity
+                style={styles.retryLinkBtn}
+                onPress={() => calcQuery.refetch()}
+                hitSlop={RETRY_HIT_SLOP}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryLink}>{t('common.retry')}</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
+              {renderSummaryValue()}
+            </>
+          )}
+        </View>
         <TouchableOpacity
           style={[styles.nextBtn, !canContinue && styles.nextBtnDisabled]}
           onPress={handleNext}
           disabled={!canContinue}
         >
-          <Text style={styles.nextBtnText}>{t('checkout.continueToConfirm')}</Text>
-          <Ionicons name="arrow-forward" size={18} color={COLORS.obsidian} />
+          <Text
+            style={[styles.nextBtnText, !canContinue && styles.nextBtnTextDisabled]}
+            numberOfLines={1}
+          >
+            {t('checkout.continueToConfirm')}
+          </Text>
+          <Ionicons
+            name="arrow-forward"
+            size={18}
+            color={canContinue ? COLORS.ink : COLORS.textMuted}
+          />
         </TouchableOpacity>
       </View>
     </View>
@@ -214,45 +245,64 @@ export default function DeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
-  errorTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, textAlign: 'center' },
-  errorText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600, textAlign: 'center' },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  centered: {
+    flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8,
+    backgroundColor: COLORS.surfaceDeep,
+  },
+  errorTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, textAlign: 'center' },
+  errorText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim, textAlign: 'center' },
   retryBtn: {
-    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: RADIUS.input,
+    marginTop: 8, minHeight: 44, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.input,
     paddingVertical: 12, paddingHorizontal: 24,
   },
-  retryBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifBold },
+  retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
   scroll: { padding: 16, gap: 10 },
-  cargoBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 4 },
-  cargoTitle: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primary },
-  cargoLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
-  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800, marginTop: 8 },
-  emptyText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  cargoBox: {
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card, padding: 14, gap: 4,
+    borderWidth: 1, borderColor: COLORS.border,
+  },
+  cargoTitle: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  cargoLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginTop: 8 },
+  emptyText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  // Same border width in both states so selecting a card never reflows the
+  // list; only the color flips from hairline to gold.
   card: {
-    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14,
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card, padding: 14,
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    borderWidth: 2, borderColor: 'transparent',
+    borderWidth: 2, borderColor: COLORS.border,
   },
   cardSelected: { borderColor: COLORS.primary },
   radio: {
     width: 20, height: 20, borderRadius: 10, borderWidth: 2,
-    borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
+    borderColor: COLORS.borderStrong, alignItems: 'center', justifyContent: 'center',
   },
+  radioSelected: { borderColor: COLORS.primary },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
   cardBody: { flex: 1 },
-  tariffName: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
-  tariffRates: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600, marginTop: 2 },
-  footer: { padding: 16, gap: 12, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryLabel: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  summaryValue: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  summaryError: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.error },
-  retryLink: { fontSize: 14, color: COLORS.primary, fontFamily: FONTS.serifBold },
+  tariffName: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  tariffRates: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim, marginTop: 2 },
+  footer: {
+    padding: 16, gap: 12, backgroundColor: COLORS.surface,
+    borderTopWidth: 1, borderTopColor: COLORS.border,
+  },
+  summary: {
+    minHeight: SUMMARY_ROW_HEIGHT, flexDirection: 'row',
+    justifyContent: 'space-between', alignItems: 'center',
+  },
+  summaryLabel: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  summaryValue: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  summaryPlaceholder: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.textMuted },
+  summaryError: { flex: 1, marginRight: 8, fontSize: 14, fontFamily: FONTS.serif, color: COLORS.error },
+  retryLinkBtn: { minHeight: SUMMARY_ROW_HEIGHT, justifyContent: 'center' },
+  retryLink: { fontSize: 14, color: COLORS.primaryLight, fontFamily: FONTS.serifBold },
   nextBtn: {
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
     backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16,
   },
-  nextBtnDisabled: { backgroundColor: COLORS.gray400 },
-  nextBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  nextBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
+  nextBtnText: { flexShrink: 1, color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
+  nextBtnTextDisabled: { color: COLORS.textMuted },
 });

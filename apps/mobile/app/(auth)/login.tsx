@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -24,6 +24,12 @@ import {
 } from '@/lib/auth';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 
+// Same hero height as register.tsx so the logo does not jump between the
+// two auth screens.
+const HEADER_PADDING_BOTTOM = 32;
+// Extra room under the last field so it can scroll fully above the keyboard.
+const FORM_BOTTOM_PADDING = 24;
+
 export default function LoginScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -31,6 +37,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
 
   // Prevent Android hardware back from leaving the auth screen
   useEffect(() => {
@@ -82,36 +89,58 @@ export default function LoginScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.form}
+        contentContainerStyle={[
+          styles.form,
+          { paddingBottom: insets.bottom + FORM_BOTTOM_PADDING },
+        ]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <TextInput
           style={styles.input}
           placeholder={t('auth.email')}
+          placeholderTextColor={COLORS.textMuted}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <TextInput
+          ref={passwordRef}
           style={styles.input}
           placeholder={t('auth.password')}
+          placeholderTextColor={COLORS.textMuted}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          autoComplete="password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={handleLogin}
         />
         <TouchableOpacity
           style={[styles.button, loading && styles.buttonDisabled]}
           onPress={handleLogin}
           disabled={loading}
+          accessibilityRole="button"
         >
           <Text style={styles.buttonText}>
             {loading ? t('common.loading') : t('auth.login')}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
+        {/* The whole row is a 44pt-tall touchable, not just the 14px text. */}
+        <TouchableOpacity
+          style={styles.linkButton}
+          onPress={() => router.push('/(auth)/register')}
+          accessibilityRole="link"
+        >
           <Text style={styles.link}>
             {t('auth.noAccount')}{' '}
             <Text style={styles.linkBold}>{t('auth.register')}</Text>
@@ -119,8 +148,12 @@ export default function LoginScreen() {
         </TouchableOpacity>
 
         {biometricAvailable && (
-          <TouchableOpacity style={styles.bioButton} onPress={handleBiometricLogin}>
-            <Ionicons name="finger-print" size={20} color={COLORS.gray800} />
+          <TouchableOpacity
+            style={styles.bioButton}
+            onPress={handleBiometricLogin}
+            accessibilityRole="button"
+          >
+            <Ionicons name="finger-print" size={20} color={COLORS.cream} />
             <Text style={styles.bioText}>{t('auth.biometric')}</Text>
           </TouchableOpacity>
         )}
@@ -130,23 +163,33 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.white },
+  container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   header: {
-    backgroundColor: COLORS.obsidian,
-    paddingBottom: 40,
+    backgroundColor: COLORS.surfaceDeep,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     paddingHorizontal: 24,
     alignItems: 'center',
   },
   logo: { fontSize: 38, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
-  subtitle: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.primary, opacity: 0.6, marginTop: 8, letterSpacing: 2, textTransform: 'uppercase' },
+  subtitle: {
+    fontSize: 12,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+    marginTop: 8,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    textAlign: 'center',
+  },
   form: { flexGrow: 1, padding: 24, gap: 16 },
   input: {
     borderWidth: 1,
-    borderColor: COLORS.gray200,
+    borderColor: COLORS.border,
     borderRadius: RADIUS.input,
     padding: 16,
     fontSize: 16,
-    backgroundColor: COLORS.gray100,
+    fontFamily: FONTS.serif,
+    color: COLORS.cream,
+    backgroundColor: COLORS.field,
   },
   button: {
     backgroundColor: COLORS.primary,
@@ -156,20 +199,25 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
-  link: { textAlign: 'center', fontFamily: FONTS.serif, color: COLORS.gray600, marginTop: 8 },
-  linkBold: { color: COLORS.primary, fontFamily: FONTS.serifBold },
+  buttonText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
+  linkButton: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  link: { textAlign: 'center', fontFamily: FONTS.serif, color: COLORS.creamDim },
+  linkBold: { color: COLORS.primaryLight, fontFamily: FONTS.serifBold },
   bioButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 16,
     padding: 14,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.gray200,
-    backgroundColor: COLORS.gray100,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
   },
-  bioText: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
+  bioText: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
 });

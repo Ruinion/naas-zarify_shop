@@ -34,15 +34,20 @@ export default function OrdersScreen() {
 
   return (
     <FlatList
+      style={styles.screen}
       data={orders}
       keyExtractor={(o) => o.id}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       ListEmptyComponent={
         <View style={styles.emptyWrap}>
-          <Ionicons name="cube-outline" size={48} color={COLORS.gray400} />
+          <Ionicons name="cube-outline" size={48} color={COLORS.textMuted} />
           <Text style={styles.emptyText}>{t('orders.empty')}</Text>
-          <TouchableOpacity style={styles.shopBtn} onPress={() => router.push('/(tabs)')}>
+          <TouchableOpacity
+            style={styles.shopBtn}
+            onPress={() => router.push('/(tabs)')}
+            accessibilityRole="button"
+          >
             <Text style={styles.shopBtnText}>{t('cart.continueShopping')}</Text>
           </TouchableOpacity>
         </View>
@@ -51,13 +56,19 @@ export default function OrdersScreen() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.8}
+          accessibilityRole="button"
           // Cast: .expo/types typed routes are stale until `expo start` regenerates them.
           onPress={() => router.push(`/orders/${item.id}` as never)}
         >
+          {/* Order number yields to the status chip: the chip keeps its natural
+              width (flexShrink 0) while a long number truncates instead of
+              forcing a long RU/TR status label onto two lines. */}
           <View style={styles.cardTop}>
-            <Text style={styles.orderId}>{item.orderNumber}</Text>
+            <Text style={styles.orderId} numberOfLines={1}>
+              {item.orderNumber}
+            </Text>
             <View style={[styles.badge, { backgroundColor: STATUS_COLOR[item.status] + '22' }]}>
-              <Text style={[styles.badgeText, { color: STATUS_COLOR[item.status] }]}>
+              <Text style={[styles.badgeText, { color: STATUS_COLOR[item.status] }]} numberOfLines={1}>
                 {t(`orders.status.${item.status.toLowerCase()}`, { defaultValue: item.status })}
               </Text>
             </View>
@@ -74,22 +85,71 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  screen: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceDeep,
+  },
   list: { flexGrow: 1, padding: 12, gap: 10 },
-  emptyWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 },
-  emptyText: { fontSize: 18, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  shopBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: RADIUS.button },
-  shopBtnText: { color: COLORS.obsidian, fontFamily: FONTS.serifBold, fontSize: 15 },
+  emptyWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 24,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+    textAlign: 'center',
+  },
+  shopBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    borderRadius: RADIUS.button,
+  },
+  shopBtnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
+  // Shadows vanish on a near-black ground, so the hairline border is what
+  // actually separates the card from the screen.
   card: {
-    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14, gap: 6,
-    elevation: 2, shadowColor: COLORS.black, shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    gap: 6,
+    elevation: 2,
+    shadowColor: COLORS.black,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderId: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
+  orderId: {
+    flex: 1,
+    marginRight: 8,
+    fontSize: 15,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
+  badge: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
   badgeText: { fontSize: 12, fontFamily: FONTS.serifBold },
-  date: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  itemCount: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  total: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primary },
+  date: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  // 13pt count next to an 18pt total: align on the text baseline so the two
+  // sizes read as one row instead of a vertically centered mismatch.
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: 4,
+  },
+  itemCount: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  total: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
 });

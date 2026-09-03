@@ -12,6 +12,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
   Inter_800ExtraBold,
+  Inter_900Black,
 } from '@expo-google-fonts/inter';
 import '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -43,6 +44,7 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
     Inter_800ExtraBold,
+    Inter_900Black,
   });
 
   // Splash lifecycle is keyed on the font state: the effect must re-run when
@@ -97,12 +99,14 @@ export default function RootLayout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              headerStyle: { backgroundColor: COLORS.obsidian },
+              headerStyle: { backgroundColor: COLORS.surfaceDeep },
+              headerShadowVisible: false,
               headerTintColor: COLORS.primary,
               headerTitleStyle: {
                 fontFamily: FONTS.serifSemiBold,
-                color: COLORS.white,
+                color: COLORS.cream,
               },
+              contentStyle: { backgroundColor: COLORS.surfaceDeep },
               // Chevron-only back button: without this iOS labels it with the
               // previous route's name, which surfaces as a literal "(tabs)".
               headerBackButtonDisplayMode: 'minimal',

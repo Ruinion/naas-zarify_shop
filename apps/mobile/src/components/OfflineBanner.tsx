@@ -61,7 +61,7 @@ export function OfflineBanner() {
       ]}
       pointerEvents="none"
     >
-      <Ionicons name="cloud-offline-outline" size={16} color={COLORS.white} />
+      <Ionicons name="cloud-offline-outline" size={16} color={COLORS.cream} />
       <Text style={styles.text}>{t('common.offline')}</Text>
     </Animated.View>
   );
@@ -75,14 +75,16 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surfaceElevated,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderStrong,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 9999,
     elevation: 10,
   },
   text: {
-    color: COLORS.white,
+    color: COLORS.cream,
     fontSize: 13,
     fontFamily: FONTS.serifSemiBold,
   },

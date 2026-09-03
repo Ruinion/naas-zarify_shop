@@ -21,6 +21,8 @@ const resources = {
         ok: 'OK',
         done: 'Done',
         offline: 'No internet connection',
+        decrease: 'Decrease quantity',
+        increase: 'Increase quantity',
       },
       auth: {
         login: 'Login',
@@ -62,6 +64,7 @@ const resources = {
         priceTiers: 'Wholesale Pricing',
         minQty: 'Min. Qty',
         minShort: 'min {{count}}',
+        tierFrom: 'from {{count}}',
         unitPrice: 'Unit Price',
         quantity: 'Quantity',
       },
@@ -114,6 +117,7 @@ const resources = {
       addresses: {
         add: 'Add Address',
         empty: 'No saved addresses yet',
+        noneSelected: 'No address selected for editing',
         autocompletePlaceholder: 'Start typing address…',
         fields: {
           label: 'Label (e.g. Office)',
@@ -219,6 +223,8 @@ const resources = {
         ok: 'ОК',
         done: 'Готово',
         offline: 'Нет подключения к интернету',
+        decrease: 'Уменьшить количество',
+        increase: 'Увеличить количество',
       },
       auth: {
         login: 'Войти',
@@ -260,6 +266,7 @@ const resources = {
         priceTiers: 'Оптовые цены',
         minQty: 'Мин. кол-во',
         minShort: 'мин. {{count}}',
+        tierFrom: 'от {{count}}',
         unitPrice: 'Цена за ед.',
         quantity: 'Количество',
       },
@@ -312,6 +319,7 @@ const resources = {
       addresses: {
         add: 'Добавить адрес',
         empty: 'Сохранённых адресов пока нет',
+        noneSelected: 'Не выбран адрес для редактирования',
         autocompletePlaceholder: 'Начните вводить адрес…',
         fields: {
           label: 'Название (напр. «Офис»)',
@@ -417,6 +425,8 @@ const resources = {
         ok: 'Tamam',
         done: 'Tamamlandı',
         offline: 'İnternet bağlantısı yok',
+        decrease: 'Miktarı azalt',
+        increase: 'Miktarı artır',
       },
       auth: {
         login: 'Giriş Yap',
@@ -458,6 +468,7 @@ const resources = {
         priceTiers: 'Toptan Fiyatlar',
         minQty: 'Min. Adet',
         minShort: 'min {{count}}',
+        tierFrom: '{{count}}+',
         unitPrice: 'Birim Fiyat',
         quantity: 'Adet',
       },
@@ -510,6 +521,7 @@ const resources = {
       addresses: {
         add: 'Adres Ekle',
         empty: 'Kayıtlı adres yok',
+        noneSelected: 'Düzenlemek için adres seçilmedi',
         autocompletePlaceholder: 'Adresi yazmaya başlayın…',
         fields: {
           label: 'Etiket (örn. Ofis)',

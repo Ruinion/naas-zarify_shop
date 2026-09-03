@@ -27,7 +27,7 @@ export default function Index() {
 
   if (authState === 'checking') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gray100 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surfaceDeep }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );

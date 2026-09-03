@@ -86,7 +86,7 @@ export function AddressAutocomplete({ onSelect, lang, placeholder }: Props) {
         <TextInput
           style={styles.input}
           placeholder={placeholder ?? t('addresses.autocompletePlaceholder')}
-          placeholderTextColor={COLORS.gray400}
+          placeholderTextColor={COLORS.textMuted}
           value={query}
           onChangeText={handleChange}
           autoCorrect={false}
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
   input: {
     flex: 1,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.field,
     borderRadius: RADIUS.input,
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -130,15 +130,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: FONTS.serif,
     borderWidth: 1,
-    borderColor: COLORS.gray200,
-    color: COLORS.gray800,
+    borderColor: COLORS.border,
+    color: COLORS.cream,
   },
   spinner: { position: 'absolute', right: 12 },
   dropdown: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.gray200,
+    borderColor: COLORS.border,
     marginTop: 4,
     shadowColor: COLORS.black,
     shadowOffset: { width: 0, height: 4 },
@@ -150,9 +150,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: COLORS.border,
   },
   itemLast: { borderBottomWidth: 0 },
-  itemTitle: { fontSize: 14, color: COLORS.gray800, fontFamily: FONTS.serifMedium },
-  itemSub: { fontSize: 12, color: COLORS.gray600, marginTop: 2, fontFamily: FONTS.serif },
+  itemTitle: { fontSize: 14, color: COLORS.cream, fontFamily: FONTS.serifMedium },
+  itemSub: { fontSize: 12, color: COLORS.creamDim, marginTop: 2, fontFamily: FONTS.serif },
 });

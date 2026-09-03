@@ -12,6 +12,10 @@ interface QuantitySelectorProps {
   max?: number;
 }
 
+const BUTTON_SIZE = 40;
+// 40pt buttons + 4pt slop on every side reach the 44pt touch-target minimum.
+const BUTTON_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 };
+
 function clamp(raw: number, min: number, max?: number): number {
   if (!Number.isFinite(raw)) return min;
   const floored = Math.floor(raw);
@@ -45,10 +49,16 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
         style={[styles.btn, !canDecrement && styles.btnDisabled]}
         onPress={() => canDecrement && onChange(clamp(value - 1, min, max))}
         disabled={!canDecrement}
+        hitSlop={BUTTON_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.decrease')}
       >
-        <Ionicons name="remove" size={20} color={COLORS.gray800} />
+        <Ionicons name="remove" size={20} color={COLORS.cream} />
       </TouchableOpacity>
 
+      {/* The input is centered on the buttons' axis; the min-quantity hint
+          hangs below without taking part in the row's vertical centering, so
+          digits and +/- glyphs share one optical center. */}
       <View style={styles.valueWrap}>
         <TextInput
           style={styles.valueInput}
@@ -61,19 +71,22 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
           selectTextOnFocus
           maxLength={4}
         />
-        {/* The label slot is always reserved so rows using the selector keep
-            one height whether or not a min-quantity hint is shown. */}
-        <Text style={styles.minLabel} numberOfLines={1}>
-          {min > 1 ? t('product.minShort', { count: min }) : ' '}
-        </Text>
+        {min > 1 && (
+          <Text style={styles.minLabel} numberOfLines={1}>
+            {t('product.minShort', { count: min })}
+          </Text>
+        )}
       </View>
 
       <TouchableOpacity
         style={[styles.btn, !canIncrement && styles.btnDisabled]}
         onPress={() => canIncrement && onChange(clamp(value + 1, min, max))}
         disabled={!canIncrement}
+        hitSlop={BUTTON_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.increase')}
       >
-        <Ionicons name="add" size={20} color={COLORS.gray800} />
+        <Ionicons name="add" size={20} color={COLORS.cream} />
       </TouchableOpacity>
     </View>
   );
@@ -86,30 +99,37 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   btn: {
-    width: 40,
-    height: 40,
+    width: BUTTON_SIZE,
+    height: BUTTON_SIZE,
     borderRadius: RADIUS.input,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: COLORS.gray200,
+    borderColor: COLORS.border,
   },
   btnDisabled: { opacity: 0.4 },
-  valueWrap: { alignItems: 'center', width: 56 },
+  valueWrap: {
+    minWidth: 56,
+    height: BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   valueInput: {
     fontSize: 18,
     fontFamily: FONTS.serifBold,
-    color: COLORS.gray800,
+    color: COLORS.cream,
     textAlign: 'center',
-    width: 56,
+    minWidth: 56,
+    minHeight: 28,
     padding: 0,
   },
   minLabel: {
+    position: 'absolute',
+    top: BUTTON_SIZE - 2,
     fontSize: 10,
     lineHeight: 12,
     fontFamily: FONTS.serifMedium,
-    color: COLORS.gray600,
-    marginTop: 1,
+    color: COLORS.creamDim,
   },
 });

@@ -17,8 +17,21 @@ import type { ChatMessage } from '@/types';
 // message as undelivered.
 const SEND_TIMEOUT_MS = 5000;
 
+// Height of the tab header bar excluding the status-bar inset — React
+// Navigation's default for a portrait phone (44 on iOS, 56 on Android). The
+// KeyboardAvoidingView offset must cover header + inset exactly, or the input
+// row sits behind the keyboard / above a gap. Read here instead of through
+// useHeaderHeight(): the resolvable @react-navigation/elements copy is not a
+// declared dependency and is a different major than the navigator in use.
+const HEADER_BAR_HEIGHT = Platform.OS === 'android' ? 56 : 44;
+
+const SEND_BUTTON_SIZE = 44;
+// The banner's Retry link is bare 13pt text; the slop lifts it to the 44pt
+// touch-target minimum without inflating the banner.
+const RETRY_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
+
 export default function ChatScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -217,7 +230,10 @@ export default function ChatScreen() {
             <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
               <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>{item.text}</Text>
               <Text style={[styles.bubbleTime, isMine && styles.bubbleTimeMine]}>
-                {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {new Date(item.createdAt).toLocaleTimeString(i18n.language, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </Text>
             </View>
           );
@@ -230,12 +246,12 @@ export default function ChatScreen() {
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={insets.top + 44}
+      keyboardVerticalOffset={insets.top + HEADER_BAR_HEIGHT}
     >
       {hasThread && (
         <View style={styles.statusBar}>
           <View style={[styles.dot, connected ? styles.dotOnline : styles.dotOffline]} />
-          <Text style={styles.statusText}>
+          <Text style={styles.statusText} numberOfLines={1}>
             {connected ? partner?.partnerName ?? t('chat.online') : t('chat.connecting')}
           </Text>
         </View>
@@ -244,7 +260,12 @@ export default function ChatScreen() {
       {socketFailed && (
         <View style={styles.errorBanner}>
           <Text style={styles.errorBannerText}>{t('chat.connectionFailed')}</Text>
-          <TouchableOpacity onPress={() => setSocketAttempt((n) => n + 1)}>
+          <TouchableOpacity
+            style={styles.errorBannerRetryBtn}
+            onPress={() => setSocketAttempt((n) => n + 1)}
+            hitSlop={RETRY_HIT_SLOP}
+            accessibilityRole="button"
+          >
             <Text style={styles.errorBannerRetry}>{t('common.retry')}</Text>
           </TouchableOpacity>
         </View>
@@ -257,19 +278,26 @@ export default function ChatScreen() {
         <TextInput
           style={[styles.input, !hasThread && styles.inputDisabled]}
           placeholder={t('chat.inputPlaceholder')}
+          placeholderTextColor={COLORS.textMuted}
           value={text}
           onChangeText={setText}
           multiline
           editable={hasThread}
           returnKeyType="send"
+          // A multiline field swallows the return key as a newline by default,
+          // so the "send" key drawn above would never fire onSubmitEditing.
+          submitBehavior="submit"
           onSubmitEditing={handleSend}
         />
         <TouchableOpacity
           style={[styles.sendBtn, sendDisabled && styles.sendBtnDisabled]}
           onPress={handleSend}
           disabled={sendDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={t('chat.send')}
+          accessibilityState={{ disabled: sendDisabled }}
         >
-          <Ionicons name="arrow-up" size={20} color={sendDisabled ? COLORS.white : COLORS.obsidian} />
+          <Ionicons name="arrow-up" size={20} color={sendDisabled ? COLORS.textMuted : COLORS.ink} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -277,50 +305,64 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  // Status strip and error banner share the list's 12pt gutter so the dot,
+  // the banner text and the bubbles sit on one left edge.
   statusBar: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: COLORS.white, paddingHorizontal: 16, paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: COLORS.gray200,
+    backgroundColor: COLORS.surfaceDeep, paddingHorizontal: 12, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotOnline: { backgroundColor: COLORS.success },
-  dotOffline: { backgroundColor: COLORS.gray400 },
-  statusText: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  dotOffline: { backgroundColor: COLORS.textMuted },
+  statusText: { flex: 1, fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: COLORS.errorSoft, paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: 1, borderBottomColor: COLORS.gray200,
+    backgroundColor: COLORS.errorSoft, paddingHorizontal: 12, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border,
   },
-  errorBannerText: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.error },
+  // Text yields, the Retry link never shrinks: a long RU/TR message wraps
+  // instead of pushing the link off-screen.
+  errorBannerText: { flex: 1, marginRight: 12, fontSize: 13, fontFamily: FONTS.serif, color: COLORS.error },
+  errorBannerRetryBtn: { flexShrink: 0 },
   errorBannerRetry: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.error },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
   list: { padding: 12, gap: 8, flexGrow: 1 },
-  emptyTitle: { color: COLORS.gray800, fontSize: 17, fontFamily: FONTS.serifSemiBold },
-  emptyText: { color: COLORS.gray600, fontSize: 15, fontFamily: FONTS.serif, textAlign: 'center' },
+  emptyTitle: { color: COLORS.cream, fontSize: 17, fontFamily: FONTS.serifSemiBold },
+  emptyText: { color: COLORS.creamDim, fontSize: 15, fontFamily: FONTS.serif, textAlign: 'center' },
+  // Same geometry as the retry buttons on the orders screens.
   retryBtn: {
-    marginTop: 8, paddingHorizontal: 24, paddingVertical: 10,
+    marginTop: 8, paddingHorizontal: 28, paddingVertical: 12, minHeight: 44,
+    alignItems: 'center', justifyContent: 'center',
     borderRadius: RADIUS.button, backgroundColor: COLORS.primary,
   },
-  retryBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifSemiBold },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: RADIUS.bubble, gap: 4 },
-  bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.gray800, borderBottomRightRadius: 4 },
-  bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.cream, borderBottomLeftRadius: 4 },
-  bubbleText: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray800 },
-  bubbleTextMine: { color: COLORS.white },
-  bubbleTime: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.gray400, alignSelf: 'flex-end' },
-  bubbleTimeMine: { color: 'rgba(255,255,255,0.7)' },
+  bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.primaryDark, borderBottomRightRadius: 4 },
+  bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.surfaceElevated, borderBottomLeftRadius: 4 },
+  bubbleText: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream },
+  bubbleTextMine: { color: COLORS.ink },
+  bubbleTime: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.creamDim, alignSelf: 'flex-end' },
+  bubbleTimeMine: { color: COLORS.ink, opacity: 0.7 },
   inputRow: {
     flexDirection: 'row', alignItems: 'flex-end', gap: 8,
-    padding: 12, backgroundColor: COLORS.white,
-    borderTopWidth: 1, borderTopColor: COLORS.gray200,
+    padding: 12, backgroundColor: COLORS.surface,
+    borderTopWidth: 1, borderTopColor: COLORS.border,
   },
+  // Single-line height = 11 + ~20 line + 11 + 2 border = 44, matching the
+  // send button so the pill and the button share one baseline before the
+  // field grows; textAlignVertical keeps that first line centred on Android.
   input: {
-    flex: 1, backgroundColor: COLORS.gray100, borderRadius: RADIUS.pill,
-    paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: FONTS.serif,
-    maxHeight: 120, borderWidth: 1, borderColor: COLORS.gray200,
+    flex: 1, backgroundColor: COLORS.field, borderRadius: RADIUS.pill,
+    paddingHorizontal: 16, paddingVertical: 11, fontSize: 15, fontFamily: FONTS.serif,
+    color: COLORS.cream, minHeight: SEND_BUTTON_SIZE, maxHeight: 120,
+    textAlignVertical: 'center', borderWidth: 1, borderColor: COLORS.border,
   },
   inputDisabled: { opacity: 0.5 },
-  sendBtn: { width: 42, height: 42, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
-  sendBtnDisabled: { backgroundColor: COLORS.gray400 },
+  sendBtn: {
+    width: SEND_BUTTON_SIZE, height: SEND_BUTTON_SIZE, borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
+  },
+  sendBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
 });

@@ -7,15 +7,18 @@ import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
-import i18n from '@/lib/i18n';
+import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
 const COUNTRY_CODES: readonly Country[] = ['RU', 'BY', 'TR'];
+
+// Compact native-stack header on iPhone; the safe-area top inset is added at
+// runtime. Android relies on the window resizing under the keyboard instead.
+const IOS_HEADER_HEIGHT = 44;
 
 const TEXT_FIELDS = [
   { key: 'label', placeholderKey: 'addresses.fields.label' },
@@ -52,16 +55,6 @@ function toCreateDto(form: AddressFormState): Omit<Address, 'id'> {
   };
 }
 
-function getApiErrorMessage(error: unknown): string {
-  if (isAxiosError(error)) {
-    const message = (error.response?.data as { message?: string | string[] } | undefined)?.message;
-    if (Array.isArray(message)) return message.join('\n');
-    if (typeof message === 'string') return message;
-  }
-  if (error instanceof Error && error.message) return error.message;
-  return i18n.t('common.genericError');
-}
-
 export default function AddressScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -83,7 +76,8 @@ export default function AddressScreen() {
       setAdding(false);
       setForm(BLANK_FORM);
     },
-    onError: (error: unknown) => Alert.alert(t('addresses.saveError'), getApiErrorMessage(error)),
+    onError: (error: unknown) =>
+      Alert.alert(t('addresses.saveError'), getUserErrorMessage(error, t('common.genericError'))),
   });
 
   const handleSave = () => {
@@ -112,22 +106,29 @@ export default function AddressScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
+      // iOS: pad the screen by the keyboard height minus the header it sits
+      // under, so the focused input and the sticky footer both stay visible.
+      // Android: no behavior on purpose — Expo's default
+      // softwareKeyboardLayoutMode 'resize' shrinks the window, so the
+      // ScrollView and footer already move above the keyboard; a 'height'
+      // behavior on top of that double-adjusts and jumps.
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      // Native-stack header sits above this screen; without the offset the
-      // keyboard hides the focused input behind the footer.
-      keyboardVerticalOffset={insets.top + 44}
+      keyboardVerticalOffset={insets.top + IOS_HEADER_HEIGHT}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {addresses.map((addr) => {
           const streetLine = [addr.street, addr.building, addr.apartment].filter(Boolean).join(', ');
+          const isSelected = selected === addr.id;
           return (
             <TouchableOpacity
               key={addr.id}
-              style={[styles.card, selected === addr.id && styles.cardSelected]}
+              style={[styles.card, isSelected && styles.cardSelected]}
               onPress={() => setSelected(addr.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected, selected: isSelected }}
             >
               <View style={styles.radio}>
-                {selected === addr.id && <View style={styles.radioDot} />}
+                {isSelected && <View style={styles.radioDot} />}
               </View>
               <View style={styles.cardBody}>
                 {addr.label ? <Text style={styles.label}>{addr.label}</Text> : null}
@@ -144,17 +145,25 @@ export default function AddressScreen() {
           <View style={styles.formBox}>
             <Text style={styles.formTitle}>{t('checkout.newAddress')}</Text>
             <View style={styles.segmentRow}>
-              {COUNTRY_CODES.map((code) => (
-                <TouchableOpacity
-                  key={code}
-                  style={[styles.segment, form.country === code && styles.segmentActive]}
-                  onPress={() => setForm((f) => ({ ...f, country: code }))}
-                >
-                  <Text style={[styles.segmentText, form.country === code && styles.segmentTextActive]}>
-                    {t(`countries.${code}`)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {COUNTRY_CODES.map((code) => {
+                const isActive = form.country === code;
+                return (
+                  <TouchableOpacity
+                    key={code}
+                    style={[styles.segment, isActive && styles.segmentActive]}
+                    onPress={() => setForm((f) => ({ ...f, country: code }))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                  >
+                    <Text
+                      style={[styles.segmentText, isActive && styles.segmentTextActive]}
+                      numberOfLines={1}
+                    >
+                      {t(`countries.${code}`)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
             <AddressAutocomplete
               onSelect={(a) => setForm((f) => ({ ...f, city: a.city, street: a.street, zipCode: a.zipCode }))}
@@ -164,7 +173,7 @@ export default function AddressScreen() {
                 key={key}
                 style={styles.input}
                 placeholder={t(placeholderKey)}
-                placeholderTextColor={COLORS.gray400}
+                placeholderTextColor={COLORS.textMuted}
                 value={form[key]}
                 onChangeText={(v) => setForm((f) => ({ ...f, [key]: v }))}
               />
@@ -174,7 +183,7 @@ export default function AddressScreen() {
                 style={styles.cancelBtn}
                 onPress={() => { setAdding(false); setForm(BLANK_FORM); }}
               >
-                <Text style={styles.cancelText}>{t('common.cancel')}</Text>
+                <Text style={styles.cancelText} numberOfLines={1}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.saveBtn, create.isPending && styles.btnDisabled]}
@@ -182,17 +191,17 @@ export default function AddressScreen() {
                 disabled={create.isPending}
               >
                 {create.isPending ? (
-                  <ActivityIndicator size="small" color={COLORS.obsidian} />
+                  <ActivityIndicator size="small" color={COLORS.ink} />
                 ) : (
-                  <Text style={styles.saveBtnText}>{t('common.save')}</Text>
+                  <Text style={styles.saveBtnText} numberOfLines={1}>{t('common.save')}</Text>
                 )}
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <TouchableOpacity style={styles.addBtn} onPress={() => setAdding(true)}>
-            <Ionicons name="add" size={18} color={COLORS.primaryDark} />
-            <Text style={styles.addBtnText}>{t('addresses.add')}</Text>
+            <Ionicons name="add" size={18} color={COLORS.primaryLight} />
+            <Text style={styles.addBtnText} numberOfLines={1}>{t('addresses.add')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -203,8 +212,17 @@ export default function AddressScreen() {
           onPress={handleNext}
           disabled={!selectedAddress}
         >
-          <Text style={styles.nextBtnText}>{t('checkout.continueToDelivery')}</Text>
-          <Ionicons name="arrow-forward" size={18} color={COLORS.obsidian} />
+          <Text
+            style={[styles.nextBtnText, !selectedAddress && styles.nextBtnTextDisabled]}
+            numberOfLines={1}
+          >
+            {t('checkout.continueToDelivery')}
+          </Text>
+          <Ionicons
+            name="arrow-forward"
+            size={18}
+            color={selectedAddress ? COLORS.ink : COLORS.textMuted}
+          />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -212,13 +230,17 @@ export default function AddressScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  centered: {
+    flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.surfaceDeep,
+  },
   scroll: { padding: 16, gap: 10, paddingBottom: 32 },
+  // Saved-address cards and the new-address form share a 16pt border-inclusive
+  // inset (2 + 14 here, 1 + 15 on formBox) so their content edges line up.
   card: {
-    backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 14,
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card, padding: 14,
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    borderWidth: 2, borderColor: 'transparent',
+    borderWidth: 2, borderColor: COLORS.border,
   },
   cardSelected: { borderColor: COLORS.primary },
   radio: {
@@ -227,49 +249,55 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
   cardBody: { flex: 1, gap: 2 },
-  label: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryDark, marginBottom: 2 },
-  line: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.gray800 },
-  formBox: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: 16, gap: 10 },
-  formTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
+  label: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.primaryLight, marginBottom: 2 },
+  line: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
+  formBox: {
+    backgroundColor: COLORS.surface, borderRadius: RADIUS.card, padding: 15, gap: 10,
+    borderWidth: 1, borderColor: COLORS.border,
+  },
+  formTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
   segmentRow: { flexDirection: 'row', gap: 8 },
   segment: {
-    flex: 1, paddingVertical: 10, borderRadius: RADIUS.input, borderWidth: 1,
-    borderColor: COLORS.gray200, alignItems: 'center', backgroundColor: COLORS.gray100,
+    flex: 1, minHeight: 44, paddingVertical: 10, paddingHorizontal: 6,
+    borderRadius: RADIUS.input, borderWidth: 1, borderColor: COLORS.border,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.field,
   },
-  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
-  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
-  segmentTextActive: { color: COLORS.primaryDark, fontFamily: FONTS.serifBold },
+  segmentActive: { borderColor: COLORS.primary, backgroundColor: COLORS.surface },
+  segmentText: { fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
+  segmentTextActive: { color: COLORS.primaryLight, fontFamily: FONTS.serifBold },
   input: {
-    backgroundColor: COLORS.gray100, borderRadius: RADIUS.input, padding: 12,
-    fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200, color: COLORS.gray800,
+    backgroundColor: COLORS.field, borderRadius: RADIUS.input, padding: 12,
+    fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.border, color: COLORS.cream,
   },
   formActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: {
     flex: 1, height: 46, borderRadius: RADIUS.input, borderWidth: 1,
-    borderColor: COLORS.gray200, alignItems: 'center', justifyContent: 'center',
+    borderColor: COLORS.borderStrong, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 8,
   },
-  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.gray600 },
+  cancelText: { fontSize: 15, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
   saveBtn: {
-    flex: 1, height: 46, borderRadius: RADIUS.input,
+    flex: 1, height: 46, borderRadius: RADIUS.input, paddingHorizontal: 8,
     backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
   },
-  saveBtnText: { fontSize: 15, color: COLORS.obsidian, fontFamily: FONTS.serifSemiBold },
+  saveBtnText: { fontSize: 15, color: COLORS.ink, fontFamily: FONTS.serifSemiBold },
   btnDisabled: { opacity: 0.5 },
   addBtn: {
     flexDirection: 'row', justifyContent: 'center', gap: 6,
     borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed',
     borderRadius: RADIUS.card, padding: 16, alignItems: 'center',
   },
-  addBtnText: { color: COLORS.primaryDark, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  addBtnText: { color: COLORS.primaryLight, fontSize: 15, fontFamily: FONTS.serifSemiBold, flexShrink: 1 },
   footer: {
-    padding: 16, backgroundColor: COLORS.white,
-    borderTopWidth: 1, borderTopColor: COLORS.gray200,
+    padding: 16, backgroundColor: COLORS.surface,
+    borderTopWidth: 1, borderTopColor: COLORS.border,
   },
   nextBtn: {
     flexDirection: 'row', justifyContent: 'center', gap: 8,
     backgroundColor: COLORS.primary, borderRadius: RADIUS.button,
     padding: 16, alignItems: 'center',
   },
-  nextBtnDisabled: { backgroundColor: COLORS.gray400 },
-  nextBtnText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  nextBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
+  nextBtnText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold, flexShrink: 1 },
+  nextBtnTextDisabled: { color: COLORS.textMuted },
 });

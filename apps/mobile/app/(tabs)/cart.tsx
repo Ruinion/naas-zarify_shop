@@ -25,7 +25,7 @@ export default function CartScreen() {
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
-        <Ionicons name="cart-outline" size={48} color={COLORS.gray400} />
+        <Ionicons name="cart-outline" size={48} color={COLORS.textMuted} />
         <Text style={styles.emptyText}>{t('cart.empty')}</Text>
         <TouchableOpacity
           style={styles.shopBtn}
@@ -52,11 +52,15 @@ export default function CartScreen() {
                 onPress={() => removeItem(item.id)}
               >
                 <Ionicons name="trash-outline" size={22} color={COLORS.white} />
-                <Text style={styles.deleteActionLabel}>{t('common.delete')}</Text>
+                <Text style={styles.deleteActionLabel} numberOfLines={1} adjustsFontSizeToFit>
+                  {t('common.delete')}
+                </Text>
               </TouchableOpacity>
             )}
           >
             <View style={styles.card}>
+              {/* The thumbnail stretches to the info column's height, so a
+                  two-line name + selector never leaves a bare strip below it. */}
               <PlaceholderImage
                 uri={item.product.images?.[0]}
                 style={styles.image}
@@ -83,8 +87,12 @@ export default function CartScreen() {
           home-indicator inset — a flat padding avoids double-counting it. */}
       <View style={styles.footer}>
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{t('cart.total')}</Text>
-          <Text style={styles.totalValue}>{formatPrice(total())}</Text>
+          <Text style={styles.totalLabel} numberOfLines={1}>
+            {t('cart.total')}
+          </Text>
+          <Text style={styles.totalValue} numberOfLines={1}>
+            {formatPrice(total())}
+          </Text>
         </View>
         <TouchableOpacity style={styles.checkoutBtn} onPress={() => router.push('/checkout/address')}>
           <Text style={styles.checkoutText}>{t('cart.checkout')}</Text>
@@ -95,28 +103,33 @@ export default function CartScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.gray100 },
+  container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 16,
     padding: 24,
+    backgroundColor: COLORS.surfaceDeep,
   },
-  emptyText: { fontSize: 18, fontFamily: FONTS.serif, color: COLORS.gray600 },
+  emptyText: { fontSize: 18, fontFamily: FONTS.serif, color: COLORS.creamDim },
   shopBtn: {
     backgroundColor: COLORS.primary,
     paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: RADIUS.button,
   },
-  shopBtnText: { color: COLORS.obsidian, fontFamily: FONTS.serifBold, fontSize: 15 },
-  list: { padding: 12, gap: 10 },
+  shopBtnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
+  // Same 16pt side gutter as the footer, so card edges line up with the
+  // total row and the checkout button below them.
+  list: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
     overflow: 'hidden',
     elevation: 2,
     shadowColor: COLORS.black,
@@ -124,38 +137,40 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
-  image: { width: 90, height: 90 },
+  image: { width: 90, minHeight: 90 },
   info: { flex: 1, padding: 10, gap: 4 },
-  name: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.gray800 },
-  price: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primary },
+  name: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  price: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
   deleteAction: {
     backgroundColor: COLORS.error,
     justifyContent: 'center',
     alignItems: 'center',
     width: 72,
+    paddingHorizontal: 6,
     borderRadius: RADIUS.card,
     marginLeft: 4,
   },
   deleteActionLabel: { fontSize: 11, color: COLORS.white, fontFamily: FONTS.serifSemiBold, marginTop: 2 },
   footer: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     padding: 16,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.gray200,
+    borderTopColor: COLORS.border,
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'baseline',
+    gap: 12,
   },
-  totalLabel: { fontSize: 16, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  totalValue: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.gray800 },
+  totalLabel: { flexShrink: 1, fontSize: 16, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  totalValue: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.cream },
   checkoutBtn: {
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,
     padding: 16,
     alignItems: 'center',
   },
-  checkoutText: { color: COLORS.obsidian, fontSize: 16, fontFamily: FONTS.serifBold },
+  checkoutText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
 });

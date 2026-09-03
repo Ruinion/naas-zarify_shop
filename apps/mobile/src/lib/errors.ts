@@ -1,0 +1,29 @@
+import { isAxiosError } from 'axios';
+
+/**
+ * Extracts the raw message from an API/JS error. Server messages are English
+ * NestJS strings, so they are never shown to users directly — see
+ * getUserErrorMessage.
+ */
+export function getRawErrorMessage(error: unknown): string | null {
+  if (isAxiosError(error)) {
+    const data = error.response?.data as { message?: string | string[] } | undefined;
+    const message = data?.message;
+    if (Array.isArray(message)) return message.join('\n');
+    if (typeof message === 'string' && message) return message;
+    return error.message || null;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return null;
+}
+
+/**
+ * User-facing error text: always the translated `fallback` passed by the
+ * caller (e.g. t('common.genericError')). In development builds the raw
+ * server/JS message is appended so the cause stays visible while testing.
+ */
+export function getUserErrorMessage(error: unknown, fallback: string): string {
+  if (!__DEV__) return fallback;
+  const raw = getRawErrorMessage(error);
+  return raw ? `${fallback}\n\n[dev] ${raw}` : fallback;
+}

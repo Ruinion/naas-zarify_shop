@@ -32,11 +32,11 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: COLORS.primaryDark,
-        tabBarInactiveTintColor: COLORS.gray400,
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.textMuted,
         tabBarStyle: {
-          backgroundColor: COLORS.white,
-          borderTopColor: COLORS.gray200,
+          backgroundColor: COLORS.surfaceDeep,
+          borderTopColor: COLORS.border,
           paddingTop: 6,
           paddingBottom: Math.max(insets.bottom, 6),
           height: 60 + Math.max(insets.bottom, 6),
@@ -46,12 +46,13 @@ export default function TabsLayout() {
           fontFamily: FONTS.serifMedium,
           marginTop: 2,
         },
-        headerStyle: { backgroundColor: COLORS.obsidian },
+        headerStyle: { backgroundColor: COLORS.surfaceDeep },
+        headerShadowVisible: false,
         headerTintColor: COLORS.primary,
         headerTitleStyle: {
           fontFamily: FONTS.serifSemiBold,
           fontSize: 18,
-          color: COLORS.white,
+          color: COLORS.cream,
         },
       }}
     >
@@ -77,7 +78,7 @@ export default function TabsLayout() {
           // Item count is informational, not an alert — brand gold, not red.
           tabBarBadgeStyle: {
             backgroundColor: COLORS.primary,
-            color: COLORS.obsidian,
+            color: COLORS.ink,
             fontFamily: FONTS.serifSemiBold,
             fontSize: 11,
           },

@@ -19,6 +19,8 @@ const LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
   { code: 'tr', label: 'Türkçe' },
 ];
 
+const MIN_PASSWORD_LENGTH = 8;
+
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -36,6 +38,14 @@ export default function SettingsScreen() {
     onError: () => Alert.alert(t('common.errorTitle'), t('settings.passwordIncorrect')),
   });
 
+  const handleUpdatePassword = () => {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      Alert.alert(t('settings.passwordTooShortTitle'), t('settings.passwordTooShort'));
+      return;
+    }
+    changePassword.mutate();
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -47,32 +57,68 @@ export default function SettingsScreen() {
     <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <Text style={styles.section}>{t('settings.language')}</Text>
       <View style={styles.card}>
-        {LANGUAGES.map((lang) => (
-          <TouchableOpacity key={lang.code} style={styles.row} onPress={() => { setCurrentLang(lang.code); setAppLanguage(lang.code); }}>
-            <Text style={styles.rowLabel}>{lang.label}</Text>
-            <View style={[styles.radio, currentLang === lang.code && styles.radioActive]}>
-              {currentLang === lang.code && <View style={styles.radioDot} />}
-            </View>
-          </TouchableOpacity>
-        ))}
+        {LANGUAGES.map((lang, index) => {
+          const active = currentLang === lang.code;
+          return (
+            <TouchableOpacity
+              key={lang.code}
+              // Dividers sit on the TOP of every row after the first, so the
+              // last row never paints a stray hairline along the card's
+              // rounded bottom edge.
+              style={[styles.row, index > 0 && styles.rowDivider]}
+              onPress={() => { setCurrentLang(lang.code); setAppLanguage(lang.code); }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+            >
+              <Text style={[styles.rowLabel, active && styles.rowLabelActive]}>{lang.label}</Text>
+              <View style={[styles.radio, active && styles.radioActive]}>
+                {active && <Ionicons name="checkmark" size={14} color={COLORS.ink} />}
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <Text style={styles.section}>{t('settings.security')}</Text>
       <View style={styles.card}>
-        <TouchableOpacity style={styles.row} onPress={() => setShowPwForm((v) => !v)}>
+        <TouchableOpacity
+          style={styles.row}
+          onPress={() => setShowPwForm((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showPwForm }}
+        >
           <Text style={styles.rowLabel}>{t('settings.changePassword')}</Text>
-          <Ionicons name={showPwForm ? 'chevron-up' : 'chevron-forward'} size={18} color={COLORS.gray400} />
+          <Ionicons name={showPwForm ? 'chevron-up' : 'chevron-forward'} size={18} color={COLORS.textMuted} />
         </TouchableOpacity>
         {showPwForm && (
           <View style={styles.pwForm}>
-            <TextInput style={styles.input} placeholder={t('settings.currentPassword')} secureTextEntry value={oldPassword} onChangeText={setOldPassword} />
-            <TextInput style={styles.input} placeholder={t('settings.newPassword')} secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+            <TextInput
+              style={styles.input}
+              placeholder={t('settings.currentPassword')}
+              placeholderTextColor={COLORS.textMuted}
+              secureTextEntry
+              value={oldPassword}
+              onChangeText={setOldPassword}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder={t('settings.newPassword')}
+              placeholderTextColor={COLORS.textMuted}
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
             <TouchableOpacity
               style={[styles.saveBtn, changePassword.isPending && styles.btnDisabled]}
-              onPress={() => { if (newPassword.length < 8) { Alert.alert(t('settings.passwordTooShortTitle'), t('settings.passwordTooShort')); return; } changePassword.mutate(); }}
+              onPress={handleUpdatePassword}
               disabled={changePassword.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={t('settings.updatePassword')}
+              accessibilityState={{ disabled: changePassword.isPending, busy: changePassword.isPending }}
             >
-              {changePassword.isPending ? <ActivityIndicator color={COLORS.obsidian} /> : <Text style={styles.saveBtnText}>{t('settings.updatePassword')}</Text>}
+              {changePassword.isPending
+                ? <ActivityIndicator color={COLORS.ink} />
+                : <Text style={styles.saveBtnText}>{t('settings.updatePassword')}</Text>}
             </TouchableOpacity>
           </View>
         )}
@@ -91,19 +137,23 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.gray100 },
+  flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   scroll: { padding: 16, gap: 8, paddingBottom: 40 },
-  section: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.gray600, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 8 },
-  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, overflow: 'hidden', marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: COLORS.gray200 },
-  rowLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray800 },
-  rowValue: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.gray600 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: COLORS.gray400, alignItems: 'center', justifyContent: 'center' },
-  radioActive: { borderColor: COLORS.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
-  pwForm: { paddingHorizontal: 16, paddingBottom: 16, gap: 10, borderTopWidth: 1, borderTopColor: COLORS.gray200 },
-  input: { backgroundColor: COLORS.gray100, borderRadius: RADIUS.input, padding: 12, fontSize: 15, fontFamily: FONTS.serif, borderWidth: 1, borderColor: COLORS.gray200 },
-  saveBtn: { backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 13, alignItems: 'center' },
+  section: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.creamDim, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 8 },
+  // Shadows vanish on near-black, so the card edge is a hairline border.
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden', marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, minHeight: 48 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: COLORS.border },
+  rowLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream },
+  rowLabelActive: { color: COLORS.primaryLight, fontFamily: FONTS.serifSemiBold },
+  rowValue: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.textMuted },
+  // Hollow ring when idle; a solid gold disc with an ink check when selected.
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: COLORS.textMuted, alignItems: 'center', justifyContent: 'center' },
+  radioActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primary },
+  pwForm: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
+  input: { backgroundColor: COLORS.field, borderRadius: RADIUS.input, padding: 12, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream, borderWidth: 1, borderColor: COLORS.border },
+  // Fixed minimum height so swapping the label for a spinner never shifts the form.
+  saveBtn: { backgroundColor: COLORS.primary, borderRadius: RADIUS.button, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   btnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: COLORS.obsidian, fontSize: 15, fontFamily: FONTS.serifBold },
+  saveBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
 });
