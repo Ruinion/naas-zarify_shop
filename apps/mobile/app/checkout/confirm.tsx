@@ -8,6 +8,7 @@ import { getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
+import { lineTotal } from '@/lib/pricing';
 import type { Country, DeliveryType } from '@/types';
 
 const COUNTRIES: readonly Country[] = ['RU', 'BY', 'TR'];
@@ -170,7 +171,12 @@ export default function ConfirmScreen() {
               <Text style={styles.itemName} numberOfLines={1}>{item.product.name}</Text>
               <Text style={styles.itemQty} numberOfLines={1}>×{item.quantity}</Text>
               <Text style={styles.itemPrice} numberOfLines={1}>
-                {formatPrice(item.product.price * item.quantity)}
+                {/* Server-priced line when the cart synced (authoritative);
+                    otherwise the same tier rule applied locally. */}
+                {formatPrice(
+                  serverCart?.items.find((line) => line.product.id === item.product.id)?.total ??
+                    lineTotal(item.product, item.quantity),
+                )}
               </Text>
             </View>
           ))}
@@ -278,7 +284,7 @@ const styles = StyleSheet.create({
     fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim,
     minWidth: 48, textAlign: 'right',
   },
-  itemPrice: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.cream, flexShrink: 1 },
+  itemPrice: { fontSize: 14, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream, flexShrink: 1 },
   divider: { height: 1, backgroundColor: COLORS.border, marginVertical: 4 },
   totalLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim },
   totalValue: {
@@ -298,7 +304,7 @@ const styles = StyleSheet.create({
   },
   // 15pt label beside a 22pt total: baseline alignment keeps both on one line.
   footerRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  grandTotal: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.primaryLight, flexShrink: 1 },
+  grandTotal: { fontSize: 22, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight, flexShrink: 1 },
   placeBtn: {
     backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16,
     alignItems: 'center', justifyContent: 'center',

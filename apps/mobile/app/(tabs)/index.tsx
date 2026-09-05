@@ -20,6 +20,7 @@ import { useSearchStore } from '@/store/search';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
 import { normalizeSearchQuery } from '@/lib/search';
+import { minUnitPrice } from '@/lib/pricing';
 import { ProductCardSkeleton } from '@/components/Skeleton';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { useToast } from '@/components/Toast';
@@ -303,8 +304,11 @@ const ProductCard = memo(function ProductCard({ product, onPress, onAddToCart }:
         <Text style={styles.cardName} numberOfLines={2}>
           {product.name}
         </Text>
+        {/* Wholesale cards lead with the best reachable tier price. */}
         <Text style={styles.cardPrice} numberOfLines={1}>
-          {formatPrice(Number(product.price || 0))}
+          {product.priceTiers?.length
+            ? t('product.fromPrice', { price: formatPrice(minUnitPrice(product)) })
+            : formatPrice(Number(product.price || 0))}
         </Text>
         <TouchableOpacity
           style={[styles.addBtn, !inStock && styles.addBtnDisabled]}
@@ -463,7 +467,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.serifSemiBold,
     color: COLORS.cream,
   },
-  cardPrice: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  cardPrice: { fontSize: 15, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
   addBtn: {
     height: 40,
     backgroundColor: COLORS.primary,

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CartItem, Product } from '@/types';
+import { lineTotal, roundMoney } from '@/lib/pricing';
 
 // Hard ceiling so a typo in the quantity field can't produce a 10^9-unit order.
 const MAX_QUANTITY = 9999;
@@ -72,8 +73,10 @@ export const useCartStore = create<CartState>()(
 
       clearCart: () => set({ items: [] }),
 
+      // Each line is priced at its volume tier, exactly as the API prices the
+      // server cart, so the local subtotal matches the one shown at checkout.
       total: () =>
-        get().items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+        roundMoney(get().items.reduce((sum, item) => sum + lineTotal(item.product, item.quantity), 0)),
 
       itemCount: () =>
         get().items.reduce((sum, item) => sum + item.quantity, 0),

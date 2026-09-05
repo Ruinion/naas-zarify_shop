@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   itemName: { fontSize: 14, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
   itemVariant: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
   itemQty: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
-  itemTotal: { flexShrink: 0, fontSize: 14, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  itemTotal: { flexShrink: 0, fontSize: 14, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -253,5 +253,5 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   totalLabel: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  totalValue: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  totalValue: { fontSize: 18, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
 });

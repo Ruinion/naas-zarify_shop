@@ -19,6 +19,7 @@ import { productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
+import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { ImageGallery } from '@/components/ImageGallery';
 import { QuantitySelector } from '@/components/QuantitySelector';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
@@ -86,7 +87,14 @@ export default function ProductScreen() {
   }
 
   const inStock = product.inStock;
-  const total = product.price * quantity;
+  // Volume discount: the unit price follows the selected quantity through
+  // the tier table (same rule as the API's cart pricing), so the big price,
+  // the highlighted tier row and the CTA total always agree.
+  const unitPrice = resolveUnitPrice(product, quantity);
+  const discounted = isDiscounted(product, quantity);
+  const activeTier = activeTierIndex(product, quantity);
+  const sortedTiers = [...(product.priceTiers ?? [])].sort((a, b) => a.minQty - b.minQty);
+  const total = lineTotal(product, quantity);
 
   const handleAddToCart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -120,12 +128,22 @@ export default function ProductScreen() {
               baseline instead of floating mid-x-height of the 28pt digits. */}
           <View style={styles.priceRow}>
             <Text style={styles.price} numberOfLines={1}>
-              {formatPrice(product.price)}
+              {formatPrice(unitPrice)}
             </Text>
+            {discounted && (
+              <Text style={styles.priceOld} numberOfLines={1}>
+                {formatPrice(product.price)}
+              </Text>
+            )}
             <Text style={[styles.stockLabel, !inStock && styles.outOfStock]}>
               {inStock ? t('product.inStock') : t('product.outOfStock')}
             </Text>
           </View>
+          {discounted && (
+            <Text style={styles.priceCaption}>
+              {t('product.yourPrice')} · {t('product.tierFrom', { count: sortedTiers[activeTier].minQty })}
+            </Text>
+          )}
 
           {product.priceTiers && product.priceTiers.length > 0 && (
             <View style={styles.tiersBox}>
@@ -149,16 +167,32 @@ export default function ProductScreen() {
                     {t('product.unitPrice')}
                   </Text>
                 </View>
-                {product.priceTiers.map((tier, i) => (
-                  <View key={i} style={[styles.tierRow, i % 2 === 1 && styles.tierRowAlt]}>
-                    <Text style={styles.tierCell}>
-                      {t('product.tierFrom', { count: tier.minQty })}
-                    </Text>
-                    <Text style={[styles.tierCell, styles.tierPrice]}>
-                      {formatPrice(tier.price)}
-                    </Text>
-                  </View>
-                ))}
+                {sortedTiers.map((tier, i) => {
+                  const active = i === activeTier;
+                  return (
+                    <View
+                      key={tier.minQty}
+                      style={[
+                        styles.tierRow,
+                        i % 2 === 1 && styles.tierRowAlt,
+                        active && styles.tierRowActive,
+                      ]}
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={styles.tierQtyCell}>
+                        {active && (
+                          <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />
+                        )}
+                        <Text style={[styles.tierCell, active && styles.tierCellActive]}>
+                          {t('product.tierFrom', { count: tier.minQty })}
+                        </Text>
+                      </View>
+                      <Text style={[styles.tierCell, styles.tierPrice, active && styles.tierCellActive]}>
+                        {formatPrice(tier.price)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             </View>
           )}
@@ -239,7 +273,8 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   price: {
     fontSize: 28,
-    fontFamily: FONTS.serifBold,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
     color: COLORS.primaryLight,
     flexShrink: 1,
   },
@@ -287,7 +322,24 @@ const styles = StyleSheet.create({
     color: COLORS.cream,
     textAlign: 'center',
   },
-  tierPrice: { fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  tierPrice: { fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
+  // The tier the selected quantity falls into: gold rail + check mark.
+  tierRowActive: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderLeftWidth: 3,
+    borderLeftColor: COLORS.primary,
+  },
+  tierQtyCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tierCellActive: { color: COLORS.primaryLight, fontFamily: FONTS.serifSemiBold },
+  priceOld: {
+    fontSize: 16,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.textMuted,
+    textDecorationLine: 'line-through',
+    marginLeft: 10,
+  },
+  priceCaption: { fontSize: 12, fontFamily: FONTS.serifMedium, color: COLORS.primaryLight, marginTop: -4 },
 
   // Footer
   footer: {
@@ -321,7 +373,8 @@ const styles = StyleSheet.create({
   addBtnPrice: {
     color: COLORS.ink,
     fontSize: 16,
-    fontFamily: FONTS.serifBold,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
     flexShrink: 0,
   },
   addBtnTextDisabled: { color: COLORS.textMuted },

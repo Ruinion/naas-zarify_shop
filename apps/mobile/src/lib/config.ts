@@ -49,6 +49,9 @@ export const FONTS = {
   serifSemiBold:  'Inter_700Bold',
   serifBold:      'Inter_800ExtraBold',
   serifExtraBold: 'Inter_900Black',
+  /** Prices, totals and amounts: one step lighter than titles so numbers
+      read as data, not shouting — pair with fontVariant tabular-nums. */
+  price:          'Inter_600SemiBold',
 } as const;
 
 // Zarify dark theme — mirrors apps/web/src/app/globals.css [data-theme=dark]

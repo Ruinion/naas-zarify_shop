@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatPrice } from '@/lib/formatters';
+import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { QuantitySelector } from '@/components/QuantitySelector';
 
@@ -70,7 +71,22 @@ export default function CartScreen() {
                 <Text style={styles.name} numberOfLines={2}>
                   {item.product.name}
                 </Text>
-                <Text style={styles.price}>{formatPrice(item.product.price)}</Text>
+                {/* Unit price at the line's volume tier; the base price is
+                    struck through once a tier applies so the discount is
+                    visible right where the quantity is changed. */}
+                <View style={styles.priceRow}>
+                  <Text style={styles.price} numberOfLines={1}>
+                    {formatPrice(resolveUnitPrice(item.product, item.quantity))}
+                  </Text>
+                  {isDiscounted(item.product, item.quantity) && (
+                    <Text style={styles.priceOld} numberOfLines={1}>
+                      {formatPrice(item.product.price)}
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.lineTotal} numberOfLines={1}>
+                  × {item.quantity} = {formatPrice(lineTotal(item.product, item.quantity))}
+                </Text>
                 <QuantitySelector
                   value={item.quantity}
                   onChange={(quantity) => updateQuantity(item.id, quantity)}
@@ -140,7 +156,13 @@ const styles = StyleSheet.create({
   image: { width: 90, minHeight: 90 },
   info: { flex: 1, padding: 10, gap: 4 },
   name: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
-  price: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  price: { fontSize: 15, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
+  priceOld: {
+    fontSize: 12, fontFamily: FONTS.price, fontVariant: ['tabular-nums'],
+    color: COLORS.textMuted, textDecorationLine: 'line-through',
+  },
+  lineTotal: { fontSize: 12, fontFamily: FONTS.serif, fontVariant: ['tabular-nums'], color: COLORS.creamDim },
   deleteAction: {
     backgroundColor: COLORS.error,
     justifyContent: 'center',
@@ -165,7 +187,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   totalLabel: { flexShrink: 1, fontSize: 16, fontFamily: FONTS.serif, color: COLORS.creamDim },
-  totalValue: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  totalValue: { fontSize: 22, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream },
   checkoutBtn: {
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,

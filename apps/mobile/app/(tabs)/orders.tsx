@@ -151,5 +151,5 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   itemCount: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
-  total: { fontSize: 18, fontFamily: FONTS.serifBold, color: COLORS.primaryLight },
+  total: { fontSize: 18, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
 });
