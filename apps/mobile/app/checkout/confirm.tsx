@@ -1,24 +1,34 @@
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import {
+  View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert,
+  type StyleProp, type TextStyle,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { cartApi, deliveryApi, ordersApi } from '@/lib/api';
+import { addressApi, cartApi, deliveryApi, ordersApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
-import { lineTotal } from '@/lib/pricing';
-import type { Country, DeliveryType } from '@/types';
+import { usePrice } from '@/lib/usePrice';
+import { lineTotal, roundMoney } from '@/lib/pricing';
+import { DELIVERY_META } from '@/lib/delivery';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
+import type { Address, Country, DeliveryType } from '@/types';
 
 const COUNTRIES: readonly Country[] = ['RU', 'BY', 'TR'];
 const DELIVERY_TYPES: readonly DeliveryType[] = ['TRUCK', 'RAILWAY', 'AIR'];
 
 const MIN_TOUCH_TARGET = 44;
-// The text-only Retry link is a 14pt label; 12pt slop on every side lifts it
+// The text-only Retry link is a 14pt label; 14pt slop on every side lifts it
 // to the 44pt touch-target minimum without inflating the row visually.
-const RETRY_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
-const HINT_LINE_HEIGHT = 16;
+const RETRY_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
+const CTA_HEIGHT = 54;
+// Prototype checkout: 64pt product thumbnails, 52pt icon tiles, 8pt bands.
+const THUMB_SIZE = 64;
+const TILE_SIZE = 52;
+const SECTION_BAND_HEIGHT = 8;
 
 function isCountry(value: unknown): value is Country {
   return typeof value === 'string' && (COUNTRIES as readonly string[]).includes(value);
@@ -26,6 +36,41 @@ function isCountry(value: unknown): value is Country {
 
 function isDeliveryType(value: unknown): value is DeliveryType {
   return typeof value === 'string' && (DELIVERY_TYPES as readonly string[]).includes(value);
+}
+
+/** Weight to one decimal and volume to three — the precision the prototype shows. */
+function formatKg(value: number): string {
+  return Number.isFinite(value) ? value.toFixed(1) : '—';
+}
+
+function formatM3(value: number): string {
+  return Number.isFinite(value) ? value.toFixed(3) : '—';
+}
+
+interface AddressSummary {
+  title: string;
+  subtitle: string;
+}
+
+/**
+ * Title / subtitle for the chosen address card. Falls back to the destination
+ * country alone when the address list has not arrived (or the id is gone), so
+ * the confirm step never shows an empty card.
+ */
+function describeAddress(
+  address: Address | undefined,
+  fallbackCountry: string,
+  countryName: (country: Country) => string,
+): AddressSummary {
+  if (!address) return { title: fallbackCountry, subtitle: '' };
+  const streetLine = [address.street, address.building, address.apartment].filter(Boolean).join(', ');
+  const cityLine =
+    `${address.city}, ${countryName(address.country)}${address.zipCode ? ` ${address.zipCode}` : ''}`;
+  if (address.label) {
+    return { title: address.label, subtitle: [streetLine, cityLine].filter(Boolean).join('\n') };
+  }
+  if (streetLine) return { title: streetLine, subtitle: cityLine };
+  return { title: cityLine, subtitle: '' };
 }
 
 /**
@@ -40,9 +85,19 @@ class CheckoutParamsError extends Error {
   }
 }
 
+function TotalsRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.totalsRow}>
+      <Text style={styles.totalsLabel} numberOfLines={2}>{label}</Text>
+      <Text style={styles.totalsValue} numberOfLines={1}>{value}</Text>
+    </View>
+  );
+}
+
 export default function ConfirmScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const price = usePrice();
   const params = useLocalSearchParams<{ addressId?: string; country?: string; deliveryType?: string }>();
   const addressId =
     typeof params.addressId === 'string' && params.addressId.length > 0 ? params.addressId : null;
@@ -52,6 +107,16 @@ export default function ConfirmScreen() {
 
   const qc = useQueryClient();
   const { items, total, clearCart } = useCartStore();
+
+  // Read-only: the address list is already cached from step 1, so this is a
+  // cache hit in the straight-through flow and only a fetch after a cold
+  // restart. It feeds the summary card; ordering still goes by addressId.
+  const addressesQuery = useQuery({
+    queryKey: ['addresses'],
+    queryFn: addressApi.list,
+    enabled: paramsValid,
+  });
+  const address = addressesQuery.data?.find((candidate) => candidate.id === addressId);
 
   // Fresh server-cart sync on mount (shared key with the delivery step, so a
   // straight-through flow reuses the same cache entry) — gives the authoritative
@@ -96,7 +161,7 @@ export default function ConfirmScreen() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['orders'] });
-      router.replace('/(tabs)/orders');
+      router.replace('/orders');
       clearCart();
     },
     onError: (error: unknown) => {
@@ -155,100 +220,211 @@ export default function ConfirmScreen() {
     );
   }
 
+  // Line count / units come from the local cart (what the buyer sees on
+  // screen); weight and volume only exist on the server view.
+  const itemsCount = items.length;
+  const unitsCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const kgLabel = serverCart ? formatKg(serverCart.totalWeight) : '—';
+  const m3Label = serverCart ? formatM3(serverCart.totalVolume) : '—';
   const subtotal = serverCart?.subtotal ?? total();
-  const grandTotal = typeof deliveryCost === 'number' ? subtotal + deliveryCost : null;
-  const placeDisabled = place.isPending || items.length === 0;
+  const grandTotal = typeof deliveryCost === 'number' ? roundMoney(subtotal + deliveryCost) : null;
+  const isCostLoading = syncQuery.isPending || calcQuery.isFetching;
+  const calcFailed = !calcQuery.isFetching && calcQuery.isError;
+  // The seller can still price delivery after the fact (see deliveryTbd), so a
+  // failed calculation degrades to "Place Order" without an amount rather than
+  // blocking the buyer.
+  const canOrder = !isCostLoading && items.length > 0 && !place.isPending;
+  const meta = deliveryType ? DELIVERY_META[deliveryType] : undefined;
+  const methodLabel = meta ? t(meta.labelKey) : '—';
+  const addressSummary = describeAddress(
+    address,
+    country ? t(`countries.${country}`) : '—',
+    (code) => t(`countries.${code}`),
+  );
+
+  /** Delivery cost cell shared by the method card and the totals row. */
+  const renderDeliveryCost = (textStyle: StyleProp<TextStyle>) => {
+    if (isCostLoading) return <ActivityIndicator size="small" color={COLORS.primary} />;
+    if (calcFailed) {
+      return (
+        <TouchableOpacity
+          onPress={() => calcQuery.refetch()}
+          hitSlop={RETRY_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.retry')}
+        >
+          <Text style={styles.retryLink}>{t('common.retry')}</Text>
+        </TouchableOpacity>
+      );
+    }
+    return (
+      <Text style={textStyle} numberOfLines={1}>
+        {typeof deliveryCost === 'number' ? price(deliveryCost) : '—'}
+      </Text>
+    );
+  };
+
+  const renderFooterButton = () => {
+    if (place.isPending) {
+      return (
+        <View style={styles.placeBtn} accessibilityRole="button" accessibilityState={{ busy: true, disabled: true }}>
+          <ActivityIndicator color={COLORS.ink} />
+        </View>
+      );
+    }
+    if (!canOrder) {
+      return (
+        <View style={styles.placeBtnDisabled} accessibilityRole="button" accessibilityState={{ disabled: true }}>
+          {isCostLoading ? (
+            <ActivityIndicator size="small" color={COLORS.creamDim} />
+          ) : (
+            <Text style={styles.placeBtnTextDisabled} numberOfLines={1}>{t('co.chooseFirst')}</Text>
+          )}
+        </View>
+      );
+    }
+    const label = grandTotal !== null
+      ? t('co.pay', { total: price(grandTotal) })
+      : t('checkout.placeOrder');
+    return (
+      <TouchableOpacity
+        style={styles.placeBtn}
+        onPress={() => place.mutate()}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Text style={styles.placeBtnText} numberOfLines={1}>{label}</Text>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={styles.sectionTitle}>{t('checkout.orderSummary')}</Text>
-        {/* Both sections live in the same card so their label edges line up
-            and they read as one component, not two. */}
-        <View style={styles.card}>
-          {items.map((item) => (
-            <View key={item.id} style={styles.row}>
-              <Text style={styles.itemName} numberOfLines={1}>{item.product.name}</Text>
-              <Text style={styles.itemQty} numberOfLines={1}>×{item.quantity}</Text>
-              <Text style={styles.itemPrice} numberOfLines={1}>
-                {/* Server-priced line when the cart synced (authoritative);
-                    otherwise the same tier rule applied locally. */}
-                {formatPrice(
-                  serverCart?.items.find((line) => line.product.id === item.product.id)?.total ??
-                    lineTotal(item.product, item.quantity),
-                )}
-              </Text>
+        {/* Shipment header: one-line summary + thumbnail strip with ×qty pills. */}
+        <View style={styles.section}>
+          <Text style={styles.shipmentLine}>
+            {t('b2b.shipmentLine', { items: itemsCount, units: unitsCount, kg: kgLabel, m3: m3Label })}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.thumbStrip}
+            contentContainerStyle={styles.thumbRow}
+          >
+            {items.map((item) => (
+              <View key={item.id} style={styles.thumb}>
+                <PlaceholderImage
+                  uri={
+                    item.product.images?.[0] ??
+                    serverCart?.items.find((line) => line.product.id === item.product.id)?.product.thumbnailUrl
+                  }
+                  style={styles.thumbImage}
+                />
+                <View style={styles.qtyBadge}>
+                  <Text style={styles.qtyBadgeText} numberOfLines={1}>×{item.quantity}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.band} />
+
+        {/* Chosen address, rendered in the selected-card treatment from step 1. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('co.address')}</Text>
+          <View style={styles.summaryCard}>
+            <View style={styles.tile}>
+              <Ionicons name="location-outline" size={26} color={COLORS.ink} />
             </View>
-          ))}
-          <View style={styles.divider} />
-          <View style={styles.row}>
-            <Text style={styles.totalLabel}>{t('checkout.subtotal')}</Text>
-            <Text style={styles.totalValue} numberOfLines={1}>{formatPrice(subtotal)}</Text>
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle} numberOfLines={2}>{addressSummary.title}</Text>
+              {addressSummary.subtitle ? (
+                <Text style={styles.cardSubtitle} numberOfLines={3}>{addressSummary.subtitle}</Text>
+              ) : null}
+            </View>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>{t('checkout.delivery')}</Text>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.totalLabel}>{t('checkout.destination')}</Text>
-            <Text style={styles.totalValue} numberOfLines={1}>
-              {country ? t(`countries.${country}`) : '—'}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.totalLabel}>{t('checkout.method')}</Text>
-            <Text style={styles.totalValue} numberOfLines={1}>
-              {deliveryType ? t(`checkout.deliveryTypes.${deliveryType.toLowerCase()}`) : '—'}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.totalLabel}>{t('checkout.deliveryCost')}</Text>
-            <View style={styles.costCell}>
-              {calcQuery.isFetching ? (
-                <ActivityIndicator size="small" color={COLORS.primary} />
-              ) : calcQuery.isError ? (
-                <TouchableOpacity
-                  onPress={() => calcQuery.refetch()}
-                  hitSlop={RETRY_HIT_SLOP}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.retry')}
-                >
-                  <Text style={styles.retryLink}>{t('common.retry')}</Text>
-                </TouchableOpacity>
-              ) : (
-                <Text style={styles.totalValue} numberOfLines={1}>
-                  {typeof deliveryCost === 'number' ? formatPrice(deliveryCost) : '—'}
+        <View style={styles.band} />
+
+        {/* Chosen delivery method with its live server-priced cost. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('co.deliveryMethod')}</Text>
+          <View style={styles.summaryCard}>
+            <View style={styles.tile}>
+              <Ionicons name={meta?.icon ?? 'cube-outline'} size={26} color={COLORS.ink} />
+            </View>
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{methodLabel}</Text>
+              <View style={styles.cardSubtitleRow}>
+                <Text style={styles.cardSubtitle}>
+                  {meta ? t('co.estimated', { days: meta.days }) : '—'} ·{' '}
                 </Text>
-              )}
+                {renderDeliveryCost(styles.cardSubtitle)}
+              </View>
             </View>
           </View>
+        </View>
+
+        <View style={styles.band} />
+
+        {/* Line items, priced by the server when the cart synced (authoritative),
+            otherwise by the same tier rule applied locally. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('checkout.orderSummary')}</Text>
+          <View style={styles.lines}>
+            {items.map((item) => (
+              <View key={item.id} style={styles.lineRow}>
+                <Text style={styles.lineName} numberOfLines={2}>{item.product.name}</Text>
+                <Text style={styles.lineQty} numberOfLines={1}>×{item.quantity}</Text>
+                <Text style={styles.linePrice} numberOfLines={1}>
+                  {price(
+                    serverCart?.items.find((line) => line.product.id === item.product.id)?.total ??
+                      lineTotal(item.product, item.quantity),
+                  )}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.band} />
+
+        {/* Totals block + agreement, as on the prototype's checkout page. */}
+        <View style={styles.section}>
+          <View style={styles.totals}>
+            <TotalsRow
+              label={t('b2b.itemsLine', { items: itemsCount, units: unitsCount })}
+              value={price(subtotal)}
+            />
+            <TotalsRow label={t('b2b.weight')} value={`${kgLabel} ${t('b2b.kg')}`} />
+            <TotalsRow label={t('b2b.volume')} value={`${m3Label} ${t('b2b.m3')}`} />
+            <View style={styles.totalsRow}>
+              <Text style={styles.totalsLabel} numberOfLines={2}>
+                {t('checkout.delivery')} · {methodLabel}
+              </Text>
+              <View style={styles.costCell}>{renderDeliveryCost(styles.totalsValue)}</View>
+            </View>
+            <View style={styles.grandRow}>
+              <Text style={styles.grandLabel}>{t('co.toPay')}</Text>
+              <Text style={styles.grandValue} numberOfLines={1}>
+                {grandTotal !== null ? price(grandTotal) : price(subtotal)}
+              </Text>
+            </View>
+            {calcFailed ? (
+              <Text style={styles.totalsHint}>{t('checkout.deliveryTbd')}</Text>
+            ) : null}
+          </View>
+          <Text style={styles.agree}>
+            {t('co.agree1')} <Text style={styles.agreeLink}>{t('co.agree2')}</Text>
+          </Text>
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <View style={styles.footerRow}>
-          <Text style={styles.totalLabel}>{t('cart.total')}</Text>
-          <Text style={styles.grandTotal} numberOfLines={1}>
-            {grandTotal !== null ? formatPrice(grandTotal) : formatPrice(subtotal)}
-          </Text>
-        </View>
-        {/* Always mounted: the footer keeps one height whether or not the
-            delivery cost has arrived, so the Place Order button never jumps. */}
-        <Text style={styles.totalHint} numberOfLines={2}>
-          {grandTotal === null ? t('checkout.deliveryTbd') : ''}
-        </Text>
-        <TouchableOpacity
-          style={[styles.placeBtn, place.isPending && styles.btnDisabled]}
-          onPress={() => place.mutate()}
-          disabled={placeDisabled}
-          accessibilityRole="button"
-          accessibilityLabel={t('checkout.placeOrder')}
-          accessibilityState={{ disabled: placeDisabled, busy: place.isPending }}
-        >
-          {place.isPending
-            ? <ActivityIndicator color={COLORS.ink} />
-            : <Text style={styles.placeBtnText}>{t('checkout.placeOrder')}</Text>}
-        </TouchableOpacity>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {renderFooterButton()}
       </View>
     </View>
   );
@@ -263,52 +439,107 @@ const styles = StyleSheet.create({
   errorTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, textAlign: 'center' },
   errorText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim, textAlign: 'center' },
   retryBtn: {
-    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: RADIUS.input,
+    marginTop: 8, backgroundColor: COLORS.primary, borderRadius: RADIUS.button,
     paddingVertical: 12, paddingHorizontal: 24,
     minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignItems: 'center',
   },
   retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
-  scroll: { padding: 16, gap: 10 },
-  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginTop: 8 },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    gap: 10,
+  // Sections carry their own 16pt inset so the 8pt separator bands run
+  // edge to edge, exactly like the prototype's checkout page.
+  scroll: { paddingBottom: 16 },
+  section: { paddingHorizontal: 16, paddingVertical: 16, gap: 12 },
+  band: { height: SECTION_BAND_HEIGHT, backgroundColor: COLORS.surface },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  shipmentLine: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  // The strip cancels the section inset and re-adds it as content padding, so
+  // a long cart scrolls edge to edge instead of clipping at the 16pt gutter.
+  thumbStrip: { marginHorizontal: -16 },
+  thumbRow: { gap: 10, paddingHorizontal: 16 },
+  thumb: {
+    width: THUMB_SIZE, height: THUMB_SIZE, borderRadius: RADIUS.card, overflow: 'hidden',
+    backgroundColor: COLORS.surfaceElevated,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  itemName: { flex: 1, fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
-  itemQty: {
-    fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim,
-    minWidth: 48, textAlign: 'right',
+  thumbImage: { width: THUMB_SIZE, height: THUMB_SIZE },
+  // Quantity pill drawn over the thumbnail: a dark overlay on the image itself.
+  qtyBadge: {
+    position: 'absolute', bottom: 4, right: 4,
+    paddingHorizontal: 6, paddingVertical: 1, borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.overlay,
   },
-  itemPrice: { fontSize: 14, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream, flexShrink: 1 },
-  divider: { height: 1, backgroundColor: COLORS.border, marginVertical: 4 },
-  totalLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim },
-  totalValue: {
-    fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.cream,
-    flexShrink: 1, textAlign: 'right',
+  qtyBadgeText: {
+    fontSize: 11, fontFamily: FONTS.serifSemiBold, fontVariant: ['tabular-nums'], color: COLORS.white,
   },
-  totalHint: {
-    fontSize: 12, lineHeight: HINT_LINE_HEIGHT, minHeight: HINT_LINE_HEIGHT,
-    fontFamily: FONTS.serif, color: COLORS.creamDim,
+  // Selected-state card (gold hairline over the app-wide translucent gold
+  // wash) reused for the chosen address and method, with a gold icon tile in
+  // place of the radio.
+  summaryCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingVertical: 13, paddingHorizontal: 14,
+    borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryTint,
   },
-  costCell: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignItems: 'flex-end' },
+  tile: {
+    width: TILE_SIZE, height: TILE_SIZE, borderRadius: RADIUS.card,
+    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
+  },
+  cardBody: { flex: 1, minWidth: 0, gap: 2 },
+  cardTitle: { fontSize: 17, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  cardSubtitle: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  cardSubtitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  lines: { gap: 2 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  lineName: { flex: 1, fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
+  lineQty: {
+    fontSize: 14, fontFamily: FONTS.serif, fontVariant: ['tabular-nums'], color: COLORS.creamDim,
+    minWidth: 40, textAlign: 'right',
+  },
+  // Amounts never shrink: the flex-1 label beside them wraps instead.
+  linePrice: {
+    fontSize: 14, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream,
+    flexShrink: 0, textAlign: 'right',
+  },
+  totals: {},
+  totalsRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    paddingVertical: 8,
+  },
+  totalsLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream },
+  totalsValue: {
+    fontSize: 15, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream,
+    flexShrink: 0, textAlign: 'right',
+  },
+  costCell: { minHeight: 24, justifyContent: 'center', alignItems: 'flex-end' },
+  // 22pt label beside a 22pt total: baseline alignment keeps both on one line.
+  grandRow: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12,
+    marginTop: 4, paddingTop: 14, paddingBottom: 4,
+    borderTopWidth: 1, borderTopColor: COLORS.border,
+  },
+  grandLabel: { fontSize: 22, fontFamily: FONTS.serifBold, color: COLORS.cream, flexShrink: 1 },
+  grandValue: {
+    fontSize: 22, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight,
+    // The amount keeps its width; the label beside it wraps instead.
+    flexShrink: 0, textAlign: 'right',
+  },
+  totalsHint: { fontSize: 12, lineHeight: 16, fontFamily: FONTS.serif, color: COLORS.creamDim },
   retryLink: { fontSize: 14, color: COLORS.primaryLight, fontFamily: FONTS.serifBold },
+  agree: { fontSize: 13, lineHeight: 19, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  agreeLink: { color: COLORS.primaryLight },
   footer: {
-    padding: 16, gap: 12,
+    paddingHorizontal: 14, paddingTop: 12,
     backgroundColor: COLORS.surface,
     borderTopWidth: 1, borderTopColor: COLORS.border,
   },
-  // 15pt label beside a 22pt total: baseline alignment keeps both on one line.
-  footerRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  grandTotal: { fontSize: 22, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight, flexShrink: 1 },
   placeBtn: {
-    backgroundColor: COLORS.primary, borderRadius: RADIUS.button, padding: 16,
+    height: CTA_HEIGHT, paddingHorizontal: 16,
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.button,
     alignItems: 'center', justifyContent: 'center',
   },
-  btnDisabled: { opacity: 0.6 },
   placeBtnText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
+  placeBtnDisabled: {
+    height: CTA_HEIGHT, paddingHorizontal: 16,
+    backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.button,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  placeBtnTextDisabled: { color: COLORS.creamDim, fontSize: 16, fontFamily: FONTS.serifBold },
 });

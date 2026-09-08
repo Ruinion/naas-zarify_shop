@@ -10,6 +10,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
   return {
     id: 'p1',
     name: 'Widget A',
+    sku: 'SKU-P1',
     description: 'A test widget',
     price: 9.99,
     images: [],

@@ -17,6 +17,7 @@ import {
 import '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { CurrencyBootstrap } from '@/components/CurrencyBootstrap';
 import { queryClient } from '@/lib/session';
 import { COLORS, FONTS } from '@/lib/config';
 // expo-notifications is NEVER imported directly here: it throws at import time
@@ -72,12 +73,12 @@ export default function RootLayout() {
     // where push is unsupported (web, Expo Go on Android).
     const removeListeners = addOrderUpdateListeners({
       onReceived: () => incrementOrderBadge(),
-      onTapped: () => router.push('/(tabs)/orders'),
+      onTapped: () => router.push('/orders'),
     });
 
     // Cold start from a notification tap: the listeners above were not yet
     // attached when the tap happened.
-    checkColdStartOrderTap(() => router.push('/(tabs)/orders'));
+    checkColdStartOrderTap(() => router.push('/orders'));
 
     return removeListeners;
   }, [incrementOrderBadge]);
@@ -104,6 +105,7 @@ export default function RootLayout() {
               headerTintColor: COLORS.primary,
               headerTitleStyle: {
                 fontFamily: FONTS.serifSemiBold,
+                fontSize: 18,
                 color: COLORS.cream,
               },
               contentStyle: { backgroundColor: COLORS.surfaceDeep },
@@ -117,6 +119,10 @@ export default function RootLayout() {
             <Stack.Screen
               name="product/[id]"
               options={{ headerShown: true, title: '', headerBackTitle: '' }}
+            />
+            <Stack.Screen
+              name="orders/index"
+              options={{ headerShown: true, title: t('orders.title') }}
             />
             <Stack.Screen
               name="orders/[id]"
@@ -136,6 +142,7 @@ export default function RootLayout() {
             />
           </Stack>
           <OfflineBanner />
+          <CurrencyBootstrap />
         </QueryClientProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

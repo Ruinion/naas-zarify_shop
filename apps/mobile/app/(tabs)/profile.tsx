@@ -1,16 +1,46 @@
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Constants from 'expo-constants';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
+import { useFavoritesStore } from '@/store/favorites';
+import {
+  CurrencySheet,
+  LANGUAGE_META,
+  LanguageSheet,
+  resolveAppLanguage,
+} from '@/components/SelectorSheets';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
+type SheetKind = 'language' | 'currency' | null;
+
+// Big title sits this far below the status bar, like every other tab root.
+const TITLE_TOP_GAP = 10;
+// 24pt gear glyph inside a 44pt box; the slop covers the card padding too.
+const GEAR_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 export default function ProfileScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const currencyCode = useCurrencyStore((s) => s.code);
+  const favoritesCount = useFavoritesStore((s) => s.items.length);
+
   const { data: user, isLoading } = useQuery({
     queryKey: ['me'],
     queryFn: authApi.me,
@@ -36,115 +66,237 @@ export default function ProfileScreen() {
 
   const displayName = user?.fullName ?? user?.companyName ?? user?.email ?? t('profile.guest');
   const initial = displayName.charAt(0).toUpperCase() || '?';
+  // Phone under the name like the prototype; fall back to the email unless
+  // it is already what the name line shows.
+  const contact = user?.phone ?? user?.email ?? null;
+  const subline = contact && contact !== displayName ? contact : null;
+
+  const language = LANGUAGE_META[resolveAppLanguage(i18n.language)];
+  const languageValue = `${language.flag} ${language.name}`;
+  const currencyFlag = CURRENCY_FLAGS[currencyCode];
+  const currencyValue = `${currencyFlag ? `${currencyFlag} ` : ''}${currencyCode} · ${currencySymbol(currencyCode)}`;
+  const appVersion = Constants.expoConfig?.version;
 
   return (
     <View style={styles.container}>
-      <View style={styles.avatarWrap}>
-        {isLoading ? (
-          <ActivityIndicator color={COLORS.ink} />
-        ) : (
-          <Text style={styles.avatarText}>{initial}</Text>
-        )}
-      </View>
-      {/* Side padding + line caps keep a long company name / unbreakable email
-          from running edge-to-edge or clipping at the screen border. */}
-      <Text style={styles.name} numberOfLines={2}>
-        {displayName}
-      </Text>
-      <Text style={styles.email} numberOfLines={1}>
-        {user?.email ?? ''}
-      </Text>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + TITLE_TOP_GAP }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>{t('profile.title')}</Text>
 
-      <View style={styles.menu}>
-        <MenuItem label={t('profile.editProfile')} icon="create-outline" onPress={() => router.push('/profile/edit')} />
-        <MenuItem label={t('profile.addresses')} icon="location-outline" onPress={() => router.push('/profile/addresses')} />
-        <MenuItem label={t('profile.orders')} icon="cube-outline" onPress={() => router.push('/(tabs)/orders')} />
-        <MenuItem label={t('profile.settings')} icon="settings-outline" onPress={() => router.push('/settings')} />
-        <MenuItem label={t('auth.logout')} icon="log-out-outline" onPress={handleLogout} danger isLast />
-      </View>
+        <View style={styles.userCard}>
+          <View style={styles.avatar}>
+            {isLoading ? (
+              <ActivityIndicator color={COLORS.ink} />
+            ) : (
+              <Text style={styles.avatarText}>{initial}</Text>
+            )}
+          </View>
+          <View style={styles.userInfo}>
+            <Text style={styles.userName} numberOfLines={1}>
+              {displayName}
+            </Text>
+            {subline ? (
+              <Text style={styles.userContact} numberOfLines={1}>
+                {subline}
+              </Text>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            hitSlop={GEAR_HIT_SLOP}
+            style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.settings')}
+          >
+            <Ionicons name="settings-outline" size={24} color={COLORS.cream} />
+          </Pressable>
+        </View>
+
+        <View style={styles.group}>
+          <MenuRow
+            icon="globe-outline"
+            label={t('profileMenu.language')}
+            value={languageValue}
+            onPress={() => setSheet('language')}
+          />
+          <MenuRow
+            icon="cash-outline"
+            label={t('profileMenu.currency')}
+            value={currencyValue}
+            onPress={() => setSheet('currency')}
+            isLast
+          />
+        </View>
+
+        <View style={styles.group}>
+          <MenuRow
+            icon="notifications-outline"
+            label={t('profileMenu.notifications')}
+            onPress={() => router.push('/orders')}
+          />
+          <MenuRow
+            icon="heart-outline"
+            label={t('profileMenu.favorites')}
+            value={String(favoritesCount)}
+            onPress={() => router.push('/(tabs)/favorites')}
+          />
+          <MenuRow
+            icon="chatbubbles-outline"
+            label={t('profileMenu.chats')}
+            onPress={() => router.push('/(tabs)/chat')}
+          />
+          <MenuRow
+            icon="cube-outline"
+            label={t('profileMenu.orders')}
+            onPress={() => router.push('/orders')}
+          />
+          <MenuRow
+            icon="location-outline"
+            label={t('profile.addresses')}
+            onPress={() => router.push('/profile/addresses')}
+          />
+          <MenuRow
+            icon="create-outline"
+            label={t('profile.editProfile')}
+            onPress={() => router.push('/profile/edit')}
+            isLast
+          />
+        </View>
+
+        <View style={styles.group}>
+          <MenuRow
+            icon="chatbox-ellipses-outline"
+            label={t('profileMenu.support')}
+            onPress={() => router.push('/(tabs)/chat')}
+          />
+          <MenuRow
+            icon="information-circle-outline"
+            label={t('profileMenu.version')}
+            value={appVersion}
+            muted
+          />
+          <MenuRow icon="log-out-outline" label={t('auth.logout')} onPress={handleLogout} danger isLast />
+        </View>
+      </ScrollView>
+
+      <LanguageSheet visible={sheet === 'language'} onClose={() => setSheet(null)} />
+      <CurrencySheet visible={sheet === 'currency'} onClose={() => setSheet(null)} />
     </View>
   );
 }
 
-interface MenuItemProps {
-  label: string;
+interface MenuRowProps {
   icon: IoniconName;
-  onPress: () => void;
+  label: string;
+  /** Right-aligned secondary text (current language, favorites count, version). */
+  value?: string;
+  /** Omit for an informational row: no press state, no chevron. */
+  onPress?: () => void;
   danger?: boolean;
-  /** The group already draws a bottom hairline — skip the row divider so the
-      last row does not render a doubled 2px line. */
+  muted?: boolean;
+  /** The card clips its own bottom edge — skip the hairline on the last row. */
   isLast?: boolean;
 }
 
-function MenuItem({ label, icon, onPress, danger, isLast }: MenuItemProps) {
-  const color = danger ? COLORS.error : COLORS.creamDim;
+function MenuRow({ icon, label, value, onPress, danger, muted, isLast }: MenuRowProps) {
+  const tint = danger ? COLORS.error : muted ? COLORS.textMuted : COLORS.cream;
+  // Logout is an action, not a navigation — no chevron.
+  const showChevron = Boolean(onPress) && !danger;
+
   return (
-    <TouchableOpacity
-      style={[styles.menuItem, isLast && styles.menuItemLast]}
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={label}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.row, !isLast && styles.rowDivider, pressed && styles.pressed]}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
     >
-      <Ionicons name={icon} size={22} color={color} />
-      <Text style={[styles.menuLabel, danger && styles.menuLabelDanger]} numberOfLines={1}>
+      <Ionicons name={icon} size={22} color={tint} />
+      <Text
+        style={[styles.rowLabel, danger && styles.rowLabelDanger, muted && styles.rowLabelMuted]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-    </TouchableOpacity>
+      {value ? (
+        <Text style={styles.rowValue} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {showChevron ? <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} /> : null}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceDeep,
-    alignItems: 'center',
-    paddingTop: 32,
-  },
-  avatarWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  avatarText: { fontSize: 32, fontFamily: FONTS.serifBold, color: COLORS.ink },
-  name: {
-    fontSize: 20,
+  container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  // Tab screens already sit above the tab bar — no safe-area bottom here.
+  scroll: { paddingBottom: 24 },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
-    textAlign: 'center',
-    paddingHorizontal: 24,
+    letterSpacing: -0.5,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
   },
-  email: {
-    fontSize: 14,
-    fontFamily: FONTS.serif,
-    color: COLORS.creamDim,
-    textAlign: 'center',
-    paddingHorizontal: 24,
-    marginTop: 4,
-    marginBottom: 32,
-  },
-  menu: {
-    width: '100%',
+  userCard: {
+    marginHorizontal: 14,
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: COLORS.border,
-  },
-  menuItem: {
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    gap: 12,
+    gap: 14,
   },
-  menuItemLast: { borderBottomWidth: 0 },
-  menuLabel: { flex: 1, fontSize: 16, fontFamily: FONTS.serifMedium, color: COLORS.cream },
-  menuLabelDanger: { color: COLORS.error },
+  avatar: {
+    width: 50,
+    height: 50,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.ink },
+  userInfo: { flex: 1 },
+  userName: { fontSize: 17, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  userContact: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim, marginTop: 2 },
+  // 44pt box around the 24pt glyph; the negative margin keeps the glyph on
+  // the card's 16pt padding line instead of pushing it inward.
+  gear: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
+  },
+  group: {
+    marginHorizontal: 14,
+    marginTop: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    minHeight: 44,
+  },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  pressed: { backgroundColor: COLORS.surfaceElevated },
+  rowLabel: { flex: 1, fontSize: 16, fontFamily: FONTS.serifMedium, color: COLORS.cream },
+  rowLabelDanger: { color: COLORS.error },
+  rowLabelMuted: { color: COLORS.textMuted },
+  rowValue: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim, maxWidth: '50%' },
 });

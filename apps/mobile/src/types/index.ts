@@ -193,11 +193,33 @@ export interface ChatThread {
   unreadCount: number;
 }
 
+export interface SubSubcategory {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  sortOrder: number;
+  subcategoryId: string;
+  productCount?: number;
+}
+
+export interface Subcategory {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  sortOrder: number;
+  categoryId: string;
+  subSubcategories?: SubSubcategory[];
+  productCount?: number;
+}
+
+/** GET /categories returns the full 3-level tree (shared-types CategoryItem). */
 export interface Category {
   id: string;
   name: string;
   iconUrl: string | null;
   sortOrder: number;
+  subcategories?: Subcategory[];
+  productCount?: number;
 }
 
 // ─── Mobile view models ───
@@ -207,6 +229,8 @@ export interface Category {
 export interface Product {
   id: string;
   name: string;
+  /** Supplier article shown as "Product ID" on the product page. */
+  sku: string;
   description: string;
   price: number;
   images: string[];

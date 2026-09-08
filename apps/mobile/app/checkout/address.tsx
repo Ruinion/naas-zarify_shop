@@ -19,6 +19,8 @@ const COUNTRY_CODES: readonly Country[] = ['RU', 'BY', 'TR'];
 // Compact native-stack header on iPhone; the safe-area top inset is added at
 // runtime. Android relies on the window resizing under the keyboard instead.
 const IOS_HEADER_HEIGHT = 44;
+const MIN_TOUCH_TARGET = 44;
+const CTA_HEIGHT = 52;
 
 const TEXT_FIELDS = [
   { key: 'label', placeholderKey: 'addresses.fields.label' },
@@ -116,6 +118,22 @@ export default function AddressScreen() {
       keyboardVerticalOffset={insets.top + IOS_HEADER_HEIGHT}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {/* Prototype section header: title on the left, a "+" that opens the
+            new-address form on the right (hidden while the form is open). */}
+        <View style={styles.titleRow}>
+          <Text style={styles.sectionTitle}>{t('co.address')}</Text>
+          {!adding && (
+            <TouchableOpacity
+              style={styles.titleAction}
+              onPress={() => setAdding(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('addresses.add')}
+            >
+              <Ionicons name="add" size={24} color={COLORS.cream} />
+            </TouchableOpacity>
+          )}
+        </View>
+
         {addresses.map((addr) => {
           const streetLine = [addr.street, addr.building, addr.apartment].filter(Boolean).join(', ');
           const isSelected = selected === addr.id;
@@ -206,7 +224,7 @@ export default function AddressScreen() {
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <TouchableOpacity
           style={[styles.nextBtn, !selectedAddress && styles.nextBtnDisabled]}
           onPress={handleNext}
@@ -221,7 +239,7 @@ export default function AddressScreen() {
           <Ionicons
             name="arrow-forward"
             size={18}
-            color={selectedAddress ? COLORS.ink : COLORS.textMuted}
+            color={selectedAddress ? COLORS.ink : COLORS.creamDim}
           />
         </TouchableOpacity>
       </View>
@@ -235,6 +253,16 @@ const styles = StyleSheet.create({
     flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.surfaceDeep,
   },
   scroll: { padding: 16, gap: 10, paddingBottom: 32 },
+  titleRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: MIN_TOUCH_TARGET, marginBottom: 2,
+  },
+  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  // 44pt target; the negative margin keeps the glyph on the card edge.
+  titleAction: {
+    width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, marginRight: -10,
+    alignItems: 'center', justifyContent: 'center',
+  },
   // Saved-address cards and the new-address form share a 16pt border-inclusive
   // inset (2 + 14 here, 1 + 15 on formBox) so their content edges line up.
   card: {
@@ -242,7 +270,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
     borderWidth: 2, borderColor: COLORS.border,
   },
-  cardSelected: { borderColor: COLORS.primary },
+  // Gold hairline over the app-wide translucent gold wash, so border and fill
+  // read as one selected state.
+  cardSelected: { borderColor: COLORS.primary, backgroundColor: COLORS.primaryTint },
   radio: {
     width: 20, height: 20, borderRadius: 10, borderWidth: 2,
     borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', marginTop: 2,
@@ -280,24 +310,24 @@ const styles = StyleSheet.create({
     flex: 1, height: 46, borderRadius: RADIUS.input, paddingHorizontal: 8,
     backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
   },
-  saveBtnText: { fontSize: 15, color: COLORS.ink, fontFamily: FONTS.serifSemiBold },
+  saveBtnText: { fontSize: 15, color: COLORS.ink, fontFamily: FONTS.serifBold },
   btnDisabled: { opacity: 0.5 },
   addBtn: {
     flexDirection: 'row', justifyContent: 'center', gap: 6,
     borderWidth: 2, borderColor: COLORS.primary, borderStyle: 'dashed',
     borderRadius: RADIUS.card, padding: 16, alignItems: 'center',
   },
-  addBtnText: { color: COLORS.primaryLight, fontSize: 15, fontFamily: FONTS.serifSemiBold, flexShrink: 1 },
+  addBtnText: { color: COLORS.primaryLight, fontSize: 15, fontFamily: FONTS.serifBold, flexShrink: 1 },
   footer: {
-    padding: 16, backgroundColor: COLORS.surface,
+    paddingHorizontal: 14, paddingTop: 12, backgroundColor: COLORS.surface,
     borderTopWidth: 1, borderTopColor: COLORS.border,
   },
   nextBtn: {
     flexDirection: 'row', justifyContent: 'center', gap: 8,
     backgroundColor: COLORS.primary, borderRadius: RADIUS.button,
-    padding: 16, alignItems: 'center',
+    height: CTA_HEIGHT, paddingHorizontal: 16, alignItems: 'center',
   },
   nextBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
   nextBtnText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold, flexShrink: 1 },
-  nextBtnTextDisabled: { color: COLORS.textMuted },
+  nextBtnTextDisabled: { color: COLORS.creamDim },
 });

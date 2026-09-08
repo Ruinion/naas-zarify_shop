@@ -1,0 +1,167 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from 'react-i18next';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { minUnitPrice } from '@/lib/pricing';
+import { usePrice } from '@/lib/usePrice';
+import { useFavoritesStore } from '@/store/favorites';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
+import type { Product } from '@/types';
+
+interface ProductCardProps {
+  product: Product;
+  onPress: () => void;
+  onQuickAdd: () => void;
+  /** 'home' shows the category line under the name; 'compact' hides it. */
+  variant?: 'home' | 'compact';
+}
+
+/**
+ * Catalog card, mirroring the prototype: portrait image (aspect 0.86) with a
+ * round gold quick-add button and a heart in the corners; under it
+ * "from {best tier price}", then "from {minQty} pcs", the name, and a muted
+ * category line.
+ *
+ * The text block is fixed-height so 2-column grid rows never jump — every
+ * line owns an explicit height and `numberOfLines`: price 20, min-qty 14,
+ * name 38 (2 × 19), category 14, with a 6pt top pad and 2pt gaps = 98pt for
+ * 'home' and 82pt for 'compact'. ProductCardSkeleton mirrors these numbers.
+ */
+export const ProductCard = memo(function ProductCard({
+  product,
+  onPress,
+  onQuickAdd,
+  variant = 'home',
+}: ProductCardProps) {
+  const { t } = useTranslation();
+  const price = usePrice();
+  const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
+  const toggleFavorite = useFavoritesStore((s) => s.toggle);
+  const hasTiers = (product.priceTiers?.length ?? 0) > 0;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={product.name}
+    >
+      <View style={styles.imageWrap}>
+        <PlaceholderImage uri={product.images?.[0]} style={styles.image} />
+        <TouchableOpacity
+          style={styles.heart}
+          onPress={() => toggleFavorite(product)}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={t(isFavorite ? 'favorites.removeLabel' : 'favorites.addLabel')}
+          accessibilityState={{ selected: isFavorite }}
+        >
+          <Ionicons
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={20}
+            color={isFavorite ? COLORS.primary : COLORS.cream}
+          />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.quickAdd, !product.inStock && styles.quickAddDisabled]}
+          onPress={onQuickAdd}
+          disabled={!product.inStock}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel={t('product.addToCart')}
+        >
+          <Ionicons name="cart-outline" size={20} color={product.inStock ? COLORS.ink : COLORS.textMuted} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.body}>
+        <Text style={styles.priceText} numberOfLines={1}>
+          {hasTiers ? <Text style={styles.from}>{t('b2b.from')} </Text> : null}
+          {price(minUnitPrice(product))}
+        </Text>
+        <Text style={styles.minQty} numberOfLines={1}>
+          {t('b2b.from')} {t('b2b.units', { count: product.minOrderQty })}
+        </Text>
+        <Text style={styles.name} numberOfLines={2}>
+          {product.name}
+        </Text>
+        {variant === 'home' ? (
+          <Text style={styles.meta} numberOfLines={1}>
+            {product.category || ' '}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  card: { flexDirection: 'column' },
+  cardPressed: { opacity: 0.85 },
+  imageWrap: {
+    width: '100%',
+    aspectRatio: 0.86,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  image: { width: '100%', height: '100%' },
+  heart: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.overlay,
+  },
+  quickAdd: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+    shadowColor: COLORS.primary,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  quickAddDisabled: { backgroundColor: COLORS.surfaceElevated, shadowOpacity: 0, elevation: 0 },
+  body: { paddingTop: 6, gap: 2 },
+  from: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  // Price and min-qty are two stacked single lines with fixed heights: a
+  // long price never has to share its row, so it cannot clip.
+  priceText: {
+    fontSize: 16,
+    lineHeight: 20,
+    height: 20,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.primaryLight,
+  },
+  minQty: {
+    fontSize: 11,
+    lineHeight: 14,
+    height: 14,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+  },
+  name: {
+    fontSize: 14,
+    lineHeight: 19,
+    height: 38,
+    fontFamily: FONTS.serifMedium,
+    color: COLORS.cream,
+  },
+  meta: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.creamDim, height: 14 },
+});

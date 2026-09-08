@@ -89,6 +89,15 @@ export const COLORS = {
   warning: '#F59E0B',        // order status: new
   info: '#60A5FA',           // order status: paid / processing
   accent: '#A78BFA',         // order status: shipped
+
+  // Translucent layers. Gold washes for selected / pressed / tinted surfaces,
+  // dark overlays for badges on imagery and sheet scrims — defined once here
+  // so screens never hand-roll rgba() values.
+  primaryTint: 'rgba(212,175,55,0.10)',       // tinted card/row background
+  primaryTintStrong: 'rgba(212,175,55,0.20)', // selected chip / active tile
+  primaryTintBorder: 'rgba(212,175,55,0.32)', // outline of a tinted control
+  overlay: 'rgba(8,8,8,0.65)',                // qty badges over thumbnails
+  scrim: 'rgba(0,0,0,0.60)',                  // modal / sheet backdrop
 } as const;
 
 // One radius scale for the whole app: cards and buttons sit on 12, inputs and

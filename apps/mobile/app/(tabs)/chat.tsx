@@ -17,18 +17,23 @@ import type { ChatMessage } from '@/types';
 // message as undelivered.
 const SEND_TIMEOUT_MS = 5000;
 
-// Height of the tab header bar excluding the status-bar inset — React
-// Navigation's default for a portrait phone (44 on iOS, 56 on Android). The
-// KeyboardAvoidingView offset must cover header + inset exactly, or the input
-// row sits behind the keyboard / above a gap. Read here instead of through
-// useHeaderHeight(): the resolvable @react-navigation/elements copy is not a
-// declared dependency and is a different major than the navigator in use.
-const HEADER_BAR_HEIGHT = Platform.OS === 'android' ? 56 : 44;
+// Own title row, like every other tab root: the tab hides the native header,
+// so the 28pt heading sits this far below the status bar.
+const TITLE_TOP_GAP = 10;
 
 const SEND_BUTTON_SIZE = 44;
 // The banner's Retry link is bare 13pt text; the slop lifts it to the 44pt
 // touch-target minimum without inflating the banner.
-const RETRY_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
+const RETRY_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
+
+// Empty-state illustration, sized like the prototype's 180x150 SVG: a 130pt
+// disc with the large bubble sitting top-left and the small one overlapping
+// it to the bottom-right.
+const EMPTY_ART_WIDTH = 180;
+const EMPTY_ART_HEIGHT = 150;
+const EMPTY_ART_DISC = 130;
+const EMPTY_ART_BIG_ICON = 64;
+const EMPTY_ART_SMALL_ICON = 44;
 
 export default function ChatScreen() {
   const { t, i18n } = useTranslation();
@@ -210,10 +215,34 @@ export default function ChatScreen() {
       );
     }
     if (!hasThread) {
+      // Prototype empty state: two overlapping speech bubbles over a soft disc,
+      // then a bold title and a muted one-line hint. The composer below stays on
+      // screen; it unlocks the moment a manager opens the thread.
       return (
-        <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>{t('chat.noThreadTitle')}</Text>
-          <Text style={styles.emptyText}>{t('chat.noThreadText')}</Text>
+        <View style={styles.emptyWrap}>
+          <View
+            style={styles.emptyArt}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={styles.emptyDisc} />
+            <Ionicons
+              name="chatbubble-ellipses"
+              size={EMPTY_ART_BIG_ICON}
+              color={COLORS.primary}
+              style={styles.emptyBubbleBig}
+            />
+            <Ionicons
+              name="chatbubble-outline"
+              size={EMPTY_ART_SMALL_ICON}
+              color={COLORS.primaryDark}
+              style={styles.emptyBubbleSmall}
+            />
+          </View>
+          <Text style={styles.emptyHeading} accessibilityRole="header">
+            {t('chat.emptyTitle')}
+          </Text>
+          <Text style={styles.emptyHint}>{t('chat.emptyHint')}</Text>
         </View>
       );
     }
@@ -242,12 +271,22 @@ export default function ChatScreen() {
     );
   };
 
+  // The KeyboardAvoidingView is the screen root and hosts the title itself, so
+  // its top edge is the window's top edge: there is no native header any more,
+  // and the status-bar inset lies inside its own frame. The offset stays 0 —
+  // adding insets.top here would open a gap above the keyboard.
   return (
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={insets.top + HEADER_BAR_HEIGHT}
+      keyboardVerticalOffset={0}
     >
+      <View style={[styles.titleRow, { paddingTop: insets.top + TITLE_TOP_GAP }]}>
+        <Text style={styles.title} accessibilityRole="header">
+          {t('chat.title')}
+        </Text>
+      </View>
+
       {hasThread && (
         <View style={styles.statusBar}>
           <View style={[styles.dot, connected ? styles.dotOnline : styles.dotOffline]} />
@@ -306,6 +345,15 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+  // Own header row, same style as the catalog tab so every tab title matches.
+  titleRow: { paddingHorizontal: 16, paddingBottom: 4 },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.5,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
   // Status strip and error banner share the list's 12pt gutter so the dot,
   // the banner text and the bubbles sit on one left edge.
   statusBar: {
@@ -324,20 +372,45 @@ const styles = StyleSheet.create({
   },
   // Text yields, the Retry link never shrinks: a long RU/TR message wraps
   // instead of pushing the link off-screen.
-  errorBannerText: { flex: 1, marginRight: 12, fontSize: 13, fontFamily: FONTS.serif, color: COLORS.error },
+  errorBannerText: { flex: 1, marginRight: 12, fontSize: 14, fontFamily: FONTS.serifMedium, color: COLORS.error },
   errorBannerRetryBtn: { flexShrink: 0 },
-  errorBannerRetry: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.error },
+  errorBannerRetry: { fontSize: 14, fontFamily: FONTS.serifBold, color: COLORS.error },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 8 },
   list: { padding: 12, gap: 8, flexGrow: 1 },
-  emptyTitle: { color: COLORS.cream, fontSize: 17, fontFamily: FONTS.serifSemiBold },
   emptyText: { color: COLORS.creamDim, fontSize: 15, fontFamily: FONTS.serif, textAlign: 'center' },
+  // Prototype: column, centred, gap 18, 40pt side gutters. Vertical centring
+  // replaces its fixed 120pt top/bottom padding so the composition stays
+  // centred whatever the keyboard or banner leaves free.
+  emptyWrap: {
+    flex: 1, justifyContent: 'center', alignItems: 'center',
+    gap: 18, paddingHorizontal: 40,
+  },
+  emptyArt: { width: EMPTY_ART_WIDTH, height: EMPTY_ART_HEIGHT },
+  // The prototype's soft cream disc becomes the warm raised surface; the two
+  // bubbles are placed to match its SVG paths (big at ~22..110, small at
+  // ~96..172 across a 180pt frame).
+  emptyDisc: {
+    position: 'absolute', top: 18, left: 28,
+    width: EMPTY_ART_DISC, height: EMPTY_ART_DISC, borderRadius: EMPTY_ART_DISC / 2,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  emptyBubbleBig: { position: 'absolute', top: 22, left: 30 },
+  emptyBubbleSmall: { position: 'absolute', top: 66, left: 104 },
+  emptyHeading: {
+    color: COLORS.cream, fontSize: 22, fontFamily: FONTS.serifBold,
+    textAlign: 'center', letterSpacing: -0.3,
+  },
+  emptyHint: {
+    color: COLORS.creamDim, fontSize: 15, lineHeight: 22, fontFamily: FONTS.serif,
+    textAlign: 'center', maxWidth: 300,
+  },
   // Same geometry as the retry buttons on the orders screens.
   retryBtn: {
     marginTop: 8, paddingHorizontal: 28, paddingVertical: 12, minHeight: 44,
     alignItems: 'center', justifyContent: 'center',
     borderRadius: RADIUS.button, backgroundColor: COLORS.primary,
   },
-  retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifSemiBold },
+  retryBtnText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: RADIUS.bubble, gap: 4 },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.primaryDark, borderBottomRightRadius: 4 },
   bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.surfaceElevated, borderBottomLeftRadius: 4 },

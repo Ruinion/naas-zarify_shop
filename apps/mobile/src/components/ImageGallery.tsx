@@ -3,7 +3,12 @@ import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { COLORS } from '@/lib/config';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 
-const IMAGE_HEIGHT = 300;
+/**
+ * Portrait hero aspect (width / height), as in the prototype. Exported so
+ * the product-detail skeleton reserves exactly the same height.
+ */
+export const GALLERY_ASPECT = 0.78;
+const DOT_SIZE = 7;
 
 interface ImageGalleryProps {
   images: string[];
@@ -12,9 +17,10 @@ interface ImageGalleryProps {
 export function ImageGallery({ images }: ImageGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList<string>>(null);
-  // Live window width so paging math survives rotation / foldable resizes.
+  // Live window width so paging math survives rotation / foldable resizes;
+  // the hero height follows it to keep the portrait aspect.
   const { width } = useWindowDimensions();
-  const imageStyle = { width, height: IMAGE_HEIGHT };
+  const imageStyle = { width, height: Math.round(width / GALLERY_ASPECT) };
 
   if (!images || images.length === 0) {
     return <PlaceholderImage style={imageStyle} />;
@@ -51,7 +57,9 @@ export function ImageGallery({ images }: ImageGalleryProps) {
           />
         )}
       />
-      <View style={styles.dots}>
+      {/* Page dots overlay the image bottom-left; pointerEvents none so they
+          never swallow a swipe. */}
+      <View style={styles.dots} pointerEvents="none">
         {images.map((_, i) => (
           <View
             key={i}
@@ -65,20 +73,22 @@ export function ImageGallery({ images }: ImageGalleryProps) {
 
 const styles = StyleSheet.create({
   dots: {
+    position: 'absolute',
+    bottom: 12,
+    left: 14,
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 10,
     gap: 6,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.textMuted,
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+    borderRadius: DOT_SIZE / 2,
+    backgroundColor: COLORS.creamDim,
+    opacity: 0.7,
   },
   dotActive: {
-    width: 18,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.white,
+    opacity: 1,
   },
 });

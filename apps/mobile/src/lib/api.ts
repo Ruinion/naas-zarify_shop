@@ -149,6 +149,7 @@ export function mapListItem(p: ProductListItemWire): Product {
   return {
     id: p.id,
     name: p.name,
+    sku: p.sku ?? '',
     description: '',
     price: Number(p.basePrice ?? 0),
     images: p.thumbnailUrl ? [p.thumbnailUrl] : [],
@@ -222,6 +223,7 @@ export const productsApi = {
     search?: string;
     categoryId?: string;
     subcategoryId?: string;
+    subSubcategoryId?: string;
     sort?: SortOption;
   }): Promise<{ products: Product[]; total: number }> => {
     const { sort, limit, ...rest } = params ?? {};
@@ -247,6 +249,22 @@ export const categoriesApi = {
   list: async (): Promise<Category[]> => {
     const res = await api.get<Category[]>('/categories');
     return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
+// ─── Currency (display conversion; charging stays in RUB) ───
+
+export interface CbrRatesResponse {
+  date: string;
+  updatedAt: string;
+  source: string;
+  rates: Array<{ code: string; name: string; rateToRub: number; rateToCny: number; payable: boolean }>;
+}
+
+export const currencyApi = {
+  cbr: async (): Promise<CbrRatesResponse> => {
+    const res = await api.get<CbrRatesResponse>('/currency/cbr');
+    return res.data;
   },
 };
 

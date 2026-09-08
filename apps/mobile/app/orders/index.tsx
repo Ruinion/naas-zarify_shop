@@ -1,12 +1,19 @@
+import { useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { usePrice } from '@/lib/usePrice';
+import { useNotificationsStore } from '@/store/notifications';
 import type { OrderStatus } from '@/types';
+
+// The list's own gutter; the home-indicator inset is added on top of it at
+// the bottom now that this screen is a stack route with no tab bar beneath.
+const LIST_GUTTER = 12;
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
   NEW: COLORS.warning,
@@ -19,14 +26,30 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
 
 export default function OrdersScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const price = usePrice();
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ['orders'],
     queryFn: ordersApi.list,
   });
 
+  // Order-status pushes bump the badge shown on Home (bell + Orders tile);
+  // opening this list acknowledges them.
+  const clearOrderBadge = useNotificationsStore((s) => s.clearOrderBadge);
+  useFocusEffect(
+    useCallback(() => {
+      clearOrderBadge();
+    }, [clearOrderBadge])
+  );
+
+  // Orders is a stack route (reached from Home, Profile and order pushes), so
+  // the screen opts back into the root Stack's brand header itself.
+  const header = <Stack.Screen options={{ headerShown: true, title: t('orders.title') }} />;
+
   if (isLoading) {
     return (
       <View style={styles.centered}>
+        {header}
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -37,8 +60,9 @@ export default function OrdersScreen() {
       style={styles.screen}
       data={orders}
       keyExtractor={(o) => o.id}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, { paddingBottom: LIST_GUTTER + insets.bottom }]}
       keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={header}
       ListEmptyComponent={
         <View style={styles.emptyWrap}>
           <Ionicons name="cube-outline" size={48} color={COLORS.textMuted} />
@@ -76,7 +100,7 @@ export default function OrdersScreen() {
           <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
           <View style={styles.cardBottom}>
             <Text style={styles.itemCount}>{item.itemCount} {t('orders.items')}</Text>
-            <Text style={styles.total}>{formatPrice(item.total)}</Text>
+            <Text style={styles.total}>{price(item.total)}</Text>
           </View>
         </TouchableOpacity>
       )}
@@ -92,7 +116,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.surfaceDeep,
   },
-  list: { flexGrow: 1, padding: 12, gap: 10 },
+  list: { flexGrow: 1, padding: LIST_GUTTER, gap: 10 },
   emptyWrap: {
     flex: 1,
     justifyContent: 'center',
@@ -117,7 +141,7 @@ const styles = StyleSheet.create({
   },
   shopBtnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
   // Shadows vanish on a near-black ground, so the hairline border is what
-  // actually separates the card from the screen.
+  // separates the card from the screen.
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.card,
@@ -125,11 +149,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 14,
     gap: 6,
-    elevation: 2,
-    shadowColor: COLORS.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderId: {

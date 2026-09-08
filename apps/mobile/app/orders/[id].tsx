@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { usePrice } from '@/lib/usePrice';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { Skeleton } from '@/components/Skeleton';
 import type { OrderStatus } from '@/types';
@@ -23,6 +23,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
 export default function OrderDetailScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const price = usePrice();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = typeof params.id === 'string' ? params.id : undefined;
 
@@ -124,10 +125,10 @@ export default function OrderDetailScreen() {
                 <Text style={styles.itemVariant} numberOfLines={1}>{line.variantLabel}</Text>
               ) : null}
               <Text style={styles.itemQty}>
-                {line.quantity} × {formatPrice(line.unitPrice)}
+                {line.quantity} × {price(line.unitPrice)}
               </Text>
             </View>
-            <Text style={styles.itemTotal}>{formatPrice(line.total)}</Text>
+            <Text style={styles.itemTotal}>{price(line.total)}</Text>
           </View>
         ))}
       </View>
@@ -135,15 +136,15 @@ export default function OrderDetailScreen() {
       <View style={styles.card}>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>{t('checkout.subtotal')}</Text>
-          <Text style={styles.summaryValue}>{formatPrice(order.subtotal)}</Text>
+          <Text style={styles.summaryValue}>{price(order.subtotal)}</Text>
         </View>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>{t('checkout.delivery')}</Text>
-          <Text style={styles.summaryValue}>{formatPrice(order.deliveryCost)}</Text>
+          <Text style={styles.summaryValue}>{price(order.deliveryCost)}</Text>
         </View>
         <View style={[styles.summaryRow, styles.totalRow]}>
           <Text style={styles.totalLabel}>{t('cart.total')}</Text>
-          <Text style={styles.totalValue}>{formatPrice(order.total)}</Text>
+          <Text style={styles.totalValue}>{price(order.total)}</Text>
         </View>
       </View>
     </ScrollView>
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
   // real ones land.
   skeletonWrap: { flex: 1, backgroundColor: COLORS.surfaceDeep, padding: 12, gap: 10 },
   // Shadows vanish on a near-black ground, so the hairline border is what
-  // actually separates the card from the screen.
+  // separates the card from the screen.
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.card,
@@ -190,11 +191,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 14,
     gap: 6,
-    elevation: 2,
-    shadowColor: COLORS.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
   },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderNumber: {

@@ -6,193 +6,449 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
+import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { usePrice } from '@/lib/usePrice';
 import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
-import { QuantitySelector } from '@/components/QuantitySelector';
+import { useToast } from '@/components/Toast';
+import type { CartItem, Product } from '@/types';
 
-// Mirrors the cart store's hard ceiling so the selector can't request more.
+// Mirrors the cart store's hard ceiling so the stepper can't request more.
 const MAX_QUANTITY = 9999;
+// Sticky footer: 12pt padding + 54pt CTA + 12pt padding + 1pt hairline. The
+// toast is lifted by this much so it never covers the checkout button.
+const FOOTER_HEIGHT = 79;
+const STEP_BUTTON_WIDTH = 44;
+const STEP_BUTTON_HEIGHT = 40;
+// 40pt-tall stepper buttons + 2pt slop reach the 44pt touch-target minimum.
+const STEP_HIT_SLOP = { top: 2, bottom: 2 };
+const HEART_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+
+/** Minimum line quantity for a product (B2B lines never drop below it). */
+function minQuantity(product: Product): number {
+  return Math.max(1, product.minOrderQty ?? 1);
+}
+
+/** Volume-tier discount as a whole percent of the base price; 0 when none. */
+function discountPercent(product: Product, quantity: number): number {
+  if (!product.price || !isDiscounted(product, quantity)) return 0;
+  return Math.round((1 - resolveUnitPrice(product, quantity) / product.price) * 100);
+}
 
 export default function CartScreen() {
   const { t } = useTranslation();
-  const { items, removeItem, updateQuantity, total } = useCartStore();
+  const insets = useSafeAreaInsets();
+  const price = usePrice();
+  const items = useCartStore((s) => s.items);
+  const removeItem = useCartStore((s) => s.removeItem);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const total = useCartStore((s) => s.total);
+  const itemCount = useCartStore((s) => s.itemCount);
+  const toggleFavorite = useFavoritesStore((s) => s.toggle);
+  const hasItems = items.length > 0;
+  const { toast, showToast } = useToast(hasItems ? FOOTER_HEIGHT : 0);
 
-  if (items.length === 0) {
-    return (
-      <View style={styles.empty}>
-        <Ionicons name="cart-outline" size={48} color={COLORS.textMuted} />
-        <Text style={styles.emptyText}>{t('cart.empty')}</Text>
-        <TouchableOpacity
-          style={styles.shopBtn}
-          onPress={() => router.push('/(tabs)')}
-        >
-          <Text style={styles.shopBtnText}>{t('cart.continueShopping')}</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  // At the B2B minimum the "−" becomes a trash can: one more tap removes the
+  // line instead of clamping silently.
+  const handleDecrement = (item: CartItem) => {
+    if (item.quantity <= minQuantity(item.product)) {
+      removeItem(item.id);
+      return;
+    }
+    updateQuantity(item.id, item.quantity - 1);
+  };
+
+  const handleIncrement = (item: CartItem) => {
+    if (item.quantity >= MAX_QUANTITY) return;
+    updateQuantity(item.id, item.quantity + 1);
+  };
+
+  const handleToggleFavorite = (product: Product, wasFavorite: boolean) => {
+    toggleFavorite(product);
+    showToast(t(wasFavorite ? 'favorites.removed' : 'favorites.added'));
+  };
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <Swipeable
-            renderRightActions={() => (
-              <TouchableOpacity
-                style={styles.deleteAction}
-                onPress={() => removeItem(item.id)}
-              >
-                <Ionicons name="trash-outline" size={22} color={COLORS.white} />
-                <Text style={styles.deleteActionLabel} numberOfLines={1} adjustsFontSizeToFit>
-                  {t('common.delete')}
-                </Text>
-              </TouchableOpacity>
-            )}
+      {/* The tab hides the native header: the screen owns its big title,
+          padded by the status bar inset like every other tab. */}
+      <View style={[styles.titleRow, { paddingTop: insets.top + 10 }]}>
+        <Text style={styles.title} numberOfLines={1}>
+          {t('cart.title')}
+        </Text>
+      </View>
+
+      {hasItems ? (
+        <FlatList
+          data={items}
+          keyExtractor={(item) => item.id}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <CartRow
+              item={item}
+              onRemove={() => removeItem(item.id)}
+              onDecrement={() => handleDecrement(item)}
+              onIncrement={() => handleIncrement(item)}
+              onToggleFavorite={(wasFavorite) => handleToggleFavorite(item.product, wasFavorite)}
+            />
+          )}
+        />
+      ) : (
+        <View style={styles.empty}>
+          <Ionicons name="cart-outline" size={64} color={COLORS.textMuted} />
+          <Text style={styles.emptyText}>{t('cart.empty')}</Text>
+          <TouchableOpacity
+            style={styles.shopBtn}
+            onPress={() => router.push('/(tabs)')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
           >
-            <View style={styles.card}>
-              {/* The thumbnail stretches to the info column's height, so a
-                  two-line name + selector never leaves a bare strip below it. */}
-              <PlaceholderImage
-                uri={item.product.images?.[0]}
-                style={styles.image}
-                resizeMode="cover"
-              />
-              <View style={styles.info}>
-                <Text style={styles.name} numberOfLines={2}>
-                  {item.product.name}
-                </Text>
-                {/* Unit price at the line's volume tier; the base price is
-                    struck through once a tier applies so the discount is
-                    visible right where the quantity is changed. */}
-                <View style={styles.priceRow}>
-                  <Text style={styles.price} numberOfLines={1}>
-                    {formatPrice(resolveUnitPrice(item.product, item.quantity))}
-                  </Text>
-                  {isDiscounted(item.product, item.quantity) && (
-                    <Text style={styles.priceOld} numberOfLines={1}>
-                      {formatPrice(item.product.price)}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.lineTotal} numberOfLines={1}>
-                  × {item.quantity} = {formatPrice(lineTotal(item.product, item.quantity))}
-                </Text>
-                <QuantitySelector
-                  value={item.quantity}
-                  onChange={(quantity) => updateQuantity(item.id, quantity)}
-                  min={item.product.minOrderQty}
-                  max={MAX_QUANTITY}
-                />
-              </View>
-            </View>
-          </Swipeable>
-        )}
-      />
+            <Text style={styles.shopBtnText} numberOfLines={1}>
+              {t('cart.continueShopping')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Tab screens sit above the tab bar, which already absorbs the
           home-indicator inset — a flat padding avoids double-counting it. */}
-      <View style={styles.footer}>
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel} numberOfLines={1}>
-            {t('cart.total')}
-          </Text>
-          <Text style={styles.totalValue} numberOfLines={1}>
-            {formatPrice(total())}
-          </Text>
+      {hasItems && (
+        <View style={styles.footer}>
+          <View style={styles.footerSummary}>
+            <Text style={styles.footerTotal} numberOfLines={1}>
+              {price(total())}
+            </Text>
+            <Text style={styles.footerMeta} numberOfLines={1}>
+              {t('b2b.itemsLine', { items: items.length, units: itemCount() })}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.checkoutBtn}
+            onPress={() => router.push('/checkout/address')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Text
+              style={styles.checkoutText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {t('cart.checkout')}
+            </Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.checkoutBtn} onPress={() => router.push('/checkout/address')}>
-          <Text style={styles.checkoutText}>{t('cart.checkout')}</Text>
-        </TouchableOpacity>
-      </View>
+      )}
+
+      {toast}
     </View>
+  );
+}
+
+interface CartRowProps {
+  item: CartItem;
+  onRemove: () => void;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onToggleFavorite: (wasFavorite: boolean) => void;
+}
+
+function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }: CartRowProps) {
+  const { t } = useTranslation();
+  const price = usePrice();
+  const { product, quantity } = item;
+  const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
+  const atMin = quantity <= minQuantity(product);
+  const atMax = quantity >= MAX_QUANTITY;
+  const pct = discountPercent(product, quantity);
+
+  return (
+    <Swipeable
+      renderRightActions={() => (
+        <TouchableOpacity
+          style={styles.deleteAction}
+          onPress={onRemove}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.delete')}
+        >
+          <Ionicons name="trash-outline" size={22} color={COLORS.white} />
+          <Text style={styles.deleteActionLabel} numberOfLines={1} adjustsFontSizeToFit>
+            {t('common.delete')}
+          </Text>
+        </TouchableOpacity>
+      )}
+    >
+      <View style={styles.row}>
+        <TouchableOpacity
+          onPress={() => router.push(`/product/${product.id}`)}
+          activeOpacity={0.85}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={product.name}
+        >
+          <PlaceholderImage uri={product.images?.[0]} style={styles.image} resizeMode="cover" />
+        </TouchableOpacity>
+
+        <View style={styles.info}>
+          {/* Line total leads: the number a buyer scans first when comparing
+              lines, priced at the volume tier that applies to this quantity. */}
+          <Text style={styles.lineTotal} numberOfLines={1}>
+            {price(lineTotal(product, quantity))}
+          </Text>
+          <Text style={styles.name} numberOfLines={2}>
+            {product.name}
+          </Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.meta} numberOfLines={1}>
+              {price(resolveUnitPrice(product, quantity))}
+              {t('b2b.perUnit')}
+              {' · '}
+              {t('b2b.units', { count: quantity })}
+            </Text>
+            {pct > 0 && (
+              <View style={styles.chip}>
+                <Text style={styles.chipText} numberOfLines={1}>
+                  {t('b2b.discountPct', { pct })}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.actionsRow}>
+            <TouchableOpacity
+              style={styles.heartBtn}
+              onPress={() => onToggleFavorite(isFavorite)}
+              hitSlop={HEART_HIT_SLOP}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={t(isFavorite ? 'favorites.removeLabel' : 'favorites.addLabel')}
+              accessibilityState={{ selected: isFavorite }}
+            >
+              <Ionicons
+                name={isFavorite ? 'heart' : 'heart-outline'}
+                size={22}
+                color={isFavorite ? COLORS.primaryLight : COLORS.cream}
+              />
+            </TouchableOpacity>
+
+            <View style={styles.stepper}>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={onDecrement}
+                hitSlop={STEP_HIT_SLOP}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel={atMin ? t('cart.remove') : t('common.decrease')}
+              >
+                {atMin ? (
+                  <Ionicons name="trash-outline" size={18} color={COLORS.cream} />
+                ) : (
+                  <Ionicons name="remove" size={20} color={COLORS.cream} />
+                )}
+              </TouchableOpacity>
+              <Text style={styles.stepValue} numberOfLines={1}>
+                {quantity}
+              </Text>
+              <TouchableOpacity
+                style={[styles.stepBtn, atMax && styles.stepBtnDisabled]}
+                onPress={onIncrement}
+                disabled={atMax}
+                hitSlop={STEP_HIT_SLOP}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.increase')}
+              >
+                <Ionicons name="add" size={20} color={COLORS.cream} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </View>
+    </Swipeable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
+
+  // Title
+  titleRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.5,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
+
+  // Empty state
   empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 16,
-    padding: 24,
-    backgroundColor: COLORS.surfaceDeep,
+    gap: 14,
+    paddingHorizontal: 30,
+    paddingVertical: 80,
   },
-  emptyText: { fontSize: 18, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  emptyText: {
+    fontSize: 18,
+    fontFamily: FONTS.serifMedium,
+    color: COLORS.creamDim,
+    textAlign: 'center',
+  },
   shopBtn: {
-    backgroundColor: COLORS.primary,
+    height: 52,
+    justifyContent: 'center',
     paddingHorizontal: 28,
-    paddingVertical: 12,
+    backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,
   },
   shopBtnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
-  // Same 16pt side gutter as the footer, so card edges line up with the
-  // total row and the checkout button below them.
-  list: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+
+  // Rows — flat list rows on the screen ground with hairline separators, as
+  // in the prototype; an opaque row background keeps the swipe action hidden
+  // until the row actually slides.
+  list: { flex: 1 },
+  listContent: { paddingBottom: 12 },
+  row: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.surfaceDeep,
+  },
+  image: { width: 96, height: 120, borderRadius: 12 },
+  info: { flex: 1, minWidth: 0 },
+  lineTotal: {
+    fontSize: 20,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.primaryLight,
+  },
+  name: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: FONTS.serif,
+    color: COLORS.cream,
+    marginTop: 2,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 3,
+  },
+  meta: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontFamily: FONTS.serif,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.creamDim,
+  },
+  chip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.input,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  chipText: {
+    fontSize: 12,
+    fontFamily: FONTS.serifSemiBold,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.primaryLight,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  // The glyph hugs the column's left edge; the 44pt box extends to the right
+  // so the target stays finger-sized without shifting the icon.
+  heartBtn: {
+    width: 44,
+    height: STEP_BUTTON_HEIGHT,
+    justifyContent: 'center',
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.card,
     overflow: 'hidden',
-    elevation: 2,
-    shadowColor: COLORS.black,
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
   },
-  image: { width: 90, minHeight: 90 },
-  info: { flex: 1, padding: 10, gap: 4 },
-  name: { fontSize: 13, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  price: { fontSize: 15, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
-  priceOld: {
-    fontSize: 12, fontFamily: FONTS.price, fontVariant: ['tabular-nums'],
-    color: COLORS.textMuted, textDecorationLine: 'line-through',
+  stepBtn: {
+    width: STEP_BUTTON_WIDTH,
+    height: STEP_BUTTON_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  lineTotal: { fontSize: 12, fontFamily: FONTS.serif, fontVariant: ['tabular-nums'], color: COLORS.creamDim },
+  stepBtnDisabled: { opacity: 0.4 },
+  stepValue: {
+    minWidth: 34,
+    textAlign: 'center',
+    fontSize: 16,
+    fontFamily: FONTS.serifMedium,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.cream,
+  },
   deleteAction: {
+    width: 80,
     backgroundColor: COLORS.error,
     justifyContent: 'center',
     alignItems: 'center',
-    width: 72,
+    gap: 2,
     paddingHorizontal: 6,
-    borderRadius: RADIUS.card,
-    marginLeft: 4,
   },
-  deleteActionLabel: { fontSize: 11, color: COLORS.white, fontFamily: FONTS.serifSemiBold, marginTop: 2 },
+  deleteActionLabel: { fontSize: 12, color: COLORS.white, fontFamily: FONTS.serifMedium },
+
+  // Footer
   footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     backgroundColor: COLORS.surface,
-    padding: 16,
-    gap: 12,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: 12,
+  footerSummary: { flexShrink: 1, minWidth: 0 },
+  footerTotal: {
+    fontSize: 20,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.primaryLight,
   },
-  totalLabel: { flexShrink: 1, fontSize: 16, fontFamily: FONTS.serif, color: COLORS.creamDim },
-  totalValue: { fontSize: 22, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.cream },
+  footerMeta: {
+    fontSize: 13,
+    fontFamily: FONTS.serif,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.creamDim,
+    marginTop: 2,
+  },
   checkoutBtn: {
+    flex: 1,
+    minWidth: 140,
+    height: 54,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,
-    padding: 16,
-    alignItems: 'center',
   },
   checkoutText: { color: COLORS.ink, fontSize: 16, fontFamily: FONTS.serifBold },
 });

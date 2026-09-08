@@ -1,27 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  View,
-  Text,
-  TouchableOpacity,
+  Share,
   StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
   type LayoutChangeEvent,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
+import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { usePrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { ImageGallery } from '@/components/ImageGallery';
-import { QuantitySelector } from '@/components/QuantitySelector';
+import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 
@@ -30,19 +33,119 @@ import { useToast } from '@/components/Toast';
 const HEADER_HEIGHT = 44;
 // Breathing room between the measured sticky footer and the toast pill.
 const TOAST_FOOTER_GAP = 8;
-// Tier table rows: header and body share one row height so the header never
-// reads shorter than the data below it.
-const TIER_ROW_MIN_HEIGHT = 36;
+// Mirrors the cart store's ceiling so the draft quantity never exceeds what
+// the store would accept once the line is added.
+const MAX_QUANTITY = 9999;
+// Prototype footer stepper: 48pt-wide buttons in a 52pt-tall soft box.
+const STEPPER_BUTTON_WIDTH = 48;
+const STEPPER_HEIGHT = 52;
+const CTA_HEIGHT = 52;
+const THUMB_SIZE = 72;
+const HEADER_BUTTON_SIZE = 44;
+
+function clampQuantity(raw: number, min: number): number {
+  if (!Number.isFinite(raw)) return min;
+  return Math.min(MAX_QUANTITY, Math.max(min, Math.floor(raw)));
+}
+
+interface FooterStepperProps {
+  value: number;
+  min: number;
+  /** When the line is already in the cart, hitting the minimum removes it. */
+  inCart: boolean;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onCommit: (next: number) => void;
+}
+
+/**
+ * Prototype footer stepper: [−][ qty ][+] in one soft box. The middle is a
+ * number-pad input so a buyer can type "500" instead of tapping fifty times;
+ * the decrement turns into a trash icon once a cart line sits at its minimum.
+ */
+function FooterStepper({ value, min, inCart, onDecrement, onIncrement, onCommit }: FooterStepperProps) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(String(value));
+
+  // Keep the typed text in sync when the value changes from outside
+  // (stepper buttons, tier chips, store-side clamping).
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  const atMinimum = value <= min;
+  const showTrash = inCart && atMinimum;
+  const canDecrement = inCart || !atMinimum;
+  const canIncrement = value < MAX_QUANTITY;
+
+  const commitTypedValue = () => {
+    const parsed = Number.parseInt(text, 10);
+    const next = clampQuantity(parsed, min);
+    setText(String(next));
+    if (next !== value) onCommit(next);
+  };
+
+  return (
+    <View style={styles.stepper}>
+      <TouchableOpacity
+        style={styles.stepperBtn}
+        onPress={onDecrement}
+        disabled={!canDecrement}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={showTrash ? t('cart.remove') : t('common.decrease')}
+      >
+        {showTrash ? (
+          <Ionicons name="trash-outline" size={20} color={COLORS.cream} />
+        ) : (
+          <Ionicons name="remove" size={24} color={canDecrement ? COLORS.cream : COLORS.textMuted} />
+        )}
+      </TouchableOpacity>
+
+      <TextInput
+        style={styles.stepperValue}
+        value={text}
+        onChangeText={(next) => setText(next.replace(/[^0-9]/g, ''))}
+        onBlur={commitTypedValue}
+        onSubmitEditing={commitTypedValue}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        selectTextOnFocus
+        maxLength={4}
+        accessibilityLabel={t('product.quantity')}
+      />
+
+      <TouchableOpacity
+        style={styles.stepperBtn}
+        onPress={onIncrement}
+        disabled={!canIncrement}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.increase')}
+      >
+        <Ionicons name="add" size={24} color={canIncrement ? COLORS.cream : COLORS.textMuted} />
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const price = usePrice();
   const addItem = useCartStore((s) => s.addItem);
-  // The sticky footer is measured on layout (qty row + CTA + safe area) so
-  // the toast always clears it — whether the CTA label wraps, the min-qty
-  // hint shows, or the user runs a larger accessibility font.
+  const removeItem = useCartStore((s) => s.removeItem);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  // The cart line for this product, if any: once it exists the footer
+  // stepper edits it directly and the CTA turns into "Cart →".
+  const cartItem = useCartStore((s) => s.items.find((i) => i.product.id === id));
+  const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === id));
+  const toggleFavorite = useFavoritesStore((s) => s.toggle);
+  // The sticky footer is measured on layout (stepper + CTA + safe area) so
+  // the toast always clears it — whether the CTA label wraps or the user
+  // runs a larger accessibility font.
   const [footerHeight, setFooterHeight] = useState(0);
   const { toast, showToast } = useToast(footerHeight + TOAST_FOOTER_GAP);
 
@@ -52,18 +155,67 @@ export default function ProductScreen() {
     enabled: !!id,
   });
 
-  const [quantity, setQuantity] = useState(1);
+  // Quantity picked before the product is in the cart; after that the cart
+  // line is the source of truth.
+  const [draftQty, setDraftQty] = useState(1);
   const quantityInitializedFor = useRef<string | null>(null);
+
+  const handleToggleFavorite = useCallback(() => {
+    if (!product) return;
+    Haptics.selectionAsync();
+    toggleFavorite(product);
+    showToast(t(isFavorite ? 'favorites.removed' : 'favorites.added'));
+  }, [product, isFavorite, toggleFavorite, showToast, t]);
+
+  const handleShare = useCallback(async () => {
+    if (!product) return;
+    try {
+      await Share.share({ message: `${product.name} · ${product.sku}` });
+    } catch (error) {
+      if (__DEV__) console.warn('[share] failed:', error);
+      showToast(t('common.error'));
+    }
+  }, [product, showToast, t]);
 
   useEffect(() => {
     if (!product) return;
-    navigation.setOptions({ title: product.name });
-    // Initialize quantity once per product id — refetches must not reset it.
+    navigation.setOptions({
+      title: product.name,
+      headerRight: () => (
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={handleShare}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel={t('productPage.share')}
+          >
+            <Ionicons name="share-social-outline" size={22} color={COLORS.cream} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={handleToggleFavorite}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel={t(isFavorite ? 'favorites.removeLabel' : 'favorites.addLabel')}
+            accessibilityState={{ selected: isFavorite }}
+          >
+            <Ionicons
+              name={isFavorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color={isFavorite ? COLORS.primary : COLORS.cream}
+            />
+          </TouchableOpacity>
+        </View>
+      ),
+    });
+    // Initialize the draft quantity once per product id — refetches must not
+    // reset it.
     if (quantityInitializedFor.current !== product.id) {
       quantityInitializedFor.current = product.id;
-      setQuantity(product.minOrderQty);
+      setDraftQty(product.minOrderQty);
     }
-  }, [product, navigation]);
+  }, [product, navigation, isFavorite, handleShare, handleToggleFavorite, t]);
 
   if (isLoading) return <ProductDetailSkeleton />;
 
@@ -87,14 +239,43 @@ export default function ProductScreen() {
   }
 
   const inStock = product.inStock;
+  const minQty = product.minOrderQty;
+  const quantity = cartItem ? cartItem.quantity : draftQty;
   // Volume discount: the unit price follows the selected quantity through
-  // the tier table (same rule as the API's cart pricing), so the big price,
-  // the highlighted tier row and the CTA total always agree.
+  // the tiers (same rule as the API's cart pricing), so the big price, the
+  // active chip and the CTA total always agree.
   const unitPrice = resolveUnitPrice(product, quantity);
   const discounted = isDiscounted(product, quantity);
-  const activeTier = activeTierIndex(product, quantity);
-  const sortedTiers = [...(product.priceTiers ?? [])].sort((a, b) => a.minQty - b.minQty);
+  const discountPct = Math.round((1 - unitPrice / product.price) * 100);
   const total = lineTotal(product, quantity);
+  const sortedTiers = [...(product.priceTiers ?? [])].sort((a, b) => a.minQty - b.minQty);
+  // Base price + tiers as one chip row; the active chip is the deepest one
+  // whose minQty the selected quantity reaches (index 0 = base price).
+  const tierChips = [{ minQty, price: product.price }, ...sortedTiers];
+  const activeChip = activeTierIndex(product, quantity) + 1;
+  const hasThumbs = product.images.length > 1;
+  const hasDescription = product.description.trim().length > 0;
+
+  const setQuantity = (next: number) => {
+    const clamped = clampQuantity(next, minQty);
+    if (cartItem) {
+      updateQuantity(cartItem.id, clamped);
+    } else {
+      setDraftQty(clamped);
+    }
+  };
+
+  const handleDecrement = () => {
+    if (cartItem && quantity <= minQty) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      removeItem(cartItem.id);
+      setDraftQty(minQty);
+      return;
+    }
+    setQuantity(quantity - 1);
+  };
+
+  const handleIncrement = () => setQuantity(quantity + 1);
 
   const handleAddToCart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -102,8 +283,69 @@ export default function ProductScreen() {
     showToast(t('product.addedToCart'));
   };
 
+  const handleGoToCart = () => router.push('/(tabs)/cart');
+
   const handleFooterLayout = (event: LayoutChangeEvent) => {
     setFooterHeight(event.nativeEvent.layout.height);
+  };
+
+  const renderCta = () => {
+    if (!inStock) {
+      return (
+        <View
+          style={[styles.cta, styles.ctaDisabled]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: true }}
+          accessibilityLabel={t('product.outOfStock')}
+        >
+          <Text style={[styles.ctaText, styles.ctaTextDisabled]} numberOfLines={1}>
+            {t('product.outOfStock')}
+          </Text>
+        </View>
+      );
+    }
+    if (cartItem) {
+      return (
+        <TouchableOpacity
+          style={[styles.cta, styles.ctaRow]}
+          onPress={handleGoToCart}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={t('productPage.goToCart')}
+        >
+          <Text style={[styles.ctaText, styles.ctaGoText]} numberOfLines={1}>
+            {t('productPage.goToCart')}
+          </Text>
+          <Ionicons name="arrow-forward" size={18} color={COLORS.ink} />
+        </TouchableOpacity>
+      );
+    }
+    return (
+      <TouchableOpacity
+        style={styles.cta}
+        onPress={handleAddToCart}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('product.addToCart')}, ${price(total)}`}
+      >
+        {/* Stacked: label / total / "qty × unit". The total gets its own
+            line so an 8-digit amount shrinks instead of truncating. */}
+        <Text style={styles.ctaLabel} numberOfLines={1}>
+          {t('product.addToCart')}
+        </Text>
+        <Text
+          style={styles.ctaAmount}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+        >
+          {price(total)}
+        </Text>
+        <Text style={styles.ctaSub} numberOfLines={1}>
+          {t('productPage.perUnitLine', { qty: quantity, price: price(unitPrice) })}
+        </Text>
+      </TouchableOpacity>
+    );
   };
 
   return (
@@ -121,133 +363,108 @@ export default function ProductScreen() {
       >
         <ImageGallery images={product.images} />
 
-        <View style={styles.body}>
-          <Text style={styles.name}>{product.name}</Text>
-
-          {/* Baseline-aligned so the 13pt stock label sits on the price's
-              baseline instead of floating mid-x-height of the 28pt digits. */}
+        {/* Price at the selected quantity + "/pc" + discount pill; the
+            second line carries the B2B minimum and the stock state. */}
+        <View style={styles.priceBlock}>
           <View style={styles.priceRow}>
             <Text style={styles.price} numberOfLines={1}>
-              {formatPrice(unitPrice)}
+              {price(unitPrice)}
             </Text>
-            {discounted && (
-              <Text style={styles.priceOld} numberOfLines={1}>
-                {formatPrice(product.price)}
-              </Text>
-            )}
-            <Text style={[styles.stockLabel, !inStock && styles.outOfStock]}>
-              {inStock ? t('product.inStock') : t('product.outOfStock')}
-            </Text>
-          </View>
-          {discounted && (
-            <Text style={styles.priceCaption}>
-              {t('product.yourPrice')} · {t('product.tierFrom', { count: sortedTiers[activeTier].minQty })}
-            </Text>
-          )}
-
-          {product.priceTiers && product.priceTiers.length > 0 && (
-            <View style={styles.tiersBox}>
-              <Text style={styles.sectionTitle}>{t('product.priceTiers')}</Text>
-              <View style={styles.tiersTable}>
-                <View style={styles.tierHeader}>
-                  <Text
-                    style={styles.tierHeaderCell}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {t('product.minQty')}
-                  </Text>
-                  <Text
-                    style={styles.tierHeaderCell}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {t('product.unitPrice')}
-                  </Text>
-                </View>
-                {sortedTiers.map((tier, i) => {
-                  const active = i === activeTier;
-                  return (
-                    <View
-                      key={tier.minQty}
-                      style={[
-                        styles.tierRow,
-                        i % 2 === 1 && styles.tierRowAlt,
-                        active && styles.tierRowActive,
-                      ]}
-                      accessibilityState={{ selected: active }}
-                    >
-                      <View style={styles.tierQtyCell}>
-                        {active && (
-                          <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />
-                        )}
-                        <Text style={[styles.tierCell, active && styles.tierCellActive]}>
-                          {t('product.tierFrom', { count: tier.minQty })}
-                        </Text>
-                      </View>
-                      <Text style={[styles.tierCell, styles.tierPrice, active && styles.tierCellActive]}>
-                        {formatPrice(tier.price)}
-                      </Text>
-                    </View>
-                  );
-                })}
+            <Text style={styles.perUnit}>{t('b2b.perUnit')}</Text>
+            {discounted && discountPct > 0 && (
+              <View style={styles.discountChip}>
+                <Text style={styles.discountChipText}>{t('b2b.discountPct', { pct: discountPct })}</Text>
               </View>
-            </View>
-          )}
+            )}
+          </View>
+          <Text style={styles.stockLine}>
+            {t('b2b.minOrder')}: {t('b2b.units', { count: minQty })} ·{' '}
+            <Text style={!inStock && styles.stockOut}>
+              {inStock ? t('b2b.inStock') : t('b2b.outOfStock')}
+            </Text>
+          </Text>
+        </View>
 
-          <Text style={styles.sectionTitle}>{t('product.description')}</Text>
-          <Text style={styles.description}>{product.description}</Text>
+        {/* Thumbnail strip. ImageGallery keeps its page index private, so the
+            strip is display-only (as in the prototype) with the first frame
+            marked active. */}
+        {hasThumbs && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.thumbStrip}
+          >
+            {product.images.map((uri, i) => (
+              <View key={`${uri}-${i}`} style={[styles.thumb, i === 0 && styles.thumbActive]}>
+                <PlaceholderImage uri={uri} style={styles.thumbImage} />
+              </View>
+            ))}
+          </ScrollView>
+        )}
+
+        {sortedTiers.length > 0 && (
+          <View style={styles.softCard}>
+            <Text style={styles.softTitle}>{t('b2b.volumeTitle')}</Text>
+            <View style={styles.chipRow}>
+              {tierChips.map((tier, i) => {
+                const active = i === activeChip;
+                return (
+                  <TouchableOpacity
+                    key={`${tier.minQty}-${tier.price}`}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setQuantity(tier.minQty)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+                      {t('b2b.units', { count: tier.minQty })}+ · {price(tier.price)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        <View style={[styles.softCard, styles.infoCard]}>
+          <Ionicons name="information-circle-outline" size={22} color={COLORS.cream} />
+          <View style={styles.infoBody}>
+            <Text style={styles.infoTitle}>{t('productPage.checkTitle')}</Text>
+            <Text style={styles.infoText}>{t('productPage.checkBody')}</Text>
+          </View>
+        </View>
+
+        <View style={styles.nameBlock}>
+          <Text style={styles.name}>{product.name}</Text>
+          {hasDescription && <Text style={styles.description}>{product.description}</Text>}
+        </View>
+
+        <View style={styles.idBlock}>
+          <Text style={styles.idCaption}>{t('productPage.productId')}</Text>
+          <Text style={styles.sku} selectable>
+            {product.sku}
+          </Text>
         </View>
       </ScrollView>
 
       <View
-        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}
+        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}
         onLayout={handleFooterLayout}
       >
-        <View style={styles.footerTop}>
-          <Text style={styles.qtyLabel}>{t('product.quantity')}</Text>
-          <QuantitySelector
-            value={quantity}
-            onChange={setQuantity}
-            min={product.minOrderQty}
-          />
-        </View>
-        {/* Label and price are separate Texts: the label may shrink and
-            ellipsize (RU/TR copy is long), the price never does, so the CTA
-            stays one line and the footer height stays predictable. */}
-        <TouchableOpacity
-          style={[
-            styles.addBtn,
-            !inStock && styles.addBtnDisabled,
-            !inStock && styles.addBtnCentered,
-          ]}
-          onPress={handleAddToCart}
-          disabled={!inStock}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={
-            inStock
-              ? `${t('product.addToCart')}, ${formatPrice(total)}`
-              : t('product.outOfStock')
-          }
-        >
-          {inStock ? (
-            <>
-              <Text style={styles.addBtnText} numberOfLines={1}>
-                {t('product.addToCart')}
-              </Text>
-              <Text style={styles.addBtnPrice} numberOfLines={1}>
-                {formatPrice(total)}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.addBtnText, styles.addBtnTextDisabled]} numberOfLines={1}>
-              {t('product.outOfStock')}
-            </Text>
+        <View style={styles.footerRow}>
+          {inStock && (
+            <FooterStepper
+              value={quantity}
+              min={minQty}
+              inCart={!!cartItem}
+              onDecrement={handleDecrement}
+              onIncrement={handleIncrement}
+              onCommit={setQuantity}
+            />
           )}
-        </TouchableOpacity>
+          {renderCta()}
+        </View>
       </View>
 
       {toast}
@@ -266,118 +483,173 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     backgroundColor: COLORS.surfaceDeep,
   },
-  body: { padding: 16, gap: 12 },
 
-  // Product info
-  name: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  // Header actions (share + heart), 44pt targets around 22pt icons.
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  headerBtn: {
+    width: HEADER_BUTTON_SIZE,
+    height: HEADER_BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Price block
+  priceBlock: { paddingHorizontal: 16, paddingTop: 16 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 },
   price: {
-    fontSize: 28,
+    fontSize: 30,
     fontFamily: FONTS.price,
     fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
     color: COLORS.primaryLight,
     flexShrink: 1,
   },
-  stockLabel: {
-    fontSize: 13,
-    fontFamily: FONTS.serifSemiBold,
-    color: COLORS.success,
-    flexShrink: 0,
-    marginLeft: 12,
+  perUnit: { fontSize: 16, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
+  discountChip: {
+    alignSelf: 'center',
+    backgroundColor: COLORS.primaryTintStrong,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  outOfStock: { color: COLORS.error },
-  sectionTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginTop: 4 },
-  description: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim, lineHeight: 22 },
+  discountChipText: { fontSize: 12, fontFamily: FONTS.serifSemiBold, color: COLORS.primaryLight },
+  stockLine: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim, marginTop: 5 },
+  stockOut: { color: COLORS.error, fontFamily: FONTS.serifMedium },
 
-  // Price tiers
-  tiersBox: { gap: 8 },
-  tiersTable: {
-    borderRadius: RADIUS.input,
+  // Thumbnail strip
+  thumbStrip: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  thumb: {
+    width: THUMB_SIZE,
+    height: THUMB_SIZE,
+    borderRadius: RADIUS.card,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  tierHeader: { flexDirection: 'row', backgroundColor: COLORS.primary },
-  tierHeaderCell: {
-    flex: 1,
-    minHeight: TIER_ROW_MIN_HEIGHT,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    lineHeight: 20,
-    color: COLORS.ink,
-    fontFamily: FONTS.serifBold,
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  tierRow: { flexDirection: 'row', backgroundColor: COLORS.surface },
-  tierRowAlt: { backgroundColor: COLORS.surfaceElevated },
-  tierCell: {
-    flex: 1,
-    minHeight: TIER_ROW_MIN_HEIGHT,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    lineHeight: 20,
-    fontSize: 14,
-    fontFamily: FONTS.serif,
-    color: COLORS.cream,
-    textAlign: 'center',
-  },
-  tierPrice: { fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
-  // The tier the selected quantity falls into: gold rail + check mark.
-  tierRowActive: {
+    borderWidth: 2,
+    borderColor: 'transparent',
     backgroundColor: COLORS.surfaceElevated,
-    borderLeftWidth: 3,
-    borderLeftColor: COLORS.primary,
   },
-  tierQtyCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  tierCellActive: { color: COLORS.primaryLight, fontFamily: FONTS.serifSemiBold },
-  priceOld: {
-    fontSize: 16,
-    fontFamily: FONTS.price,
-    fontVariant: ['tabular-nums'],
-    color: COLORS.textMuted,
-    textDecorationLine: 'line-through',
-    marginLeft: 10,
-  },
-  priceCaption: { fontSize: 12, fontFamily: FONTS.serifMedium, color: COLORS.primaryLight, marginTop: -4 },
+  thumbActive: { borderColor: COLORS.primary },
+  thumbImage: { width: '100%', height: '100%' },
 
-  // Footer
-  footer: {
+  // Soft cards: volume discount + "check the description" note.
+  softCard: {
+    marginHorizontal: 16,
+    marginTop: 14,
     padding: 16,
-    gap: 12,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.card,
+  },
+  softTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  // 44pt minimum so every tier chip is a full touch target.
+  chip: {
+    minHeight: 44,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.button,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+  },
+  chipActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primaryTint },
+  chipText: {
+    fontSize: 13,
+    fontFamily: FONTS.serifMedium,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.cream,
+  },
+  chipTextActive: { color: COLORS.primaryLight },
+  infoCard: { flexDirection: 'row', gap: 12 },
+  infoBody: { flex: 1 },
+  infoTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginBottom: 6 },
+  infoText: { fontSize: 13, lineHeight: 19, fontFamily: FONTS.serif, color: COLORS.creamDim },
+
+  // Name + description + product id
+  nameBlock: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 8, gap: 10 },
+  name: { fontSize: 22, lineHeight: 28, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  description: { fontSize: 15, lineHeight: 24, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  idBlock: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
+  idCaption: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim, marginBottom: 3 },
+  sku: { fontSize: 16, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+
+  // Sticky footer: stepper box + CTA on one row.
+  footer: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     backgroundColor: COLORS.surface,
   },
-  footerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  qtyLabel: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream, flexShrink: 1 },
-  addBtn: {
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 52,
-    backgroundColor: COLORS.primary,
+    height: STEPPER_HEIGHT,
     borderRadius: RADIUS.button,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    backgroundColor: COLORS.surfaceElevated,
+    overflow: 'hidden',
   },
-  addBtnCentered: { justifyContent: 'center' },
-  addBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
-  addBtnText: {
-    color: COLORS.ink,
-    fontSize: 16,
+  stepperBtn: {
+    width: STEPPER_BUTTON_WIDTH,
+    height: STEPPER_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperValue: {
+    minWidth: 44,
+    height: STEPPER_HEIGHT,
+    padding: 0,
+    textAlign: 'center',
+    fontSize: 17,
+    fontFamily: FONTS.serifSemiBold,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.cream,
+  },
+  // The add-to-cart CTA stacks three lines (label / total / per-unit) with
+  // explicit line heights, so it grows past CTA_HEIGHT deterministically
+  // instead of clipping; the single-line states stay at CTA_HEIGHT.
+  cta: {
+    flex: 1,
+    minHeight: CTA_HEIGHT,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  ctaRow: { flexDirection: 'row', gap: 8 },
+  ctaDisabled: { backgroundColor: COLORS.surfaceElevated },
+  ctaText: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.ink, flexShrink: 1 },
+  ctaGoText: { fontSize: 17 },
+  ctaLabel: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontSize: 15,
+    lineHeight: 18,
     fontFamily: FONTS.serifBold,
-    flexShrink: 1,
-  },
-  addBtnPrice: {
     color: COLORS.ink,
+  },
+  // Stretched to the CTA width so adjustsFontSizeToFit has a bound to fit.
+  ctaAmount: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
     fontSize: 16,
+    lineHeight: 20,
     fontFamily: FONTS.price,
     fontVariant: ['tabular-nums'],
-    flexShrink: 0,
+    color: COLORS.ink,
   },
-  addBtnTextDisabled: { color: COLORS.textMuted },
+  ctaSub: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: FONTS.serifMedium,
+    color: COLORS.ink,
+    opacity: 0.72,
+  },
+  ctaTextDisabled: { color: COLORS.creamDim },
 
   // Error state — mirrors the Home empty state (icon + title + hint).
   errorText: {
@@ -390,7 +662,7 @@ const styles = StyleSheet.create({
   errorHint: {
     fontSize: 13,
     fontFamily: FONTS.serif,
-    color: COLORS.textMuted,
+    color: COLORS.creamDim,
     textAlign: 'center',
   },
   retryBtn: {

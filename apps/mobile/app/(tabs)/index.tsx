@@ -1,46 +1,77 @@
-import { useState, useEffect, memo } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  View,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
   Text,
   TextInput,
-  FlatList,
   TouchableOpacity,
-  StyleSheet,
-  RefreshControl,
-  ScrollView,
+  View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { productsApi, categoriesApi } from '@/lib/api';
-import { useCartStore } from '@/store/cart';
-import { useSearchStore } from '@/store/search';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { authApi, ordersApi, productsApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
 import { normalizeSearchQuery } from '@/lib/search';
-import { minUnitPrice } from '@/lib/pricing';
+import { useCartStore } from '@/store/cart';
+import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
+import { useFavoritesStore } from '@/store/favorites';
+import { useNotificationsStore } from '@/store/notifications';
+import { useSearchStore } from '@/store/search';
+import { ProductCard } from '@/components/ProductCard';
+import { CurrencySheet, LanguageSheet } from '@/components/SelectorSheets';
 import { ProductCardSkeleton } from '@/components/Skeleton';
-import { PlaceholderImage } from '@/components/PlaceholderImage';
+import { SortPills } from '@/components/SortPills';
 import { useToast } from '@/components/Toast';
 import type { Product, SortOption } from '@/types';
 
+type IoniconName = keyof typeof Ionicons.glyphMap;
+
 const SEARCH_DEBOUNCE_MS = 400;
-// Chips are 34pt and sort pills 28pt tall; the slop brings both rows up to
-// the 44pt touch-target minimum without loosening the visual density.
-const CHIP_HIT_SLOP = { top: 5, bottom: 5 };
-const PILL_HIT_SLOP = { top: 8, bottom: 8 };
+const FEED_LIMIT = 20;
+const SKELETON_ROWS: null[] = Array(6).fill(null);
+
+// Search field is a fixed 50pt pill so the recent-searches overlay can be
+// anchored under it deterministically (block top padding + field + 4pt gap).
+const SEARCH_HEIGHT = 50;
+const SEARCH_BLOCK_TOP = 12;
+const RECENT_PANEL_TOP = SEARCH_BLOCK_TOP + SEARCH_HEIGHT + 4;
+
+// Selector pills are 28pt tall; the slop lifts them to the 44pt minimum.
+const PILL_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
+// 16–18pt glyph buttons (clear, remove-recent) reach 44pt with 14pt slop.
+const ICON_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
+// 12pt text links ("Clear All") need 16pt of slop to reach 44pt.
+const TEXT_HIT_SLOP = { top: 16, bottom: 16, left: 16, right: 16 };
+
+// The prototype pairs EN with the GB flag; the sheets own the full list.
+const LANGUAGE_FLAGS: Record<string, string> = { en: '🇬🇧', ru: '🇷🇺', tr: '🇹🇷' };
+
+/** First word of the buyer's name (or company) for the greeting; '' for guests. */
+function greetingName(fullName?: string | null, companyName?: string | null): string {
+  const source = (fullName ?? '').trim() || (companyName ?? '').trim();
+  return source.split(/\s+/)[0] ?? '';
+}
 
 export default function HomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [focused, setFocused] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortOption>('newest');
   const [refreshing, setRefreshing] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [sort, setSort] = useState<SortOption>('newest');
   const addItem = useCartStore((s) => s.addItem);
+  const favoritesCount = useFavoritesStore((s) => s.items.length);
+  const orderBadge = useNotificationsStore((s) => s.orderBadge);
+  const currencyCode = useCurrencyStore((s) => s.code);
   const { recent, addRecent, removeRecent, clearAll } = useSearchStore();
   const { toast, showToast } = useToast();
 
@@ -49,33 +80,47 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: categoriesData } = useQuery({
-    queryKey: ['categories'],
-    queryFn: categoriesApi.list,
-    staleTime: Infinity,
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const { data: orders, refetch: refetchOrders } = useQuery({
+    queryKey: ['orders'],
+    queryFn: ordersApi.list,
+    retry: false,
   });
-  const categories = categoriesData ?? [];
 
   // The input keeps whatever the user typed; the query itself runs on the
   // normalized form, so " Кроссовки " and "Кроссовки" share one cache entry
   // and stray spaces can never produce an empty result.
   const normalizedSearch = normalizeSearchQuery(debouncedSearch);
+  // Results mode switches on the raw text so the header reflows immediately;
+  // placeholderData keeps the previous grid until the debounced query lands.
+  const isSearching = normalizeSearchQuery(search).length > 0;
+
+  // Sort applies to search results only; the "Freshest" feed is always newest.
+  const feedSort: SortOption = normalizedSearch ? sort : 'newest';
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['products', normalizedSearch, activeCategory, sort],
+    queryKey: ['products', normalizedSearch, null, feedSort],
     queryFn: () =>
       productsApi.list({
         search: normalizedSearch || undefined,
-        categoryId: activeCategory ?? undefined,
-        sort,
-        limit: 20,
+        sort: feedSort,
+        limit: FEED_LIMIT,
       }),
     placeholderData: (prev) => prev,
   });
 
   const products: Product[] = data?.products ?? [];
+  const showSkeleton = isLoading && products.length === 0;
+  // One FlatList for both states: the header (with the search input) must
+  // stay mounted across the skeleton → data swap or the field loses focus.
+  const rows: Array<Product | null> = showSkeleton ? SKELETON_ROWS : products;
 
-  const handleAddToCart = (product: Product) => {
+  const name = greetingName(me?.fullName, me?.companyName);
+  const greeting = name ? t('homeQuick.greeting', { name }) : t('homeQuick.greetingGuest');
+  const language = (i18n.language ?? 'en').slice(0, 2).toLowerCase();
+  const ordersCount = orders?.length ?? 0;
+
+  const handleQuickAdd = (product: Product) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product);
     showToast(t('product.addedToCart'));
@@ -83,7 +128,7 @@ export default function HomeScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refetch();
+    await Promise.all([refetch(), refetchOrders()]);
     setRefreshing(false);
   };
 
@@ -99,272 +144,339 @@ export default function HomeScreen() {
     setFocused(false);
   };
 
-  const SORT_OPTIONS: {
-    key: SortOption;
-    label: string;
-    a11yLabel: string;
-    icon?: 'arrow-up' | 'arrow-down';
-  }[] = [
-    { key: 'newest', label: t('home.sortNewest'), a11yLabel: t('home.sortNewest') },
-    { key: 'price_asc', label: t('home.sortPriceLow'), a11yLabel: t('home.sortPriceLowA11y'), icon: 'arrow-up' },
-    { key: 'price_desc', label: t('home.sortPriceHigh'), a11yLabel: t('home.sortPriceHighA11y'), icon: 'arrow-down' },
-  ];
-
   const showRecent = focused && search === '' && recent.length > 0;
 
-  return (
-    <View style={styles.container}>
-      {/* Search bar */}
-      <View style={styles.searchWrap}>
-        <Ionicons name="search" size={18} color={COLORS.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t('home.search')}
-          placeholderTextColor={COLORS.textMuted}
-          value={search}
-          onChangeText={setSearch}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onSubmitEditing={handleSearchSubmit}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-        />
+  const header = (
+    <View>
+      {/* Greeting + selector pills + bell */}
+      <View style={styles.topRow}>
+        <Text style={styles.greeting} numberOfLines={1}>
+          {greeting}
+        </Text>
+        <View style={styles.topActions}>
+          <SelectorPill
+            flag={CURRENCY_FLAGS[currencyCode] ?? ''}
+            label={currencyCode}
+            suffix={currencySymbol(currencyCode)}
+            a11yLabel={t('sheet.currency')}
+            onPress={() => setCurrencyOpen(true)}
+          />
+          <SelectorPill
+            flag={LANGUAGE_FLAGS[language] ?? ''}
+            label={language.toUpperCase()}
+            a11yLabel={t('sheet.language')}
+            onPress={() => setLanguageOpen(true)}
+          />
+          <TouchableOpacity
+            style={styles.bell}
+            onPress={() => router.push('/orders')}
+            hitSlop={ICON_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={
+              orderBadge > 0 ? `${t('homeQuick.orders')}: ${orderBadge}` : t('homeQuick.orders')
+            }
+          >
+            <Ionicons
+              name={orderBadge > 0 ? 'notifications' : 'notifications-outline'}
+              size={24}
+              color={orderBadge > 0 ? COLORS.primaryLight : COLORS.cream}
+            />
+            {orderBadge > 0 ? <View style={styles.bellDot} /> : null}
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Recent searches panel */}
-      {showRecent && (
-        <View style={styles.recentPanel}>
-          <View style={styles.recentHeader}>
-            <Text style={styles.recentTitle}>{t('home.recentSearches')}</Text>
-            <TouchableOpacity onPress={clearAll} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <Text style={styles.clearAll}>{t('home.clearHistory')}</Text>
-            </TouchableOpacity>
-          </View>
-          {recent.map((term) => (
+      {/* Search pill — the recent-searches panel overlays whatever sits
+          below instead of pushing it down, so focusing never reflows. */}
+      <View style={styles.searchBlock}>
+        <View style={styles.searchWrap}>
+          <Ionicons name="search" size={20} color={COLORS.creamDim} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={t('home.search')}
+            placeholderTextColor={COLORS.creamDim}
+            accessibilityLabel={t('home.search')}
+            value={search}
+            onChangeText={setSearch}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onSubmitEditing={handleSearchSubmit}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {search.length > 0 ? (
             <TouchableOpacity
-              key={term}
-              style={styles.recentItem}
-              onPress={() => handleRecentSelect(term)}
-            >
-              <Ionicons name="time-outline" size={16} color={COLORS.textMuted} />
-              <Text style={styles.recentTerm} numberOfLines={1}>
-                {term}
-              </Text>
-              <TouchableOpacity
-                onPress={() => removeRecent(term)}
-                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.delete')}
-              >
-                <Ionicons name="close" size={16} color={COLORS.textMuted} />
-              </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      {/* Category chips — flexGrow: 0 keeps the horizontal rows at their
-          natural height; without it they absorb the free vertical space and
-          the chips stretch whenever the product grid below is short/empty. */}
-      <ScrollView
-        horizontal
-        style={styles.chipsRow}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsContainer}
-        keyboardShouldPersistTaps="handled"
-      >
-        <TouchableOpacity
-          style={[styles.chip, activeCategory === null && styles.chipActive]}
-          onPress={() => setActiveCategory(null)}
-          hitSlop={CHIP_HIT_SLOP}
-        >
-          <Text style={[styles.chipText, activeCategory === null && styles.chipTextActive]}>
-            {t('home.allCategories')}
-          </Text>
-        </TouchableOpacity>
-        {categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            style={[styles.chip, activeCategory === cat.id && styles.chipActive]}
-            onPress={() => setActiveCategory(cat.id)}
-            hitSlop={CHIP_HIT_SLOP}
-          >
-            <Text style={[styles.chipText, activeCategory === cat.id && styles.chipTextActive]}>
-              {cat.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      {/* Sort pills */}
-      <ScrollView
-        horizontal
-        style={styles.sortRow}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.sortContainer}
-        keyboardShouldPersistTaps="handled"
-      >
-        {SORT_OPTIONS.map((opt) => {
-          const active = sort === opt.key;
-          return (
-            <TouchableOpacity
-              key={opt.key}
-              style={[styles.sortPill, active && styles.sortPillActive]}
-              onPress={() => setSort(opt.key)}
-              hitSlop={PILL_HIT_SLOP}
+              onPress={() => setSearch('')}
+              hitSlop={ICON_HIT_SLOP}
               accessibilityRole="button"
-              accessibilityLabel={opt.a11yLabel}
-              accessibilityState={{ selected: active }}
+              accessibilityLabel={t('home.clearSearch')}
             >
-              {opt.icon && (
-                <Ionicons
-                  name={opt.icon}
-                  size={12}
-                  color={active ? COLORS.ink : COLORS.creamDim}
-                />
-              )}
-              <Text style={[styles.sortText, active && styles.sortTextActive]}>
-                {opt.label}
-              </Text>
+              <Ionicons name="close-circle" size={18} color={COLORS.creamDim} />
             </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+          ) : null}
+        </View>
 
-      {/* Product grid */}
-      {isLoading && products.length === 0 ? (
-        <FlatList
-          style={styles.grid}
-          data={Array(6).fill(null)}
-          keyExtractor={(_, i) => String(i)}
-          numColumns={2}
-          contentContainerStyle={styles.list}
-          renderItem={() => (
-            <View style={styles.cardWrap}>
-              <ProductCardSkeleton />
+        {showRecent ? (
+          <View style={styles.recentPanel}>
+            <View style={styles.recentHeader}>
+              <Text style={styles.recentTitle}>{t('home.recentSearches')}</Text>
+              <TouchableOpacity onPress={clearAll} hitSlop={TEXT_HIT_SLOP} accessibilityRole="button">
+                <Text style={styles.clearAll}>{t('home.clearHistory')}</Text>
+              </TouchableOpacity>
             </View>
-          )}
-        />
+            {recent.map((term) => (
+              <TouchableOpacity
+                key={term}
+                style={styles.recentItem}
+                onPress={() => handleRecentSelect(term)}
+              >
+                <Ionicons name="time-outline" size={16} color={COLORS.textMuted} />
+                <Text style={styles.recentTerm} numberOfLines={1}>
+                  {term}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => removeRecent(term)}
+                  hitSlop={ICON_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.delete')}
+                >
+                  <Ionicons name="close" size={16} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      {isSearching ? (
+        <>
+          <SortPills value={sort} onChange={setSort} />
+          <View style={[styles.sectionRow, styles.resultsRow]}>
+            <Text style={styles.resultsLabel}>{t('catalog.results')}</Text>
+          </View>
+        </>
       ) : (
-        <FlatList
-          style={styles.grid}
-          data={products}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={[styles.list, products.length === 0 && styles.listEmpty]}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              colors={[COLORS.primary]}
-              tintColor={COLORS.primary}
+        <>
+          {/* Quick tiles: Categories · Favorites · Orders */}
+          <View style={styles.tilesRow}>
+            <QuickTile
+              icon="grid-outline"
+              label={t('homeQuick.categories')}
+              onPress={() => router.push('/(tabs)/catalog')}
             />
-          }
-          ListEmptyComponent={
-            <View style={styles.centered}>
-              <Ionicons name="search-outline" size={44} color={COLORS.textMuted} />
-              <Text style={styles.emptyText}>{t('home.noProducts')}</Text>
-              <Text style={styles.emptyHint}>{t('home.tryDifferentSearch')}</Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <View style={styles.cardWrap}>
+            <QuickTile
+              icon="heart-outline"
+              label={t('homeQuick.favorites')}
+              count={favoritesCount}
+              onPress={() => router.push('/(tabs)/favorites')}
+            />
+            <QuickTile
+              icon="cube-outline"
+              label={t('homeQuick.orders')}
+              count={ordersCount}
+              highlight={orderBadge > 0}
+              onPress={() => router.push('/orders')}
+            />
+          </View>
+
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>{t('homeQuick.freshest')}</Text>
+            <Ionicons name="grid" size={16} color={COLORS.primaryLight} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <FlatList
+        style={styles.grid}
+        data={rows}
+        keyExtractor={(item, index) => (item ? item.id : `skeleton-${index}`)}
+        numColumns={2}
+        ListHeaderComponent={header}
+        // Lifts the header (and its recent-searches overlay) above the cells.
+        ListHeaderComponentStyle={styles.headerLayer}
+        contentContainerStyle={[styles.list, rows.length === 0 && styles.listEmpty]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Ionicons name="search-outline" size={44} color={COLORS.textMuted} />
+            <Text style={styles.emptyText}>{t('home.noProducts')}</Text>
+            <Text style={styles.emptyHint}>{t('home.tryDifferentSearch')}</Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.cardWrap}>
+            {item ? (
               <ProductCard
                 product={item}
+                variant="home"
                 onPress={() => router.push(`/product/${item.id}`)}
-                onAddToCart={() => handleAddToCart(item)}
+                onQuickAdd={() => handleQuickAdd(item)}
               />
-            </View>
-          )}
-        />
-      )}
+            ) : (
+              <ProductCardSkeleton />
+            )}
+          </View>
+        )}
+      />
+
+      <LanguageSheet visible={languageOpen} onClose={() => setLanguageOpen(false)} />
+      <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
 
       {toast}
     </View>
   );
 }
 
-interface ProductCardProps {
-  product: Product;
+interface SelectorPillProps {
+  flag: string;
+  label: string;
+  /** Currency symbol, muted, after the code. */
+  suffix?: string;
+  a11yLabel: string;
   onPress: () => void;
-  onAddToCart: () => void;
 }
 
-const ProductCard = memo(function ProductCard({ product, onPress, onAddToCart }: ProductCardProps) {
-  const { t } = useTranslation();
-  const inStock = product.inStock;
-
+/** Web-header parity pill: flag + code inside a gold-tinted hairline. */
+function SelectorPill({ flag, label, suffix, a11yLabel, onPress }: SelectorPillProps) {
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
-      <PlaceholderImage uri={product.images?.[0]} style={styles.cardImage} />
-      <View style={styles.cardBody}>
-        {/* Fixed two-line title block: cards keep one height whether the
-            name wraps or not, so grid rows never jump. */}
-        <Text style={styles.cardName} numberOfLines={2}>
-          {product.name}
-        </Text>
-        {/* Wholesale cards lead with the best reachable tier price. */}
-        <Text style={styles.cardPrice} numberOfLines={1}>
-          {product.priceTiers?.length
-            ? t('product.fromPrice', { price: formatPrice(minUnitPrice(product)) })
-            : formatPrice(Number(product.price || 0))}
-        </Text>
-        <TouchableOpacity
-          style={[styles.addBtn, !inStock && styles.addBtnDisabled]}
-          onPress={onAddToCart}
-          disabled={!inStock}
-          activeOpacity={0.7}
-          hitSlop={{ top: 2, bottom: 2 }}
-          accessibilityRole="button"
-          accessibilityLabel={inStock ? t('product.addToCart') : t('product.outOfStock')}
-        >
-          {inStock ? (
-            <Ionicons name="add" size={20} color={COLORS.ink} />
-          ) : (
-            <Text style={styles.addBtnDisabledText} numberOfLines={1}>
-              {t('product.outOfStock')}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
+    <Pressable
+      onPress={onPress}
+      hitSlop={PILL_HIT_SLOP}
+      style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${a11yLabel}: ${label}`}
+    >
+      {flag ? <Text style={styles.pillFlag}>{flag}</Text> : null}
+      <Text style={styles.pillLabel}>{label}</Text>
+      {suffix ? <Text style={styles.pillSuffix}>{suffix}</Text> : null}
+    </Pressable>
   );
-});
+}
+
+interface QuickTileProps {
+  icon: IoniconName;
+  label: string;
+  /** Shown top-right; omitted for tiles without a count (Categories). */
+  count?: number;
+  /** Gold count: unseen order updates arrived by push. */
+  highlight?: boolean;
+  onPress: () => void;
+}
+
+function QuickTile({ icon, label, count, highlight, onPress }: QuickTileProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+      accessibilityRole="button"
+      accessibilityLabel={count === undefined ? label : `${label}: ${count}`}
+    >
+      <Ionicons name={icon} size={22} color={COLORS.cream} />
+      <Text style={styles.tileLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {count !== undefined ? (
+        <Text style={[styles.tileCount, highlight && styles.tileCountHighlight]}>{count}</Text>
+      ) : null}
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 6 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 40 },
 
-  // Search
-  searchWrap: {
+  // Greeting row
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
-    marginHorizontal: 12,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    backgroundColor: COLORS.surface,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  greeting: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 20,
+    letterSpacing: -0.4,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 },
+  bell: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  bellDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: COLORS.primary,
+    borderWidth: 1.5,
+    borderColor: COLORS.surfaceDeep,
+  },
+
+  // Selector pills (currency / language)
+  pill: {
+    height: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.primaryTintBorder,
+  },
+  pillPressed: { backgroundColor: COLORS.primaryTint },
+  pillFlag: { fontSize: 13 },
+  pillLabel: { fontSize: 12, fontFamily: FONTS.serifMedium, color: COLORS.cream },
+  pillSuffix: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
+
+  // Search
+  searchBlock: {
+    paddingHorizontal: 14,
+    paddingTop: SEARCH_BLOCK_TOP,
+    paddingBottom: 8,
+    zIndex: 20,
+  },
+  searchWrap: {
+    height: SEARCH_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: 14,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 11,
-    fontSize: 15,
+    paddingVertical: 0,
+    fontSize: 16,
     fontFamily: FONTS.serif,
     color: COLORS.cream,
   },
 
-  // Recent searches — overlays the chips/grid instead of pushing them down,
-  // so focusing the field never reflows the screen. Top = search margin (12)
-  // + field height (44) + gap (4).
+  // Recent searches — anchored under the search pill inside the header.
   recentPanel: {
     position: 'absolute',
-    top: 60,
-    left: 12,
-    right: 12,
+    top: RECENT_PANEL_TOP,
+    left: 14,
+    right: 14,
     zIndex: 20,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.card,
@@ -391,92 +503,64 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 44,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
   recentTerm: { flex: 1, fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream },
 
-  // Category chips
-  chipsRow: { flexGrow: 0 },
-  chipsContainer: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 4,
-    gap: 8,
-    alignItems: 'center',
-  },
-  chip: {
-    height: 34,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 13, color: COLORS.creamDim, fontFamily: FONTS.serifMedium },
-  chipTextActive: { color: COLORS.ink, fontFamily: FONTS.serifSemiBold },
-
-  // Sort pills
-  sortRow: { flexGrow: 0 },
-  sortContainer: {
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 8,
-    gap: 8,
-    alignItems: 'center',
-  },
-  sortPill: {
-    height: 28,
+  // Quick tiles
+  tilesRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    gap: 10,
     paddingHorizontal: 14,
-    borderRadius: RADIUS.pill,
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
+  tile: {
+    flex: 1,
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     backgroundColor: COLORS.surfaceElevated,
   },
-  sortPillActive: { backgroundColor: COLORS.primaryDark },
-  sortText: { fontSize: 12, color: COLORS.creamDim, fontFamily: FONTS.serifMedium },
-  sortTextActive: { color: COLORS.ink, fontFamily: FONTS.serifSemiBold },
+  tilePressed: { opacity: 0.8 },
+  tileLabel: { fontSize: 13, fontFamily: FONTS.serifMedium, color: COLORS.cream },
+  tileCount: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    fontSize: 15,
+    fontFamily: FONTS.price,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.creamDim,
+  },
+  tileCountHighlight: { color: COLORS.primaryLight },
+
+  // Section heading / results label
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
+  },
+  sectionTitle: { fontSize: 17, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  resultsLabel: { fontSize: 13, fontFamily: FONTS.serifMedium, color: COLORS.creamDim },
+  // Sits right under the sort pills, which carry their own bottom padding.
+  resultsRow: { paddingTop: 4 },
 
   // Product grid — each cell is a 50%-wide wrapper with its own padding, so
   // every card (including a lone card in the last row) gets the same width.
   grid: { flex: 1 },
-  list: { padding: 6, paddingBottom: 24 },
+  headerLayer: { zIndex: 20 },
+  list: { paddingHorizontal: 5, paddingBottom: 24 },
   listEmpty: { flexGrow: 1 },
-  cardWrap: { width: '50%', padding: 6 },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.card,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: COLORS.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  cardImage: { width: '100%', aspectRatio: 1 },
-  cardBody: { padding: 10, gap: 6 },
-  cardName: {
-    fontSize: 13,
-    lineHeight: 18,
-    height: 36,
-    fontFamily: FONTS.serifSemiBold,
-    color: COLORS.cream,
-  },
-  cardPrice: { fontSize: 15, fontFamily: FONTS.price, fontVariant: ['tabular-nums'], color: COLORS.primaryLight },
-  addBtn: {
-    height: 40,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addBtnDisabled: { backgroundColor: COLORS.surfaceElevated },
-  addBtnDisabledText: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.serifSemiBold },
+  cardWrap: { width: '50%', padding: 5 },
   emptyText: { fontSize: 16, fontFamily: FONTS.serifSemiBold, color: COLORS.creamDim, marginTop: 6 },
-  emptyHint: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.textMuted },
+  emptyHint: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
 });

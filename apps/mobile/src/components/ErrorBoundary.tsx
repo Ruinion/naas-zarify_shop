@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import i18n from '@/lib/i18n';
-import { COLORS, RADIUS } from '@/lib/config';
+import { COLORS, FONTS, RADIUS } from '@/lib/config';
 
 /**
  * Central crash-report hook point.
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: FONTS.serifBold,
     color: COLORS.cream,
     textAlign: 'center',
   },
@@ -106,5 +106,5 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     marginTop: 8,
   },
-  btnText: { color: COLORS.ink, fontWeight: 'bold', fontSize: 15 },
+  btnText: { color: COLORS.ink, fontFamily: FONTS.serifBold, fontSize: 15 },
 });
