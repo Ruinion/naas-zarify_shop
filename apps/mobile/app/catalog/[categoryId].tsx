@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { directional } from '@/lib/rtl';
 import { Skeleton } from '@/components/Skeleton';
 import type { Category, Subcategory } from '@/types';
 
@@ -235,7 +236,7 @@ export default function CategoryScreen() {
               {item.label}
             </Text>
             {item.drillsDown ? (
-              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+              <Ionicons name={directional('chevron-forward', 'chevron-back')} size={18} color={COLORS.textMuted} />
             ) : null}
           </Pressable>
         )}

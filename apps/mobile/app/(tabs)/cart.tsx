@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { isRTL, isolateLTR, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
@@ -170,21 +171,27 @@ function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }:
   const atMax = quantity >= MAX_QUANTITY;
   const pct = discountPercent(product, quantity);
 
+  // Destructive swipe actions live on the trailing edge. The gesture handler
+  // keeps "left"/"right" physical even in RTL, so the delete pane goes into
+  // the physically-left slot when the layout is mirrored.
+  const renderDelete = () => (
+    <TouchableOpacity
+      style={styles.deleteAction}
+      onPress={onRemove}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.delete')}
+    >
+      <Ionicons name="trash-outline" size={22} color={COLORS.white} />
+      <Text style={styles.deleteActionLabel} numberOfLines={1} adjustsFontSizeToFit>
+        {t('common.delete')}
+      </Text>
+    </TouchableOpacity>
+  );
+
   return (
     <Swipeable
-      renderRightActions={() => (
-        <TouchableOpacity
-          style={styles.deleteAction}
-          onPress={onRemove}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.delete')}
-        >
-          <Ionicons name="trash-outline" size={22} color={COLORS.white} />
-          <Text style={styles.deleteActionLabel} numberOfLines={1} adjustsFontSizeToFit>
-            {t('common.delete')}
-          </Text>
-        </TouchableOpacity>
-      )}
+      renderLeftActions={isRTL() ? renderDelete : undefined}
+      renderRightActions={isRTL() ? undefined : renderDelete}
     >
       <View style={styles.row}>
         <TouchableOpacity
@@ -215,7 +222,7 @@ function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }:
             {pct > 0 && (
               <View style={styles.chip}>
                 <Text style={styles.chipText} numberOfLines={1}>
-                  {t('b2b.discountPct', { pct })}
+                  {isolateLTR(t('b2b.discountPct', { pct }))}
                 </Text>
               </View>
             )}
@@ -286,7 +293,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     lineHeight: 34,
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
   },
@@ -381,6 +388,8 @@ const styles = StyleSheet.create({
   heartBtn: {
     width: 44,
     height: STEP_BUTTON_HEIGHT,
+    // Hug the leading edge on both platforms (Yoga reverses the cross axis in RTL).
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
   stepper: {

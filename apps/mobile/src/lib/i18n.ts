@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { CONFIG } from './config';
+import { applyLanguageDirection, requestRestart, type DirectionResult } from './rtl';
 
 const resources = {
   en: {
@@ -282,6 +283,11 @@ const resources = {
         currency: 'Currency',
         payable: 'You can pay in',
         reference: 'Reference only',
+      },
+      rtl: {
+        restartTitle: 'Restart required',
+        restartMessage: 'Close Zarify Shop completely and open it again to switch the layout direction.',
+        reloadNow: 'Reload now',
       },
     },
   },
@@ -563,6 +569,11 @@ const resources = {
         payable: 'Можно оплатить в',
         reference: 'Только для справки',
       },
+      rtl: {
+        restartTitle: 'Нужен перезапуск',
+        restartMessage: 'Полностью закройте Zarify Shop и откройте снова, чтобы применить новое направление интерфейса.',
+        reloadNow: 'Перезагрузить',
+      },
     },
   },
   tr: {
@@ -843,11 +854,301 @@ const resources = {
         payable: 'Ödeme yapabileceğiniz para birimleri',
         reference: 'Yalnızca bilgi amaçlı',
       },
+      rtl: {
+        restartTitle: 'Yeniden başlatma gerekli',
+        restartMessage: 'Düzen yönünü değiştirmek için Zarify Shop’u tamamen kapatıp yeniden açın.',
+        reloadNow: 'Şimdi yenile',
+      },
+    },
+  },
+  fa: {
+    translation: {
+      common: {
+        close: 'بستن',
+        loading: 'در حال بارگذاری...',
+        error: 'مشکلی پیش آمد',
+        errorTitle: 'خطا',
+        genericError: 'مشکلی پیش آمد. لطفاً دوباره تلاش کنید.',
+        retry: 'تلاش مجدد',
+        cancel: 'انصراف',
+        save: 'ذخیره',
+        delete: 'حذف',
+        edit: 'ویرایش',
+        back: 'بازگشت',
+        ok: 'تأیید',
+        done: 'تمام',
+        offline: 'اتصال اینترنت برقرار نیست',
+        decrease: 'کاهش تعداد',
+        increase: 'افزایش تعداد',
+      },
+      auth: {
+        login: 'ورود',
+        register: 'ثبت‌نام',
+        logout: 'خروج',
+        email: 'ایمیل',
+        password: 'رمز عبور',
+        name: 'نام کامل',
+        companyName: 'نام شرکت',
+        phone: 'تلفن',
+        noAccount: 'حساب کاربری ندارید؟',
+        haveAccount: 'قبلاً حساب دارید؟',
+        loginError: 'ایمیل یا رمز عبور نادرست است',
+        registerError: 'ثبت‌نام ناموفق بود',
+        biometric: 'ورود با بیومتریک',
+        createAccount: 'حساب کاربری بسازید',
+        tagline: 'خرید هوشمند، زندگی بهتر',
+      },
+      home: {
+        title: 'Zarify Shop',
+        search: 'جستجوی کالا...',
+        allCategories: 'همه',
+        noProducts: 'کالایی یافت نشد',
+        sortNewest: 'جدیدترین',
+        sortPriceLow: 'قیمت',
+        sortPriceHigh: 'قیمت',
+        sortPriceLowA11y: 'قیمت: از کم به زیاد',
+        sortPriceHighA11y: 'قیمت: از زیاد به کم',
+        recentSearches: 'جستجوهای اخیر',
+        clearHistory: 'پاک کردن',
+        clearSearch: 'پاک کردن جستجو',
+        tryDifferentSearch: 'عبارت یا دسته‌بندی دیگری را امتحان کنید',
+      },
+      product: {
+        addToCart: 'افزودن به سبد',
+        addedToCart: 'به سبد اضافه شد',
+        outOfStock: 'ناموجود',
+        description: 'توضیحات',
+        inStock: 'موجودی',
+        priceTiers: 'تخفیف عمده',
+        minQty: 'حداقل سفارش',
+        minShort: 'حداقل {{count}}',
+        tierFrom: 'از {{count}}',
+        fromPrice: 'از {{price}}',
+        yourPrice: 'قیمت شما',
+        unitPrice: 'قیمت واحد',
+        quantity: 'تعداد',
+      },
+      cart: {
+        title: 'سبد خرید',
+        empty: 'سبد خرید خالی است',
+        total: 'جمع کل',
+        checkout: 'ثبت سفارش',
+        remove: 'حذف',
+        continueShopping: 'ادامه خرید',
+      },
+      checkout: {
+        stepAddress: 'آدرس · مرحله 1 از 3',
+        stepDelivery: 'ارسال · مرحله 2 از 3',
+        stepConfirm: 'تأیید · مرحله 3 از 3',
+        newAddress: 'آدرس جدید',
+        continueToDelivery: 'ادامه: ارسال',
+        continueToConfirm: 'ادامه: تأیید',
+        shipment: 'محموله',
+        shipmentLine: '{{count}} کالا · {{weight}} kg · {{volume}} m³',
+        deliveryMethod: 'روش ارسال',
+        noDeliveryOptions: 'برای کشور انتخاب‌شده هنوز روش ارسالی در دسترس نیست.',
+        deliveryTypes: {
+          truck: 'زمینی',
+          railway: 'ریلی',
+          air: 'هوایی',
+        },
+        tariffRates: '{{kg}}/kg · {{m3}}/m³',
+        tariffFee: ' · +{{fee}} کارمزد',
+        delivery: 'ارسال',
+        deliveryCost: 'هزینه ارسال',
+        subtotal: 'جمع جزء',
+        calcFailed: 'محاسبه هزینه ممکن نشد',
+        missingData: 'اطلاعات ثبت سفارش ناقص است',
+        pickAddressFirst: 'لطفاً ابتدا آدرس ارسال را انتخاب کنید.',
+        chooseAddress: 'انتخاب آدرس',
+        backToCart: 'بازگشت به سبد',
+        syncFailed: 'همگام‌سازی سبد خرید ممکن نشد',
+        checkConnection: 'اتصال خود را بررسی کنید و دوباره تلاش کنید.',
+        tariffsFailed: 'بارگذاری روش‌های ارسال ممکن نشد',
+        invalidSession: 'نشست ثبت سفارش نامعتبر است',
+        restartCheckout: 'لطفاً ثبت سفارش را دوباره از سبد خرید شروع کنید.',
+        orderSummary: 'خلاصه سفارش',
+        destination: 'کشور مقصد',
+        method: 'روش',
+        deliveryTbd: 'هزینه ارسال را فروشنده اضافه می‌کند.',
+        placeOrder: 'ثبت سفارش',
+        orderFailed: 'ثبت سفارش ناموفق بود',
+      },
+      addresses: {
+        add: 'افزودن آدرس',
+        empty: 'هنوز آدرسی ذخیره نشده',
+        noneSelected: 'آدرسی برای ویرایش انتخاب نشده',
+        autocompletePlaceholder: 'آدرس را وارد کنید…',
+        fields: {
+          label: 'عنوان (مثلاً دفتر)',
+          city: 'شهر *',
+          street: 'خیابان',
+          building: 'پلاک',
+          apartment: 'واحد / دفتر',
+          zipCode: 'کد پستی',
+        },
+        cityRequiredTitle: 'شهر الزامی است',
+        cityRequiredBody: 'لطفاً شهر این آدرس را وارد کنید.',
+        saveError: 'ذخیره آدرس ممکن نشد',
+        updateError: 'به‌روزرسانی آدرس ممکن نشد',
+        deleteError: 'حذف آدرس ممکن نشد',
+        deleteConfirm: 'آدرس حذف شود؟',
+      },
+      countries: {
+        RU: 'روسیه',
+        BY: 'بلاروس',
+        TR: 'ترکیه',
+      },
+      profile: {
+        title: 'پروفایل',
+        editProfile: 'ویرایش پروفایل',
+        addresses: 'آدرس‌های من',
+        orders: 'سفارش‌های من',
+        settings: 'تنظیمات',
+        logout: 'خروج',
+        guest: 'مهمان',
+        logoutConfirm: 'آیا مطمئن هستید که می‌خواهید خارج شوید؟',
+        logoutError: 'خروج ممکن نشد. لطفاً دوباره تلاش کنید.',
+        savedTitle: 'ذخیره شد',
+        savedBody: 'پروفایل به‌روزرسانی شد.',
+        saveError: 'به‌روزرسانی پروفایل ممکن نشد.',
+        saveChanges: 'ذخیره تغییرات',
+        namePlaceholder: 'نام شما',
+        companyPlaceholder: 'شرکت شما',
+        phonePlaceholder: '+98 912 345 6789',
+      },
+      settings: {
+        language: 'زبان',
+        security: 'امنیت',
+        about: 'درباره برنامه',
+        version: 'نسخه',
+        changePassword: 'تغییر رمز عبور',
+        currentPassword: 'رمز عبور فعلی',
+        newPassword: 'رمز عبور جدید (حداقل 8 نویسه)',
+        updatePassword: 'به‌روزرسانی رمز عبور',
+        passwordChanged: 'رمز عبور با موفقیت تغییر کرد.',
+        passwordIncorrect: 'رمز عبور فعلی نادرست است.',
+        passwordTooShortTitle: 'خیلی کوتاه',
+        passwordTooShort: 'رمز عبور باید حداقل 8 نویسه باشد.',
+      },
+      tabs: {
+        home: 'خانه',
+        cart: 'سبد خرید',
+        chat: 'گفت‌وگو',
+        profile: 'پروفایل',
+      },
+      orders: {
+        title: 'سفارش‌های من',
+        empty: 'هنوز سفارشی ندارید',
+        items: 'کالا',
+        notFound: 'سفارش پیدا نشد',
+        loadError: 'بارگذاری سفارش ناموفق بود',
+        tracking: 'کد رهگیری',
+        status: {
+          new: 'جدید',
+          paid: 'پرداخت‌شده',
+          processing: 'در حال پردازش',
+          shipped: 'ارسال‌شده',
+          delivered: 'تحویل‌شده',
+          cancelled: 'لغوشده',
+        },
+      },
+      chat: {
+        title: 'گفت‌وگو با پشتیبانی',
+        inputPlaceholder: 'پیام خود را بنویسید...',
+        send: 'ارسال',
+        online: 'آنلاین',
+        connecting: 'در حال اتصال…',
+        connectionFailed: 'اتصال به گفت‌وگو برقرار نشد',
+        noThreadTitle: 'هنوز گفت‌وگویی نیست',
+        noThreadText: 'پس از اولین سفارش، کارشناس با شما تماس می‌گیرد',
+        sendFailed: 'پیام ارسال نشد. لطفاً دوباره تلاش کنید.',
+        emptyTitle: 'فعلاً گفت‌وگویی نیست',
+        emptyHint: 'همین‌جا به پشتیبانی پیام دهید — کارشناس در ساعات کاری پاسخ می‌دهد',
+      },
+      b2b: {
+        from: 'از',
+        minOrder: 'حداقل سفارش',
+        inStock: 'موجودی',
+        outOfStock: 'ناموجود',
+        volumeTitle: 'تخفیف عمده',
+        perUnit: '/عدد',
+        discountPct: '−{{pct}}%',
+        weight: 'وزن',
+        volume: 'حجم',
+        kg: 'kg',
+        m3: 'm³',
+        units: '{{count}} عدد',
+        itemsLine: '{{items}} کالا · {{units}} عدد',
+        shipmentLine: '{{items}} کالا · {{units}} عدد · {{kg}} kg · {{m3}} m³',
+      },
+      catalog: {
+        title: 'دسته‌بندی‌ها',
+        allItems: 'همه کالاهای دسته‌بندی',
+        empty: 'در این دسته‌بندی هنوز کالایی نیست',
+        results: 'نتایج',
+      },
+      favorites: {
+        title: 'علاقه‌مندی‌ها',
+        emptyTitle: 'اینجا هنوز خالی است',
+        emptyHint: 'کالاها را به علاقه‌مندی‌ها اضافه کنید — روی قلب کارت کالا بزنید.',
+        added: 'به علاقه‌مندی‌ها اضافه شد',
+        removed: 'از علاقه‌مندی‌ها حذف شد',
+        addLabel: 'افزودن به علاقه‌مندی‌ها',
+        removeLabel: 'حذف از علاقه‌مندی‌ها',
+      },
+      homeQuick: {
+        greeting: 'سلام، {{name}}!',
+        greetingGuest: 'خوش آمدید!',
+        categories: 'دسته‌بندی‌ها',
+        favorites: 'علاقه‌مندی‌ها',
+        orders: 'سفارش‌ها',
+        freshest: 'تازه‌ترین کالاها',
+      },
+      productPage: {
+        checkTitle: 'توضیحات کالا را بررسی کنید',
+        checkBody: 'محموله‌های عمده ممکن است با مدل‌ها و رنگ‌های متنوع در محدوده توضیحات ارسال شوند. پیش از سفارش، جزئیات را در گفت‌وگو با کارشناس تأیید کنید.',
+        productId: 'شناسه کالا',
+        share: 'اشتراک‌گذاری',
+        goToCart: 'سبد خرید',
+        perUnitLine: '{{qty}} عدد × {{price}}',
+      },
+      co: {
+        address: 'آدرس ارسال',
+        deliveryMethod: 'روش ارسال',
+        estimated: '~{{days}} روز',
+        toPay: 'مبلغ قابل پرداخت',
+        agree1: 'با ثبت سفارش،',
+        agree2: 'شرایط استفاده و پرداخت سرویس Zarify را می‌پذیرید',
+        pay: 'پرداخت {{total}}',
+        chooseFirst: 'آدرس و روش ارسال را انتخاب کنید',
+      },
+      profileMenu: {
+        notifications: 'اعلان‌ها',
+        favorites: 'علاقه‌مندی‌ها',
+        chats: 'گفت‌وگوها',
+        orders: 'سفارش‌ها',
+        support: 'پشتیبانی',
+        version: 'نسخه برنامه',
+        language: 'زبان',
+        currency: 'واحد پول',
+      },
+      sheet: {
+        language: 'زبان',
+        currency: 'واحد پول',
+        payable: 'قابل پرداخت با',
+        reference: 'فقط جهت اطلاع',
+      },
+      rtl: {
+        restartTitle: 'نیاز به راه‌اندازی مجدد',
+        restartMessage: 'برای تغییر جهت چیدمان، Zarify Shop را کاملاً ببندید و دوباره باز کنید.',
+        reloadNow: 'بارگذاری مجدد',
+      },
     },
   },
 };
 
-export const SUPPORTED_LANGUAGES = ['en', 'ru', 'tr'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'ru', 'tr', 'fa'] as const;
 export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 function isSupported(code: string | null | undefined): code is AppLanguage {
@@ -868,23 +1169,86 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-AsyncStorage.getItem(CONFIG.LANGUAGE_KEY)
-  .then((saved) => {
+/** Base language currently active in i18next, normalised to the supported set. */
+export function currentAppLanguage(): AppLanguage {
+  const base = (i18n.language ?? '').split('-')[0];
+  return isSupported(base) ? base : 'en';
+}
+
+function restartCopy() {
+  return {
+    title: i18n.t('rtl.restartTitle'),
+    message: i18n.t('rtl.restartMessage'),
+    confirm: i18n.t('common.ok'),
+    reloadNow: i18n.t('rtl.reloadNow'),
+    later: i18n.t('common.cancel'),
+  };
+}
+
+/**
+ * Makes the native layout-direction flags agree with the language that will
+ * render this session. `I18nManager.isRTL` is a boot-time snapshot, so when it
+ * disagrees the flags are written for the NEXT cold start and the user is
+ * prompted (dev: reloaded) at most once per language — a flag that fails to
+ * stick can never loop, and a matching boot clears the marker.
+ */
+async function syncDirectionAtLaunch(lang: AppLanguage): Promise<void> {
+  const result = await applyLanguageDirection(lang);
+  if (result === 'unchanged') {
+    AsyncStorage.removeItem(CONFIG.RTL_PROMPTED_KEY).catch(() => {
+      // Marker cleanup is best effort.
+    });
+    return;
+  }
+  const prompted = await AsyncStorage.getItem(CONFIG.RTL_PROMPTED_KEY).catch(() => null);
+  if (prompted === lang) return;
+  await AsyncStorage.setItem(CONFIG.RTL_PROMPTED_KEY, lang).catch(() => {
+    // If the marker cannot be stored we still prompt once this session.
+  });
+  requestRestart(restartCopy(), { immediate: true });
+}
+
+/**
+ * Resolves once the persisted language (if any) is active and the native
+ * direction flags have been synchronised. Safe to await from the root layout
+ * or from tests instead of flushing microtasks.
+ */
+export const languageReady: Promise<void> = AsyncStorage.getItem(CONFIG.LANGUAGE_KEY)
+  .then(async (saved) => {
     if (isSupported(saved) && saved !== i18n.language) {
-      return i18n.changeLanguage(saved);
+      await i18n.changeLanguage(saved);
     }
-    return undefined;
   })
   .catch(() => {
     // Storage unavailable — device-locale default stays active.
+  })
+  .then(() => syncDirectionAtLaunch(currentAppLanguage()))
+  .catch(() => {
+    // Direction sync must never break startup.
   });
 
-/** Switches the UI language and persists the choice across launches. */
-export async function setAppLanguage(lang: AppLanguage): Promise<void> {
+/**
+ * Switches the UI language, persists the choice, and aligns the native
+ * layout-direction flags. Returns 'reload-required' when the new language
+ * reads in the opposite direction from the one this session booted with — the
+ * restart prompt has already been issued in that case.
+ */
+export async function setAppLanguage(lang: AppLanguage): Promise<DirectionResult> {
   await i18n.changeLanguage(lang);
+  // Persist BEFORE touching the direction flags: a crash in between leaves
+  // the next launch consistent, because the launch sync repairs the flags.
   AsyncStorage.setItem(CONFIG.LANGUAGE_KEY, lang).catch(() => {
     // Persistence is best effort; the in-memory switch already happened.
   });
+  const result = await applyLanguageDirection(lang);
+  if (result === 'reload-required') {
+    // User-driven change: re-arm the once-per-language launch prompt.
+    AsyncStorage.removeItem(CONFIG.RTL_PROMPTED_KEY).catch(() => {
+      // Marker cleanup is best effort.
+    });
+    requestRestart(restartCopy());
+  }
+  return result;
 }
 
 export default i18n;

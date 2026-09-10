@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { setTokens } from '@/lib/auth';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { tracking } from '@/lib/rtl';
 
 // Same hero height as login.tsx so the logo does not jump between the two
 // auth screens.
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.serif,
     color: COLORS.creamDim,
     marginTop: 8,
-    letterSpacing: 2,
+    letterSpacing: tracking(2),
     textTransform: 'uppercase',
     textAlign: 'center',
   },

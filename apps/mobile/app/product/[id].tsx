@@ -21,6 +21,8 @@ import { productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { toAsciiDigits } from '@/lib/formatters';
+import { directional, isolateLTR, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { ImageGallery } from '@/components/ImageGallery';
@@ -105,7 +107,8 @@ function FooterStepper({ value, min, inCart, onDecrement, onIncrement, onCommit 
       <TextInput
         style={styles.stepperValue}
         value={text}
-        onChangeText={(next) => setText(next.replace(/[^0-9]/g, ''))}
+        // Persian keyboards emit ۰–۹; normalise before stripping non-digits.
+        onChangeText={(next) => setText(toAsciiDigits(next).replace(/[^0-9]/g, ''))}
         onBlur={commitTypedValue}
         onSubmitEditing={commitTypedValue}
         keyboardType="number-pad"
@@ -316,7 +319,7 @@ export default function ProductScreen() {
           <Text style={[styles.ctaText, styles.ctaGoText]} numberOfLines={1}>
             {t('productPage.goToCart')}
           </Text>
-          <Ionicons name="arrow-forward" size={18} color={COLORS.ink} />
+          <Ionicons name={directional('arrow-forward', 'arrow-back')} size={18} color={COLORS.ink} />
         </TouchableOpacity>
       );
     }
@@ -373,7 +376,9 @@ export default function ProductScreen() {
             <Text style={styles.perUnit}>{t('b2b.perUnit')}</Text>
             {discounted && discountPct > 0 && (
               <View style={styles.discountChip}>
-                <Text style={styles.discountChipText}>{t('b2b.discountPct', { pct: discountPct })}</Text>
+                <Text style={styles.discountChipText}>
+                  {isolateLTR(t('b2b.discountPct', { pct: discountPct }))}
+                </Text>
               </View>
             )}
           </View>
@@ -418,7 +423,7 @@ export default function ProductScreen() {
                     accessibilityState={{ selected: active }}
                   >
                     <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
-                      {t('b2b.units', { count: tier.minQty })}+ · {price(tier.price)}
+                      {isolateLTR(`${t('b2b.units', { count: tier.minQty })}+ · ${price(tier.price)}`)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -500,7 +505,7 @@ const styles = StyleSheet.create({
     fontSize: 30,
     fontFamily: FONTS.price,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
     color: COLORS.primaryLight,
     flexShrink: 1,
   },

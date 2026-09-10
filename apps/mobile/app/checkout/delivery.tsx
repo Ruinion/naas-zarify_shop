@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { cartApi, deliveryApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { directional, isolateLTR } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { DELIVERY_META, DELIVERY_ORDER } from '@/lib/delivery';
 import type { Country, DeliveryTariff, DeliveryType, ServerCartView } from '@/types';
@@ -128,7 +129,9 @@ export default function DeliveryScreen() {
       m3: price(tariff.ratePerM3),
     });
     const fee = tariff.fixedFee > 0 ? t('checkout.tariffFee', { fee: price(tariff.fixedFee) }) : '';
-    return `${rates}${fee}`;
+    // Each fragment is a left-to-right run (numbers, "/kg", "+fee"); isolating
+    // them keeps their internal order inside a Persian sentence.
+    return `${isolateLTR(rates)}${fee ? isolateLTR(fee) : ''}`;
   };
 
   const renderSummaryValue = () => {
@@ -293,7 +296,7 @@ export default function DeliveryScreen() {
             {t('checkout.continueToConfirm')}
           </Text>
           <Ionicons
-            name="arrow-forward"
+            name={directional('arrow-forward', 'arrow-back')}
             size={18}
             color={canContinue ? COLORS.ink : COLORS.creamDim}
           />

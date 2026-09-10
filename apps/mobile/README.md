@@ -64,7 +64,7 @@ resolved (npm keeps phantom nested trees): `npm explain <pkg>` and check
   `send_message` / `new_message` / `mark_read` protocol. A buyer cannot start a
   thread (no support-routing endpoint yet) — the chat tab shows an empty state
   until a manager opens a conversation.
-- Language (en/ru/tr) follows the device locale, is user-switchable in
+- Language (en/ru/tr/fa; Farsi renders right-to-left after an app restart) follows the device locale, is user-switchable in
   Settings, and persists via AsyncStorage.
 
 ## Production release checklist

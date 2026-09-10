@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BottomSheet, SheetDivider, SheetRow } from '@/components/BottomSheet';
 import { COLORS, FONTS } from '@/lib/config';
 import { SUPPORTED_LANGUAGES, setAppLanguage, type AppLanguage } from '@/lib/i18n';
+import { tracking } from '@/lib/rtl';
 import {
   CURRENCY_FLAGS,
   PRIMARY_CURRENCY_ORDER,
@@ -30,6 +31,7 @@ export const LANGUAGE_META: Record<AppLanguage, LanguageMeta> = {
   en: { flag: '🇬🇧', label: 'EN', name: 'English' },
   ru: { flag: '🇷🇺', label: 'RU', name: 'Русский' },
   tr: { flag: '🇹🇷', label: 'TR', name: 'Türkçe' },
+  fa: { flag: '🇮🇷', label: 'FA', name: 'فارسی' },
 };
 
 /**
@@ -69,12 +71,14 @@ export function LanguageSheet({ visible, onClose }: SelectorSheetProps) {
   const current = resolveAppLanguage(i18n.language);
 
   const select = (code: AppLanguage) => {
+    // Close first: a direction change (Farsi ↔ others) raises a restart
+    // prompt, which must not be presented underneath the dismissing sheet.
+    onClose();
     setAppLanguage(code).catch(() => {
       // Resource bundles ship inside the app, so the switch itself cannot
       // fail; only the best-effort persistence can, and that is already
       // handled inside setAppLanguage.
     });
-    onClose();
   };
 
   return (
@@ -142,7 +146,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.serifMedium,
     color: COLORS.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: tracking(0.6),
     paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 4,

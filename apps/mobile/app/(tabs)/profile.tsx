@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { directional, tracking } from '@/lib/rtl';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
 import { useFavoritesStore } from '@/store/favorites';
 import {
@@ -225,7 +226,9 @@ function MenuRow({ icon, label, value, onPress, danger, muted, isLast }: MenuRow
           {value}
         </Text>
       ) : null}
-      {showChevron ? <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} /> : null}
+      {showChevron ? (
+        <Ionicons name={directional('chevron-forward', 'chevron-back')} size={18} color={COLORS.textMuted} />
+      ) : null}
     </Pressable>
   );
 }
@@ -239,7 +242,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
     paddingHorizontal: 16,
     paddingBottom: 14,
   },

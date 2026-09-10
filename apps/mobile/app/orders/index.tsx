@@ -25,7 +25,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
 };
 
 export default function OrdersScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const price = usePrice();
   const { data: orders = [], isLoading } = useQuery({
@@ -97,7 +97,8 @@ export default function OrdersScreen() {
               </Text>
             </View>
           </View>
-          <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+          {/* Dates follow the UI language, not the device locale. */}
+          <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString(i18n.language)}</Text>
           <View style={styles.cardBottom}>
             <Text style={styles.itemCount}>{item.itemCount} {t('orders.items')}</Text>
             <Text style={styles.total}>{price(item.total)}</Text>

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { directional, tracking } from '@/lib/rtl';
 import api from '@/lib/api';
 import i18n, { setAppLanguage, type AppLanguage } from '@/lib/i18n';
 
@@ -17,6 +18,7 @@ const LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
   { code: 'en', label: 'English' },
   { code: 'ru', label: 'Русский' },
   { code: 'tr', label: 'Türkçe' },
+  { code: 'fa', label: 'فارسی' },
 ];
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -66,7 +68,8 @@ export default function SettingsScreen() {
               // last row never paints a stray hairline along the card's
               // rounded bottom edge.
               style={[styles.row, index > 0 && styles.rowDivider]}
-              onPress={() => { setCurrentLang(lang.code); setAppLanguage(lang.code); }}
+              // A direction change (Farsi ↔ others) shows its own restart prompt.
+              onPress={() => { setCurrentLang(lang.code); void setAppLanguage(lang.code); }}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
             >
@@ -88,7 +91,11 @@ export default function SettingsScreen() {
           accessibilityState={{ expanded: showPwForm }}
         >
           <Text style={styles.rowLabel}>{t('settings.changePassword')}</Text>
-          <Ionicons name={showPwForm ? 'chevron-up' : 'chevron-forward'} size={18} color={COLORS.textMuted} />
+          <Ionicons
+            name={showPwForm ? 'chevron-up' : directional('chevron-forward', 'chevron-back')}
+            size={18}
+            color={COLORS.textMuted}
+          />
         </TouchableOpacity>
         {showPwForm && (
           <View style={styles.pwForm}>
@@ -139,7 +146,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   scroll: { padding: 16, gap: 8, paddingBottom: 40 },
-  section: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.creamDim, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 8 },
+  section: { fontSize: 13, fontFamily: FONTS.serifBold, color: COLORS.creamDim, textTransform: 'uppercase', letterSpacing: tracking(0.8), marginTop: 8 },
   // Shadows vanish on near-black, so the card edge is a hairline border.
   card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden', marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, minHeight: 48 },

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { toAsciiDigits } from '@/lib/formatters';
 
 interface QuantitySelectorProps {
   value: number;
@@ -63,7 +64,8 @@ export function QuantitySelector({ value, onChange, min = 1, max }: QuantitySele
         <TextInput
           style={styles.valueInput}
           value={text}
-          onChangeText={(next) => setText(next.replace(/[^0-9]/g, ''))}
+          // Persian keyboards emit ۰–۹; normalise before stripping non-digits.
+          onChangeText={(next) => setText(toAsciiDigits(next).replace(/[^0-9]/g, ''))}
           onBlur={commitTypedValue}
           onSubmitEditing={commitTypedValue}
           keyboardType="number-pad"

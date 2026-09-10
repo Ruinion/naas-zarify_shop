@@ -11,6 +11,7 @@ import { addressApi, cartApi, deliveryApi, ordersApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { isolateLTR } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { lineTotal, roundMoney } from '@/lib/pricing';
 import { DELIVERY_META } from '@/lib/delivery';
@@ -322,7 +323,9 @@ export default function ConfirmScreen() {
                   style={styles.thumbImage}
                 />
                 <View style={styles.qtyBadge}>
-                  <Text style={styles.qtyBadgeText} numberOfLines={1}>×{item.quantity}</Text>
+                  <Text style={styles.qtyBadgeText} numberOfLines={1}>
+                    {isolateLTR(`×${item.quantity}`)}
+                  </Text>
                 </View>
               </View>
             ))}
@@ -378,7 +381,9 @@ export default function ConfirmScreen() {
             {items.map((item) => (
               <View key={item.id} style={styles.lineRow}>
                 <Text style={styles.lineName} numberOfLines={2}>{item.product.name}</Text>
-                <Text style={styles.lineQty} numberOfLines={1}>×{item.quantity}</Text>
+                <Text style={styles.lineQty} numberOfLines={1}>
+                  {isolateLTR(`×${item.quantity}`)}
+                </Text>
                 <Text style={styles.linePrice} numberOfLines={1}>
                   {price(
                     serverCart?.items.find((line) => line.product.id === item.product.id)?.total ??

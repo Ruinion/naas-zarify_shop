@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { directional } from '@/lib/rtl';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -237,7 +238,7 @@ export default function AddressScreen() {
             {t('checkout.continueToDelivery')}
           </Text>
           <Ionicons
-            name="arrow-forward"
+            name={directional('arrow-forward', 'arrow-back')}
             size={18}
             color={selectedAddress ? COLORS.ink : COLORS.creamDim}
           />

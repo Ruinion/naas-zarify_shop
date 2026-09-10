@@ -16,6 +16,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { Skeleton } from '@/components/Skeleton';
 import type { Category } from '@/types';
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     lineHeight: 34,
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
   },

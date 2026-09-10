@@ -27,6 +27,8 @@ export const CONFIG = {
   TOKEN_KEY: 'zarify_access_token',
   REFRESH_TOKEN_KEY: 'zarify_refresh_token',
   LANGUAGE_KEY: 'zarify_language',
+  /** Language for which a "restart to apply RTL" prompt was already issued at launch. */
+  RTL_PROMPTED_KEY: 'zarify_rtl_prompted',
   QUERY_STALE_TIME: 5 * 60 * 1000,
   /** Store currency — the backend prices everything in RUB. */
   CURRENCY_SYMBOL: '₽',

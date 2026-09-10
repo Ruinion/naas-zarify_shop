@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi, ordersApi, productsApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { useCartStore } from '@/store/cart';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
@@ -50,7 +51,7 @@ const ICON_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
 const TEXT_HIT_SLOP = { top: 16, bottom: 16, left: 16, right: 16 };
 
 // The prototype pairs EN with the GB flag; the sheets own the full list.
-const LANGUAGE_FLAGS: Record<string, string> = { en: '🇬🇧', ru: '🇷🇺', tr: '🇹🇷' };
+const LANGUAGE_FLAGS: Record<string, string> = { en: '🇬🇧', ru: '🇷🇺', tr: '🇹🇷', fa: '🇮🇷' };
 
 /** First word of the buyer's name (or company) for the greeting; '' for guests. */
 function greetingName(fullName?: string | null, companyName?: string | null): string {
@@ -413,7 +414,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     fontSize: 20,
-    letterSpacing: -0.4,
+    letterSpacing: tracking(-0.4),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
   },

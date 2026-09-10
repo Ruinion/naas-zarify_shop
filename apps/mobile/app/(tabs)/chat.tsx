@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi, chatApi } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { tracking } from '@/lib/rtl';
 import type { ChatMessage } from '@/types';
 
 // How long to wait for the gateway's send acknowledgement before treating the
@@ -350,7 +351,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     lineHeight: 34,
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
   },
@@ -398,7 +399,7 @@ const styles = StyleSheet.create({
   emptyBubbleSmall: { position: 'absolute', top: 66, left: 104 },
   emptyHeading: {
     color: COLORS.cream, fontSize: 22, fontFamily: FONTS.serifBold,
-    textAlign: 'center', letterSpacing: -0.3,
+    textAlign: 'center', letterSpacing: tracking(-0.3),
   },
   emptyHint: {
     color: COLORS.creamDim, fontSize: 15, lineHeight: 22, fontFamily: FONTS.serif,

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { isolateLTR } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { Skeleton } from '@/components/Skeleton';
@@ -21,7 +22,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
 };
 
 export default function OrderDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const price = usePrice();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -101,7 +102,8 @@ export default function OrderDetailScreen() {
             </Text>
           </View>
         </View>
-        <Text style={styles.date}>{new Date(order.createdAt).toLocaleDateString()}</Text>
+        {/* Dates follow the UI language, not the device locale. */}
+        <Text style={styles.date}>{new Date(order.createdAt).toLocaleDateString(i18n.language)}</Text>
         {order.trackingNumber ? (
           // The label keeps its width; the tracking number takes the rest and
           // wraps rather than clipping — carriers issue 20-30 char codes and
@@ -125,7 +127,7 @@ export default function OrderDetailScreen() {
                 <Text style={styles.itemVariant} numberOfLines={1}>{line.variantLabel}</Text>
               ) : null}
               <Text style={styles.itemQty}>
-                {line.quantity} × {price(line.unitPrice)}
+                {isolateLTR(`${line.quantity} × ${price(line.unitPrice)}`)}
               </Text>
             </View>
             <Text style={styles.itemTotal}>{price(line.total)}</Text>

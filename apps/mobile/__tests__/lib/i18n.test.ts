@@ -50,10 +50,10 @@ function loadI18n(
 }
 
 describe('SUPPORTED_LANGUAGES', () => {
-  it('lists exactly en, ru, and tr', () => {
+  it('lists exactly en, ru, tr, and fa', () => {
     const { mod } = loadI18n();
 
-    expect(mod.SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr']);
+    expect(mod.SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr', 'fa']);
   });
 });
 
@@ -64,6 +64,14 @@ describe('i18n initialization', () => {
 
     expect(mod.default.language).toBe('ru');
     expect(mod.default.t('auth.login')).toBe('Войти');
+  });
+
+  it('starts in Farsi on a Farsi device and serves the Farsi bundle', async () => {
+    const { mod } = loadI18n({ deviceLanguages: ['fa'] });
+    await flushPromises();
+
+    expect(mod.default.language).toBe('fa');
+    expect(mod.default.t('auth.login')).toBe('ورود');
   });
 
   it('falls back to English when the device language is unsupported', async () => {

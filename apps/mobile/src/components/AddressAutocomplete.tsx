@@ -17,6 +17,8 @@ const SUGGEST_LANG: Record<string, string> = {
   ru: 'ru_RU',
   tr: 'tr_TR',
   en: 'en_US',
+  // Yandex Suggest has no Persian locale; English results are the deliberate fallback.
+  fa: 'en_US',
 };
 
 interface Props {
