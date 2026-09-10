@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { toAsciiDigits } from '@/lib/formatters';
+import { leading } from '@/lib/rtl';
 
 interface QuantitySelectorProps {
   value: number;
@@ -126,11 +127,14 @@ const styles = StyleSheet.create({
     minHeight: 28,
     padding: 0,
   },
+  // Translated hint: leading() lifts the 12pt Latin line box to 16pt in
+  // Persian sessions so Vazirmatn's descenders and dots are not clipped. It
+  // hangs below the row, outside its centering, so the +/- buttons stay put.
   minLabel: {
     position: 'absolute',
     top: BUTTON_SIZE - 2,
     fontSize: 10,
-    lineHeight: 12,
+    lineHeight: leading(10, 12),
     fontFamily: FONTS.serifMedium,
     color: COLORS.creamDim,
   },

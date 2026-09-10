@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { isRTL } from './rtl';
 
 // API base URL resolution:
 //  - EXPO_PUBLIC_API_URL is inlined at build time (EAS env / .env). Always wins.
@@ -45,16 +46,51 @@ export const CONFIG = {
 //   serifSemiBold   700  titles, card names, header titles
 //   serifBold       800  prices, totals, CTA labels, section headings
 //   serifExtraBold  900  hero numbers, brand mark
-export const FONTS = {
+export interface FontScale {
+  serif: string;
+  serifMedium: string;
+  serifSemiBold: string;
+  serifBold: string;
+  serifExtraBold: string;
+  /** Prices, totals and amounts: one step lighter than titles so numbers
+      read as data, not shouting — pair with fontVariant tabular-nums. */
+  price: string;
+}
+
+const INTER: FontScale = {
   serif:          'Inter_400Regular',
   serifMedium:    'Inter_600SemiBold',
   serifSemiBold:  'Inter_700Bold',
   serifBold:      'Inter_800ExtraBold',
   serifExtraBold: 'Inter_900Black',
-  /** Prices, totals and amounts: one step lighter than titles so numbers
-      read as data, not shouting — pair with fontVariant tabular-nums. */
   price:          'Inter_600SemiBold',
-} as const;
+};
+
+// Persian face: Vazirmatn — the prototype's choice, a neutral grotesk cut for
+// Persian with the same nine-weight range as Inter, so the scale above maps
+// weight for weight. Inter has no Arabic-script glyphs at all; without this
+// Persian would fall back to whatever Arabic font the OS ships.
+const VAZIRMATN: FontScale = {
+  serif:          'Vazirmatn_400Regular',
+  serifMedium:    'Vazirmatn_600SemiBold',
+  serifSemiBold:  'Vazirmatn_700Bold',
+  serifBold:      'Vazirmatn_800ExtraBold',
+  serifExtraBold: 'Vazirmatn_900Black',
+  price:          'Vazirmatn_600SemiBold',
+};
+
+// Farsi is the only right-to-left UI language, and the reading direction is a
+// boot-time snapshot (see src/lib/rtl.ts), so the typeface is a boot-time
+// choice too: switching languages already restarts the app, and the restart
+// swaps the whole scale. StyleSheets keep using FONTS.* unchanged.
+export const FONTS: FontScale = isRTL() ? VAZIRMATN : INTER;
+
+/**
+ * Persian regular face, loaded in every session (app/_layout.tsx) so the
+ * native-script name "فارسی" in the language pickers never falls back to the
+ * OS Arabic font while the UI runs in Inter.
+ */
+export const PERSIAN_FONT = VAZIRMATN.serif;
 
 // Zarify dark theme — mirrors apps/web/src/app/globals.css [data-theme=dark]
 // token for token (surface / surface-deep / surface-elevated, cream /

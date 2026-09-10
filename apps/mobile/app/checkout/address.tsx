@@ -12,6 +12,7 @@ import { addressApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { directional } from '@/lib/rtl';
+import { formatCityLine, formatStreetLine } from '@/lib/address';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -136,7 +137,7 @@ export default function AddressScreen() {
         </View>
 
         {addresses.map((addr) => {
-          const streetLine = [addr.street, addr.building, addr.apartment].filter(Boolean).join(', ');
+          const streetLine = formatStreetLine(t, addr);
           const isSelected = selected === addr.id;
           return (
             <TouchableOpacity
@@ -152,9 +153,7 @@ export default function AddressScreen() {
               <View style={styles.cardBody}>
                 {addr.label ? <Text style={styles.label}>{addr.label}</Text> : null}
                 {streetLine ? <Text style={styles.line}>{streetLine}</Text> : null}
-                <Text style={styles.line}>
-                  {addr.city}, {t(`countries.${addr.country}`)}{addr.zipCode ? ` ${addr.zipCode}` : ''}
-                </Text>
+                <Text style={styles.line}>{formatCityLine(t, addr)}</Text>
               </View>
             </TouchableOpacity>
           );

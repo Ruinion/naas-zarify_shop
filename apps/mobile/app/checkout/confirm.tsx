@@ -7,14 +7,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { addressApi, cartApi, deliveryApi, ordersApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { isolateLTR } from '@/lib/rtl';
+import { isolateLTR, leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { lineTotal, roundMoney } from '@/lib/pricing';
 import { DELIVERY_META } from '@/lib/delivery';
+import { formatCityLine, formatStreetLine } from '@/lib/address';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import type { Address, Country, DeliveryType } from '@/types';
 
@@ -59,14 +61,13 @@ interface AddressSummary {
  * the confirm step never shows an empty card.
  */
 function describeAddress(
+  t: TFunction,
   address: Address | undefined,
   fallbackCountry: string,
-  countryName: (country: Country) => string,
 ): AddressSummary {
   if (!address) return { title: fallbackCountry, subtitle: '' };
-  const streetLine = [address.street, address.building, address.apartment].filter(Boolean).join(', ');
-  const cityLine =
-    `${address.city}, ${countryName(address.country)}${address.zipCode ? ` ${address.zipCode}` : ''}`;
+  const streetLine = formatStreetLine(t, address);
+  const cityLine = formatCityLine(t, address);
   if (address.label) {
     return { title: address.label, subtitle: [streetLine, cityLine].filter(Boolean).join('\n') };
   }
@@ -237,11 +238,7 @@ export default function ConfirmScreen() {
   const canOrder = !isCostLoading && items.length > 0 && !place.isPending;
   const meta = deliveryType ? DELIVERY_META[deliveryType] : undefined;
   const methodLabel = meta ? t(meta.labelKey) : '—';
-  const addressSummary = describeAddress(
-    address,
-    country ? t(`countries.${country}`) : '—',
-    (code) => t(`countries.${code}`),
-  );
+  const addressSummary = describeAddress(t, address, country ? t(`countries.${country}`) : '—');
 
   /** Delivery cost cell shared by the method card and the totals row. */
   const renderDeliveryCost = (textStyle: StyleProp<TextStyle>) => {
@@ -324,7 +321,7 @@ export default function ConfirmScreen() {
                 />
                 <View style={styles.qtyBadge}>
                   <Text style={styles.qtyBadgeText} numberOfLines={1}>
-                    {isolateLTR(`×${item.quantity}`)}
+                    {isolateLTR(t('b2b.times', { qty: item.quantity }))}
                   </Text>
                 </View>
               </View>
@@ -362,8 +359,12 @@ export default function ConfirmScreen() {
             <View style={styles.cardBody}>
               <Text style={styles.cardTitle} numberOfLines={1}>{methodLabel}</Text>
               <View style={styles.cardSubtitleRow}>
+                {/* The cost beside it is its own element (spinner / retry /
+                    amount), so only the estimate-plus-separator is templated. */}
                 <Text style={styles.cardSubtitle}>
-                  {meta ? t('co.estimated', { days: meta.days }) : '—'} ·{' '}
+                  {t('co.estimatedPrefix', {
+                    estimate: meta ? t('co.estimated', { days: meta.days }) : '—',
+                  })}
                 </Text>
                 {renderDeliveryCost(styles.cardSubtitle)}
               </View>
@@ -382,7 +383,7 @@ export default function ConfirmScreen() {
               <View key={item.id} style={styles.lineRow}>
                 <Text style={styles.lineName} numberOfLines={2}>{item.product.name}</Text>
                 <Text style={styles.lineQty} numberOfLines={1}>
-                  {isolateLTR(`×${item.quantity}`)}
+                  {isolateLTR(t('b2b.times', { qty: item.quantity }))}
                 </Text>
                 <Text style={styles.linePrice} numberOfLines={1}>
                   {price(
@@ -404,11 +405,11 @@ export default function ConfirmScreen() {
               label={t('b2b.itemsLine', { items: itemsCount, units: unitsCount })}
               value={price(subtotal)}
             />
-            <TotalsRow label={t('b2b.weight')} value={`${kgLabel} ${t('b2b.kg')}`} />
-            <TotalsRow label={t('b2b.volume')} value={`${m3Label} ${t('b2b.m3')}`} />
+            <TotalsRow label={t('b2b.weight')} value={t('b2b.weightValue', { kg: kgLabel })} />
+            <TotalsRow label={t('b2b.volume')} value={t('b2b.volumeValue', { m3: m3Label })} />
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel} numberOfLines={2}>
-                {t('checkout.delivery')} · {methodLabel}
+                {t('checkout.deliveryMethodLine', { method: methodLabel })}
               </Text>
               <View style={styles.costCell}>{renderDeliveryCost(styles.totalsValue)}</View>
             </View>
@@ -526,9 +527,9 @@ const styles = StyleSheet.create({
     // The amount keeps its width; the label beside it wraps instead.
     flexShrink: 0, textAlign: 'right',
   },
-  totalsHint: { fontSize: 12, lineHeight: 16, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  totalsHint: { fontSize: 12, lineHeight: leading(12, 16), fontFamily: FONTS.serif, color: COLORS.creamDim },
   retryLink: { fontSize: 14, color: COLORS.primaryLight, fontFamily: FONTS.serifBold },
-  agree: { fontSize: 13, lineHeight: 19, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  agree: { fontSize: 13, lineHeight: leading(13, 19), fontFamily: FONTS.serif, color: COLORS.creamDim },
   agreeLink: { color: COLORS.primaryLight },
   footer: {
     paddingHorizontal: 14, paddingTop: 12,

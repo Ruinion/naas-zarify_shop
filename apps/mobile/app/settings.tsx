@@ -8,18 +8,24 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
-import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { directional, tracking } from '@/lib/rtl';
+import { COLORS, FONTS, PERSIAN_FONT, RADIUS } from '@/lib/config';
+import { directional, isRTL, tracking } from '@/lib/rtl';
 import api from '@/lib/api';
-import i18n, { setAppLanguage, type AppLanguage } from '@/lib/i18n';
+import i18n, { SUPPORTED_LANGUAGES, setAppLanguage } from '@/lib/i18n';
+import { LANGUAGE_META } from '@/components/SelectorSheets';
 
-// Must match the languages that actually have resource bundles in i18n.ts.
-const LANGUAGES: Array<{ code: AppLanguage; label: string }> = [
-  { code: 'en', label: 'English' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'tr', label: 'Türkçe' },
-  { code: 'fa', label: 'فارسی' },
-];
+// Inter has no Arabic glyphs, so outside Persian sessions the "فارسی" row is
+// set in Vazirmatn instead of the OS fallback face. Persian sessions already
+// run the whole FONTS scale in Vazirmatn and keep the active row's weight.
+const PERSIAN_NAME_STYLE = isRTL() ? null : { fontFamily: PERSIAN_FONT };
+
+// Same list as the language sheet: SUPPORTED_LANGUAGES is the set that has
+// resource bundles in i18n.ts, LANGUAGE_META carries the native-script names.
+const LANGUAGES = SUPPORTED_LANGUAGES.map((code) => ({
+  code,
+  label: LANGUAGE_META[code].name,
+  labelStyle: code === 'fa' ? PERSIAN_NAME_STYLE : null,
+}));
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -73,7 +79,9 @@ export default function SettingsScreen() {
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
             >
-              <Text style={[styles.rowLabel, active && styles.rowLabelActive]}>{lang.label}</Text>
+              <Text style={[styles.rowLabel, active && styles.rowLabelActive, lang.labelStyle]}>
+                {lang.label}
+              </Text>
               <View style={[styles.radio, active && styles.radioActive]}>
                 {active && <Ionicons name="checkmark" size={14} color={COLORS.ink} />}
               </View>

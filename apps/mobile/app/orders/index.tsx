@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { usePrice } from '@/lib/usePrice';
+import { formatDate } from '@/lib/formatters';
 import { useNotificationsStore } from '@/store/notifications';
 import type { OrderStatus } from '@/types';
 
@@ -98,9 +99,9 @@ export default function OrdersScreen() {
             </View>
           </View>
           {/* Dates follow the UI language, not the device locale. */}
-          <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString(i18n.language)}</Text>
+          <Text style={styles.date}>{formatDate(item.createdAt, i18n.language)}</Text>
           <View style={styles.cardBottom}>
-            <Text style={styles.itemCount}>{item.itemCount} {t('orders.items')}</Text>
+            <Text style={styles.itemCount}>{t('orders.itemCount', { count: item.itemCount })}</Text>
             <Text style={styles.total}>{price(item.total)}</Text>
           </View>
         </TouchableOpacity>

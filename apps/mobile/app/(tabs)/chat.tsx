@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi, chatApi } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { tracking } from '@/lib/rtl';
+import { formatTime } from '@/lib/formatters';
+import { leading, mirrored, tracking } from '@/lib/rtl';
 import type { ChatMessage } from '@/types';
 
 // How long to wait for the gateway's send acknowledgement before treating the
@@ -23,6 +24,14 @@ const SEND_TIMEOUT_MS = 5000;
 const TITLE_TOP_GAP = 10;
 
 const SEND_BUTTON_SIZE = 44;
+// Composer geometry. A single natural line of the 15pt field is ~20pt in
+// Inter and the Persian leading (rtl.ts) in Vazirmatn; the vertical padding
+// is derived from it so the empty pill always measures padding + line +
+// padding + 2 hairlines = 44pt and shares the send button's baseline.
+const INPUT_FONT_SIZE = 15;
+const INPUT_BORDER_WIDTH = 1;
+const INPUT_LINE_HEIGHT = leading(INPUT_FONT_SIZE, 20);
+const INPUT_VERTICAL_PADDING = (SEND_BUTTON_SIZE - 2 * INPUT_BORDER_WIDTH - INPUT_LINE_HEIGHT) / 2;
 // The banner's Retry link is bare 13pt text; the slop lifts it to the 44pt
 // touch-target minimum without inflating the banner.
 const RETRY_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
@@ -227,17 +236,20 @@ export default function ChatScreen() {
             importantForAccessibility="no-hide-descendants"
           >
             <View style={styles.emptyDisc} />
+            {/* Yoga mirrors the absolute `left` offsets in RTL sessions but
+                not the glyphs, so the bubbles (tails bottom-left) are flipped
+                with the layout to keep the composition consistent. */}
             <Ionicons
               name="chatbubble-ellipses"
               size={EMPTY_ART_BIG_ICON}
               color={COLORS.primary}
-              style={styles.emptyBubbleBig}
+              style={[styles.emptyBubbleBig, mirrored]}
             />
             <Ionicons
               name="chatbubble-outline"
               size={EMPTY_ART_SMALL_ICON}
               color={COLORS.primaryDark}
-              style={styles.emptyBubbleSmall}
+              style={[styles.emptyBubbleSmall, mirrored]}
             />
           </View>
           <Text style={styles.emptyHeading} accessibilityRole="header">
@@ -260,10 +272,8 @@ export default function ChatScreen() {
             <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
               <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>{item.text}</Text>
               <Text style={[styles.bubbleTime, isMine && styles.bubbleTimeMine]}>
-                {new Date(item.createdAt).toLocaleTimeString(i18n.language, {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
+                {/* Latin digits in every language, isolated beside Persian text. */}
+                {formatTime(item.createdAt, i18n.language)}
               </Text>
             </View>
           );
@@ -350,7 +360,7 @@ const styles = StyleSheet.create({
   titleRow: { paddingHorizontal: 16, paddingBottom: 4 },
   title: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: leading(28, 34),
     letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
@@ -402,7 +412,7 @@ const styles = StyleSheet.create({
     textAlign: 'center', letterSpacing: tracking(-0.3),
   },
   emptyHint: {
-    color: COLORS.creamDim, fontSize: 15, lineHeight: 22, fontFamily: FONTS.serif,
+    color: COLORS.creamDim, fontSize: 15, lineHeight: leading(15, 22), fontFamily: FONTS.serif,
     textAlign: 'center', maxWidth: 300,
   },
   // Same geometry as the retry buttons on the orders screens.
@@ -424,14 +434,16 @@ const styles = StyleSheet.create({
     padding: 12, backgroundColor: COLORS.surface,
     borderTopWidth: 1, borderTopColor: COLORS.border,
   },
-  // Single-line height = 11 + ~20 line + 11 + 2 border = 44, matching the
-  // send button so the pill and the button share one baseline before the
-  // field grows; textAlignVertical keeps that first line centred on Android.
+  // Single-line height = padding + natural line + padding + 2 borders = 44
+  // (see INPUT_VERTICAL_PADDING), matching the send button so the pill and
+  // the button share one baseline before the field grows; textAlignVertical
+  // keeps that first line centred on Android.
   input: {
     flex: 1, backgroundColor: COLORS.field, borderRadius: RADIUS.pill,
-    paddingHorizontal: 16, paddingVertical: 11, fontSize: 15, fontFamily: FONTS.serif,
+    paddingHorizontal: 16, paddingVertical: INPUT_VERTICAL_PADDING,
+    fontSize: INPUT_FONT_SIZE, fontFamily: FONTS.serif,
     color: COLORS.cream, minHeight: SEND_BUTTON_SIZE, maxHeight: 120,
-    textAlignVertical: 'center', borderWidth: 1, borderColor: COLORS.border,
+    textAlignVertical: 'center', borderWidth: INPUT_BORDER_WIDTH, borderColor: COLORS.border,
   },
   inputDisabled: { opacity: 0.5 },
   sendBtn: {

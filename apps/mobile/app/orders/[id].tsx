@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { isolateLTR } from '@/lib/rtl';
+import { isolateLTR, leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
+import { formatDate } from '@/lib/formatters';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { Skeleton } from '@/components/Skeleton';
 import type { OrderStatus } from '@/types';
@@ -49,17 +50,19 @@ export default function OrderDetailScreen() {
     return (
       <View style={styles.skeletonWrap}>
         <View style={styles.card}>
-          <Skeleton height={18} width="55%" />
-          <Skeleton height={13} width="35%" />
+          {/* Bars stand in for the 16pt order number and 13pt date; the rows
+              grow with the Persian leading so nothing shifts on load. */}
+          <Skeleton height={leading(16, 18)} width="55%" />
+          <Skeleton height={leading(13, 13)} width="35%" />
         </View>
         <View style={styles.card}>
           <Skeleton height={56} borderRadius={RADIUS.input} />
           <Skeleton height={56} borderRadius={RADIUS.input} />
         </View>
         <View style={styles.card}>
-          <Skeleton height={14} />
-          <Skeleton height={14} />
-          <Skeleton height={20} width="60%" />
+          <Skeleton height={leading(14, 14)} />
+          <Skeleton height={leading(14, 14)} />
+          <Skeleton height={leading(18, 20)} width="60%" />
         </View>
       </View>
     );
@@ -103,7 +106,7 @@ export default function OrderDetailScreen() {
           </View>
         </View>
         {/* Dates follow the UI language, not the device locale. */}
-        <Text style={styles.date}>{new Date(order.createdAt).toLocaleDateString(i18n.language)}</Text>
+        <Text style={styles.date}>{formatDate(order.createdAt, i18n.language)}</Text>
         {order.trackingNumber ? (
           // The label keeps its width; the tracking number takes the rest and
           // wraps rather than clipping — carriers issue 20-30 char codes and
@@ -127,7 +130,7 @@ export default function OrderDetailScreen() {
                 <Text style={styles.itemVariant} numberOfLines={1}>{line.variantLabel}</Text>
               ) : null}
               <Text style={styles.itemQty}>
-                {isolateLTR(`${line.quantity} × ${price(line.unitPrice)}`)}
+                {isolateLTR(t('orders.qtyTimesPrice', { qty: line.quantity, price: price(line.unitPrice) }))}
               </Text>
             </View>
             <Text style={styles.itemTotal}>{price(line.total)}</Text>

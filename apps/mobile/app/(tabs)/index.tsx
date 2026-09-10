@@ -174,7 +174,9 @@ export default function HomeScreen() {
             hitSlop={ICON_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={
-              orderBadge > 0 ? `${t('homeQuick.orders')}: ${orderBadge}` : t('homeQuick.orders')
+              orderBadge > 0
+                ? t('a11y.labelValue', { label: t('homeQuick.orders'), value: orderBadge })
+                : t('homeQuick.orders')
             }
           >
             <Ionicons
@@ -352,13 +354,14 @@ interface SelectorPillProps {
 
 /** Web-header parity pill: flag + code inside a gold-tinted hairline. */
 function SelectorPill({ flag, label, suffix, a11yLabel, onPress }: SelectorPillProps) {
+  const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={PILL_HIT_SLOP}
       style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${a11yLabel}: ${label}`}
+      accessibilityLabel={t('a11y.labelValue', { label: a11yLabel, value: label })}
     >
       {flag ? <Text style={styles.pillFlag}>{flag}</Text> : null}
       <Text style={styles.pillLabel}>{label}</Text>
@@ -378,12 +381,15 @@ interface QuickTileProps {
 }
 
 function QuickTile({ icon, label, count, highlight, onPress }: QuickTileProps) {
+  const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
       accessibilityRole="button"
-      accessibilityLabel={count === undefined ? label : `${label}: ${count}`}
+      accessibilityLabel={
+        count === undefined ? label : t('a11y.labelValue', { label, value: count })
+      }
     >
       <Ionicons name={icon} size={22} color={COLORS.cream} />
       <Text style={styles.tileLabel} numberOfLines={1}>

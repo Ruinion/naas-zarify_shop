@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { directional, tracking } from '@/lib/rtl';
+import { directional, leading, mirrored, tracking } from '@/lib/rtl';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
 import { useFavoritesStore } from '@/store/favorites';
 import {
@@ -178,7 +178,16 @@ export default function ProfileScreen() {
             value={appVersion}
             muted
           />
-          <MenuRow icon="log-out-outline" label={t('auth.logout')} onPress={handleLogout} danger isLast />
+          {/* The door-and-arrow glyph has no back/forward pair in Ionicons, so
+              it is flipped by hand in right-to-left sessions. */}
+          <MenuRow
+            icon="log-out-outline"
+            mirrorIcon
+            label={t('auth.logout')}
+            onPress={handleLogout}
+            danger
+            isLast
+          />
         </View>
       </ScrollView>
 
@@ -190,6 +199,8 @@ export default function ProfileScreen() {
 
 interface MenuRowProps {
   icon: IoniconName;
+  /** Flip an asymmetric directional glyph (log-out) in RTL sessions. */
+  mirrorIcon?: boolean;
   label: string;
   /** Right-aligned secondary text (current language, favorites count, version). */
   value?: string;
@@ -201,7 +212,8 @@ interface MenuRowProps {
   isLast?: boolean;
 }
 
-function MenuRow({ icon, label, value, onPress, danger, muted, isLast }: MenuRowProps) {
+function MenuRow({ icon, mirrorIcon, label, value, onPress, danger, muted, isLast }: MenuRowProps) {
+  const { t } = useTranslation();
   const tint = danger ? COLORS.error : muted ? COLORS.textMuted : COLORS.cream;
   // Logout is an action, not a navigation — no chevron.
   const showChevron = Boolean(onPress) && !danger;
@@ -212,9 +224,9 @@ function MenuRow({ icon, label, value, onPress, danger, muted, isLast }: MenuRow
       disabled={!onPress}
       style={({ pressed }) => [styles.row, !isLast && styles.rowDivider, pressed && styles.pressed]}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={value ? t('a11y.labelPair', { label, value }) : label}
     >
-      <Ionicons name={icon} size={22} color={tint} />
+      <Ionicons name={icon} size={22} color={tint} style={mirrorIcon ? mirrored : undefined} />
       <Text
         style={[styles.rowLabel, danger && styles.rowLabelDanger, muted && styles.rowLabelMuted]}
         numberOfLines={1}
@@ -239,7 +251,7 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 24 },
   title: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: leading(28, 34),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
     letterSpacing: tracking(-0.5),

@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '@/lib/config';
-import { tracking } from '@/lib/rtl';
+import { leading, tracking } from '@/lib/rtl';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { ProductCard } from '@/components/ProductCard';
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   titleRow: { paddingHorizontal: 16, paddingBottom: 4 },
   title: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: leading(28, 34),
     letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   },
   emptyHint: {
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: leading(14, 21),
     fontFamily: FONTS.serif,
     color: COLORS.creamDim,
     textAlign: 'center',

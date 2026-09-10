@@ -16,7 +16,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { tracking } from '@/lib/rtl';
+import { directional, leading, tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { Skeleton } from '@/components/Skeleton';
 import type { Category } from '@/types';
@@ -30,24 +30,26 @@ const SKELETON_TILES = 9;
 const SKELETON_DATA = Array.from({ length: SKELETON_TILES }, (_, i) => i);
 
 // Categories arrive from the backend without glyphs, so the tile icon is
-// picked by keyword against the localized name (ru / en / tr). First match
-// wins: specific words (women/men, pets) sit above the looser ones (home).
+// picked by keyword against the localized name (ru / en / tr / fa). First
+// match wins: specific words (women/men, pets) sit above the looser ones
+// (home). The Persian stems are bare word roots so they match with or
+// without the ZWNJ / ezafe the API may or may not put around them.
 const CATEGORY_ICONS: ReadonlyArray<readonly [RegExp, IoniconName]> = [
-  [/женщ|women|kadın/, 'woman-outline'],
-  [/мужч|\bmen\b|erkek/, 'man-outline'],
-  [/одежд|cloth|giyim/, 'shirt-outline'],
-  [/обув|shoe|ayakkab/, 'footsteps-outline'],
-  [/электрон|техник|tech|elektron/, 'headset-outline'],
-  [/аксесс|access|aksesuar/, 'bag-handle-outline'],
-  [/дет|kid|çocuk/, 'happy-outline'],
-  [/зоо|pet|evcil/, 'paw-outline'],
-  [/дом|home|\bev\b/, 'home-outline'],
-  [/спорт|spor/, 'football-outline'],
-  [/красот|космет|beauty|kozmetik/, 'color-palette-outline'],
-  [/игруш|toy|oyuncak/, 'game-controller-outline'],
-  [/авто|auto|\boto\b/, 'car-outline'],
-  [/канц|station|kırtasiye/, 'pencil-outline'],
-  [/цвет|flower|çiçek/, 'flower-outline'],
+  [/женщ|women|kadın|زنان/, 'woman-outline'],
+  [/мужч|\bmen\b|erkek|مردان/, 'man-outline'],
+  [/одежд|cloth|giyim|پوشاک|لباس/, 'shirt-outline'],
+  [/обув|shoe|ayakkab|کفش/, 'footsteps-outline'],
+  [/электрон|техник|tech|elektron|الکترونیک/, 'headset-outline'],
+  [/аксесс|access|aksesuar|اکسسوری/, 'bag-handle-outline'],
+  [/дет|kid|çocuk|کودک/, 'happy-outline'],
+  [/зоо|pet|evcil|حیوان/, 'paw-outline'],
+  [/дом|home|\bev\b|خانه/, 'home-outline'],
+  [/спорт|spor|ورزش/, 'football-outline'],
+  [/красот|космет|beauty|kozmetik|زیبایی|آرایش/, 'color-palette-outline'],
+  [/игруш|toy|oyuncak|اسباب/, 'game-controller-outline'],
+  [/авто|auto|\boto\b|خودرو/, 'car-outline'],
+  [/канц|station|kırtasiye|تحریر/, 'pencil-outline'],
+  [/цвет|flower|çiçek|گل/, 'flower-outline'],
 ];
 const DEFAULT_CATEGORY_ICON: IoniconName = 'pricetag-outline';
 
@@ -229,7 +231,7 @@ const styles = StyleSheet.create({
   titleRow: { paddingHorizontal: 16, paddingBottom: 4 },
   title: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: leading(28, 34),
     letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
@@ -272,9 +274,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tilePressed: { opacity: 0.8, borderColor: COLORS.borderStrong },
+  // Two Persian lines (2 × 21pt) still clear the glyph in the ~104pt tile.
   tileName: {
     fontSize: 13,
-    lineHeight: 17,
+    lineHeight: leading(13, 17),
     fontFamily: FONTS.serifSemiBold,
     color: COLORS.cream,
   },

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { COLORS } from '@/lib/config';
 import { GALLERY_ASPECT } from '@/components/ImageGallery';
+import { CARD_LINE } from '@/components/ProductCard';
 
 interface SkeletonProps {
   width?: number | string;
@@ -33,8 +34,9 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = 8, style 
 
 // ProductCard text-block geometry (see the ProductCard doc comment): each
 // text line owns a fixed height, so the skeleton reserves the same rows and
-// nothing shifts when real cards replace it. Keep in sync with ProductCard.
-const CARD_LINE = { price: 20, minQty: 14, name: 19, meta: 14 } as const;
+// nothing shifts when real cards replace it. CARD_LINE is imported from the
+// card itself — LTR numbers that grow via leading() in Persian sessions — so
+// the two cannot drift apart.
 
 interface SkeletonLineProps {
   /** Height the real text line occupies in the card. */
@@ -58,9 +60,10 @@ interface ProductCardSkeletonProps {
 }
 
 // Mirrors ProductCard geometry — portrait image (aspect 0.86, 14pt radius,
-// 1pt border) and the fixed text block under it (price 20, min-qty 14,
-// name 2 × 19, category 14; 6pt top pad, 2pt gaps) — so the grid does not
-// shift when real cards replace skeletons.
+// 1pt border) and the fixed text block under it (CARD_LINE rows: price 20,
+// min-qty 14, name 2 × 19, category 14 in LTR, taller via leading() in
+// Persian sessions; 6pt top pad, 2pt gaps) — so the grid does not shift when
+// real cards replace skeletons.
 export function ProductCardSkeleton({ variant = 'home' }: ProductCardSkeletonProps) {
   return (
     <View style={styles.card}>
@@ -70,8 +73,8 @@ export function ProductCardSkeleton({ variant = 'home' }: ProductCardSkeletonPro
       <View style={styles.cardBody}>
         <SkeletonLine rowHeight={CARD_LINE.price} barHeight={14} width="60%" />
         <SkeletonLine rowHeight={CARD_LINE.minQty} barHeight={10} width="40%" />
-        {/* The card's name is one 2-line Text (38pt), so its two rows share
-            a block without the body gap between them. */}
+        {/* The card's name is one 2-line Text (2 × CARD_LINE.name), so its
+            two rows share a block without the body gap between them. */}
         <View style={styles.nameBlock}>
           <SkeletonLine rowHeight={CARD_LINE.name} barHeight={12} width="90%" />
           <SkeletonLine rowHeight={CARD_LINE.name} barHeight={12} width="70%" />

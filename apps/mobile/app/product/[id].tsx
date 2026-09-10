@@ -22,7 +22,7 @@ import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { toAsciiDigits } from '@/lib/formatters';
-import { directional, isolateLTR, tracking } from '@/lib/rtl';
+import { directional, isolateLTR, leading, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { ImageGallery } from '@/components/ImageGallery';
@@ -329,7 +329,7 @@ export default function ProductScreen() {
         onPress={handleAddToCart}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel={`${t('product.addToCart')}, ${price(total)}`}
+        accessibilityLabel={t('a11y.labelPair', { label: t('product.addToCart'), value: price(total) })}
       >
         {/* Stacked: label / total / "qty × unit". The total gets its own
             line so an 8-digit amount shrinks instead of truncating. */}
@@ -382,8 +382,11 @@ export default function ProductScreen() {
               </View>
             )}
           </View>
+          {/* The prefix is one translated template so Persian owns the
+              punctuation and order; the stock word stays a nested span
+              because it turns red when the product is out of stock. */}
           <Text style={styles.stockLine}>
-            {t('b2b.minOrder')}: {t('b2b.units', { count: minQty })} ·{' '}
+            {t('b2b.stockLinePrefix', { units: t('b2b.units', { count: minQty }) })}
             <Text style={!inStock && styles.stockOut}>
               {inStock ? t('b2b.inStock') : t('b2b.outOfStock')}
             </Text>
@@ -422,8 +425,15 @@ export default function ProductScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >
+                    {/* The "+" / "from" wording and the separator live in the
+                        template; the price keeps its own bidi isolate from
+                        formatPrice, so the chip reads correctly in Persian
+                        without forcing the whole label left-to-right. */}
                     <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
-                      {isolateLTR(`${t('b2b.units', { count: tier.minQty })}+ · ${price(tier.price)}`)}
+                      {t('b2b.tierChip', {
+                        units: t('b2b.units', { count: tier.minQty }),
+                        price: price(tier.price),
+                      })}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -567,12 +577,14 @@ const styles = StyleSheet.create({
   infoCard: { flexDirection: 'row', gap: 12 },
   infoBody: { flex: 1 },
   infoTitle: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream, marginBottom: 6 },
-  infoText: { fontSize: 13, lineHeight: 19, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  // Line heights are the Inter values; leading() lifts them in Persian
+  // sessions, where Vazirmatn's descenders and dots need ~1.6× the size.
+  infoText: { fontSize: 13, lineHeight: leading(13, 19), fontFamily: FONTS.serif, color: COLORS.creamDim },
 
   // Name + description + product id
   nameBlock: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 8, gap: 10 },
-  name: { fontSize: 22, lineHeight: 28, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  description: { fontSize: 15, lineHeight: 24, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  name: { fontSize: 22, lineHeight: leading(22, 28), fontFamily: FONTS.serifBold, color: COLORS.cream },
+  description: { fontSize: 15, lineHeight: leading(15, 24), fontFamily: FONTS.serif, color: COLORS.creamDim },
   idBlock: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   idCaption: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim, marginBottom: 3 },
   sku: { fontSize: 16, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
@@ -612,7 +624,9 @@ const styles = StyleSheet.create({
   },
   // The add-to-cart CTA stacks three lines (label / total / per-unit) with
   // explicit line heights, so it grows past CTA_HEIGHT deterministically
-  // instead of clipping; the single-line states stay at CTA_HEIGHT.
+  // instead of clipping; the single-line states stay at CTA_HEIGHT. The
+  // line heights go through leading(), so the stack grows again in Persian
+  // sessions (24 / 26 / 18) and the measured footer follows via onLayout.
   cta: {
     flex: 1,
     minHeight: CTA_HEIGHT,
@@ -631,7 +645,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     textAlign: 'center',
     fontSize: 15,
-    lineHeight: 18,
+    lineHeight: leading(15, 18),
     fontFamily: FONTS.serifBold,
     color: COLORS.ink,
   },
@@ -640,7 +654,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     textAlign: 'center',
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: leading(16, 20),
     fontFamily: FONTS.price,
     fontVariant: ['tabular-nums'],
     color: COLORS.ink,
@@ -649,7 +663,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     textAlign: 'center',
     fontSize: 11,
-    lineHeight: 14,
+    lineHeight: leading(11, 14),
     fontFamily: FONTS.serifMedium,
     color: COLORS.ink,
     opacity: 0.72,

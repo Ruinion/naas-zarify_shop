@@ -1,5 +1,58 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { formatPrice } from '@/lib/formatters';
+import { formatDate, formatPrice, formatTime, toAsciiDigits } from '@/lib/formatters';
+
+const NOON_UTC = '2026-09-10T12:34:00.000Z';
+const PERSIAN_DIGITS = /[۰-۹٠-٩]/;
+
+describe('toAsciiDigits', () => {
+  it('maps Persian and Arabic-Indic digits to ASCII', () => {
+    expect(toAsciiDigits('۰۱۲۳۴۵۶۷۸۹')).toBe('0123456789');
+    expect(toAsciiDigits('٠١٢٣٤٥٦٧٨٩')).toBe('0123456789');
+  });
+
+  it('leaves ASCII digits and other text untouched', () => {
+    expect(toAsciiDigits('+7 912 345-67-89')).toBe('+7 912 345-67-89');
+    expect(toAsciiDigits('سبد ۳ عدد')).toBe('سبد 3 عدد');
+  });
+});
+
+describe('formatDate', () => {
+  it('matches the platform date shape for a Latin-script language', () => {
+    const expected = new Intl.DateTimeFormat('ru').format(new Date(NOON_UTC));
+
+    expect(formatDate(NOON_UTC, 'ru')).toBe(expected);
+  });
+
+  it('uses Latin digits and the Gregorian calendar for Farsi', () => {
+    const result = formatDate(NOON_UTC, 'fa');
+
+    expect(result).not.toMatch(PERSIAN_DIGITS);
+    expect(result).toContain('2026');
+  });
+
+  it('renders an em dash for an unparseable timestamp', () => {
+    expect(formatDate('not-a-date', 'en')).toBe('—');
+  });
+});
+
+describe('formatTime', () => {
+  it('matches toLocaleTimeString for a Latin-script language', () => {
+    const expected = new Date(NOON_UTC).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+
+    expect(formatTime(NOON_UTC, 'ru')).toBe(expected);
+  });
+
+  it('uses Latin digits for Farsi', () => {
+    const result = formatTime(NOON_UTC, 'fa');
+
+    expect(result).not.toMatch(PERSIAN_DIGITS);
+    expect(result).toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('renders an em dash for an unparseable timestamp', () => {
+    expect(formatTime('nope', 'en')).toBe('—');
+  });
+});
 
 describe('formatPrice', () => {
   it('groups thousands with spaces and pads to two decimals', () => {

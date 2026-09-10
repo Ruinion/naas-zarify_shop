@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addressApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { formatCityLine, formatStreetLine } from '@/lib/address';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -215,16 +216,14 @@ export default function AddressesScreen() {
           )
         }
         renderItem={({ item }) => {
-          const streetLine = [item.street, item.building, item.apartment].filter(Boolean).join(', ');
+          const streetLine = formatStreetLine(t, item);
           const isDeleting = remove.isPending && remove.variables === item.id;
           return (
             <View style={[styles.card, editing === item.id && styles.cardEditing]}>
               <View style={styles.cardBody}>
                 {item.label ? <Text style={styles.cardLabel} numberOfLines={1}>{item.label}</Text> : null}
                 {streetLine ? <Text style={styles.cardLine}>{streetLine}</Text> : null}
-                <Text style={styles.cardLine}>
-                  {item.city}, {t(`countries.${item.country}`)}{item.zipCode ? ` ${item.zipCode}` : ''}
-                </Text>
+                <Text style={styles.cardLine}>{formatCityLine(t, item)}</Text>
               </View>
               <View style={styles.cardActions}>
                 <TouchableOpacity

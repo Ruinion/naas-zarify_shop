@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { minUnitPrice } from '@/lib/pricing';
+import { leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { useFavoritesStore } from '@/store/favorites';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
@@ -18,15 +19,32 @@ interface ProductCardProps {
 }
 
 /**
+ * Row height of every line in the card's text block. The numbers are the
+ * LTR (Inter) values; leading() grows them in Persian sessions, where
+ * Vazirmatn needs ~1.6× the font size (price 26, min-qty 18, name 22,
+ * category 18). Exported so ProductCardSkeleton reserves exactly these rows
+ * and the two can never drift apart.
+ */
+export const CARD_LINE = {
+  price: leading(16, 20),
+  minQty: leading(11, 14),
+  name: leading(14, 19),
+  meta: leading(11, 14),
+} as const;
+
+/**
  * Catalog card, mirroring the prototype: portrait image (aspect 0.86) with a
  * round gold quick-add button and a heart in the corners; under it
  * "from {best tier price}", then "from {minQty} pcs", the name, and a muted
  * category line.
  *
  * The text block is fixed-height so 2-column grid rows never jump — every
- * line owns an explicit height and `numberOfLines`: price 20, min-qty 14,
- * name 38 (2 × 19), category 14, with a 6pt top pad and 2pt gaps = 98pt for
- * 'home' and 82pt for 'compact'. ProductCardSkeleton mirrors these numbers.
+ * line owns an explicit height and `numberOfLines`, all taken from
+ * CARD_LINE. In LTR sessions that is price 20, min-qty 14, name 38 (2 × 19),
+ * category 14, with a 6pt top pad and 2pt gaps = 98pt for 'home' and 82pt
+ * for 'compact'; Persian sessions grow each row via leading(). FONTS.price
+ * and the serif scale already swap to Vazirmatn there, so only the geometry
+ * changes. ProductCardSkeleton imports CARD_LINE for the same rows.
  */
 export const ProductCard = memo(function ProductCard({
   product,
@@ -81,7 +99,7 @@ export const ProductCard = memo(function ProductCard({
           {price(minUnitPrice(product))}
         </Text>
         <Text style={styles.minQty} numberOfLines={1}>
-          {t('b2b.from')} {t('b2b.units', { count: product.minOrderQty })}
+          {t('b2b.fromUnits', { units: t('b2b.units', { count: product.minOrderQty }) })}
         </Text>
         <Text style={styles.name} numberOfLines={2}>
           {product.name}
@@ -140,28 +158,35 @@ const styles = StyleSheet.create({
   body: { paddingTop: 6, gap: 2 },
   from: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
   // Price and min-qty are two stacked single lines with fixed heights: a
-  // long price never has to share its row, so it cannot clip.
+  // long price never has to share its row, so it cannot clip. Line height and
+  // row height are the same CARD_LINE value, so they grow together in Persian.
   priceText: {
     fontSize: 16,
-    lineHeight: 20,
-    height: 20,
+    lineHeight: CARD_LINE.price,
+    height: CARD_LINE.price,
     fontFamily: FONTS.price,
     fontVariant: ['tabular-nums'],
     color: COLORS.primaryLight,
   },
   minQty: {
     fontSize: 11,
-    lineHeight: 14,
-    height: 14,
+    lineHeight: CARD_LINE.minQty,
+    height: CARD_LINE.minQty,
     fontFamily: FONTS.serif,
     color: COLORS.creamDim,
   },
   name: {
     fontSize: 14,
-    lineHeight: 19,
-    height: 38,
+    lineHeight: CARD_LINE.name,
+    height: CARD_LINE.name * 2,
     fontFamily: FONTS.serifMedium,
     color: COLORS.cream,
   },
-  meta: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.creamDim, height: 14 },
+  meta: {
+    fontSize: 11,
+    lineHeight: CARD_LINE.meta,
+    height: CARD_LINE.meta,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+  },
 });

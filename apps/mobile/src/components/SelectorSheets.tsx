@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet, SheetDivider, SheetRow } from '@/components/BottomSheet';
-import { COLORS, FONTS } from '@/lib/config';
+import { COLORS, FONTS, PERSIAN_FONT } from '@/lib/config';
 import { SUPPORTED_LANGUAGES, setAppLanguage, type AppLanguage } from '@/lib/i18n';
 import { tracking } from '@/lib/rtl';
 import {
@@ -24,6 +24,12 @@ export interface LanguageMeta {
   label: string;
   /** Native-script name — deliberately never translated. */
   name: string;
+  /**
+   * Face for the native-script name when the session font cannot render it:
+   * Inter has no Arabic glyphs, so in en/ru/tr sessions "فارسی" would fall
+   * back to the OS Arabic font and mismatch the other rows.
+   */
+  fontFamily?: string;
 }
 
 /** Display metadata per supported UI language (the prototype's LOCALES). */
@@ -31,7 +37,7 @@ export const LANGUAGE_META: Record<AppLanguage, LanguageMeta> = {
   en: { flag: '🇬🇧', label: 'EN', name: 'English' },
   ru: { flag: '🇷🇺', label: 'RU', name: 'Русский' },
   tr: { flag: '🇹🇷', label: 'TR', name: 'Türkçe' },
-  fa: { flag: '🇮🇷', label: 'FA', name: 'فارسی' },
+  fa: { flag: '🇮🇷', label: 'FA', name: 'فارسی', fontFamily: PERSIAN_FONT },
 };
 
 /**
@@ -91,6 +97,7 @@ export function LanguageSheet({ visible, onClose }: SelectorSheetProps) {
             leading={<Flag emoji={meta.flag} />}
             code={meta.label}
             name={meta.name}
+            nameFontFamily={meta.fontFamily}
             selected={code === current}
             onPress={() => select(code)}
           />

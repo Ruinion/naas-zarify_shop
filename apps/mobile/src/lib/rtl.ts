@@ -56,6 +56,32 @@ export function tracking(value: number): number {
   return isRTL() ? 0 : value;
 }
 
+// Measured from the shipped TTFs (hhea ascender/descender, units per em 2048):
+// Inter 0.969 / -0.241 → 1.21× the font size; Vazirmatn 1.025 / -0.537 →
+// 1.56× (Persian letterforms reach well below the Latin baseline band). Rows
+// sized for Inter clip Persian descenders and dots, so Persian sessions get
+// 1.6× — the natural height rounded up to whole points.
+const PERSIAN_LEADING = 1.6;
+
+/**
+ * Line height for a text style: the Latin value in LTR sessions, and at least
+ * `fontSize × 1.6` in Persian sessions so ascenders, descenders and dots are
+ * never clipped. Fixed-height rows built from line heights (product cards,
+ * skeletons, CTA stacks) must be derived from this so they grow with it.
+ */
+export function leading(fontSize: number, ltrLineHeight: number): number {
+  return isRTL() ? Math.max(ltrLineHeight, Math.round(fontSize * PERSIAN_LEADING)) : ltrLineHeight;
+}
+
+/**
+ * Style for asymmetric directional glyphs that have no back/forward pair in
+ * Ionicons (log-out, exit, reply): a horizontal flip in RTL sessions, nothing
+ * otherwise. Transforms are physical and never mirrored by Yoga.
+ */
+export const mirrored: { transform?: Array<{ scaleX: number }> } = isRTL()
+  ? { transform: [{ scaleX: -1 }] }
+  : {};
+
 /**
  * Wraps a left-to-right run (prices, quantities, "7–12" ranges, "×3") in a
  * bidi isolate so it keeps its internal order inside a right-to-left

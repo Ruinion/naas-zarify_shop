@@ -14,7 +14,16 @@ import {
   Inter_800ExtraBold,
   Inter_900Black,
 } from '@expo-google-fonts/inter';
+import {
+  Vazirmatn_400Regular,
+  Vazirmatn_500Medium,
+  Vazirmatn_600SemiBold,
+  Vazirmatn_700Bold,
+  Vazirmatn_800ExtraBold,
+  Vazirmatn_900Black,
+} from '@expo-google-fonts/vazirmatn';
 import '@/lib/i18n';
+import { isRTL } from '@/lib/rtl';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { CurrencyBootstrap } from '@/components/CurrencyBootstrap';
@@ -35,18 +44,35 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash may already be hidden (e.g. Fast Refresh) — nothing to do.
 });
 
+// One family per session: the typeface follows the boot-time reading
+// direction (src/lib/config.ts FONTS), so a Persian session loads Vazirmatn
+// and everything else loads Inter. Loading both scales would only delay the
+// splash; Latin sessions add the single Vazirmatn regular face so the
+// "فارسی" row of the language pickers is drawn in its own script's face.
+const FONT_ASSETS: Record<string, number> = isRTL()
+  ? {
+      Vazirmatn_400Regular,
+      Vazirmatn_500Medium,
+      Vazirmatn_600SemiBold,
+      Vazirmatn_700Bold,
+      Vazirmatn_800ExtraBold,
+      Vazirmatn_900Black,
+    }
+  : {
+      Inter_400Regular,
+      Inter_500Medium,
+      Inter_600SemiBold,
+      Inter_700Bold,
+      Inter_800ExtraBold,
+      Inter_900Black,
+      Vazirmatn_400Regular,
+    };
+
 export default function RootLayout() {
   const { t } = useTranslation();
   const incrementOrderBadge = useNotificationsStore((s) => s.incrementOrderBadge);
 
-  const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
-    Inter_900Black,
-  });
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
 
   // Splash lifecycle is keyed on the font state: the effect must re-run when
   // fontsLoaded flips true after the async load — a mount-once effect here

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { getUserErrorMessage } from '@/lib/errors';
+import { toAsciiDigits } from '@/lib/formatters';
 
 // Form and footer share one horizontal inset so the Save button lines up
 // with the input edges above it.
@@ -102,7 +103,8 @@ export default function EditProfileScreen() {
           <TextInput
             style={styles.input}
             value={phone}
-            onChangeText={setPhone}
+            // Persian keyboards emit ۰–۹; the API expects ASCII digits.
+            onChangeText={(v) => setPhone(toAsciiDigits(v))}
             placeholder={t('profile.phonePlaceholder')}
             placeholderTextColor={COLORS.textMuted}
             keyboardType="phone-pad"

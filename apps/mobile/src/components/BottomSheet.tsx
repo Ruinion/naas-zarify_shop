@@ -70,13 +70,26 @@ interface SheetRowProps {
   leading?: React.ReactNode;
   code: string;
   name: string;
+  /**
+   * Face for `name` when the session font cannot render its script (the
+   * Persian native name in Inter sessions); omitted, the row's own font is used.
+   */
+  nameFontFamily?: string;
   trailing?: string;
   selected: boolean;
   onPress: () => void;
 }
 
 /** One selectable row: [flag] CODE  Name ........ sym ✓ */
-export function SheetRow({ leading, code, name, trailing, selected, onPress }: SheetRowProps) {
+export function SheetRow({
+  leading,
+  code,
+  name,
+  nameFontFamily,
+  trailing,
+  selected,
+  onPress,
+}: SheetRowProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -86,7 +99,10 @@ export function SheetRow({ leading, code, name, trailing, selected, onPress }: S
     >
       {leading}
       <Text style={[styles.code, selected && styles.codeSelected]}>{code}</Text>
-      <Text style={styles.name} numberOfLines={1}>
+      <Text
+        style={[styles.name, nameFontFamily ? { fontFamily: nameFontFamily } : null]}
+        numberOfLines={1}
+      >
         {name}
       </Text>
       {trailing ? <Text style={styles.trailing}>{trailing}</Text> : null}

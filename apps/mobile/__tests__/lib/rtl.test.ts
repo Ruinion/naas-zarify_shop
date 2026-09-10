@@ -94,6 +94,23 @@ describe('isRTL and directional', () => {
   });
 });
 
+describe('leading', () => {
+  it('keeps the Latin line height on an LTR launch', () => {
+    const mod = loadRtl(false);
+
+    expect(mod.leading(14, 19)).toBe(19);
+    expect(mod.leading(28, 34)).toBe(34);
+  });
+
+  it('grows to 1.6× the font size for Persian, never below the Latin value', () => {
+    const mod = loadRtl(true);
+
+    expect(mod.leading(14, 19)).toBe(22);
+    expect(mod.leading(28, 34)).toBe(45);
+    expect(mod.leading(10, 40)).toBe(40);
+  });
+});
+
 describe('applyLanguageDirection on an LTR launch', () => {
   it('arms RTL for the next launch and asks for a reload when Farsi is chosen', async () => {
     const mod = loadRtl(false);

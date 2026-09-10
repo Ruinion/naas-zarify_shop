@@ -129,9 +129,10 @@ export default function DeliveryScreen() {
       m3: price(tariff.ratePerM3),
     });
     const fee = tariff.fixedFee > 0 ? t('checkout.tariffFee', { fee: price(tariff.fixedFee) }) : '';
-    // Each fragment is a left-to-right run (numbers, "/kg", "+fee"); isolating
-    // them keeps their internal order inside a Persian sentence.
-    return `${isolateLTR(rates)}${fee ? isolateLTR(fee) : ''}`;
+    // The amounts inside both fragments are already bidi-isolated by
+    // formatPrice, so the surrounding words (" · … сбор", "کارمزد") follow the
+    // paragraph direction and the template decides how the fragments join.
+    return t('checkout.tariffLine', { rates, fee });
   };
 
   const renderSummaryValue = () => {

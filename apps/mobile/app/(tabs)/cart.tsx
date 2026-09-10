@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { isRTL, isolateLTR, tracking } from '@/lib/rtl';
+import { isRTL, isolateLTR, leading, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
@@ -214,10 +214,11 @@ function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }:
           </Text>
           <View style={styles.metaRow}>
             <Text style={styles.meta} numberOfLines={1}>
-              {price(resolveUnitPrice(product, quantity))}
-              {t('b2b.perUnit')}
-              {' · '}
-              {t('b2b.units', { count: quantity })}
+              {t('b2b.unitLine', {
+                price: price(resolveUnitPrice(product, quantity)),
+                perUnit: t('b2b.perUnit'),
+                units: t('b2b.units', { count: quantity }),
+              })}
             </Text>
             {pct > 0 && (
               <View style={styles.chip}>
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: leading(28, 34),
     letterSpacing: tracking(-0.5),
     fontFamily: FONTS.serifBold,
     color: COLORS.cream,
@@ -344,9 +345,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: COLORS.primaryLight,
   },
+  // Two Persian lines grow to 48pt; the 120pt image row absorbs the extra 8pt.
   name: {
     fontSize: 15,
-    lineHeight: 20,
+    lineHeight: leading(15, 20),
     fontFamily: FONTS.serif,
     color: COLORS.cream,
     marginTop: 2,

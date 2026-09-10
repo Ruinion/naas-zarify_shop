@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { directional } from '@/lib/rtl';
+import { directional, leading } from '@/lib/rtl';
 import { Skeleton } from '@/components/Skeleton';
 import type { Category, Subcategory } from '@/types';
 
@@ -278,10 +278,13 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   tileAlt: { backgroundColor: COLORS.surface },
+  // Two-line names: the Inter line height grows via leading() in Persian
+  // sessions so Vazirmatn's lines never overlap; the row has minHeight
+  // (56 + 24 = 80), which still clears two Persian lines (2 × 27 + 24).
   label: {
     flex: 1,
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: leading(17, 22),
     fontFamily: FONTS.serifMedium,
     color: COLORS.cream,
   },

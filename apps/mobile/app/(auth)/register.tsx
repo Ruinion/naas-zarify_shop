@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { setTokens } from '@/lib/auth';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { toAsciiDigits } from '@/lib/formatters';
 import { tracking } from '@/lib/rtl';
 
 // Same hero height as login.tsx so the logo does not jump between the two
@@ -128,7 +129,8 @@ export default function RegisterScreen() {
           placeholder={t('auth.phone')}
           placeholderTextColor={COLORS.textMuted}
           value={phone}
-          onChangeText={setPhone}
+          // Persian keyboards emit ۰–۹; the API expects ASCII digits.
+          onChangeText={(v) => setPhone(toAsciiDigits(v))}
           keyboardType="phone-pad"
           autoComplete="tel"
           textContentType="telephoneNumber"

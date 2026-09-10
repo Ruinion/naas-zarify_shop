@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import i18n from '@/lib/i18n';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { leading } from '@/lib/rtl';
 
 /**
  * Central crash-report hook point.
@@ -87,17 +88,19 @@ const styles = StyleSheet.create({
     color: COLORS.cream,
     textAlign: 'center',
   },
+  // No fontFamily on purpose (see render); the OS Arabic fallback face still
+  // needs Persian leading, so multi-line copy does not overlap between lines.
   message: {
     fontSize: 14,
     color: COLORS.creamDim,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: leading(14, 20),
   },
   devMessage: {
     fontSize: 12,
     color: COLORS.textMuted,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: leading(12, 18),
   },
   btn: {
     backgroundColor: COLORS.primary,
