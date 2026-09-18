@@ -41,66 +41,93 @@ describe('ProductsService — search mechanics', () => {
     return findMany.mock.calls[findMany.mock.calls.length - 1][0].where;
   }
 
+  /**
+   * Every translated column is searched whatever language was requested, so
+   * this clause is the same for a Russian and a Persian session.
+   */
   function wordClause(word: string) {
+    const like = { contains: word, mode: 'insensitive' };
+    const keyword = word.toLowerCase();
     return {
       OR: [
-        { name: { contains: word, mode: 'insensitive' } },
-        { sku: { contains: word, mode: 'insensitive' } },
-        { keywords: { has: word.toLowerCase() } },
+        { name: like },
+        { nameEn: like },
+        { nameTr: like },
+        { nameFa: like },
+        { sku: like },
+        { keywords: { has: keyword } },
+        { keywordsEn: { has: keyword } },
+        { keywordsTr: { has: keyword } },
+        { keywordsFa: { has: keyword } },
       ],
     };
   }
 
   test('no search param builds no search clause', async () => {
-    await service.findAll({});
+    await service.findAll({}, 'ru');
     const where = capturedWhere();
     expect(where.AND).toBeUndefined();
     expect(where.OR).toBeUndefined();
   });
 
   test('single word matches name, sku, or keyword case-insensitively', async () => {
-    await service.findAll({ search: 'Кроссовки' });
+    await service.findAll({ search: 'Кроссовки' }, 'ru');
     expect(capturedWhere().AND).toEqual([wordClause('Кроссовки')]);
   });
 
   test('leading and trailing spaces are ignored', async () => {
-    await service.findAll({ search: '   Кроссовки   ' });
+    await service.findAll({ search: '   Кроссовки   ' }, 'ru');
     expect(capturedWhere().AND).toEqual([wordClause('Кроссовки')]);
   });
 
   test('a partial word still matches via substring containment', async () => {
     // "Кроссов" must match "Кроссовки (тип B)" — contains, not full-word.
-    await service.findAll({ search: 'Кроссов ' });
+    await service.findAll({ search: 'Кроссов ' }, 'ru');
     expect(capturedWhere().AND).toEqual([wordClause('Кроссов')]);
   });
 
   test('whitespace-only search is treated as no search at all', async () => {
-    await service.findAll({ search: '    ' });
+    await service.findAll({ search: '    ' }, 'ru');
     const where = capturedWhere();
     expect(where.AND).toBeUndefined();
     expect(where.OR).toBeUndefined();
   });
 
   test('tabs and newlines count as whitespace', async () => {
-    await service.findAll({ search: '\t\n ' });
+    await service.findAll({ search: '\t\n ' }, 'ru');
     expect(capturedWhere().AND).toBeUndefined();
   });
 
   test('multi-word query requires every word, in any order', async () => {
-    await service.findAll({ search: 'кроссовки тип' });
+    await service.findAll({ search: 'кроссовки тип' }, 'ru');
     expect(capturedWhere().AND).toEqual([wordClause('кроссовки'), wordClause('тип')]);
   });
 
   test('runs of inner whitespace do not create empty words', async () => {
-    await service.findAll({ search: 'бумага    тип' });
+    await service.findAll({ search: 'бумага    тип' }, 'ru');
     expect(capturedWhere().AND).toEqual([wordClause('бумага'), wordClause('тип')]);
   });
 
   test('keyword matching lowercases the word, substring matching keeps it raw', async () => {
-    await service.findAll({ search: 'SKU-123' });
+    await service.findAll({ search: 'SKU-123' }, 'ru');
     const [clause] = capturedWhere().AND as Array<ReturnType<typeof wordClause>>;
-    expect(clause.OR[0]).toEqual({ name: { contains: 'SKU-123', mode: 'insensitive' } });
-    expect(clause.OR[2]).toEqual({ keywords: { has: 'sku-123' } });
+    expect(clause.OR).toContainEqual({ name: { contains: 'SKU-123', mode: 'insensitive' } });
+    expect(clause.OR).toContainEqual({ nameFa: { contains: 'SKU-123', mode: 'insensitive' } });
+    expect(clause.OR).toContainEqual({ keywords: { has: 'sku-123' } });
+    expect(clause.OR).toContainEqual({ keywordsFa: { has: 'sku-123' } });
+  });
+
+  test('a Persian session searches the Russian columns too, and vice versa', async () => {
+    // A Persian buyer pastes a Russian supplier name; a Russian manager
+    // searches while the admin UI is in English. Both have to find the row, so
+    // the clause must not be narrowed to the requested language.
+    await service.findAll({ search: 'бумага' }, 'fa');
+    const faClause = capturedWhere().AND;
+
+    await service.findAll({ search: 'бумага' }, 'ru');
+
+    expect(faClause).toEqual([wordClause('бумага')]);
+    expect(faClause).toEqual(capturedWhere().AND);
   });
 
   test('search clauses survive alongside the characteristics filter', async () => {
@@ -112,7 +139,7 @@ describe('ProductsService — search mechanics', () => {
       },
     ]);
 
-    await service.findAll({ search: 'бумага', characteristicValueIds: ['v1'] });
+    await service.findAll({ search: 'бумага', characteristicValueIds: ['v1'] }, 'ru');
     const and = capturedWhere().AND as unknown[];
     expect(and).toHaveLength(2);
     expect(and[0]).toEqual(wordClause('бумага'));
@@ -122,7 +149,7 @@ describe('ProductsService — search mechanics', () => {
   });
 
   test('count query uses the same where clause as the list query', async () => {
-    await service.findAll({ search: ' бумага ' });
+    await service.findAll({ search: ' бумага ' }, 'ru');
     const countWhere = count.mock.calls[count.mock.calls.length - 1][0].where;
     expect(countWhere).toEqual(capturedWhere());
   });

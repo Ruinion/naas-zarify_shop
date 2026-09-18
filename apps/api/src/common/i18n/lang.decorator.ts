@@ -23,6 +23,15 @@ export const Lang = createParamDecorator((_data: unknown, ctx: ExecutionContext)
   return parseLang(request.headers['accept-language'], typeof query === 'string' ? query : undefined);
 });
 
+/** Swagger description of the header, shared by every catalog controller. */
+export const ACCEPT_LANGUAGE = {
+  name: 'Accept-Language',
+  required: false,
+  description:
+    'Language for catalog text: ru (the source, and the default), en, tr or fa. ' +
+    'Untranslated text falls back to Russian. `?lang=` overrides this header.',
+} as const;
+
 /**
  * Sets `Vary: Accept-Language` on responses whose body depends on the language.
  *

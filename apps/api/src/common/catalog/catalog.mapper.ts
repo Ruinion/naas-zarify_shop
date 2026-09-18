@@ -1,41 +1,49 @@
 import type {
   CategoryItem,
+  ContentLang,
   SubcategoryItem,
   SubSubcategoryItem,
 } from '@zarify/shared-types';
+import { pickText } from '../i18n/pick';
+
+// The Russian source name plus its three nullable translations, shared by all
+// three levels of the tree.
+type NameColumns = {
+  name: string;
+  nameEn: string | null;
+  nameTr: string | null;
+  nameFa: string | null;
+};
 
 // Minimal row shapes — typed loosely so each level can be mapped whether or
 // not its nested children were included in the Prisma query.
-type SubSubRow = {
+type SubSubRow = NameColumns & {
   id: string;
-  name: string;
   iconUrl: string | null;
   sortOrder: number;
   subcategoryId: string;
   _count?: { products: number };
 };
 
-type SubcategoryRow = {
+type SubcategoryRow = NameColumns & {
   id: string;
-  name: string;
   iconUrl: string | null;
   sortOrder: number;
   categoryId: string;
   subSubcategories?: SubSubRow[];
 };
 
-type CategoryRow = {
+type CategoryRow = NameColumns & {
   id: string;
-  name: string;
   iconUrl: string | null;
   sortOrder: number;
   subcategories?: SubcategoryRow[];
 };
 
-export function toSubSubcategoryItem(s: SubSubRow): SubSubcategoryItem {
+export function toSubSubcategoryItem(s: SubSubRow, lang: ContentLang): SubSubcategoryItem {
   return {
     id: s.id,
-    name: s.name,
+    name: pickText(s, 'name', lang).value,
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     subcategoryId: s.subcategoryId,
@@ -43,11 +51,11 @@ export function toSubSubcategoryItem(s: SubSubRow): SubSubcategoryItem {
   };
 }
 
-export function toSubcategoryItem(s: SubcategoryRow): SubcategoryItem {
-  const ssubs = s.subSubcategories?.map(toSubSubcategoryItem);
+export function toSubcategoryItem(s: SubcategoryRow, lang: ContentLang): SubcategoryItem {
+  const ssubs = s.subSubcategories?.map((ss) => toSubSubcategoryItem(ss, lang));
   return {
     id: s.id,
-    name: s.name,
+    name: pickText(s, 'name', lang).value,
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     categoryId: s.categoryId,
@@ -56,11 +64,11 @@ export function toSubcategoryItem(s: SubcategoryRow): SubcategoryItem {
   };
 }
 
-export function toCategoryItem(c: CategoryRow): CategoryItem {
-  const subs = c.subcategories?.map(toSubcategoryItem);
+export function toCategoryItem(c: CategoryRow, lang: ContentLang): CategoryItem {
+  const subs = c.subcategories?.map((sub) => toSubcategoryItem(sub, lang));
   return {
     id: c.id,
-    name: c.name,
+    name: pickText(c, 'name', lang).value,
     iconUrl: c.iconUrl,
     sortOrder: c.sortOrder,
     productCount: subs?.reduce((sum, sub) => sum + (sub.productCount ?? 0), 0) ?? 0,

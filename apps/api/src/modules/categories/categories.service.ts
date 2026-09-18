@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CategoryItem } from '@zarify/shared-types';
+import { SOURCE_LANG, type CategoryItem, type ContentLang } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ProductCascadeService } from '../../common/cascade/product-cascade.service';
@@ -14,7 +14,7 @@ export class CategoriesService {
     private readonly cascade: ProductCascadeService,
   ) {}
 
-  async findAll(): Promise<CategoryItem[]> {
+  async findAll(lang: ContentLang): Promise<CategoryItem[]> {
     const categories = await this.prisma.category.findMany({
       orderBy: { sortOrder: 'asc' },
       include: {
@@ -29,10 +29,10 @@ export class CategoriesService {
         },
       },
     });
-    return categories.map(toCategoryItem);
+    return categories.map((c) => toCategoryItem(c, lang));
   }
 
-  async findOne(id: string): Promise<CategoryItem> {
+  async findOne(id: string, lang: ContentLang): Promise<CategoryItem> {
     const category = await this.prisma.category.findUnique({
       where: { id },
       include: {
@@ -45,10 +45,14 @@ export class CategoriesService {
       },
     });
     if (!category) throw new NotFoundException('Category not found');
-    return toCategoryItem(category);
+    return toCategoryItem(category, lang);
   }
 
-  async create(dto: CreateCategoryDto, iconFile?: Express.Multer.File): Promise<CategoryItem> {
+  async create(
+    dto: CreateCategoryDto,
+    lang: ContentLang,
+    iconFile?: Express.Multer.File,
+  ): Promise<CategoryItem> {
     let iconUrl: string | null = null;
 
     if (iconFile) {
@@ -63,11 +67,16 @@ export class CategoriesService {
         iconUrl,
       },
     });
-    return toCategoryItem(created);
+    return toCategoryItem(created, lang);
   }
 
-  async update(id: string, dto: UpdateCategoryDto, iconFile?: Express.Multer.File): Promise<CategoryItem> {
-    await this.findOne(id);
+  async update(
+    id: string,
+    dto: UpdateCategoryDto,
+    lang: ContentLang,
+    iconFile?: Express.Multer.File,
+  ): Promise<CategoryItem> {
+    await this.findOne(id, lang);
 
     let iconUrl: string | undefined;
     if (iconFile) {
@@ -83,11 +92,13 @@ export class CategoriesService {
         ...(iconUrl && { iconUrl }),
       },
     });
-    return toCategoryItem(updated);
+    return toCategoryItem(updated, lang);
   }
 
   async remove(id: string) {
-    await this.findOne(id);
+    // Existence check only — the mapped result is discarded, so the language
+    // is irrelevant and the source is the honest thing to ask for.
+    await this.findOne(id, SOURCE_LANG);
 
     // Products hang off the 3-level chain: category → subcategories → sub-subcategories → products.
     await this.cascade.deleteProductsWhere({

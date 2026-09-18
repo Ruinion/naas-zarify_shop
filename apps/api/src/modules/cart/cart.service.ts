@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
-import type { CartView } from '@zarify/shared-types';
+import type { CartView, ContentLang } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { toProductListItem } from '../products/products.mapper';
 import { toVariantItem, variantLabel } from '../variants/variants.mapper';
@@ -10,7 +10,7 @@ import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
 export class CartService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getCart(userId: string): Promise<CartView> {
+  async getCart(userId: string, lang: ContentLang): Promise<CartView> {
     // Each line carries the product (for catalog display + price tiers) and,
     // when set, the variant (for its own price/weight/volume overrides).
     const items = await this.prisma.cartItem.findMany({
@@ -69,11 +69,11 @@ export class CartService {
       const volumeM3 = variantVolume ?? (item.product.volumeM3 ? Number(item.product.volumeM3) : 0);
 
       const variantView = item.variant ? toVariantItem(item.variant) : null;
-      const label = variantView ? variantLabel(variantView.values) : null;
+      const label = variantView ? variantLabel(variantView.values, lang) : null;
 
       return {
         id: item.id,
-        product: toProductListItem(item.product),
+        product: toProductListItem(item.product, lang),
         variant: variantView,
         variantLabel: label,
         quantity: item.quantity,
@@ -105,7 +105,7 @@ export class CartService {
     };
   }
 
-  async addItem(userId: string, dto: AddToCartDto): Promise<CartView> {
+  async addItem(userId: string, dto: AddToCartDto, lang: ContentLang): Promise<CartView> {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
       include: { _count: { select: { variantAxes: true } } },
@@ -169,10 +169,15 @@ export class CartService {
       });
     }
 
-    return this.getCart(userId);
+    return this.getCart(userId, lang);
   }
 
-  async updateItem(userId: string, itemId: string, dto: UpdateCartItemDto): Promise<CartView> {
+  async updateItem(
+    userId: string,
+    itemId: string,
+    dto: UpdateCartItemDto,
+    lang: ContentLang,
+  ): Promise<CartView> {
     const item = await this.prisma.cartItem.findUnique({
       where: { id: itemId },
       include: { product: true },
@@ -190,15 +195,15 @@ export class CartService {
       data: { quantity: dto.quantity },
     });
 
-    return this.getCart(userId);
+    return this.getCart(userId, lang);
   }
 
-  async removeItem(userId: string, itemId: string): Promise<CartView> {
+  async removeItem(userId: string, itemId: string, lang: ContentLang): Promise<CartView> {
     const item = await this.prisma.cartItem.findUnique({ where: { id: itemId } });
     if (!item || item.userId !== userId) throw new NotFoundException('Cart item not found');
 
     await this.prisma.cartItem.delete({ where: { id: itemId } });
-    return this.getCart(userId);
+    return this.getCart(userId, lang);
   }
 
   async clearCart(userId: string) {

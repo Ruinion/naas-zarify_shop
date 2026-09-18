@@ -1,7 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Currency, OrderStatus, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
-import type { ApiResponse, OrderDetail, OrderListItem } from '@zarify/shared-types';
+import {
+  SOURCE_LANG,
+  type ApiResponse,
+  type OrderDetail,
+  type OrderListItem,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CartService } from '../cart/cart.service';
 import { DeliveryService } from '../delivery/delivery.service';
@@ -29,7 +34,12 @@ export class OrdersService {
   // ─── Create order from cart ───
 
   async create(userId: string, dto: CreateOrderDto): Promise<OrderDetail> {
-    const cart = await this.cartService.getCart(userId);
+    // Deliberately the source language, not the shopper's. The order lines below
+    // snapshot `item.product.name`, and that snapshot is what managers read,
+    // what invoices carry, and what the dashboard groups by — `groupBy(['productId',
+    // 'name'])` in dashboard.service.ts would split one product into four rows
+    // if buyers in four languages ordered it.
+    const cart = await this.cartService.getCart(userId, SOURCE_LANG);
     if (cart.items.length === 0) {
       throw new BadRequestException('Cart is empty');
     }

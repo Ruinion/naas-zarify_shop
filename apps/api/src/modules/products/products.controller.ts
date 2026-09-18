@@ -3,17 +3,20 @@ import {
   UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import type { ContentLang } from '@zarify/shared-types';
 import { ProductsService } from './products.service';
 import {
   CreateProductDto, UpdateProductDto, QueryProductsDto, FilterOptionsQueryDto,
 } from './dto/product.dto';
+import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('products')
 @Controller('products')
+@UseInterceptors(VaryLanguageInterceptor)
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
@@ -22,8 +25,9 @@ export class ProductsController {
   @Get()
   @Public()
   @ApiOperation({ summary: 'List products with search, filters, pagination' })
-  async findAll(@Query() query: QueryProductsDto) {
-    return this.productsService.findAll(query);
+  @ApiHeader(ACCEPT_LANGUAGE)
+  async findAll(@Query() query: QueryProductsDto, @Lang() lang: ContentLang) {
+    return this.productsService.findAll(query, lang);
   }
 
   @Get('filter-options')
@@ -38,8 +42,9 @@ export class ProductsController {
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get product detail with media and price tiers' })
-  async findOne(@Param('id') id: string) {
-    return this.productsService.findOne(id);
+  @ApiHeader(ACCEPT_LANGUAGE)
+  async findOne(@Param('id') id: string, @Lang() lang: ContentLang) {
+    return this.productsService.findOne(id, lang);
   }
 
   // ─── Manager endpoints ───
@@ -48,16 +53,16 @@ export class ProductsController {
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create product (manager only)' })
-  async create(@Body() dto: CreateProductDto) {
-    return this.productsService.create(dto);
+  async create(@Body() dto: CreateProductDto, @Lang() lang: ContentLang) {
+    return this.productsService.create(dto, lang);
   }
 
   @Patch(':id')
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update product (manager only)' })
-  async update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
-    return this.productsService.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: UpdateProductDto, @Lang() lang: ContentLang) {
+    return this.productsService.update(id, dto, lang);
   }
 
   @Delete(':id')

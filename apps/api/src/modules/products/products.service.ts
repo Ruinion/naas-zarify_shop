@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Prisma, ProductStatus } from '@prisma/client';
-import type { ApiResponse, ProductDetail, ProductListItem } from '@zarify/shared-types';
+import {
+  SOURCE_LANG,
+  type ApiResponse,
+  type ContentLang,
+  type ProductDetail,
+  type ProductListItem,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateProductDto, UpdateProductDto, QueryProductsDto } from './dto/product.dto';
@@ -50,7 +56,7 @@ export class ProductsService {
 
   // ─── List with search, filters, pagination ───
 
-  async findAll(query: QueryProductsDto): Promise<ApiResponse<ProductListItem[]>> {
+  async findAll(query: QueryProductsDto, lang: ContentLang): Promise<ApiResponse<ProductListItem[]>> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const skip = (page - 1) * pageSize;
@@ -79,21 +85,37 @@ export class ProductsService {
       where.subSubcategory = { subcategory: { categoryId: query.categoryId } };
     }
 
-    // Text search: every whitespace-separated word must match the name, SKU,
+    // Text search: every whitespace-separated word must match a name, the SKU,
     // or a keyword — order-independent and case-insensitive, so "кроссовки
     // тип" finds "Кроссовки (тип B)". Leading/trailing/duplicate whitespace
     // is ignored; a whitespace-only query is treated as no search at all.
+    //
+    // Every translated column is searched regardless of the request language,
+    // on purpose: a Persian buyer pasting a Russian supplier name and a Russian
+    // manager searching while the admin is in English both still find the
+    // product. Recall beats precision at this catalogue size, and an
+    // untranslated NULL column or empty array simply never matches, so a
+    // catalogue with no translations behaves exactly as it does today.
     const searchWords = (query.search ?? '').trim().split(/\s+/).filter(Boolean);
     if (searchWords.length > 0) {
-      where.AND = searchWords.map(
-        (word): Prisma.ProductWhereInput => ({
+      where.AND = searchWords.map((word): Prisma.ProductWhereInput => {
+        const like = { contains: word, mode: 'insensitive' } as const;
+        const keyword = word.toLowerCase();
+
+        return {
           OR: [
-            { name: { contains: word, mode: 'insensitive' } },
-            { sku: { contains: word, mode: 'insensitive' } },
-            { keywords: { has: word.toLowerCase() } },
+            { name: like },
+            { nameEn: like },
+            { nameTr: like },
+            { nameFa: like },
+            { sku: like },
+            { keywords: { has: keyword } },
+            { keywordsEn: { has: keyword } },
+            { keywordsTr: { has: keyword } },
+            { keywordsFa: { has: keyword } },
           ],
-        }),
-      );
+        };
+      });
     }
 
     // Characteristic value filter — group by characteristic, then AND across distinct characteristics.
@@ -167,7 +189,7 @@ export class ProductsService {
     ]);
 
     return {
-      data: items.map(toProductListItem),
+      data: items.map((item) => toProductListItem(item, lang)),
       meta: {
         total,
         page,
@@ -290,13 +312,13 @@ export class ProductsService {
 
   // ─── Get single product with full details ───
 
-  async findOne(id: string): Promise<ProductDetail> {
+  async findOne(id: string, lang: ContentLang): Promise<ProductDetail> {
     const product = await this.prisma.product.findUnique({
       where: { id },
       include: PRODUCT_INCLUDE,
     });
     if (!product) throw new NotFoundException('Product not found');
-    return toProductDetail(product);
+    return toProductDetail(product, lang);
   }
 
   /**
@@ -314,7 +336,7 @@ export class ProductsService {
 
   // ─── Create product ───
 
-  async create(dto: CreateProductDto): Promise<ProductDetail> {
+  async create(dto: CreateProductDto, lang: ContentLang): Promise<ProductDetail> {
     // Check SKU uniqueness
     const existing = await this.prisma.product.findUnique({ where: { sku: dto.sku } });
     if (existing) {
@@ -344,13 +366,14 @@ export class ProductsService {
     if (dto.characteristics?.length) {
       await this.saveCharacteristics(created.id, dto.characteristics);
     }
-    return this.findOne(created.id);
+    return this.findOne(created.id, lang);
   }
 
   // ─── Update product ───
 
-  async update(id: string, dto: UpdateProductDto): Promise<ProductDetail> {
-    await this.findOne(id);
+  async update(id: string, dto: UpdateProductDto, lang: ContentLang): Promise<ProductDetail> {
+    // Existence check — the mapped result is discarded.
+    await this.findOne(id, SOURCE_LANG);
 
     const updated = await this.prisma.product.update({
       where: { id },
@@ -382,7 +405,7 @@ export class ProductsService {
     if (dto.characteristics !== undefined) {
       await this.saveCharacteristics(id, dto.characteristics);
     }
-    return this.findOne(id);
+    return this.findOne(id, lang);
   }
 
   private async saveCharacteristics(
@@ -419,7 +442,8 @@ export class ProductsService {
   // ─── Delete product ───
 
   async remove(id: string) {
-    const product = await this.findOne(id);
+    // Only the media list is read from this — language is irrelevant.
+    const product = await this.findOne(id, SOURCE_LANG);
 
     // Delete associated media from S3
     for (const media of product.media) {
@@ -438,7 +462,8 @@ export class ProductsService {
   // ─── Upload media (photos/video) ───
 
   async uploadMedia(productId: string, files: Express.Multer.File[], type: 'photo' | 'video') {
-    const product = await this.findOne(productId);
+    // Only the media counts are read from this — language is irrelevant.
+    const product = await this.findOne(productId, SOURCE_LANG);
 
     // Validate limits
     const existingPhotos = product.media.filter((m) => m.type === 'photo').length;

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type {
+  ContentLang,
   PriceTierItem,
   ProductCharacteristicItem,
   ProductDetail,
@@ -9,6 +10,7 @@ import type {
   ProductVariantAxisItem,
   ProductVariantItem,
 } from '@zarify/shared-types';
+import { pickList, pickText } from '../../common/i18n/pick';
 import { toVariantAxisItem, toVariantItem } from '../variants/variants.mapper';
 
 // Minimal row shape for list endpoints — no characteristics needed for cards.
@@ -69,12 +71,19 @@ function toMediaItem(m: ProductRow['media'][number]): ProductMediaItem {
  * Build the wire shape consumed by buyer-facing catalog cards.
  * `categoryName` is the immediate subcategory's display name (the breadcrumb
  * the web adapter used to fabricate as `category`).
+ *
+ * `lang` is required rather than defaulted: a call site that forgets it would
+ * otherwise serve Russian to a Persian screen silently, which is the bug this
+ * whole change exists to fix. Callers that genuinely want the source — the
+ * admin's user-cart view, the order snapshot — pass `'ru'` and say why.
  */
-export function toProductListItem(p: ProductListRow): ProductListItem {
+export function toProductListItem(p: ProductListRow, lang: ContentLang): ProductListItem {
   const sortedTiers = [...p.priceTiers].sort((a, b) => a.minQty - b.minQty);
+  const name = pickText(p, 'name', lang);
   return {
     id: p.id,
-    name: p.name,
+    name: name.value,
+    nameLang: name.lang,
     sku: p.sku,
     basePrice: Number(p.basePrice),
     minOrderQty: p.minOrderQty,
@@ -84,25 +93,50 @@ export function toProductListItem(p: ProductListRow): ProductListItem {
     // shared-types enum but nominally distinct — cast to bridge.
     status: p.status as ProductStatus,
     isActive: p.isActive,
-    categoryName: p.subSubcategory?.subcategory?.category?.name ?? null,
-    subcategoryName: p.subSubcategory?.subcategory?.name ?? null,
-    subSubcategoryName: p.subSubcategory?.name ?? null,
+    // The admin product list joins these three into one breadcrumb string, so
+    // they cannot be localized client-side — this is why resolution is here.
+    categoryName: breadcrumb(p.subSubcategory?.subcategory?.category, lang),
+    subcategoryName: breadcrumb(p.subSubcategory?.subcategory, lang),
+    subSubcategoryName: breadcrumb(p.subSubcategory, lang),
     priceTiers: sortedTiers.map(toPriceTier),
     variantsCount: p._count.variants,
   };
 }
 
+/** Resolves one breadcrumb level, preserving the `null` the wire already used. */
+function breadcrumb(
+  row: { name: string; nameEn: string | null; nameTr: string | null; nameFa: string | null } | null | undefined,
+  lang: ContentLang,
+): string | null {
+  return row ? pickText(row, 'name', lang).value : null;
+}
+
 /** Full product detail with description, media gallery, dimensions, characteristics,
  *  and (if present) variant axes + variants. */
-export function toProductDetail(p: ProductRow): ProductDetail {
+export function toProductDetail(p: ProductRow, lang: ContentLang): ProductDetail {
   const sortedMedia = [...p.media].sort((a, b) => a.sortOrder - b.sortOrder);
   const sortedChars = [...p.characteristics].sort((a, b) => a.sortOrder - b.sortOrder);
   const sortedAxes = [...p.variantAxes].sort((a, b) => a.sortOrder - b.sortOrder);
   const sortedVariants = [...p.variants].sort((a, b) => a.sortOrder - b.sortOrder);
+  // A null description has no language, so it gets no marker.
+  const description =
+    p.description === null
+      ? null
+      : pickText(
+          {
+            description: p.description,
+            descriptionEn: p.descriptionEn,
+            descriptionTr: p.descriptionTr,
+            descriptionFa: p.descriptionFa,
+          },
+          'description',
+          lang,
+        );
   return {
-    ...toProductListItem(p),
-    description: p.description ?? null,
-    keywords: p.keywords,
+    ...toProductListItem(p, lang),
+    description: description?.value ?? null,
+    ...(description && { descriptionLang: description.lang }),
+    keywords: pickList(p, 'keywords', lang),
     weightKg: p.weightKg !== null ? Number(p.weightKg) : null,
     volumeM3: p.volumeM3 !== null ? Number(p.volumeM3) : null,
     categoryId: p.subSubcategory?.subcategory?.categoryId ?? '',

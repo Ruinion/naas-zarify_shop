@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { SubSubcategoryItem } from '@zarify/shared-types';
+import { SOURCE_LANG, type ContentLang, type SubSubcategoryItem } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ProductCascadeService } from '../../common/cascade/product-cascade.service';
@@ -17,21 +17,25 @@ export class SubSubcategoriesService {
     private readonly cascade: ProductCascadeService,
   ) {}
 
-  async findBySubcategory(subcategoryId: string): Promise<SubSubcategoryItem[]> {
+  async findBySubcategory(subcategoryId: string, lang: ContentLang): Promise<SubSubcategoryItem[]> {
     const items = await this.prisma.subSubcategory.findMany({
       where: { subcategoryId },
       orderBy: { sortOrder: 'asc' },
     });
-    return items.map(toSubSubcategoryItem);
+    return items.map((s) => toSubSubcategoryItem(s, lang));
   }
 
-  async findOne(id: string): Promise<SubSubcategoryItem> {
+  async findOne(id: string, lang: ContentLang): Promise<SubSubcategoryItem> {
     const sub = await this.prisma.subSubcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Sub-subcategory not found');
-    return toSubSubcategoryItem(sub);
+    return toSubSubcategoryItem(sub, lang);
   }
 
-  async create(dto: CreateSubSubcategoryDto, iconFile?: Express.Multer.File): Promise<SubSubcategoryItem> {
+  async create(
+    dto: CreateSubSubcategoryDto,
+    lang: ContentLang,
+    iconFile?: Express.Multer.File,
+  ): Promise<SubSubcategoryItem> {
     let iconUrl: string | null = null;
     if (iconFile) {
       const result = await this.storage.uploadFile(iconFile, 'icons/sub-subcategories');
@@ -46,11 +50,16 @@ export class SubSubcategoriesService {
         iconUrl,
       },
     });
-    return toSubSubcategoryItem(created);
+    return toSubSubcategoryItem(created, lang);
   }
 
-  async update(id: string, dto: UpdateSubSubcategoryDto, iconFile?: Express.Multer.File): Promise<SubSubcategoryItem> {
-    await this.findOne(id);
+  async update(
+    id: string,
+    dto: UpdateSubSubcategoryDto,
+    lang: ContentLang,
+    iconFile?: Express.Multer.File,
+  ): Promise<SubSubcategoryItem> {
+    await this.findOne(id, lang);
 
     let iconUrl: string | undefined;
     if (iconFile) {
@@ -67,11 +76,12 @@ export class SubSubcategoriesService {
         ...(iconUrl && { iconUrl }),
       },
     });
-    return toSubSubcategoryItem(updated);
+    return toSubSubcategoryItem(updated, lang);
   }
 
   async remove(id: string) {
-    await this.findOne(id);
+    // Existence check only — the mapped result is discarded.
+    await this.findOne(id, SOURCE_LANG);
 
     // Clean up linked products (no cascade — Product.subSubcategoryId is RESTRICT).
     await this.cascade.deleteProductsWhere({ subSubcategoryId: id });

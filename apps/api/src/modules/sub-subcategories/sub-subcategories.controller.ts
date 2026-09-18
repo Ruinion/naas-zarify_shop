@@ -3,18 +3,21 @@ import {
   UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes, ApiHeader, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import type { ContentLang } from '@zarify/shared-types';
 import { SubSubcategoriesService } from './sub-subcategories.service';
 import {
   CreateSubSubcategoryDto,
   UpdateSubSubcategoryDto,
 } from './dto/sub-subcategory.dto';
+import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('catalog')
 @Controller('sub-subcategories')
+@UseInterceptors(VaryLanguageInterceptor)
 export class SubSubcategoriesController {
   constructor(private readonly subSubcategoriesService: SubSubcategoriesService) {}
 
@@ -22,15 +25,17 @@ export class SubSubcategoriesController {
   @Public()
   @ApiOperation({ summary: 'List sub-subcategories by parent subcategory' })
   @ApiQuery({ name: 'subcategoryId', required: true })
-  async findBySubcategory(@Query('subcategoryId') subcategoryId: string) {
-    return this.subSubcategoriesService.findBySubcategory(subcategoryId);
+  @ApiHeader(ACCEPT_LANGUAGE)
+  async findBySubcategory(@Query('subcategoryId') subcategoryId: string, @Lang() lang: ContentLang) {
+    return this.subSubcategoriesService.findBySubcategory(subcategoryId, lang);
   }
 
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get sub-subcategory by ID' })
-  async findOne(@Param('id') id: string) {
-    return this.subSubcategoriesService.findOne(id);
+  @ApiHeader(ACCEPT_LANGUAGE)
+  async findOne(@Param('id') id: string, @Lang() lang: ContentLang) {
+    return this.subSubcategoriesService.findOne(id, lang);
   }
 
   @Post()
@@ -41,9 +46,10 @@ export class SubSubcategoriesController {
   @ApiOperation({ summary: 'Create sub-subcategory (manager only)' })
   async create(
     @Body() dto: CreateSubSubcategoryDto,
+    @Lang() lang: ContentLang,
     @UploadedFile() icon?: Express.Multer.File,
   ) {
-    return this.subSubcategoriesService.create(dto, icon);
+    return this.subSubcategoriesService.create(dto, lang, icon);
   }
 
   @Patch(':id')
@@ -55,9 +61,10 @@ export class SubSubcategoriesController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateSubSubcategoryDto,
+    @Lang() lang: ContentLang,
     @UploadedFile() icon?: Express.Multer.File,
   ) {
-    return this.subSubcategoriesService.update(id, dto, icon);
+    return this.subSubcategoriesService.update(id, dto, lang, icon);
   }
 
   @Delete(':id')
