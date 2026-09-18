@@ -13,7 +13,7 @@ import { ProductStatus } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 
 export default function ProductDetailPage() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, locale } = useI18n();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
@@ -37,6 +37,13 @@ export default function ProductDetailPage() {
       .catch(() => setProduct(null))
       .finally(() => setIsLoading(false));
   }, [id]);
+
+  // Name, description and characteristics are resolved by the API, so a locale
+  // switch needs a re-fetch — without re-seeding the quantity already chosen.
+  useEffect(() => {
+    if (!id || !product) return;
+    productsApi.get(id).then(setProduct).catch(() => {});
+  }, [locale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) {
     return (

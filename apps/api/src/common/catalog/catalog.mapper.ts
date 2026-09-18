@@ -41,9 +41,11 @@ type CategoryRow = NameColumns & {
 };
 
 export function toSubSubcategoryItem(s: SubSubRow, lang: ContentLang): SubSubcategoryItem {
+  const name = pickText(s, 'name', lang);
   return {
     id: s.id,
-    name: pickText(s, 'name', lang).value,
+    name: name.value,
+    nameLang: name.lang,
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     subcategoryId: s.subcategoryId,
@@ -53,9 +55,11 @@ export function toSubSubcategoryItem(s: SubSubRow, lang: ContentLang): SubSubcat
 
 export function toSubcategoryItem(s: SubcategoryRow, lang: ContentLang): SubcategoryItem {
   const ssubs = s.subSubcategories?.map((ss) => toSubSubcategoryItem(ss, lang));
+  const name = pickText(s, 'name', lang);
   return {
     id: s.id,
-    name: pickText(s, 'name', lang).value,
+    name: name.value,
+    nameLang: name.lang,
     iconUrl: s.iconUrl,
     sortOrder: s.sortOrder,
     categoryId: s.categoryId,
@@ -66,9 +70,11 @@ export function toSubcategoryItem(s: SubcategoryRow, lang: ContentLang): Subcate
 
 export function toCategoryItem(c: CategoryRow, lang: ContentLang): CategoryItem {
   const subs = c.subcategories?.map((sub) => toSubcategoryItem(sub, lang));
+  const name = pickText(c, 'name', lang);
   return {
     id: c.id,
-    name: pickText(c, 'name', lang).value,
+    name: name.value,
+    nameLang: name.lang,
     iconUrl: c.iconUrl,
     sortOrder: c.sortOrder,
     productCount: subs?.reduce((sum, sub) => sum + (sub.productCount ?? 0), 0) ?? 0,

@@ -56,9 +56,10 @@ export function CategoryNav() {
   // Single filter state — no draft/applied split, every change applies instantly
   const [filters, setFilters] = useState<Filters>(EMPTY);
 
+  // Category names come resolved for the active locale, so re-fetch on a switch.
   useEffect(() => {
     categoriesApi.list().then(setCategories).catch(() => {});
-  }, []);
+  }, [locale]);
 
   // Reload filter options when category or subcategory changes
   useEffect(() => {
@@ -106,12 +107,13 @@ export function CategoryNav() {
     }
   }, []);
 
-  // Instant apply on every filter change
+  // Instant apply on every filter change; a locale switch re-fetches too,
+  // because product names are resolved server-side.
   useEffect(() => {
     setPage(1);
     loadProducts(filters, 1, pageSize);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, pageSize]);
+  }, [filters, pageSize, locale]);
 
   // Separate effect for page changes only
   useEffect(() => {

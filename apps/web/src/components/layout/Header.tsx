@@ -165,7 +165,7 @@ export function Header() {
   const { user, isAuthenticated, logout, loadUser } = useAuthStore();
   const cartCount = useCartStore((s) => s.itemCount());
   const syncWithServer = useCartStore((s) => s.syncWithServer);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   // Hydrate auth state from localStorage tokens on every page/tab load.
   // Tokens are stored in localStorage (shared across same-origin tabs),
@@ -176,11 +176,13 @@ export function Header() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once auth is confirmed, sync the server-side cart into the local store.
+  // Cart lines carry product names the API resolves per request, so a locale
+  // switch re-syncs them too.
   useEffect(() => {
     if (isAuthenticated) {
       syncWithServer();
     }
-  }, [isAuthenticated, syncWithServer]);
+  }, [isAuthenticated, syncWithServer, locale]);
 
   return (
     <header className="sticky top-0 z-50 border-b border-primary/10 bg-surface-deep/95 backdrop-blur supports-[backdrop-filter]:bg-surface-deep/80">

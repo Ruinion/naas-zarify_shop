@@ -75,13 +75,16 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
         <h3 className="line-clamp-2 text-sm font-medium text-cream transition-colors group-hover:text-primary">
-          <TranslatedText text={product.name} />
+          <TranslatedText text={product.name} textLang={product.nameLang} />
         </h3>
 
         {product.categoryName && (
-          <span className="text-xs text-cream/30">
-            <TranslatedText text={product.categoryName} />
-          </span>
+          // Server-resolved, and shown as-is. It carries no language marker of
+          // its own — `nameLang` describes the product name, not this — and a
+          // catalogue has tens of categories against hundreds of products, so
+          // they are the first thing translated and the least worth paying an
+          // on-the-fly round trip for.
+          <span className="text-xs text-cream/30">{product.categoryName}</span>
         )}
 
         <div className="mt-auto flex items-baseline justify-between gap-2 pt-2">

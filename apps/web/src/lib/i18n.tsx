@@ -939,14 +939,37 @@ const I18nContext = createContext<I18nContextType>({
 const STORAGE_KEY = 'zarify-locale';
 const CURRENCY_STORAGE_KEY = 'zarify-currency';
 
+function readStoredLocale(): Locale | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+    return saved && translations[saved] ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+// The API resolves catalog text per request, so the API client has to read the
+// locale at send time. It lives outside React state as well because catalog
+// requests fire from child effects, which run before this provider has restored
+// the saved choice — so the value is seeded from storage on first read.
+let activeLocale: Locale | null = null;
+
+/** The locale catalog text should be requested in. Safe to call during SSR. */
+export function getContentLocale(): Locale {
+  if (activeLocale) return activeLocale;
+  if (typeof window === 'undefined') return 'ru';
+  activeLocale = readStoredLocale() ?? 'ru';
+  return activeLocale;
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('ru');
   const [currency, setCurrencyState] = useState<CurrencyCode>('RUB');
   const [currencies, setCurrencies] = useState<CurrencyOption[]>(CURRENCIES);
 
   useEffect(() => {
-    const savedLocale = localStorage.getItem(STORAGE_KEY) as Locale | null;
-    if (savedLocale && translations[savedLocale]) {
+    const savedLocale = readStoredLocale();
+    if (savedLocale) {
       setLocaleState(savedLocale);
     }
     // Restore any previously selected currency, even a decorative one.
@@ -978,6 +1001,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setLocale = useCallback((l: Locale) => {
+    // Set synchronously, before the re-render, so requests triggered by the
+    // switch already ask the API for the new language.
+    activeLocale = l;
     setLocaleState(l);
     localStorage.setItem(STORAGE_KEY, l);
     document.documentElement.lang = l;

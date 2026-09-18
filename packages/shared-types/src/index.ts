@@ -391,7 +391,10 @@ export interface ProductVariantItem {
 
 export interface CategoryItem {
   id: string;
+  /** Already resolved for the request language — see `nameLang`. */
   name: string;
+  /** Which language `name` came back in — see `ProductListItem.nameLang`. */
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   subcategories?: SubcategoryItem[];
@@ -401,6 +404,7 @@ export interface CategoryItem {
 export interface SubcategoryItem {
   id: string;
   name: string;
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   categoryId: string;
@@ -413,6 +417,7 @@ export interface SubcategoryItem {
 export interface SubSubcategoryItem {
   id: string;
   name: string;
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   subcategoryId: string;

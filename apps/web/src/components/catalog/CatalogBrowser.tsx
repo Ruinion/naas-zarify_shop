@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Layers, ChevronRight, Search, X } from 'lucide-react';
 import { Input } from '@zarify/ui';
 import { Button } from '@zarify/ui';
+import type { ContentLang } from '@zarify/shared-types';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { TranslatedText } from '@/components/i18n/TranslatedText';
 import {
@@ -45,14 +46,24 @@ export function CatalogBrowser() {
   const [loadingFilters, setLoadingFilters] = useState(false);
   const [selectedValueIds, setSelectedValueIds] = useState<string[]>([]);
 
-  // ── Load categories once ──────────────────────────────────────────────
+  // ── Load categories (names come resolved for the active locale) ───────
   useEffect(() => {
     categoriesApi
       .list()
-      .then(setCategories)
+      .then((cats) => {
+        setCategories(cats);
+        // The breadcrumb holds whole nodes, so re-point them at the refreshed
+        // list instead of leaving the previous language on screen.
+        setActiveCategory((cur) => (cur ? cats.find((c) => c.id === cur.id) ?? cur : null));
+        setActiveSubcategory((cur) =>
+          cur
+            ? cats.flatMap((c) => c.subcategories ?? []).find((s) => s.id === cur.id) ?? cur
+            : null,
+        );
+      })
       .catch(() => {})
       .finally(() => setLoadingCats(false));
-  }, []);
+  }, [locale]);
 
   // ── Load products ─────────────────────────────────────────────────────
   const loadProducts = useCallback(
@@ -78,12 +89,14 @@ export function CatalogBrowser() {
     [],
   );
 
-  // Re-fetch when selected filter values change
+  // Re-fetch when the selected filter values or the requested language change.
+  // Keyed on the subcategory id, not the node, so refreshing the breadcrumb
+  // above does not fire a second request.
   useEffect(() => {
     if (!activeSubcategory) return;
     setPage(1);
     loadProducts(activeSubcategory.id, 1, selectedValueIds, search);
-  }, [selectedValueIds, activeSubcategory, loadProducts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedValueIds, activeSubcategory?.id, locale, loadProducts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Re-fetch when search changes (debounce via separate effect)
   useEffect(() => {
@@ -194,7 +207,7 @@ export function CatalogBrowser() {
                 activeSubcategory ? 'text-cream/40 hover:text-primary' : 'text-primary'
               }`}
             >
-              <TranslatedText text={activeCategory.name} />
+              <TranslatedText text={activeCategory.name} textLang={activeCategory.nameLang} />
             </button>
           </>
         )}
@@ -202,7 +215,7 @@ export function CatalogBrowser() {
           <>
             <ChevronRight className="h-4 w-4 translate-y-px text-cream/25" />
             <span className="text-base text-primary">
-              <TranslatedText text={activeSubcategory.name} />
+              <TranslatedText text={activeSubcategory.name} textLang={activeSubcategory.nameLang} />
             </span>
           </>
         )}
@@ -213,7 +226,7 @@ export function CatalogBrowser() {
         loadingCats ? <TileSkeletons /> : (
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {categories.map((cat) => (
-              <TileButton key={cat.id} name={cat.name} iconUrl={cat.iconUrl} onClick={() => openCategory(cat)} />
+              <TileButton key={cat.id} name={cat.name} nameLang={cat.nameLang} iconUrl={cat.iconUrl} onClick={() => openCategory(cat)} />
             ))}
           </div>
         )
@@ -224,7 +237,7 @@ export function CatalogBrowser() {
         (activeCategory.subcategories?.length ?? 0) > 0 ? (
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {activeCategory.subcategories!.map((sub) => (
-              <TileButton key={sub.id} name={sub.name} iconUrl={sub.iconUrl} onClick={() => openSubcategory(sub)} />
+              <TileButton key={sub.id} name={sub.name} nameLang={sub.nameLang} iconUrl={sub.iconUrl} onClick={() => openSubcategory(sub)} />
             ))}
           </div>
         ) : <EmptyState t={t} />
@@ -455,7 +468,17 @@ function FilterGroup({
   );
 }
 
-function TileButton({ name, iconUrl, onClick }: { name: string; iconUrl?: string | null; onClick: () => void }) {
+function TileButton({
+  name,
+  nameLang,
+  iconUrl,
+  onClick,
+}: {
+  name: string;
+  nameLang?: ContentLang;
+  iconUrl?: string | null;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
@@ -480,7 +503,7 @@ function TileButton({ name, iconUrl, onClick }: { name: string; iconUrl?: string
       {/* Name */}
       <div className="px-4 py-3.5 text-center">
         <span className="font-display text-sm font-medium text-cream transition-colors group-hover:text-primary">
-          <TranslatedText text={name} />
+          <TranslatedText text={name} textLang={nameLang} />
         </span>
       </div>
     </button>

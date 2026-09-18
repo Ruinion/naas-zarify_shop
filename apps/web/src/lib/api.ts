@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { getContentLocale } from '@/lib/i18n';
 import type {
   AddressDto,
   AuthTokens as SharedAuthTokens,
@@ -100,6 +101,10 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Category, product and cart text is resolved by the API per request. Read
+  // here rather than captured at call sites, because the buyer can switch
+  // locale without a reload.
+  config.headers['Accept-Language'] = getContentLocale();
   return config;
 });
 
