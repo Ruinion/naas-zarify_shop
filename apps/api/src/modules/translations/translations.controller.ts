@@ -4,6 +4,8 @@ import { Role } from '@prisma/client';
 import { TranslationsService } from './translations.service';
 import {
   BatchTranslateDto,
+  ExportQueryDto,
+  ImportTranslationsDto,
   MachineTranslateDto,
   QueueQueryDto,
   TARGET_LANGS,
@@ -53,6 +55,20 @@ export class TranslationsController {
   @ApiOperation({ summary: 'Machine-translate rows that have no translation yet' })
   async batch(@Body() dto: BatchTranslateDto) {
     return this.translations.batch(dto);
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'Every row of one entity with its source and translation, for a translator',
+  })
+  async export(@Query() query: ExportQueryDto) {
+    return this.translations.exportRows(query.entity, query.lang, query.limit);
+  }
+
+  @Post('import')
+  @ApiOperation({ summary: 'Apply a translated spreadsheet back, matched by id' })
+  async import(@Body() dto: ImportTranslationsDto, @CurrentUser() user: JwtUser) {
+    return this.translations.importRows(dto.entity, dto.lang, dto.rows, user.email);
   }
 
   @Get(':entity/:id')

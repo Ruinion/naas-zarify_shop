@@ -366,6 +366,119 @@ export class TranslationsService {
     return { items, total: items.length };
   }
 
+  // ─── Bulk hand-off ───
+
+  /**
+   * Every row of one entity type with its source and current translation, for
+   * handing to an outside translator as a spreadsheet.
+   *
+   * Unlike the queue this returns rows that have never been touched, because
+   * those are exactly the ones a translator is being paid to fill. The id is
+   * carried so the round trip can be matched back without relying on the
+   * source text, which a translator may well edit in passing.
+   */
+  async exportRows(entity: TranslatableEntity, lang: TargetLang, limit = 2000) {
+    const shape = ENTITY_SHAPES[entity];
+    const rows = (await this.delegate(this.prisma, entity).findMany({ take: limit })) as TextRow[];
+    const audits = await this.prisma.translationAudit.findMany({
+      where: { entity, lang },
+    });
+
+    return {
+      entity,
+      lang,
+      fields: [...shape.textFields, ...shape.listFields],
+      rows: rows.map((row) => {
+        const audit = audits.find((a) => a.entityId === row.id);
+        const cells: Record<string, string> = { id: row.id as string };
+
+        for (const field of shape.textFields) {
+          cells[`source_${field}`] = (row[field] as string | null) ?? '';
+          cells[field] = (row[columnFor(field, lang)] as string | null) ?? '';
+        }
+        for (const field of shape.listFields) {
+          cells[`source_${field}`] = ((row[field] as string[] | null) ?? []).join('; ');
+          cells[field] = ((row[columnFor(field, lang)] as string[] | null) ?? []).join('; ');
+        }
+        cells.origin = audit?.origin ?? '';
+        return cells;
+      }),
+    };
+  }
+
+  /**
+   * Applies a translated spreadsheet back.
+   *
+   * Recorded as IMPORT rather than HUMAN: a person did write these, but not in
+   * a review UI against the current source, so they land unreviewed and show
+   * up in the queue. A row whose id is unknown is reported rather than
+   * silently dropped — a translator working from a stale export would
+   * otherwise appear to succeed while changing nothing.
+   */
+  async importRows(
+    entity: TranslatableEntity,
+    lang: TargetLang,
+    rows: { id: string; name?: string; description?: string; keywords?: string[] }[],
+    importedBy: string,
+  ): Promise<{ applied: number; skipped: string[] }> {
+    const ids = rows.map((r) => r.id);
+    const existing = (await this.delegate(this.prisma, entity).findMany({
+      where: { id: { in: ids } },
+    })) as TextRow[];
+    const byId = new Map(existing.map((row) => [row.id as string, row]));
+
+    let applied = 0;
+    const skipped: string[] = [];
+
+    for (const incoming of rows) {
+      const row = byId.get(incoming.id);
+      if (!row) {
+        skipped.push(incoming.id);
+        continue;
+      }
+
+      const { id: _id, ...fields } = incoming;
+      const data = this.columnsFor(entity, lang, fields);
+      if (Object.keys(data).length === 0) continue;
+
+      await this.prisma.$transaction(async (tx) => {
+        await this.delegate(tx, entity).update({ where: { id: incoming.id }, data });
+        const after = (await this.delegate(tx, entity).findUnique({
+          where: { id: incoming.id },
+        })) as TextRow;
+
+        if (this.hasAnyTranslation(entity, after, lang)) {
+          await tx.translationAudit.upsert({
+            where: { entity_entityId_lang: { entity, entityId: incoming.id, lang } },
+            create: {
+              entity,
+              entityId: incoming.id,
+              lang,
+              origin: 'IMPORT',
+              sourceHash: this.hashSource(entity, row),
+              reviewedAt: null,
+              reviewedBy: importedBy,
+            },
+            update: {
+              origin: 'IMPORT',
+              sourceHash: this.hashSource(entity, row),
+              reviewedAt: null,
+              reviewedBy: importedBy,
+            },
+          });
+        } else {
+          await tx.translationAudit.deleteMany({
+            where: { entity, entityId: incoming.id, lang },
+          });
+        }
+      });
+      applied += 1;
+    }
+
+    this.logger.log(`Imported ${applied} ${entity} translation(s) into ${lang}`);
+    return { applied, skipped };
+  }
+
   /** Removes the sidecar rows for an entity that is being deleted. */
   async forget(entity: TranslatableEntity, id: string): Promise<void> {
     await this.prisma.translationAudit.deleteMany({ where: { entity, entityId: id } });

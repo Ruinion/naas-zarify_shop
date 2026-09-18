@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -108,6 +109,68 @@ export class BatchTranslateDto {
   @Type(() => Boolean)
   @IsBoolean()
   dryRun?: boolean;
+}
+
+export class ExportQueryDto {
+  @ApiProperty({ enum: TRANSLATABLE_ENTITIES, example: 'product' })
+  @IsIn(TRANSLATABLE_ENTITIES)
+  entity: TranslatableEntity;
+
+  @ApiProperty({ enum: TARGET_LANGS, example: 'fa' })
+  @IsIn(TARGET_LANGS)
+  lang: TargetLang;
+
+  @ApiPropertyOptional({ example: 2000, description: 'Row cap (1–5000).' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5000)
+  limit?: number;
+}
+
+/** One spreadsheet row coming back from a translator. */
+export class ImportRowDto {
+  @ApiProperty({ description: 'The id from the export — matching is by id, not by text.' })
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  description?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(50)
+  keywords?: string[];
+}
+
+export class ImportTranslationsDto {
+  @ApiProperty({ enum: TRANSLATABLE_ENTITIES, example: 'product' })
+  @IsIn(TRANSLATABLE_ENTITIES)
+  entity: TranslatableEntity;
+
+  @ApiProperty({ enum: TARGET_LANGS, example: 'fa' })
+  @IsIn(TARGET_LANGS)
+  lang: TargetLang;
+
+  @ApiProperty({ type: [ImportRowDto] })
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @ValidateNested({ each: true })
+  @Type(() => ImportRowDto)
+  rows: ImportRowDto[];
 }
 
 export class QueueQueryDto {

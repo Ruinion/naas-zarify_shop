@@ -306,6 +306,85 @@ describe('TranslationsService', () => {
     });
   });
 
+  describe('export / import round trip', () => {
+    test('exports untouched rows too, which are the ones worth paying for', async () => {
+      product.findMany.mockResolvedValue([row(), row({ id: 'p2', name: 'Ведро' })]);
+
+      const result = await service.exportRows('product', 'fa');
+
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows[0]).toMatchObject({
+        id: 'p1',
+        source_name: 'Гвозди строительные',
+        name: '',
+        origin: '',
+      });
+    });
+
+    test('carries the id so the round trip does not match on source text', async () => {
+      // A translator may tidy the Russian in passing; the id is the only stable
+      // handle back to the row.
+      product.findMany.mockResolvedValue([row()]);
+
+      expect((await service.exportRows('product', 'fa')).rows[0].id).toBe('p1');
+    });
+
+    test('flattens keyword arrays into one cell and back', async () => {
+      product.findMany.mockResolvedValue([row({ keywordsFa: ['میخ', 'اتصال'] })]);
+
+      expect((await service.exportRows('product', 'fa')).rows[0]).toMatchObject({
+        source_keywords: 'гвозди',
+        keywords: 'میخ; اتصال',
+      });
+    });
+
+    test('applies an imported row and marks it IMPORT, unreviewed', async () => {
+      product.findMany.mockResolvedValue([row()]);
+      product.findUnique.mockResolvedValue(row({ nameFa: 'میخ' }));
+
+      const result = await service.importRows(
+        'product',
+        'fa',
+        [{ id: 'p1', name: 'میخ' }],
+        'ops@zarify',
+      );
+
+      expect(result).toEqual({ applied: 1, skipped: [] });
+      expect(updateData()).toEqual({ nameFa: 'میخ' });
+      expect(audit.upsert.mock.calls[0][0].create).toMatchObject({
+        origin: 'IMPORT',
+        reviewedAt: null,
+        reviewedBy: 'ops@zarify',
+      });
+    });
+
+    test('reports rows whose id no longer exists instead of dropping them', async () => {
+      // A translator working from a stale export would otherwise see a clean
+      // success while nothing changed.
+      product.findMany.mockResolvedValue([row()]);
+
+      const result = await service.importRows(
+        'product',
+        'fa',
+        [{ id: 'p1', name: 'میخ' }, { id: 'deleted', name: 'سطل' }],
+        'ops@zarify',
+      );
+
+      expect(result.applied).toBe(1);
+      expect(result.skipped).toEqual(['deleted']);
+    });
+
+    test('an imported blank clears the translation, like any other write', async () => {
+      product.findMany.mockResolvedValue([row()]);
+      product.findUnique.mockResolvedValue(row());
+
+      await service.importRows('product', 'fa', [{ id: 'p1', name: '' }], 'ops@zarify');
+
+      expect(updateData()).toEqual({ nameFa: null });
+      expect(audit.deleteMany).toHaveBeenCalled();
+    });
+  });
+
   describe('approve', () => {
     test('re-hashes the source so the stale banner clears', async () => {
       product.findUnique.mockResolvedValue(row({ nameFa: 'میخ' }));

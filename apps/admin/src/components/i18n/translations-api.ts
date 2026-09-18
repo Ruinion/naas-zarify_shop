@@ -92,6 +92,29 @@ export interface BatchResult {
   dryRun: boolean;
 }
 
+export interface ExportResult {
+  entity: TranslatableEntity;
+  lang: TargetLang;
+  /** Translatable fields of this entity, e.g. `['name', 'description', 'keywords']`. */
+  fields: string[];
+  /** Per row: `id`, `source_<field>` and `<field>` for each field, and `origin`. */
+  rows: Record<string, string>[];
+}
+
+/** One row on its way back from a translator; a blank value clears that field. */
+export interface ImportRow {
+  id: string;
+  name?: string;
+  description?: string;
+  keywords?: string[];
+}
+
+export interface ImportResult {
+  applied: number;
+  /** Ids the catalogue no longer has — a stale export, not a silent success. */
+  skipped: string[];
+}
+
 export function fetchTranslations(entity: TranslatableEntity, id: string) {
   return apiGet<TranslationsView>(`/translations/${entity}/${id}`);
 }
@@ -122,6 +145,22 @@ export function batchTranslate(
   options: { limit?: number; dryRun?: boolean } = {},
 ) {
   return apiPost<BatchResult>('/translations/batch', { entity, targetLang, ...options });
+}
+
+export function fetchExport(
+  entity: TranslatableEntity,
+  lang: TargetLang,
+  limit?: number,
+) {
+  return apiGet<ExportResult>('/translations/export', { entity, lang, limit });
+}
+
+export function importTranslations(
+  entity: TranslatableEntity,
+  lang: TargetLang,
+  rows: ImportRow[],
+) {
+  return apiPost<ImportResult>('/translations/import', { entity, lang, rows });
 }
 
 export function fetchReport() {

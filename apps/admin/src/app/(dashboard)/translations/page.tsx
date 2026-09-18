@@ -6,6 +6,7 @@ import {
 } from 'antd';
 import { CheckOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useAdminI18n } from '@/lib/i18n';
+import { TranslationsTransfer } from '@/components/i18n/TranslationsTransfer';
 import {
   TARGET_LANGS,
   TRANSLATABLE_ENTITIES,
@@ -371,7 +372,7 @@ export default function TranslationsPage() {
       <Card
         title={t('translations.queue')}
         extra={
-          <Space size={8}>
+          <Space size={8} wrap>
             <Select<TranslatableEntity>
               allowClear
               placeholder={t('translations.filterEntity')}
@@ -407,6 +408,11 @@ export default function TranslationsPage() {
                 {t('translations.batch')}
               </Button>
             </Tooltip>
+            <TranslationsTransfer
+              entity={entityFilter}
+              lang={langFilter}
+              onImported={() => { loadReport(); loadQueue(); }}
+            />
           </Space>
         }
       >
