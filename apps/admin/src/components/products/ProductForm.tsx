@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, apiPatch, apiDelete, api } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import type { CharacteristicItem } from '@zarify/shared-types';
+import { TranslationsButton } from '@/components/i18n/TranslationsButton';
 import VariantsBlock from './VariantsBlock';
 
 const { TextArea } = Input;
@@ -337,9 +338,19 @@ export default function ProductForm({ productId }: ProductFormProps) {
         <Card title={t('products.basicInfo')} loading={loading} style={{ marginBottom: 24 }}>
           <Row gutter={16}>
             <Col span={16}>
-              <Form.Item name="name" label={t('products.name')} rules={[{ required: true }]}>
-                <Input placeholder={t('products.namePlaceholder')} />
-              </Form.Item>
+              {/* Translations sit beside the name but are written through
+                  /translations — this form stays single-language. */}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginBottom: 24 }}>
+                <Form.Item
+                  name="name"
+                  label={t('products.name')}
+                  rules={[{ required: true }]}
+                  style={{ flex: 1, marginBottom: 0 }}
+                >
+                  <Input placeholder={t('products.namePlaceholder')} />
+                </Form.Item>
+                <TranslationsButton entity="product" id={productId} />
+              </div>
             </Col>
             <Col span={8}>
               <Form.Item name="sku" label={t('products.sku')} rules={[{ required: true }]}>

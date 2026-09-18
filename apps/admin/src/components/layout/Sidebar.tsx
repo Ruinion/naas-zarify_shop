@@ -4,7 +4,7 @@ import { Layout, Menu, Typography } from 'antd';
 import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
-  FilterOutlined, TeamOutlined,
+  FilterOutlined, TeamOutlined, TranslationOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -32,6 +32,7 @@ export default function Sidebar() {
     { key: '/categories',      icon: <AppstoreOutlined />, label: t('nav.categories') },
     { key: '/products',        icon: <TagsOutlined />,     label: t('nav.products') },
     { key: '/characteristics', icon: <FilterOutlined />,   label: t('nav.characteristics') },
+    { key: '/translations',    icon: <TranslationOutlined />, label: t('nav.translations') },
     { type: 'divider' as const },
     { key: '/delivery',   icon: <CarOutlined />,          label: t('nav.delivery') },
     ...(isOwner ? [

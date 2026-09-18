@@ -14,8 +14,10 @@ import { TranslateInput } from '@/components/TranslateInput';
 
 const { Text } = Typography;
 
-type CharForm = { name?: string; nameRu: string; nameTr?: string };
-type ValueForm = { value?: string; valueRu: string; valueTr?: string };
+// Farsi is a content language only: a manager types it from a Russian admin,
+// which is why there is no `fa` entry in the admin's own Locale union.
+type CharForm = { name?: string; nameRu: string; nameTr?: string; nameFa?: string };
+type ValueForm = { value?: string; valueRu: string; valueTr?: string; valueFa?: string };
 
 // ─── Shared UI atoms ───
 
@@ -222,6 +224,7 @@ export default function CharacteristicsPage() {
       nameRu: item.nameRu ?? '',
       name: item.name,
       nameTr: item.nameTr ?? '',
+      nameFa: item.nameFa ?? '',
     });
     setCharModal(true);
   }
@@ -272,6 +275,7 @@ export default function CharacteristicsPage() {
       valueRu: val.valueRu ?? '',
       value: val.value,
       valueTr: val.valueTr ?? '',
+      valueFa: val.valueFa ?? '',
     });
     setValueModal(true);
   }
@@ -414,6 +418,9 @@ export default function CharacteristicsPage() {
           <Form.Item name="nameTr" label={t('characteristics.nameTr')}>
             <TranslateInput targetLang="tr" sourceForm={charForm} sourceField="nameRu" />
           </Form.Item>
+          <Form.Item name="nameFa" label={t('characteristics.nameFa')}>
+            <TranslateInput targetLang="fa" sourceForm={charForm} sourceField="nameRu" />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -436,6 +443,9 @@ export default function CharacteristicsPage() {
           </Form.Item>
           <Form.Item name="valueTr" label={t('characteristics.valueTr')}>
             <TranslateInput targetLang="tr" sourceForm={valueForm} sourceField="valueRu" />
+          </Form.Item>
+          <Form.Item name="valueFa" label={t('characteristics.valueFa')}>
+            <TranslateInput targetLang="fa" sourceForm={valueForm} sourceField="valueRu" />
           </Form.Item>
         </Form>
       </Modal>

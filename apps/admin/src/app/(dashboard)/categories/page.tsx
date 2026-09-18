@@ -12,12 +12,22 @@ import {
 import type { CategoryItem, SubcategoryItem, SubSubcategoryItem } from '@zarify/shared-types';
 import { apiDelete, apiGet, apiPatch, apiPatchUpload, apiPost, apiUpload } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
+import { TranslationsButton } from '@/components/i18n/TranslationsButton';
+import type { TranslatableEntity } from '@/components/i18n/translations-api';
 
 // ── Types ──
 type SubSub = SubSubcategoryItem;
 type Sub = Omit<SubcategoryItem, 'subSubcategories'> & { subSubcategories: SubSub[] };
 type Cat = Omit<CategoryItem, 'subcategories'> & { subcategories: Sub[] };
 type Level = 'category' | 'subcategory' | 'subsubcategory';
+
+// The three taxonomy levels share one modal; the API names the third level with
+// an underscore.
+const TRANSLATION_ENTITY: Record<Level, TranslatableEntity> = {
+  category: 'category',
+  subcategory: 'subcategory',
+  subsubcategory: 'sub_subcategory',
+};
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' });
@@ -251,15 +261,21 @@ export default function CategoriesPage() {
 
   const handleSave = async () => {
     if (!editingLevel) return;
-    const { name } = await form.validateFields();
+    const values = await form.validateFields();
     setSaving(true);
     try {
       const file = iconFileList[0]?.originFileObj as File | undefined;
       const isEdit = !!editingItem;
 
+      // Carries every form value rather than a hardcoded field list. This
+      // branch only runs when an icon is attached, so a field forgotten here
+      // would go missing intermittently — the kind of loss that reads as a
+      // backend bug and gets debugged on the wrong side.
       const makeFd = (extra?: Record<string, string>) => {
         const fd = new FormData();
-        fd.append('name', name);
+        Object.entries(values).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) fd.append(key, String(value));
+        });
         if (extra) Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
         if (file) fd.append('icon', file);
         return fd;
@@ -268,31 +284,31 @@ export default function CategoriesPage() {
       if (editingLevel === 'category') {
         if (isEdit) {
           file ? await apiPatchUpload(`/categories/${editingItem!.id}`, makeFd())
-               : await apiPatch(`/categories/${editingItem!.id}`, { name });
+               : await apiPatch(`/categories/${editingItem!.id}`, values);
           message.success(t('categories.updated'));
         } else {
           file ? await apiUpload('/categories', makeFd())
-               : await apiPost('/categories', { name });
+               : await apiPost('/categories', values);
           message.success(t('categories.created'));
         }
       } else if (editingLevel === 'subcategory') {
         if (isEdit) {
           file ? await apiPatchUpload(`/subcategories/${editingItem!.id}`, makeFd())
-               : await apiPatch(`/subcategories/${editingItem!.id}`, { name });
+               : await apiPatch(`/subcategories/${editingItem!.id}`, values);
           message.success(t('categories.subUpdated'));
         } else {
           file ? await apiUpload('/subcategories', makeFd({ categoryId: parentId }))
-               : await apiPost('/subcategories', { name, categoryId: parentId });
+               : await apiPost('/subcategories', { ...values, categoryId: parentId });
           message.success(t('categories.subCreated'));
         }
       } else {
         if (isEdit) {
           file ? await apiPatchUpload(`/sub-subcategories/${editingItem!.id}`, makeFd())
-               : await apiPatch(`/sub-subcategories/${editingItem!.id}`, { name });
+               : await apiPatch(`/sub-subcategories/${editingItem!.id}`, values);
           message.success(t('categories.subSubUpdated'));
         } else {
           file ? await apiUpload('/sub-subcategories', makeFd({ subcategoryId: parentId }))
-               : await apiPost('/sub-subcategories', { name, subcategoryId: parentId });
+               : await apiPost('/sub-subcategories', { ...values, subcategoryId: parentId });
           message.success(t('categories.subSubCreated'));
         }
       }
@@ -453,6 +469,13 @@ export default function CategoriesPage() {
           >
             <Input autoFocus />
           </Form.Item>
+          {/* Translations are written through /translations, never through this
+              form — see the FormData branch in handleSave for why. */}
+          <TranslationsButton
+            entity={TRANSLATION_ENTITY[editingLevel ?? 'category']}
+            id={editingItem?.id}
+            size="small"
+          />
         </Form>
       </Modal>
     </>

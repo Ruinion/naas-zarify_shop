@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
-  IsArray, IsBoolean, IsDecimal, IsEnum, IsInt, IsNotEmpty, IsNumber,
+  IsArray, IsBoolean, IsDecimal, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber,
   IsOptional, IsString, Min, Max, ValidateNested, ArrayMaxSize,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ProductStatus } from '@prisma/client';
+import { CONTENT_LANGS, type ContentLang } from '@zarify/shared-types';
 
 // ─── Characteristic assignment (inline on create/update) ───
 
@@ -125,6 +126,20 @@ export class UpdateProductDto extends PartialType(CreateProductDto) {
 // ─── Query products (search, filter, pagination) ───
 
 export class QueryProductsDto {
+  /**
+   * Declared so the `?lang=` override actually reaches the endpoint: the global
+   * pipe runs `forbidNonWhitelisted`, which 400s any query key a DTO does not
+   * list. It is read by the @Lang() decorator off the raw request, not from
+   * here — this property exists to let it through.
+   */
+  @ApiPropertyOptional({
+    enum: CONTENT_LANGS,
+    description: 'Override the Accept-Language header for this request',
+  })
+  @IsOptional()
+  @IsIn(CONTENT_LANGS)
+  lang?: ContentLang;
+
   @ApiPropertyOptional({ description: 'Full-text search query' })
   @IsOptional()
   @IsString()
@@ -197,6 +212,12 @@ export class QueryProductsDto {
 // ─── Filter options query ───
 
 export class FilterOptionsQueryDto {
+  // See QueryProductsDto.lang — declared only so forbidNonWhitelisted lets it past.
+  @ApiPropertyOptional({ enum: CONTENT_LANGS })
+  @IsOptional()
+  @IsIn(CONTENT_LANGS)
+  lang?: ContentLang;
+
   @ApiPropertyOptional() @IsOptional() @IsString() categoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() subcategoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() subSubcategoryId?: string;
