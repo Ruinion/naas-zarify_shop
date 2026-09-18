@@ -83,6 +83,14 @@ export class SubcategoriesService {
     // Products hang off the 2-level chain: subcategory → sub-subcategories → products.
     await this.cascade.deleteProductsWhere({ subSubcategory: { subcategoryId: id } });
 
+    // Translation provenance has no FK to cascade through.
+    const ssubs = await this.prisma.subSubcategory.findMany({
+      where: { subcategoryId: id },
+      select: { id: true },
+    });
+    await this.cascade.forgetTranslations('subcategory', [id]);
+    await this.cascade.forgetTranslations('sub_subcategory', ssubs.map((s) => s.id));
+
     // Sub-subcategories cascade automatically when the subcategory is deleted.
     await this.prisma.subcategory.delete({ where: { id } });
     return { deleted: true };

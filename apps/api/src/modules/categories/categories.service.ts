@@ -105,6 +105,19 @@ export class CategoriesService {
       subSubcategory: { subcategory: { categoryId: id } },
     });
 
+    // The taxonomy rows cascade from the category, but their translation
+    // provenance does not — collect the ids before the FK chain removes them.
+    const subs = await this.prisma.subcategory.findMany({
+      where: { categoryId: id },
+      select: { id: true, subSubcategories: { select: { id: true } } },
+    });
+    await this.cascade.forgetTranslations('category', [id]);
+    await this.cascade.forgetTranslations('subcategory', subs.map((s) => s.id));
+    await this.cascade.forgetTranslations(
+      'sub_subcategory',
+      subs.flatMap((s) => s.subSubcategories.map((ss) => ss.id)),
+    );
+
     // Subcategories + sub-subcategories cascade from category, so just delete the category.
     await this.prisma.category.delete({ where: { id } });
     return { deleted: true };

@@ -26,7 +26,27 @@ export class ProductCascadeService {
     await this.prisma.$transaction([
       this.prisma.cartItem.deleteMany({ where: { productId: { in: productIds } } }),
       this.prisma.orderItem.deleteMany({ where: { productId: { in: productIds } } }),
+      // translation_audit is polymorphic and has no FK, so nothing cascades
+      // into it — the rows have to be named explicitly.
+      this.prisma.translationAudit.deleteMany({
+        where: { entity: 'product', entityId: { in: productIds } },
+      }),
       this.prisma.product.deleteMany({ where: { id: { in: productIds } } }),
     ]);
+  }
+
+  /**
+   * Drops the translation provenance for taxonomy rows that are about to be
+   * deleted. The rows themselves cascade through the FK chain; these do not.
+   *
+   * An orphan that slips through is 120 bytes of dead metadata rather than a
+   * correctness problem — the queue skips audit rows whose entity is gone —
+   * but leaving them would let a recycled UUID inherit someone else's review.
+   */
+  async forgetTranslations(entity: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.prisma.translationAudit.deleteMany({
+      where: { entity, entityId: { in: ids } },
+    });
   }
 }

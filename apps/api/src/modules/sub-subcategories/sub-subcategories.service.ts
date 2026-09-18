@@ -86,6 +86,9 @@ export class SubSubcategoriesService {
     // Clean up linked products (no cascade — Product.subSubcategoryId is RESTRICT).
     await this.cascade.deleteProductsWhere({ subSubcategoryId: id });
 
+    // Translation provenance has no FK to cascade through.
+    await this.cascade.forgetTranslations('sub_subcategory', [id]);
+
     await this.prisma.subSubcategory.delete({ where: { id } });
     return { deleted: true };
   }

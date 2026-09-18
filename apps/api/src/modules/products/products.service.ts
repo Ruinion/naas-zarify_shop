@@ -455,6 +455,10 @@ export class ProductsService {
       }
     }
 
+    // translation_audit is polymorphic and has no FK, so it does not cascade.
+    await this.prisma.translationAudit.deleteMany({
+      where: { entity: 'product', entityId: id },
+    });
     await this.prisma.product.delete({ where: { id } });
     return { deleted: true };
   }
