@@ -156,7 +156,15 @@ model RefreshToken {
 
 model Category {
   id        String   @id @default(uuid())
+  // CAUTION — the catalog and the characteristic tables use OPPOSITE conventions.
+  // Here `name` is the Russian SOURCE string and is never null; the translations
+  // live in the nullable siblings below, and a null one means "not translated
+  // yet" (see i18n/pick.ts). On Characteristic/CharacteristicValue, by contrast,
+  // `name`/`value` hold ENGLISH and Russian lives in `nameRu`/`valueRu`.
   name      String
+  nameEn    String?  @map("name_en")
+  nameTr    String?  @map("name_tr")
+  nameFa    String?  @map("name_fa")
   iconUrl   String?  @map("icon_url")
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
@@ -170,7 +178,10 @@ model Category {
 model Subcategory {
   id         String   @id @default(uuid())
   categoryId String   @map("category_id")
-  name       String
+  name       String // Russian source — see the note on Category.name
+  nameEn     String?  @map("name_en")
+  nameTr     String?  @map("name_tr")
+  nameFa     String?  @map("name_fa")
   iconUrl    String?  @map("icon_url")
   sortOrder  Int      @default(0) @map("sort_order")
   createdAt  DateTime @default(now()) @map("created_at")
@@ -185,7 +196,10 @@ model Subcategory {
 model SubSubcategory {
   id            String   @id @default(uuid())
   subcategoryId String   @map("subcategory_id")
-  name          String
+  name          String // Russian source — see the note on Category.name
+  nameEn        String?  @map("name_en")
+  nameTr        String?  @map("name_tr")
+  nameFa        String?  @map("name_fa")
   iconUrl       String?  @map("icon_url")
   sortOrder     Int      @default(0) @map("sort_order")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -210,10 +224,21 @@ enum ProductStatus {
 model Product {
   id                String         @id @default(uuid())
   subSubcategoryId  String         @map("sub_subcategory_id")
-  name              String
+  name              String // Russian source — see the note on Category.name
+  nameEn            String?        @map("name_en")
+  nameTr            String?        @map("name_tr")
+  nameFa            String?        @map("name_fa")
   description       String?        @db.Text
+  descriptionEn     String?        @map("description_en") @db.Text
+  descriptionTr     String?        @map("description_tr") @db.Text
+  descriptionFa     String?        @map("description_fa") @db.Text
   sku               String         @unique // артикул
   keywords          String[] // для полнотекстового поиска
+  // Search fans out over the name columns only, so a product whose name is not
+  // translated yet is unreachable from a non-Russian query without these.
+  keywordsEn        String[]       @default([]) @map("keywords_en")
+  keywordsTr        String[]       @default([]) @map("keywords_tr")
+  keywordsFa        String[]       @default([]) @map("keywords_fa")
   minOrderQty       Int            @map("min_order_qty") // минимальная партия
   basePrice         Decimal        @map("base_price") @db.Decimal(12, 2) // цена за шт. (CNY)
   stock             Int            @default(0) // legacy — no longer used in app
@@ -279,6 +304,7 @@ model Characteristic {
   name      String             // English name (e.g. "Color") — optional in UI, but kept NOT NULL on disk for back-compat; admin form treats RU as primary.
   nameRu    String?            @map("name_ru") // Russian name (e.g. "Цвет") — primary in admin UI
   nameTr    String?            @map("name_tr") // Turkish name (e.g. "Renk")
+  nameFa    String?            @map("name_fa") // Persian name (e.g. "رنگ")
   unit      String?            // optional unit label (e.g. "см", "мм", "кг")
   type      CharacteristicType @default(STATIC)
   sortOrder Int                @default(0) @map("sort_order")
@@ -299,6 +325,7 @@ model CharacteristicValue {
   value            String   // English value (e.g. "Red") — back-compat NOT NULL on disk
   valueRu          String?  @map("value_ru") // Russian value (e.g. "Красный") — primary in admin UI
   valueTr          String?  @map("value_tr") // Turkish value (e.g. "Kırmızı")
+  valueFa          String?  @map("value_fa") // Persian value (e.g. "قرمز")
   sortOrder        Int      @default(0) @map("sort_order")
   createdAt        DateTime @default(now()) @map("created_at")
 
@@ -534,4 +561,32 @@ model CurrencyRate {
 
   @@unique([from, to])
   @@map("currency_rates")
+}
+
+// ─── Translation provenance ───
+
+/// Sidecar for the nullable translation columns on the catalog tables. It
+/// carries no content — only where a translation came from and whether the
+/// Russian source has moved since.
+///
+/// Deliberately polymorphic with no FK: it is never joined from a catalog
+/// query, only read by the translations module through the unique key or
+/// scanned by `lang` for coverage. The entity delete paths clear their rows
+/// explicitly; a stray orphan is dead metadata, not a correctness problem.
+model TranslationAudit {
+  id         String    @id @default(uuid())
+  entity     String // 'category' | 'subcategory' | 'sub_subcategory' | 'product' | 'characteristic' | 'characteristic_value'
+  entityId   String    @map("entity_id")
+  lang       String // 'en' | 'tr' | 'fa'
+  origin     String // 'MACHINE' | 'HUMAN' | 'IMPORT'
+  /// sha1 of the Russian source at translation time. Makes "the source moved
+  /// under a reviewed translation" a query rather than silent rot.
+  sourceHash String    @map("source_hash")
+  reviewedAt DateTime? @map("reviewed_at")
+  reviewedBy String?   @map("reviewed_by")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@unique([entity, entityId, lang])
+  @@index([lang, origin, reviewedAt])
+  @@map("translation_audit")
 }

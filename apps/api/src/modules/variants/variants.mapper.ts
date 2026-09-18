@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type {
+  ContentLang,
   ProductStatus,
   ProductVariantAxisItem,
   ProductVariantItem,
@@ -33,9 +34,13 @@ function toValueItem(v: VariantRow['values'][number]): ProductVariantValueItem {
     characteristicId: v.characteristicId,
     characteristicName: v.characteristic.name,
     characteristicNameRu: v.characteristic.nameRu,
+    characteristicNameTr: v.characteristic.nameTr,
+    characteristicNameFa: v.characteristic.nameFa,
     valueId: v.characteristicValueId,
     value: v.characteristicValue.value,
     valueRu: v.characteristicValue.valueRu,
+    valueTr: v.characteristicValue.valueTr,
+    valueFa: v.characteristicValue.valueFa,
   };
 }
 
@@ -66,7 +71,11 @@ export function toVariantAxisItem(row: VariantAxisRow): ProductVariantAxisItem {
   return {
     characteristicId: c.id,
     characteristicName: c.name,
+    // The axis picker used to ship only the Russian name, so a Turkish shopper
+    // saw the English characteristic label next to a Turkish value.
     characteristicNameRu: c.nameRu,
+    characteristicNameTr: c.nameTr,
+    characteristicNameFa: c.nameFa,
     unit: c.unit,
     sortOrder: row.sortOrder,
     values: values.map((v) => ({
@@ -74,14 +83,35 @@ export function toVariantAxisItem(row: VariantAxisRow): ProductVariantAxisItem {
       value: v.value,
       valueRu: v.valueRu,
       valueTr: v.valueTr,
+      valueFa: v.valueFa,
       sortOrder: v.sortOrder,
     })),
   };
 }
 
-/** Pretty label for cart/order display, e.g. "Color: Red, Size: S" */
-export function variantLabel(values: ProductVariantValueItem[]): string {
-  return values
-    .map((v) => `${v.characteristicNameRu ?? v.characteristicName}: ${v.valueRu ?? v.value}`)
-    .join(', ');
+/**
+ * Pretty label for cart/order display, e.g. "Color: Red, Size: S".
+ *
+ * These two tables carry English in `name`/`value` and Russian in the `*Ru`
+ * siblings — the opposite of the catalog tables — so English is what a missing
+ * translation falls back to here.
+ */
+export function variantLabel(values: ProductVariantValueItem[], lang: ContentLang = 'ru'): string {
+  const name = (v: ProductVariantValueItem) =>
+    pickVariantText(v.characteristicName, v.characteristicNameRu, v.characteristicNameTr, v.characteristicNameFa, lang);
+  const value = (v: ProductVariantValueItem) =>
+    pickVariantText(v.value, v.valueRu, v.valueTr, v.valueFa, lang);
+
+  return values.map((v) => `${name(v)}: ${value(v)}`).join(', ');
+}
+
+function pickVariantText(
+  en: string,
+  ru: string | null,
+  tr: string | null,
+  fa: string | null,
+  lang: ContentLang,
+): string {
+  const translated = lang === 'ru' ? ru : lang === 'tr' ? tr : lang === 'fa' ? fa : en;
+  return translated?.trim() ? translated : en;
 }

@@ -51,11 +51,30 @@ export enum Country {
   TR = 'TR',
 }
 
+/**
+ * Stored UI preference on the user record. Distinct from `ContentLang`: this is
+ * persisted, has no Persian member, and is never consulted when resolving
+ * catalog text — the catalog endpoints are public and read the request instead.
+ */
 export enum Language {
   RU = 'RU',
   EN = 'EN',
   TR = 'TR',
 }
+
+// ─── Content language ───
+
+/**
+ * The language a catalog string is being asked for, or came back in. Arrives on
+ * the request as `Accept-Language` (or the `?lang=` override) and never from the
+ * JWT — catalog browsing is anonymous.
+ */
+export type ContentLang = 'ru' | 'en' | 'tr' | 'fa';
+
+/** Russian is the source every catalog row is authored in and falls back to. */
+export const SOURCE_LANG: ContentLang = 'ru';
+
+export const CONTENT_LANGS: readonly ContentLang[] = ['ru', 'en', 'tr', 'fa'];
 
 export enum Currency {
   RUB = 'RUB',
@@ -205,7 +224,17 @@ export interface AddressDto {
 
 export interface ProductListItem {
   id: string;
+  /** Already resolved for the request language — see `nameLang`. */
   name: string;
+  /**
+   * Which language `name` actually came back in. Omitted on responses from an
+   * API that predates translations. It is `'ru'` when the requested language has
+   * no translation yet and the Russian source was served instead, which is what
+   * lets a client isolate an LTR fallback inside an RTL screen, apply the
+   * Persian face to a Persian string in a non-Persian session, and badge
+   * untranslated rows in the admin.
+   */
+  nameLang?: ContentLang;
   sku: string;
   basePrice: number;
   minOrderQty: number;
@@ -227,6 +256,8 @@ export interface ProductListItem {
 
 export interface ProductDetail extends ProductListItem {
   description: string | null;
+  /** Which language `description` came back in — see `ProductListItem.nameLang`. */
+  descriptionLang?: ContentLang;
   keywords: string[];
   weightKg: number | null;
   volumeM3: number | null;
@@ -258,9 +289,11 @@ export interface PriceTierItem {
 
 export interface CharacteristicValueItem {
   id: string;
+  /** English, per the characteristic tables' own convention. */
   value: string;
   valueRu: string | null;
   valueTr: string | null;
+  valueFa: string | null;
   sortOrder: number;
 }
 
@@ -273,9 +306,11 @@ export enum CharacteristicType {
 
 export interface CharacteristicItem {
   id: string;
+  /** English, per the characteristic tables' own convention. */
   name: string;
   nameRu: string | null;
   nameTr: string | null;
+  nameFa: string | null;
   unit: string | null;
   type: CharacteristicType;
   sortOrder: number;
@@ -301,8 +336,11 @@ export interface ProductCharacteristicItem {
  *  (e.g. "Color" and "Size" are axes for a T-shirt). */
 export interface ProductVariantAxisItem {
   characteristicId: string;
+  /** English, per the characteristic tables' own convention. */
   characteristicName: string;
   characteristicNameRu: string | null;
+  characteristicNameTr: string | null;
+  characteristicNameFa: string | null;
   unit: string | null;
   sortOrder: number;
   /** All possible values for this characteristic (so the buyer UI can render
@@ -313,11 +351,17 @@ export interface ProductVariantAxisItem {
 /** One value the variant represents on a given axis (e.g. Color=Red). */
 export interface ProductVariantValueItem {
   characteristicId: string;
+  /** English, per the characteristic tables' own convention. */
   characteristicName: string;
   characteristicNameRu: string | null;
+  characteristicNameTr: string | null;
+  characteristicNameFa: string | null;
   valueId: string;
+  /** English, per the characteristic tables' own convention. */
   value: string;
   valueRu: string | null;
+  valueTr: string | null;
+  valueFa: string | null;
 }
 
 /** A single variant of a product — a specific combination of axis values

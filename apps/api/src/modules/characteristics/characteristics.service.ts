@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CharacteristicType as SharedCharacteristicType, type CharacteristicItem } from '@zarify/shared-types';
 import { CharacteristicType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { blankToNull } from '../../common/i18n/blank';
 import {
   CreateCharacteristicDto,
   CreateCharacteristicValueDto,
@@ -14,6 +15,7 @@ function toCharacteristicItem(c: {
   name: string;
   nameRu: string | null;
   nameTr: string | null;
+  nameFa: string | null;
   unit: string | null;
   type: CharacteristicType;
   sortOrder: number;
@@ -22,6 +24,7 @@ function toCharacteristicItem(c: {
     value: string;
     valueRu: string | null;
     valueTr: string | null;
+    valueFa: string | null;
     sortOrder: number;
   }[];
 }): CharacteristicItem {
@@ -30,6 +33,7 @@ function toCharacteristicItem(c: {
     name: c.name,
     nameRu: c.nameRu,
     nameTr: c.nameTr,
+    nameFa: c.nameFa,
     unit: c.unit,
     type: c.type as SharedCharacteristicType,
     sortOrder: c.sortOrder,
@@ -38,6 +42,7 @@ function toCharacteristicItem(c: {
       value: v.value,
       valueRu: v.valueRu,
       valueTr: v.valueTr,
+      valueFa: v.valueFa,
       sortOrder: v.sortOrder,
     })),
   };
@@ -73,6 +78,7 @@ export class CharacteristicsService {
         name: dto.name,
         nameRu: dto.nameRu ?? null,
         nameTr: dto.nameTr ?? null,
+        nameFa: blankToNull(dto.nameFa),
         unit: dto.unit ?? null,
         type: dto.type ?? CharacteristicType.STATIC,
         sortOrder: dto.sortOrder ?? 0,
@@ -90,6 +96,7 @@ export class CharacteristicsService {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.nameRu !== undefined && { nameRu: dto.nameRu }),
         ...(dto.nameTr !== undefined && { nameTr: dto.nameTr }),
+        ...(dto.nameFa !== undefined && { nameFa: blankToNull(dto.nameFa) }),
         ...(dto.unit !== undefined && { unit: dto.unit }),
         ...(dto.type !== undefined && { type: dto.type }),
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
@@ -116,6 +123,7 @@ export class CharacteristicsService {
         value: dto.value,
         valueRu: dto.valueRu ?? null,
         valueTr: dto.valueTr ?? null,
+        valueFa: blankToNull(dto.valueFa),
         sortOrder: dto.sortOrder ?? 0,
       },
     });
@@ -138,6 +146,7 @@ export class CharacteristicsService {
         ...(dto.value !== undefined && { value: dto.value }),
         ...(dto.valueRu !== undefined && { valueRu: dto.valueRu }),
         ...(dto.valueTr !== undefined && { valueTr: dto.valueTr }),
+        ...(dto.valueFa !== undefined && { valueFa: blankToNull(dto.valueFa) }),
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
       },
     });
