@@ -854,8 +854,10 @@ export interface CurrencyOption {
   payable: boolean; // can a buyer actually pay with it
 }
 
-// Currencies a buyer can pay with — shown first in the selector.
-export const PAYABLE_CODES = ['USD', 'CNY', 'TRY'];
+// Currencies a buyer can pay with — shown first in the selector. RUB is one of
+// them: it is the base currency every price is stored and charged in. Kept in
+// step with PAYABLE_CODES in the API's currency.service.ts.
+export const PAYABLE_CODES = ['RUB', 'USD', 'CNY', 'TRY'];
 
 // Glyphs for the currencies that have a well-known symbol; others fall back to
 // their ISO code.
@@ -883,7 +885,7 @@ function symbolFor(code: string): string {
 // Static fallback so prices render before the live CBR list loads (and if it
 // fails). Rates are approximate units-per-RUB.
 export const CURRENCIES: CurrencyOption[] = [
-  { code: 'RUB', symbol: '₽', label: 'RUB', countryCode: 'ru', rate: 1, payable: false },
+  { code: 'RUB', symbol: '₽', label: 'RUB', countryCode: 'ru', rate: 1, payable: true },
   { code: 'USD', symbol: '$', label: 'USD', countryCode: 'us', rate: 0.011, payable: true },
   { code: 'CNY', symbol: '¥', label: 'CNY', countryCode: 'cn', rate: 0.079, payable: true },
   { code: 'TRY', symbol: '₺', label: 'TRY', countryCode: 'tr', rate: 0.36, payable: true },

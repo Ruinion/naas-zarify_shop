@@ -9,7 +9,12 @@ import { RedisService } from '../redis/redis.service';
 // Cross-rates between non-RUB currencies (CNY ↔ USD ↔ TRY) are derived via RUB.
 const CBR_URL = 'https://www.cbr.ru/scripts/XML_daily.asp';
 const CBR_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
-const PAYABLE_CODES = ['USD', 'CNY', 'TRY']; // currencies a buyer can actually pay with
+// Currencies a buyer can actually pay with. RUB belongs here: it is the base
+// currency every price is stored and charged in, and both the admin and the web
+// storefront already list it first in their hard-coded primary group. Leaving it
+// out only misled the mobile sheet, which groups by this flag alone and filed
+// the rouble under "for information only".
+const PAYABLE_CODES = ['RUB', 'USD', 'CNY', 'TRY'];
 const EXCLUDED_CODES = ['XDR']; // hide non-country units (IMF SDR / СДР) from the UI
 const REFRESH_LOCK_KEY = 'lock:cbr-daily-refresh'; // distributed lock for the daily cron
 const REFRESH_LOCK_TTL_S = 600; // 10 min — covers clock skew across instances
