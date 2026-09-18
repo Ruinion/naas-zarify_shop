@@ -3,6 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet, SheetDivider, SheetRow } from '@/components/BottomSheet';
 import { COLORS, FONTS, PERSIAN_FONT } from '@/lib/config';
+import { currencyName } from '@/lib/currencyNames';
 import { SUPPORTED_LANGUAGES, setAppLanguage, type AppLanguage } from '@/lib/i18n';
 import { tracking } from '@/lib/rtl';
 import {
@@ -108,7 +109,9 @@ export function LanguageSheet({ visible, onClose }: SelectorSheetProps) {
 }
 
 export function CurrencySheet({ visible, onClose }: SelectorSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Re-reads on every language change because useTranslation re-renders here.
+  const language = resolveAppLanguage(i18n.language);
   const selectedCode = useCurrencyStore((s) => s.code);
   const rates = useCurrencyStore((s) => s.rates);
   const setCode = useCurrencyStore((s) => s.setCode);
@@ -124,7 +127,14 @@ export function CurrencySheet({ visible, onClose }: SelectorSheetProps) {
       key={rate.code}
       leading={<Flag emoji={CURRENCY_FLAGS[rate.code] ?? ''} />}
       code={rate.code}
-      name={rate.name}
+      // The API forwards the CBR feed's Russian name; the UI language decides
+      // what is shown. That name is only the fallback for a code the table
+      // misses, and only in the Russian UI — elsewhere the row shows the code.
+      name={currencyName(rate.code, language, rate.name)}
+      // Between picking Farsi and the restart that swaps the app face, the
+      // session still runs Inter, which has no Arabic glyphs. After the
+      // restart this is the same Vazirmatn regular FONTS already uses.
+      nameFontFamily={language === 'fa' ? PERSIAN_FONT : undefined}
       trailing={currencySymbol(rate.code)}
       selected={rate.code === selectedCode}
       onPress={() => select(rate.code)}

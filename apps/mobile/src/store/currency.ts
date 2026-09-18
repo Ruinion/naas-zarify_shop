@@ -10,7 +10,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  */
 export interface CurrencyRate {
   code: string;
-  name: string;
+  /**
+   * Raw name from the CBR feed — ALWAYS Russian, whatever the UI language is.
+   * Never render it: display names come from `currencyName(code, lang)` in
+   * src/lib/currencyNames.ts, which takes this only as a last-resort fallback
+   * in the Russian UI, for a code that table does not know. Every other
+   * language gets the ISO code instead. Absent on locally-built rows.
+   */
+  name?: string;
   /** RUB per one unit of this currency (RUB itself = 1). */
   rateToRub: number;
   payable: boolean;
@@ -35,7 +42,10 @@ export function currencySymbol(code: string): string {
   return CURRENCY_SYMBOLS[code] ?? code;
 }
 
-const RUB_RATE: CurrencyRate = { code: 'RUB', name: 'Российский рубль', rateToRub: 1, payable: true };
+// No `name`: the sheet localizes RUB from its code like every other row, so
+// a hard-coded Russian literal here would leak into an en/tr/fa session
+// whenever rates have not loaded yet.
+const RUB_RATE: CurrencyRate = { code: 'RUB', rateToRub: 1, payable: true };
 
 /**
  * Pure conversion: a RUB amount → the display currency, given RUB per one

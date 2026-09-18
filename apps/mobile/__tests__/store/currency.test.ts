@@ -47,6 +47,12 @@ describe('resolveRate', () => {
     expect(fallback.code).toBe('RUB');
     expect(fallback.rateToRub).toBe(1);
   });
+
+  it('gives the RUB fallback no server name, so nothing Russian can leak', () => {
+    // The sheet labels rows from the code via currencyName(); a bundled
+    // Russian literal here would surface in en/tr/fa before rates load.
+    expect(resolveRate([], 'RUB').name).toBeUndefined();
+  });
 });
 
 describe('currency store', () => {
