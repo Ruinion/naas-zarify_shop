@@ -6,9 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { productsApi } from '@/lib/api';
+import { categoriesApi, productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
+import { findCatalogLevelName } from '@/lib/catalogTree';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { isolateContent } from '@/lib/contentLang';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
 import { normalizeSearchQuery } from '@/lib/search';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/Skeleton';
@@ -28,7 +32,6 @@ type ListParams = {
   categoryId?: string;
   subcategoryId?: string;
   subSubcategoryId?: string;
-  title?: string;
 };
 
 // Route params can repeat (?a=1&a=2) and then arrive as arrays; a list
@@ -41,11 +44,13 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 /**
  * Product results (prototype renderCatList): a 2-column ProductCard grid for
  * one of a search query, a category, a subcategory or a leaf. The native
- * header shows the level's name passed as `title`, or "Results" for search.
+ * header shows the level's name looked up in the categories tree, or
+ * "Results" for search.
  */
 export default function CatalogListScreen() {
   const params = useLocalSearchParams<ListParams>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = resolveAppLanguage(i18n.language);
   const insets = useSafeAreaInsets();
   const [sort, setSort] = useState<SortOption>('newest');
   const [refreshing, setRefreshing] = useState(false);
@@ -55,17 +60,34 @@ export default function CatalogListScreen() {
   const { toast, showToast } = useToast(insets.bottom);
 
   const search = normalizeSearchQuery(firstParam(params.search) ?? '');
-  const filters = {
-    search: search || undefined,
+  const level = {
     categoryId: firstParam(params.categoryId),
     subcategoryId: firstParam(params.subcategoryId),
     subSubcategoryId: firstParam(params.subSubcategoryId),
   };
-  const title = firstParam(params.title) ?? t('catalog.results');
+  const query = { ...level, search: search || undefined, sort, limit: PAGE_SIZE };
+  const isLevel = Boolean(level.categoryId || level.subcategoryId || level.subSubcategoryId);
+
+  // The header name comes from the tree, not from a route param, so a
+  // language switch while this screen sits on the stack retitles it. The
+  // catalog tab caches the tree forever, so this is a cache hit unless the
+  // screen was reached by a cold deep link.
+  const { data: categories } = useQuery({
+    queryKey: queryKeys.catalog.categories(language),
+    queryFn: categoriesApi.list,
+    staleTime: Infinity,
+    enabled: isLevel,
+  });
+  // The native header takes a plain string, so the isolate is all it can carry
+  // — a level nobody has translated yet arrives in Russian.
+  const levelName = findCatalogLevelName(categories, level);
+  const title = levelName
+    ? isolateContent(levelName.name, levelName.nameLang)
+    : t('catalog.results');
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['products', filters, sort],
-    queryFn: () => productsApi.list({ ...filters, sort, limit: PAGE_SIZE }),
+    queryKey: queryKeys.catalog.products(language, query),
+    queryFn: () => productsApi.list(query),
     placeholderData: (prev) => prev,
   });
 

@@ -7,9 +7,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { contentFontFamily, isolateContent } from '@/lib/contentLang';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
 import { directional, leading } from '@/lib/rtl';
 import { Skeleton } from '@/components/Skeleton';
-import type { Category, Subcategory } from '@/types';
+import type { Category, ContentLang, Subcategory } from '@/types';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -33,6 +36,8 @@ const ROW_ICONS: readonly IoniconName[] = [
 interface Row {
   id: string;
   label: string;
+  /** Language `label` is in, when it comes from the catalogue rather than i18n. */
+  labelLang?: ContentLang;
   /** The "all items" row is set in bold, like the prototype. */
   emphasized: boolean;
   /** True when the row opens another level instead of the product list. */
@@ -40,11 +45,32 @@ interface Row {
   onPress: () => void;
 }
 
+/**
+ * A level's name, or the translated "all items" caption. The catalogue ones
+ * can arrive in Russian in a Persian session when nobody has translated that
+ * level yet, so they need the same isolate and face as a product name; the
+ * i18n one carries no marker and is left alone.
+ */
+function RowLabel({ item }: { item: Row }) {
+  const font = contentFontFamily(item.labelLang);
+
+  return (
+    <Text
+      style={[styles.label, item.emphasized && styles.labelEmphasized, font ? { fontFamily: font } : null]}
+      numberOfLines={2}
+    >
+      {isolateContent(item.label, item.labelLang)}
+    </Text>
+  );
+}
+
+// Ids only, no title: the results screen resolves its header from the
+// language-keyed categories cache, so it re-reads after a language switch
+// instead of holding the name captured when the row was tapped.
 interface ListTarget {
   categoryId?: string;
   subcategoryId?: string;
   subSubcategoryId?: string;
-  title: string;
 }
 
 // Only defined keys are ever passed: expo-router stringifies params, so an
@@ -71,14 +97,15 @@ function buildRows(
       label: allItemsLabel,
       emphasized: true,
       drillsDown: false,
-      onPress: () => pushList({ subcategoryId: subcategory.id, title: subcategory.name }),
+      onPress: () => pushList({ subcategoryId: subcategory.id }),
     };
     const children = (subcategory.subSubcategories ?? []).map<Row>((leaf) => ({
       id: leaf.id,
       label: leaf.name,
+      labelLang: leaf.nameLang,
       emphasized: false,
       drillsDown: false,
-      onPress: () => pushList({ subSubcategoryId: leaf.id, title: leaf.name }),
+      onPress: () => pushList({ subSubcategoryId: leaf.id }),
     }));
     return [all, ...children];
   }
@@ -88,19 +115,20 @@ function buildRows(
     label: allItemsLabel,
     emphasized: true,
     drillsDown: false,
-    onPress: () => pushList({ categoryId: category.id, title: category.name }),
+    onPress: () => pushList({ categoryId: category.id }),
   };
   const children = (category.subcategories ?? []).map<Row>((sub) => {
     const hasChildren = (sub.subSubcategories?.length ?? 0) > 0;
     return {
       id: sub.id,
       label: sub.name,
+      labelLang: sub.nameLang,
       emphasized: false,
       drillsDown: hasChildren,
       onPress: () =>
         hasChildren
           ? pushSubcategory(category.id, sub.id)
-          : pushList({ subcategoryId: sub.id, title: sub.name }),
+          : pushList({ subcategoryId: sub.id }),
     };
   });
   return [all, ...children];
@@ -116,18 +144,19 @@ function rowIcon(index: number): IoniconName {
  * a 56pt tinted icon tile and a 17pt name, the first one being "all items".
  * Without `subcategoryId` it lists a category's subcategories; with it, the
  * same screen lists that subcategory's leaves. Reads the shared 3-level tree
- * from the ['categories'] query — no extra request per level.
+ * from the categories query — no extra request per level.
  */
 export default function CategoryScreen() {
   const { categoryId, subcategoryId } = useLocalSearchParams<{
     categoryId: string;
     subcategoryId?: string;
   }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = resolveAppLanguage(i18n.language);
   const insets = useSafeAreaInsets();
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['categories'],
+    queryKey: queryKeys.catalog.categories(language),
     queryFn: categoriesApi.list,
     staleTime: Infinity,
   });
@@ -136,7 +165,10 @@ export default function CategoryScreen() {
   const subcategory = subcategoryId
     ? category?.subcategories?.find((s) => s.id === subcategoryId)
     : undefined;
-  const title = subcategory?.name ?? category?.name ?? t('catalog.title');
+  // The native header takes a plain string, so the isolate is all it can carry
+  // — a Russian fallback level name still reads correctly in a Persian stack.
+  const level = subcategory ?? category;
+  const title = level ? isolateContent(level.name, level.nameLang) : t('catalog.title');
   const allItemsLabel = t('catalog.allItems');
 
   const rows = useMemo(
@@ -229,12 +261,7 @@ export default function CategoryScreen() {
             <View style={[styles.tile, index % 2 === 1 && styles.tileAlt]}>
               <Ionicons name={rowIcon(index)} size={TILE_ICON_SIZE} color={COLORS.primaryLight} />
             </View>
-            <Text
-              style={[styles.label, item.emphasized && styles.labelEmphasized]}
-              numberOfLines={2}
-            >
-              {item.label}
-            </Text>
+            <RowLabel item={item} />
             {item.drillsDown ? (
               <Ionicons name={directional('chevron-forward', 'chevron-back')} size={18} color={COLORS.textMuted} />
             ) : null}

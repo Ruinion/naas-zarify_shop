@@ -1,6 +1,7 @@
 import '../helpers/disable-expo-lazy-fetch';
 import { AxiosHeaders } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
+import i18n from 'i18next';
 import api, {
   authApi,
   productsApi,
@@ -31,6 +32,8 @@ interface RecordedCall {
   url: string;
   data?: unknown;
   params?: unknown;
+  /** Read through AxiosHeaders so the lookup is case-insensitive. */
+  acceptLanguage?: string;
 }
 
 type Responder = (call: RecordedCall) => unknown;
@@ -45,6 +48,7 @@ function installAdapter(respond: Responder = () => ({})): void {
       url: cfg.url ?? '',
       data: typeof cfg.data === 'string' ? JSON.parse(cfg.data) : cfg.data,
       params: cfg.params as unknown,
+      acceptLanguage: cfg.headers.get('Accept-Language') as string | undefined,
     };
     calls.push(call);
     return Promise.resolve({
@@ -66,6 +70,57 @@ beforeEach(() => {
 afterEach(() => {
   api.defaults.adapter = originalAdapter;
   jest.clearAllMocks();
+});
+
+// ---------------------------------------------------------------------------
+// Accept-Language — the catalog endpoints resolve their text from it
+// ---------------------------------------------------------------------------
+
+describe('Accept-Language', () => {
+  // This file never imports @/lib/i18n (bundles, AsyncStorage, native
+  // direction flags); the client reads the bare i18next singleton, which is
+  // all these tests have to drive.
+  beforeAll(async () => {
+    await i18n.init({ lng: 'en', resources: {} });
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('sends the active UI language on every request', async () => {
+    await i18n.changeLanguage('tr');
+
+    await categoriesApi.list();
+
+    expect(calls[0].acceptLanguage).toBe('tr');
+  });
+
+  it('follows a language switch instead of freezing the boot language', async () => {
+    await i18n.changeLanguage('fa');
+    await categoriesApi.list();
+
+    await i18n.changeLanguage('ru');
+    await categoriesApi.list();
+
+    expect(calls.map((call) => call.acceptLanguage)).toEqual(['fa', 'ru']);
+  });
+
+  it('sends a base code the API recognises even on a regional device locale', async () => {
+    await i18n.changeLanguage('en-GB');
+
+    await categoriesApi.list();
+
+    expect(calls[0].acceptLanguage).toBe('en');
+  });
+
+  it('labels a non-catalog request too, so one header covers the whole client', async () => {
+    await i18n.changeLanguage('ru');
+
+    await ordersApi.list();
+
+    expect(calls[0].acceptLanguage).toBe('ru');
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -20,12 +20,9 @@ import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { directional, leading, mirrored, tracking } from '@/lib/rtl';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
 import { useFavoritesStore } from '@/store/favorites';
-import {
-  CurrencySheet,
-  LANGUAGE_META,
-  LanguageSheet,
-  resolveAppLanguage,
-} from '@/components/SelectorSheets';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
+import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 type SheetKind = 'language' | 'currency' | null;
@@ -43,7 +40,7 @@ export default function ProfileScreen() {
   const favoritesCount = useFavoritesStore((s) => s.items.length);
 
   const { data: user, isLoading } = useQuery({
-    queryKey: ['me'],
+    queryKey: queryKeys.me(),
     queryFn: authApi.me,
     retry: false,
   });

@@ -12,6 +12,7 @@ import { authApi, chatApi } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatTime } from '@/lib/formatters';
+import { queryKeys } from '@/lib/queryKeys';
 import { leading, mirrored, tracking } from '@/lib/rtl';
 import type { ChatMessage } from '@/types';
 
@@ -54,7 +55,7 @@ export default function ChatScreen() {
   const [socketFailed, setSocketFailed] = useState(false);
   const [socketAttempt, setSocketAttempt] = useState(0);
 
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const { data: me } = useQuery({ queryKey: queryKeys.me(), queryFn: authApi.me, retry: false });
   const meId = me?.id ?? null;
 
   const {
@@ -62,7 +63,7 @@ export default function ChatScreen() {
     isLoading: threadsLoading,
     isError: threadsError,
     refetch: refetchThreads,
-  } = useQuery({ queryKey: ['chat', 'threads'], queryFn: chatApi.threads });
+  } = useQuery({ queryKey: queryKeys.chatThreads(), queryFn: chatApi.threads });
 
   // Buyers cannot start a thread — the first message always comes from a
   // manager, so the only conversation (if any) is threads[0].
@@ -70,7 +71,7 @@ export default function ChatScreen() {
   const partnerId = partner?.partnerId ?? null;
 
   const { data: history, isLoading: historyLoading } = useQuery({
-    queryKey: ['chat', 'messages', partnerId],
+    queryKey: queryKeys.chatMessages(partnerId),
     queryFn: () => chatApi.messages(partnerId as string),
     enabled: partnerId !== null,
   });

@@ -3,6 +3,13 @@ import { initReactI18next } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { CONFIG } from './config';
+import {
+  SUPPORTED_LANGUAGES,
+  currentAppLanguage,
+  isSupportedLanguage,
+  resolveAppLanguage,
+  type AppLanguage,
+} from './language';
 import { applyLanguageDirection, requestRestart, type DirectionResult } from './rtl';
 
 const resources = {
@@ -1208,18 +1215,15 @@ const resources = {
   },
 };
 
-export const SUPPORTED_LANGUAGES = ['en', 'ru', 'tr', 'fa'] as const;
-export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
-
-function isSupported(code: string | null | undefined): code is AppLanguage {
-  return !!code && (SUPPORTED_LANGUAGES as readonly string[]).includes(code);
-}
+// The language identity itself lives in ./language so the API client and the
+// query keys can read the active language without importing these bundles.
+export { SUPPORTED_LANGUAGES, currentAppLanguage, resolveAppLanguage, type AppLanguage };
 
 // Initial language comes from the device locale; the first frame renders with
 // it while the persisted user choice (if any) loads asynchronously below.
 function deviceLanguage(): AppLanguage {
   const code = getLocales()[0]?.languageCode;
-  return isSupported(code) ? code : 'en';
+  return isSupportedLanguage(code) ? code : 'en';
 }
 
 i18n.use(initReactI18next).init({
@@ -1228,12 +1232,6 @@ i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
-
-/** Base language currently active in i18next, normalised to the supported set. */
-export function currentAppLanguage(): AppLanguage {
-  const base = (i18n.language ?? '').split('-')[0];
-  return isSupported(base) ? base : 'en';
-}
 
 function restartCopy() {
   return {
@@ -1275,7 +1273,7 @@ async function syncDirectionAtLaunch(lang: AppLanguage): Promise<void> {
  */
 export const languageReady: Promise<void> = AsyncStorage.getItem(CONFIG.LANGUAGE_KEY)
   .then(async (saved) => {
-    if (isSupported(saved) && saved !== i18n.language) {
+    if (isSupportedLanguage(saved) && saved !== i18n.language) {
       await i18n.changeLanguage(saved);
     }
   })

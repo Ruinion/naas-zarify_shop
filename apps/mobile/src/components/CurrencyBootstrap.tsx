@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { currencyApi } from '@/lib/api';
+import { queryKeys } from '@/lib/queryKeys';
 import { useCurrencyStore } from '@/store/currency';
 
 const RATES_STALE_MS = 6 * 60 * 60 * 1000;
-
-export const CURRENCY_RATES_QUERY_KEY = ['currency', 'cbr'] as const;
 
 /**
  * Loads CBR exchange rates once per session (6h stale window) and pushes
@@ -15,7 +14,7 @@ export const CURRENCY_RATES_QUERY_KEY = ['currency', 'cbr'] as const;
  */
 export function CurrencyBootstrap() {
   const { data, error } = useQuery({
-    queryKey: CURRENCY_RATES_QUERY_KEY,
+    queryKey: queryKeys.currencyRates(),
     queryFn: currencyApi.cbr,
     staleTime: RATES_STALE_MS,
     retry: 1,

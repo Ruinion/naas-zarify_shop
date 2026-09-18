@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { contentFontFamily, isolateContent } from '@/lib/contentLang';
 import { isRTL, isolateLTR, leading, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
@@ -170,6 +171,7 @@ function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }:
   const atMin = quantity <= minQuantity(product);
   const atMax = quantity >= MAX_QUANTITY;
   const pct = discountPercent(product, quantity);
+  const nameFont = contentFontFamily(product.nameLang);
 
   // Destructive swipe actions live on the trailing edge. The gesture handler
   // keeps "left"/"right" physical even in RTL, so the delete pane goes into
@@ -209,8 +211,13 @@ function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }:
           <Text style={styles.lineTotal} numberOfLines={1}>
             {price(lineTotal(product, quantity))}
           </Text>
-          <Text style={styles.name} numberOfLines={2}>
-            {product.name}
+          {/* Cart lines are snapshots taken when the item was added, so the
+              marker describes the stored string, not the current session. */}
+          <Text
+            style={[styles.name, nameFont ? { fontFamily: nameFont } : null]}
+            numberOfLines={2}
+          >
+            {isolateContent(product.name, product.nameLang)}
           </Text>
           <View style={styles.metaRow}>
             <Text style={styles.meta} numberOfLines={1}>

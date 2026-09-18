@@ -11,6 +11,7 @@ import { addressApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { formatCityLine, formatStreetLine } from '@/lib/address';
+import { queryKeys } from '@/lib/queryKeys';
 import type { Address, Country } from '@/types';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 
@@ -59,13 +60,16 @@ export default function AddressesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
-  const { data: addresses = [], isLoading } = useQuery({ queryKey: ['addresses'], queryFn: addressApi.list });
+  const { data: addresses = [], isLoading } = useQuery({
+    queryKey: queryKeys.addresses(),
+    queryFn: addressApi.list,
+  });
 
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<AddressFormState>(BLANK_FORM);
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['addresses'] });
+  const invalidate = () => qc.invalidateQueries({ queryKey: queryKeys.addresses() });
   const errorText = (error: unknown) => getUserErrorMessage(error, t('common.genericError'));
 
   const create = useMutation({

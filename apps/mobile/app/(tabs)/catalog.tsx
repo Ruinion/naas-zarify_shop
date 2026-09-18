@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   View,
   Text,
   TextInput,
@@ -15,13 +16,15 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
+import { categoryGlyph } from '@/lib/categoryIcon';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { directional, leading, tracking } from '@/lib/rtl';
+import { contentFontFamily, isolateContent } from '@/lib/contentLang';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
+import { leading, tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { Skeleton } from '@/components/Skeleton';
 import type { Category } from '@/types';
-
-type IoniconName = keyof typeof Ionicons.glyphMap;
 
 const TILE_ASPECT = 0.92;
 const TILE_RADIUS = 14;
@@ -29,51 +32,64 @@ const TILE_ICON_SIZE = 30;
 const SKELETON_TILES = 9;
 const SKELETON_DATA = Array.from({ length: SKELETON_TILES }, (_, i) => i);
 
-// Categories arrive from the backend without glyphs, so the tile icon is
-// picked by keyword against the localized name (ru / en / tr / fa). First
-// match wins: specific words (women/men, pets) sit above the looser ones
-// (home). The Persian stems are bare word roots so they match with or
-// without the ZWNJ / ezafe the API may or may not put around them.
-const CATEGORY_ICONS: ReadonlyArray<readonly [RegExp, IoniconName]> = [
-  [/женщ|women|kadın|زنان/, 'woman-outline'],
-  [/мужч|\bmen\b|erkek|مردان/, 'man-outline'],
-  [/одежд|cloth|giyim|پوشاک|لباس/, 'shirt-outline'],
-  [/обув|shoe|ayakkab|کفش/, 'footsteps-outline'],
-  [/электрон|техник|tech|elektron|الکترونیک/, 'headset-outline'],
-  [/аксесс|access|aksesuar|اکسسوری/, 'bag-handle-outline'],
-  [/дет|kid|çocuk|کودک/, 'happy-outline'],
-  [/зоо|pet|evcil|حیوان/, 'paw-outline'],
-  [/дом|home|\bev\b|خانه/, 'home-outline'],
-  [/спорт|spor|ورزش/, 'football-outline'],
-  [/красот|космет|beauty|kozmetik|زیبایی|آرایش/, 'color-palette-outline'],
-  [/игруш|toy|oyuncak|اسباب/, 'game-controller-outline'],
-  [/авто|auto|\boto\b|خودرو/, 'car-outline'],
-  [/канц|station|kırtasiye|تحریر/, 'pencil-outline'],
-  [/цвет|flower|çiçek|گل/, 'flower-outline'],
-];
-const DEFAULT_CATEGORY_ICON: IoniconName = 'pricetag-outline';
+/**
+ * Tile mark: the category's own artwork when it has any, otherwise a glyph
+ * derived from its id. A failed image load falls back to the same glyph
+ * rather than leaving a hole in the grid.
+ */
+function CategoryMark({ category }: { category: Category }) {
+  const [imageFailed, setImageFailed] = useState(false);
 
-// Locale-independent lowercasing on purpose: toLocaleLowerCase() under a
-// Turkish device locale maps "I" to dotless "ı" and breaks the EN patterns.
-function categoryIcon(name: string): IoniconName {
-  const haystack = name.toLowerCase();
-  const hit = CATEGORY_ICONS.find(([pattern]) => pattern.test(haystack));
-  return hit ? hit[1] : DEFAULT_CATEGORY_ICON;
+  if (category.iconUrl && !imageFailed) {
+    return (
+      <Image
+        source={{ uri: category.iconUrl }}
+        style={styles.tileImage}
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
+  return (
+    <Ionicons
+      name={categoryGlyph(category.id)}
+      size={TILE_ICON_SIZE}
+      color={COLORS.primaryLight}
+      style={styles.tileIcon}
+    />
+  );
+}
+
+/**
+ * Tile caption. A category the manager has not translated yet comes back in
+ * Russian, which is left-to-right text sitting in a Persian grid, so it gets
+ * the same isolate and typeface treatment as a product name.
+ */
+function TileName({ category }: { category: Category }) {
+  const font = contentFontFamily(category.nameLang);
+
+  return (
+    <Text style={[styles.tileName, font ? { fontFamily: font } : null]} numberOfLines={2}>
+      {isolateContent(category.name, category.nameLang)}
+    </Text>
+  );
 }
 
 /**
  * Categories tab, mirroring the prototype's search screen: big title, a soft
  * search pill that opens the results list, and a 3-column grid of category
- * tiles (name top-left, glyph bottom-right) that drill into /catalog/[id].
+ * tiles (name top-left, mark bottom-right) that drill into /catalog/[id].
  */
 export default function CatalogScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = resolveAppLanguage(i18n.language);
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // staleTime Infinity makes the language segment load-bearing: without it
+  // this entry would hold one language's names for the rest of the session.
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['categories'],
+    queryKey: queryKeys.catalog.categories(language),
     queryFn: categoriesApi.list,
     staleTime: Infinity,
   });
@@ -198,15 +214,8 @@ export default function CatalogScreen() {
               accessibilityRole="button"
               accessibilityLabel={item.name}
             >
-              <Text style={styles.tileName} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <Ionicons
-                name={categoryIcon(item.name)}
-                size={TILE_ICON_SIZE}
-                color={COLORS.primaryLight}
-                style={styles.tileIcon}
-              />
+              <TileName category={item} />
+              <CategoryMark category={item} />
             </Pressable>
           </View>
         )}
@@ -282,6 +291,17 @@ const styles = StyleSheet.create({
     color: COLORS.cream,
   },
   tileIcon: { position: 'absolute', bottom: 8, right: 8 },
+  // Same corner slot as the glyph so a grid mixing artwork and glyphs keeps
+  // one rhythm; rounded because the API serves square photos.
+  tileImage: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: TILE_ICON_SIZE,
+    height: TILE_ICON_SIZE,
+    borderRadius: RADIUS.input,
+    backgroundColor: COLORS.surfaceElevated,
+  },
   tileSkeleton: { aspectRatio: TILE_ASPECT, borderRadius: TILE_RADIUS, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, height: 'auto' },
 

@@ -11,6 +11,13 @@ export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
 export type Country = 'RU' | 'BY' | 'TR';
 export type DeliveryType = 'TRUCK' | 'RAILWAY' | 'AIR';
 
+/**
+ * The language a catalog string came back in. Distinct from AppLanguage: this
+ * describes the payload, not the UI, and the two disagree whenever a row has
+ * no translation yet and the Russian source was served instead.
+ */
+export type ContentLang = 'ru' | 'en' | 'tr' | 'fa';
+
 export interface PriceTier {
   minQty: number;
   price: number;
@@ -19,7 +26,10 @@ export interface PriceTier {
 /** Wire shape of GET /products list rows (shared-types ProductListItem). */
 export interface ProductListItemWire {
   id: string;
+  /** Already resolved for the request's Accept-Language — see `nameLang`. */
   name: string;
+  /** Omitted by an API that predates translations; 'ru' when the row is untranslated. */
+  nameLang?: ContentLang;
   sku: string;
   basePrice: number;
   minOrderQty: number;
@@ -37,6 +47,7 @@ export interface ProductListItemWire {
 /** Wire shape of GET /products/:id (shared-types ProductDetail). */
 export interface ProductDetailWire extends ProductListItemWire {
   description: string | null;
+  descriptionLang?: ContentLang;
   weightKg: number | null;
   volumeM3: number | null;
   media: Array<{ id: string; url: string; type: 'photo' | 'video'; sortOrder: number }>;
@@ -196,6 +207,8 @@ export interface ChatThread {
 export interface SubSubcategory {
   id: string;
   name: string;
+  /** Language `name` arrived in — see ProductListItemWire.nameLang. */
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   subcategoryId: string;
@@ -205,6 +218,7 @@ export interface SubSubcategory {
 export interface Subcategory {
   id: string;
   name: string;
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   categoryId: string;
@@ -216,6 +230,7 @@ export interface Subcategory {
 export interface Category {
   id: string;
   name: string;
+  nameLang?: ContentLang;
   iconUrl: string | null;
   sortOrder: number;
   subcategories?: Subcategory[];
@@ -229,9 +244,12 @@ export interface Category {
 export interface Product {
   id: string;
   name: string;
+  /** Language `name` arrived in — drives the bidi isolate and the Persian face. */
+  nameLang?: ContentLang;
   /** Supplier article shown as "Product ID" on the product page. */
   sku: string;
   description: string;
+  descriptionLang?: ContentLang;
   price: number;
   images: string[];
   category: string;
@@ -255,6 +273,7 @@ export type SortOption = 'newest' | 'price_asc' | 'price_desc';
 // If the shared contract changes incompatibly, these lines stop compiling.
 
 import type {
+  ContentLang as SharedContentLang,
   OrderStatus as SharedOrderStatus,
   ProductStatus as SharedProductStatus,
   PaymentStatus as SharedPaymentStatus,
@@ -274,5 +293,6 @@ type _G5 = Extends<SharedDeliveryType, DeliveryType>;
 type _G6 = Extends<SharedProductListItem, ProductListItemWire>;
 type _G7 = Extends<SharedOrderListItem, OrderListItem>;
 type _G8 = Extends<SharedUserProfile, UserProfile>;
-type _AllGuards = _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8;
+type _G9 = Extends<SharedContentLang, ContentLang>;
+type _AllGuards = _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8 | _G9;
 export type ContractGuards = _AllGuards; // referenced so guards are not "unused"

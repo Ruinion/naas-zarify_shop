@@ -11,6 +11,7 @@ import { authApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { getUserErrorMessage } from '@/lib/errors';
 import { toAsciiDigits } from '@/lib/formatters';
+import { queryKeys } from '@/lib/queryKeys';
 
 // Form and footer share one horizontal inset so the Save button lines up
 // with the input edges above it.
@@ -23,7 +24,7 @@ export default function EditProfileScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
-  const { data: user, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me });
+  const { data: user, isLoading } = useQuery({ queryKey: queryKeys.me(), queryFn: authApi.me });
 
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -46,7 +47,7 @@ export default function EditProfileScreen() {
         phone: phone.trim() || null,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: queryKeys.me() });
       Alert.alert(t('profile.savedTitle'), t('profile.savedBody'), [
         { text: t('common.ok'), onPress: () => router.back() },
       ]);

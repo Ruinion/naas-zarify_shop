@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi, ordersApi, productsApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
 import { tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { useCartStore } from '@/store/cart';
@@ -61,6 +63,8 @@ function greetingName(fullName?: string | null, companyName?: string | null): st
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
+  // Drives both the language pill and the catalog cache segment.
+  const language = resolveAppLanguage(i18n.language);
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -81,9 +85,9 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const { data: me } = useQuery({ queryKey: queryKeys.me(), queryFn: authApi.me, retry: false });
   const { data: orders, refetch: refetchOrders } = useQuery({
-    queryKey: ['orders'],
+    queryKey: queryKeys.orders(),
     queryFn: ordersApi.list,
     retry: false,
   });
@@ -99,14 +103,15 @@ export default function HomeScreen() {
   // Sort applies to search results only; the "Freshest" feed is always newest.
   const feedSort: SortOption = normalizedSearch ? sort : 'newest';
 
+  const feedQuery = {
+    search: normalizedSearch || undefined,
+    sort: feedSort,
+    limit: FEED_LIMIT,
+  };
+
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['products', normalizedSearch, null, feedSort],
-    queryFn: () =>
-      productsApi.list({
-        search: normalizedSearch || undefined,
-        sort: feedSort,
-        limit: FEED_LIMIT,
-      }),
+    queryKey: queryKeys.catalog.products(language, feedQuery),
+    queryFn: () => productsApi.list(feedQuery),
     placeholderData: (prev) => prev,
   });
 
@@ -118,7 +123,6 @@ export default function HomeScreen() {
 
   const name = greetingName(me?.fullName, me?.companyName);
   const greeting = name ? t('homeQuick.greeting', { name }) : t('homeQuick.greetingGuest');
-  const language = (i18n.language ?? 'en').slice(0, 2).toLowerCase();
   const ordersCount = orders?.length ?? 0;
 
   const handleQuickAdd = (product: Product) => {

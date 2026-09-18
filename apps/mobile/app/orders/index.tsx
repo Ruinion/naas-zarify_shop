@@ -9,6 +9,7 @@ import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { usePrice } from '@/lib/usePrice';
 import { formatDate } from '@/lib/formatters';
+import { queryKeys } from '@/lib/queryKeys';
 import { useNotificationsStore } from '@/store/notifications';
 import type { OrderStatus } from '@/types';
 
@@ -30,7 +31,7 @@ export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
   const price = usePrice();
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ['orders'],
+    queryKey: queryKeys.orders(),
     queryFn: ordersApi.list,
   });
 

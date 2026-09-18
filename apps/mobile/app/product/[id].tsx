@@ -21,7 +21,10 @@ import { productsApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { contentFontFamily, isolateContent } from '@/lib/contentLang';
 import { toAsciiDigits } from '@/lib/formatters';
+import { resolveAppLanguage } from '@/lib/language';
+import { queryKeys } from '@/lib/queryKeys';
 import { directional, isolateLTR, leading, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
@@ -134,7 +137,8 @@ function FooterStepper({ value, min, inCart, onDecrement, onIncrement, onCommit 
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = resolveAppLanguage(i18n.language);
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const price = usePrice();
@@ -153,7 +157,7 @@ export default function ProductScreen() {
   const { toast, showToast } = useToast(footerHeight + TOAST_FOOTER_GAP);
 
   const { data: product, isLoading, isError, refetch } = useQuery({
-    queryKey: ['product', id],
+    queryKey: queryKeys.catalog.product(language, id),
     queryFn: () => productsApi.get(id),
     enabled: !!id,
   });
@@ -183,7 +187,9 @@ export default function ProductScreen() {
   useEffect(() => {
     if (!product) return;
     navigation.setOptions({
-      title: product.name,
+      // Isolated like the on-page title: the header lays out with the session
+      // direction, so an untranslated Russian name needs the same treatment.
+      title: isolateContent(product.name, product.nameLang),
       headerRight: () => (
         <View style={styles.headerActions}>
           <TouchableOpacity
@@ -258,6 +264,8 @@ export default function ProductScreen() {
   const activeChip = activeTierIndex(product, quantity) + 1;
   const hasThumbs = product.images.length > 1;
   const hasDescription = product.description.trim().length > 0;
+  const nameFont = contentFontFamily(product.nameLang);
+  const descriptionFont = contentFontFamily(product.descriptionLang);
 
   const setQuantity = (next: number) => {
     const clamped = clampQuantity(next, minQty);
@@ -450,9 +458,17 @@ export default function ProductScreen() {
           </View>
         </View>
 
+        {/* Name and description each carry their own language marker: a
+            product can be translated while its description is not. */}
         <View style={styles.nameBlock}>
-          <Text style={styles.name}>{product.name}</Text>
-          {hasDescription && <Text style={styles.description}>{product.description}</Text>}
+          <Text style={[styles.name, nameFont ? { fontFamily: nameFont } : null]}>
+            {isolateContent(product.name, product.nameLang)}
+          </Text>
+          {hasDescription && (
+            <Text style={[styles.description, descriptionFont ? { fontFamily: descriptionFont } : null]}>
+              {isolateContent(product.description, product.descriptionLang)}
+            </Text>
+          )}
         </View>
 
         <View style={styles.idBlock}>

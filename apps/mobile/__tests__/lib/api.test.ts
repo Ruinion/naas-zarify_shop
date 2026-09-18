@@ -67,6 +67,16 @@ describe('mapListItem', () => {
     expect(product.images).toEqual([]);
   });
 
+  // The card and the product page need it to isolate a Russian fallback in a
+  // Persian session and to lend the Persian face the other way round.
+  it('carries the name language marker through to the view model', () => {
+    expect(mapListItem(makeWire({ nameLang: 'ru' })).nameLang).toBe('ru');
+  });
+
+  it('leaves nameLang undefined when the API does not report one', () => {
+    expect(mapListItem(makeWire()).nameLang).toBeUndefined();
+  });
+
   it('prefers subcategoryName for category', () => {
     expect(mapListItem(makeWire()).category).toBe('Chains');
   });
@@ -131,6 +141,15 @@ describe('mapListItem', () => {
 });
 
 describe('mapDetail', () => {
+  // A product can be translated while its description is not, so the two
+  // markers travel separately.
+  it('carries both language markers, independently of each other', () => {
+    const product = mapDetail(makeDetailWire({ nameLang: 'fa', descriptionLang: 'ru' }));
+
+    expect(product.nameLang).toBe('fa');
+    expect(product.descriptionLang).toBe('ru');
+  });
+
   it('uses photo media sorted by sortOrder as images', () => {
     const detail = makeDetailWire({
       media: [

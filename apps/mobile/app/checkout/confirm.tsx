@@ -12,6 +12,7 @@ import { addressApi, cartApi, deliveryApi, ordersApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { queryKeys } from '@/lib/queryKeys';
 import { isolateLTR, leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { lineTotal, roundMoney } from '@/lib/pricing';
@@ -114,7 +115,7 @@ export default function ConfirmScreen() {
   // cache hit in the straight-through flow and only a fetch after a cold
   // restart. It feeds the summary card; ordering still goes by addressId.
   const addressesQuery = useQuery({
-    queryKey: ['addresses'],
+    queryKey: queryKeys.addresses(),
     queryFn: addressApi.list,
     enabled: paramsValid,
   });
@@ -124,7 +125,7 @@ export default function ConfirmScreen() {
   // straight-through flow reuses the same cache entry) — gives the authoritative
   // subtotal plus the weight/volume needed to price delivery.
   const syncQuery = useQuery({
-    queryKey: ['checkout', 'cart-sync'],
+    queryKey: queryKeys.cartSync(),
     queryFn: () => cartApi.syncFromLocal(useCartStore.getState().items),
     enabled: paramsValid && items.length > 0,
     staleTime: 0,
@@ -134,7 +135,12 @@ export default function ConfirmScreen() {
   const serverCart = syncQuery.data;
 
   const calcQuery = useQuery({
-    queryKey: ['delivery-calc', country, deliveryType, serverCart?.totalWeight, serverCart?.totalVolume],
+    queryKey: queryKeys.deliveryCalc({
+      country,
+      deliveryType,
+      totalWeightKg: serverCart?.totalWeight,
+      totalVolumeM3: serverCart?.totalVolume,
+    }),
     queryFn: () => {
       // Internal guard only — a calc failure renders the Retry link, never this text.
       if (!country || !deliveryType || !serverCart) throw new Error('Delivery calculation is not ready');
@@ -162,7 +168,7 @@ export default function ConfirmScreen() {
       return ordersApi.create({ addressId, country, deliveryType });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['orders'] });
+      qc.invalidateQueries({ queryKey: queryKeys.orders() });
       router.replace('/orders');
       clearCart();
     },

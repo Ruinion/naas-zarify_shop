@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { BottomSheet, SheetDivider, SheetRow } from '@/components/BottomSheet';
 import { COLORS, FONTS, PERSIAN_FONT } from '@/lib/config';
 import { currencyName } from '@/lib/currencyNames';
-import { SUPPORTED_LANGUAGES, setAppLanguage, type AppLanguage } from '@/lib/i18n';
+import { setAppLanguage } from '@/lib/i18n';
+import { SUPPORTED_LANGUAGES, resolveAppLanguage, type AppLanguage } from '@/lib/language';
 import { tracking } from '@/lib/rtl';
 import {
   CURRENCY_FLAGS,
@@ -40,15 +41,6 @@ export const LANGUAGE_META: Record<AppLanguage, LanguageMeta> = {
   tr: { flag: '🇹🇷', label: 'TR', name: 'Türkçe' },
   fa: { flag: '🇮🇷', label: 'FA', name: 'فارسی', fontFamily: PERSIAN_FONT },
 };
-
-/**
- * i18next can report a regional tag ("en-US") when the device locale set
- * it; the selector only distinguishes base languages.
- */
-export function resolveAppLanguage(language: string | undefined): AppLanguage {
-  const base = (language ?? '').split('-')[0];
-  return (SUPPORTED_LANGUAGES as readonly string[]).includes(base) ? (base as AppLanguage) : 'en';
-}
 
 /** Payable currencies in the storefront's order, then everything else A→Z. */
 export function groupCurrencies(rates: CurrencyRate[]): {

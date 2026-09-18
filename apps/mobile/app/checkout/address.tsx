@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { addressApi } from '@/lib/api';
 import { getUserErrorMessage } from '@/lib/errors';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { queryKeys } from '@/lib/queryKeys';
 import { directional } from '@/lib/rtl';
 import { formatCityLine, formatStreetLine } from '@/lib/address';
 import type { Address, Country } from '@/types';
@@ -64,7 +65,7 @@ export default function AddressScreen() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const { data: addresses = [], isLoading } = useQuery({
-    queryKey: ['addresses'],
+    queryKey: queryKeys.addresses(),
     queryFn: addressApi.list,
   });
 
@@ -75,7 +76,7 @@ export default function AddressScreen() {
   const create = useMutation({
     mutationFn: () => addressApi.create(toCreateDto(form)),
     onSuccess: (addr) => {
-      qc.invalidateQueries({ queryKey: ['addresses'] });
+      qc.invalidateQueries({ queryKey: queryKeys.addresses() });
       setSelected(addr.id);
       setAdding(false);
       setForm(BLANK_FORM);

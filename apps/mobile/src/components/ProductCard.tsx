@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-nativ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { contentFontFamily, isolateContent } from '@/lib/contentLang';
 import { minUnitPrice } from '@/lib/pricing';
 import { leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
@@ -57,6 +58,10 @@ export const ProductCard = memo(function ProductCard({
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
   const hasTiers = (product.priceTiers?.length ?? 0) > 0;
+  // The name can come back in a language the session neither reads in nor has
+  // glyphs for — an untranslated Russian row in a Persian session, or a
+  // Persian row served to an English one.
+  const nameFont = contentFontFamily(product.nameLang);
 
   return (
     <Pressable
@@ -101,8 +106,8 @@ export const ProductCard = memo(function ProductCard({
         <Text style={styles.minQty} numberOfLines={1}>
           {t('b2b.fromUnits', { units: t('b2b.units', { count: product.minOrderQty }) })}
         </Text>
-        <Text style={styles.name} numberOfLines={2}>
-          {product.name}
+        <Text style={[styles.name, nameFont ? { fontFamily: nameFont } : null]} numberOfLines={2}>
+          {isolateContent(product.name, product.nameLang)}
         </Text>
         {variant === 'home' ? (
           <Text style={styles.meta} numberOfLines={1}>

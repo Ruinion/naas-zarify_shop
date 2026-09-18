@@ -1,6 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { CONFIG } from './config';
 import { getAccessToken, getRefreshToken, setTokens } from './auth';
+import { currentAppLanguage } from './language';
 import type {
   Product, ProductListItemWire, ProductDetailWire, UserProfile, AuthTokens,
   LoginDto, RegisterDto, CartItem, OrderListItem, OrderDetail, CreateOrderDto,
@@ -19,6 +20,10 @@ api.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Catalog text is resolved server-side from this header. It is read here,
+  // per request, rather than set as an instance default: defaults are frozen
+  // at module load, and the user can switch language mid-session.
+  config.headers['Accept-Language'] = currentAppLanguage();
   return config;
 });
 
@@ -149,6 +154,7 @@ export function mapListItem(p: ProductListItemWire): Product {
   return {
     id: p.id,
     name: p.name,
+    nameLang: p.nameLang,
     sku: p.sku ?? '',
     description: '',
     price: Number(p.basePrice ?? 0),
@@ -172,6 +178,7 @@ export function mapDetail(p: ProductDetailWire): Product {
   return {
     ...mapListItem(p),
     description: p.description ?? '',
+    descriptionLang: p.descriptionLang,
     images: photos.length > 0 ? photos : p.thumbnailUrl ? [p.thumbnailUrl] : [],
     weightKg: p.weightKg,
     volumeM3: p.volumeM3,

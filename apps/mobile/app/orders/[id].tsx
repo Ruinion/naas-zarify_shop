@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ordersApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { queryKeys } from '@/lib/queryKeys';
 import { isolateLTR, leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { formatDate } from '@/lib/formatters';
@@ -30,7 +31,7 @@ export default function OrderDetailScreen() {
   const id = typeof params.id === 'string' ? params.id : undefined;
 
   const { data: order, isLoading, isError, refetch } = useQuery({
-    queryKey: ['order', id],
+    queryKey: queryKeys.order(id),
     queryFn: () => ordersApi.get(id as string),
     enabled: Boolean(id),
   });

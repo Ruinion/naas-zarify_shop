@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { cartApi, deliveryApi } from '@/lib/api';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { queryKeys } from '@/lib/queryKeys';
 import { directional, isolateLTR } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { DELIVERY_META, DELIVERY_ORDER } from '@/lib/delivery';
@@ -70,7 +71,7 @@ export default function DeliveryScreen() {
   // from the SERVER cart, and the returned view carries the totalWeight /
   // totalVolume the delivery calculator needs.
   const syncQuery = useQuery({
-    queryKey: ['checkout', 'cart-sync'],
+    queryKey: queryKeys.cartSync(),
     queryFn: () => cartApi.syncFromLocal(useCartStore.getState().items),
     enabled: paramsValid && itemCount > 0,
     staleTime: 0,
@@ -80,7 +81,7 @@ export default function DeliveryScreen() {
   const cart = syncQuery.data;
 
   const tariffsQuery = useQuery({
-    queryKey: ['delivery-tariffs'],
+    queryKey: queryKeys.deliveryTariffs(),
     queryFn: deliveryApi.tariffs,
     enabled: paramsValid,
   });
@@ -93,7 +94,12 @@ export default function DeliveryScreen() {
   );
 
   const calcQuery = useQuery({
-    queryKey: ['delivery-calc', country, selectedType, cart?.totalWeight, cart?.totalVolume],
+    queryKey: queryKeys.deliveryCalc({
+      country,
+      deliveryType: selectedType,
+      totalWeightKg: cart?.totalWeight,
+      totalVolumeM3: cart?.totalVolume,
+    }),
     queryFn: () => {
       if (!country || !selectedType || !cart) throw new Error('Delivery calculation is not ready');
       return deliveryApi.calculate({
