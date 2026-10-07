@@ -7,6 +7,7 @@ import type {
 } from '@zarify/shared-types';
 import { OrderStatus, PaymentStatus } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
+import { derivePaymentState } from '../payments/payment-state';
 import { SetBlockedDto } from './dto/users.dto';
 
 const ADMIN_USER_SELECT = {
@@ -178,20 +179,28 @@ export class UsersService {
         paymentStatus: true,
         total: true,
         createdAt: true,
+        depositAmount: true,
+        finalTotal: true,
+        paidAmount: true,
         _count: { select: { items: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    return orders.map((o) => ({
-      id: o.id,
-      orderNumber: o.orderNumber,
-      status: o.status as OrderStatus,
-      paymentStatus: o.paymentStatus as PaymentStatus,
-      total: Number(o.total),
-      createdAt: o.createdAt.toISOString(),
-      itemCount: o._count.items,
-    }));
+    return orders.map((o) => {
+      const money = derivePaymentState(o);
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status as OrderStatus,
+        paymentStatus: o.paymentStatus as PaymentStatus,
+        paymentStage: money.stage,
+        amountDue: Number(money.amountDue.toFixed(2)),
+        total: Number(o.total),
+        createdAt: o.createdAt.toISOString(),
+        itemCount: o._count.items,
+      };
+    });
   }
 
   async setAddressCoordinates(

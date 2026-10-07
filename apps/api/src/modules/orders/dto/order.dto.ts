@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { Country, DeliveryType, OrderStatus, PaymentStatus } from '@prisma/client';
+import { IsMoney } from '../../../common/validation/is-money';
 
 /**
  * Optional pagination for GET /orders. When both fields are omitted the service
@@ -31,13 +42,47 @@ export class CreateOrderDto {
   @IsString()
   addressId: string;
 
-  @ApiProperty({ enum: Country })
+  @ApiPropertyOptional({
+    enum: Country,
+    description: 'Optional: derived from the address; a mismatch is rejected',
+  })
+  @IsOptional()
   @IsEnum(Country)
-  country: Country;
+  country?: Country;
 
   @ApiProperty({ enum: DeliveryType })
   @IsEnum(DeliveryType)
   deliveryType: DeliveryType;
+}
+
+/** Bounds for a single money input; well above any wholesale order. */
+const MAX_MONEY = 10_000_000_000;
+
+export class ConfirmOrderDto {
+  @ApiPropertyOptional({ description: 'Final delivery cost (RUB); defaults to the estimate' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsMoney()
+  @Min(0)
+  @Max(MAX_MONEY)
+  finalDeliveryCost?: number;
+
+  @ApiPropertyOptional({ description: 'Signed RUB adjustment: discount < 0 < surcharge' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsMoney()
+  @Min(-MAX_MONEY)
+  @Max(MAX_MONEY)
+  priceAdjustment?: number;
+
+  @ApiPropertyOptional({ description: 'Reason shown to the buyer; required with an adjustment' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  adjustmentNote?: string;
 }
 
 // Accepts either an OrderStatus or a PaymentStatus value so the single

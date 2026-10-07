@@ -46,6 +46,20 @@ import { UsersModule } from './modules/users/users.module';
             ? { target: 'pino-pretty', options: { colorize: true, singleLine: true } }
             : undefined,
         level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+        // Bearer tokens and cookies never reach the logs.
+        redact: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.query.sig',
+          'res.headers["set-cookie"]',
+        ],
+        serializers: {
+          // Test-checkout links carry an HMAC in `?sig=`: keep the path, drop the secret.
+          req: (req: { url?: string }) => ({
+            ...req,
+            url: req.url?.replace(/([?&]sig=)[^&]*/g, '$1[redacted]'),
+          }),
+        },
       },
     }),
 

@@ -11,6 +11,8 @@ export enum Role {
 
 export enum OrderStatus {
   NEW = 'NEW',
+  /** A manager fixed the final price; the balance is due. */
+  CONFIRMED = 'CONFIRMED',
   PAID = 'PAID',
   PROCESSING = 'PROCESSING',
   SHIPPED = 'SHIPPED',
@@ -18,9 +20,9 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
-/** Tracks payment completion separately from order lifecycle. PARTIAL requires
- *  a dedicated paidAmount column — currently UNPAID/PAID only, derived from
- *  paidAt and the legacy PAID order status. */
+/** Coarse payment state, derived on the server from the payments ledger
+ *  (`OrderPaymentSummary.paidAmount` against the deposit / final total).
+ *  Prefer `PaymentStage` for anything that drives UI. */
 export enum PaymentStatus {
   UNPAID = 'UNPAID',
   PARTIAL = 'PARTIAL',
@@ -462,7 +464,8 @@ export interface CartViewItem {
 
 export interface CreateOrderDto {
   addressId: string;
-  country: Country;
+  /** Optional: the server derives the country from the address and rejects a mismatch. */
+  country?: Country;
   deliveryType: DeliveryType;
 }
 
@@ -483,6 +486,12 @@ export interface OrderListItem {
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  /** Where the order stands money-wise; drives "pay deposit / pay balance" UI. */
+  paymentStage: PaymentStage;
+  /** RUB the buyer can pay right now; 0 when nothing is payable. */
+  amountDue: number;
+  /** Checkout estimate (subtotal + estimated delivery). The final price, once a
+   *  manager confirms the order, is `OrderDetail.payment.finalTotal`. */
   total: number;
   createdAt: string;
   itemCount: number;
@@ -509,10 +518,159 @@ export interface OrderDetail extends OrderListItem {
   country: Country;
   deliveryType: DeliveryType;
   trackingNumber: string | null;
-  /** ISO timestamp of when payment was recorded, or null if unpaid. */
+  /** ISO timestamp of when the order became fully paid, or null. */
   paidAt: string | null;
   items: OrderItemView[];
   addressFull: OrderAddressFull | null;
+  payment: OrderPaymentSummary;
+}
+
+// ─── Payments ───
+// Order money is always RUB. Amounts are numbers with kopeck precision.
+
+export type PaymentStage =
+  | 'AWAITING_DEPOSIT'
+  | 'AWAITING_CONFIRMATION'
+  | 'AWAITING_BALANCE'
+  | 'PAID'
+  | 'OVERPAID'
+  | 'REFUND_REVIEW'
+  | 'NONE';
+
+export type PaymentProviderCode = 'TEST' | 'BANK_TRANSFER' | 'YOOKASSA';
+/** The database `AccountType` values (note: the admin user types above say COMPANY for LEGAL). */
+export type PaymentAccountType = 'INDIVIDUAL' | 'LEGAL';
+export type PaymentPurpose = 'DEPOSIT' | 'BALANCE';
+export type PaymentTxStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
+
+/** One payment attempt as buyers and managers see it. */
+export interface PaymentView {
+  id: string;
+  provider: PaymentProviderCode;
+  /** Code of the method used; null for payments a manager recorded by hand. */
+  methodCode: string | null;
+  purpose: PaymentPurpose;
+  status: PaymentTxStatus;
+  amount: number;
+  currency: Currency;
+  reference: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface OrderPaymentSummary {
+  stage: PaymentStage;
+  currency: Currency;
+  /** Purpose a payment made now would settle; null when nothing is payable. */
+  purpose: PaymentPurpose | null;
+  amountDue: number;
+  depositPercent: number;
+  depositAmount: number;
+  /** Set when a manager confirms the order. */
+  finalDeliveryCost: number | null;
+  /** Signed: a discount is negative. */
+  priceAdjustment: number | null;
+  adjustmentNote: string | null;
+  finalTotal: number | null;
+  confirmedAt: string | null;
+  paidAmount: number;
+  payments: PaymentView[];
+}
+
+/** A method the buyer can choose for the current stage, in the request language. */
+export interface PaymentMethodOption {
+  code: string;
+  provider: PaymentProviderCode;
+  /** `redirect` = hosted page; `offline` = instructions, confirmed by a manager. */
+  flow: 'redirect' | 'offline';
+  name: string;
+  description: string | null;
+}
+
+export interface BankTransferInstructions {
+  recipient: string;
+  inn: string;
+  kpp: string | null;
+  bankName: string;
+  bik: string | null;
+  account: string;
+  corrAccount: string | null;
+  swift: string | null;
+  iban: string | null;
+  amount: number;
+  currency: Currency;
+  /** Text the buyer must put in the payment-order purpose field. */
+  paymentPurpose: string;
+}
+
+export type PaymentAction =
+  | { type: 'redirect'; url: string }
+  | { type: 'bank_transfer'; instructions: BankTransferInstructions }
+  | { type: 'none' };
+
+export interface CreatePaymentDto {
+  methodCode: string;
+  /** Required for redirect methods; must match the server's allowlist. */
+  returnUrl?: string;
+}
+
+export interface CreatedPayment {
+  payment: PaymentView;
+  action: PaymentAction;
+}
+
+export interface ConfirmOrderDto {
+  /** Defaults to the current delivery cost. */
+  finalDeliveryCost?: number;
+  /** Signed; requires `adjustmentNote` when non-zero. */
+  priceAdjustment?: number;
+  adjustmentNote?: string;
+}
+
+export interface RecordManualPaymentDto {
+  amount: number;
+  /** Defaults to the order's current stage. */
+  purpose?: PaymentPurpose;
+  reference: string;
+  /** ISO date; defaults to now. */
+  receivedAt?: string;
+  /** Record it even above what is owed; the order then reads as overpaid. */
+  allowOverpayment?: boolean;
+}
+
+/** Admin view of a method, including whether it can actually be offered. */
+export interface PaymentMethodAdmin {
+  id: string;
+  code: string;
+  provider: PaymentProviderCode;
+  providerMethod: string | null;
+  countries: Country[];
+  /** Empty = every account type. */
+  accountTypes: PaymentAccountType[];
+  /** Empty = deposit and balance. */
+  purposes: PaymentPurpose[];
+  minAmount: number | null;
+  maxAmount: number | null;
+  isEnabled: boolean;
+  sortOrder: number;
+  name: string;
+  nameEn: string | null;
+  nameTr: string | null;
+  nameFa: string | null;
+  description: string | null;
+  descriptionEn: string | null;
+  descriptionTr: string | null;
+  descriptionFa: string | null;
+  settings: Record<string, unknown> | null;
+  /** Adapter registered in this environment and its credentials present. */
+  providerReady: boolean;
+  /** Problems with `settings` that keep the method from being offered. */
+  settingsErrors: string[];
+}
+
+export interface PaymentSettingsView {
+  depositPercent: number;
 }
 
 export interface OrderItemView {

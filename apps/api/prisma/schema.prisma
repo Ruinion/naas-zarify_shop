@@ -23,6 +23,9 @@ enum Role {
 
 enum OrderStatus {
   NEW
+  // Manager accepted the order and fixed its final price; the balance is due.
+  // Reachable only through POST /orders/:id/confirm.
+  CONFIRMED
   PAID
   PROCESSING
   SHIPPED
@@ -49,8 +52,8 @@ enum Language {
 }
 
 enum Currency {
-  CNY  // Юань — system base currency for product prices
-  RUB
+  CNY
+  RUB  // base currency: every price, order total and payment is stored and charged in RUB
   USD
   TRY
 }
@@ -60,10 +63,30 @@ enum AccountType {
   LEGAL
 }
 
+// Derived from the payments ledger (payment-state.ts) — never set by hand.
 enum PaymentStatus {
   UNPAID
   PARTIAL
   PAID
+}
+
+// One value per adapter in apps/api/src/modules/payments/providers.
+enum PaymentProvider {
+  TEST           // fake hosted checkout, dev/staging only
+  BANK_TRANSFER  // invoice paid by bank transfer, confirmed by a manager
+  YOOKASSA
+}
+
+enum PaymentPurpose {
+  DEPOSIT  // share of the estimated total, due right after ordering
+  BALANCE  // final total minus everything already paid, due after confirmation
+}
+
+enum PaymentTxStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
 }
 
 // ─── User ───
@@ -469,9 +492,25 @@ model Order {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
-  user    User        @relation(fields: [userId], references: [id])
-  address Address?    @relation(fields: [addressId], references: [id])
-  items   OrderItem[]
+  // ─── Money stages (payment-state.ts) ───
+  // Deposit is snapshotted at creation so a later settings change never alters
+  // an existing order. finalTotal stays null until a manager confirms the order.
+  currency          Currency  @default(RUB)
+  depositPercent    Decimal   @default(0) @map("deposit_percent") @db.Decimal(5, 2)
+  depositAmount     Decimal   @default(0) @map("deposit_amount") @db.Decimal(14, 2)
+  finalDeliveryCost Decimal?  @map("final_delivery_cost") @db.Decimal(14, 2)
+  priceAdjustment   Decimal?  @map("price_adjustment") @db.Decimal(14, 2) // signed: discount < 0 < surcharge
+  adjustmentNote    String?   @map("adjustment_note")
+  finalTotal        Decimal?  @map("final_total") @db.Decimal(14, 2)
+  confirmedAt       DateTime? @map("confirmed_at")
+  confirmedById     String?   @map("confirmed_by_id")
+  // Σ amount of SUCCEEDED payments — recomputed from the ledger, never incremented.
+  paidAmount        Decimal   @default(0) @map("paid_amount") @db.Decimal(14, 2)
+
+  user     User        @relation(fields: [userId], references: [id])
+  address  Address?    @relation(fields: [addressId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
 
   @@index([userId])
   @@index([status])
@@ -497,6 +536,103 @@ model OrderItem {
   variant ProductVariant? @relation(fields: [variantId], references: [id])
 
   @@map("order_items")
+}
+
+// ─── Payments ───
+
+/// What a buyer can pick at checkout. Admin-managed; secrets never live here
+/// (they are env-only). Names follow the catalog's sibling-column convention:
+/// `name` is the Russian source, the siblings are nullable translations.
+model PaymentMethod {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  provider       PaymentProvider
+  // Adapter-specific preselection (e.g. YooKassa 'sbp' | 'bank_card');
+  // null lets the provider's hosted page offer everything it has.
+  providerMethod String?          @map("provider_method")
+  countries      Country[]
+  accountTypes   AccountType[]    @map("account_types") // empty = every account type
+  purposes       PaymentPurpose[] // empty = deposit and balance
+  minAmount      Decimal?         @map("min_amount") @db.Decimal(14, 2)
+  maxAmount      Decimal?         @map("max_amount") @db.Decimal(14, 2)
+  isEnabled      Boolean          @default(false) @map("is_enabled")
+  sortOrder      Int              @default(0) @map("sort_order")
+  name           String
+  nameEn         String?          @map("name_en")
+  nameTr         String?          @map("name_tr")
+  nameFa         String?          @map("name_fa")
+  description    String?
+  descriptionEn  String?          @map("description_en")
+  descriptionTr  String?          @map("description_tr")
+  descriptionFa  String?          @map("description_fa")
+  // Non-secret, adapter-validated settings (bank requisites for BANK_TRANSFER).
+  settings       Json?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  payments Payment[]
+
+  @@map("payment_methods")
+}
+
+/// One attempt to move money for one stage of one order. Its id doubles as the
+/// provider idempotency key. Rows are never deleted and are immutable once
+/// they leave PENDING.
+model Payment {
+  id                String          @id @default(uuid())
+  orderId           String          @map("order_id")
+  methodId          String?         @map("method_id") // null = manual record without a method
+  provider          PaymentProvider
+  purpose           PaymentPurpose
+  status            PaymentTxStatus @default(PENDING)
+  amount            Decimal         @db.Decimal(14, 2)
+  currency          Currency
+  providerPaymentId String?         @map("provider_payment_id")
+  providerStatus    String?         @map("provider_status") // raw provider status, for support
+  confirmationUrl   String?         @map("confirmation_url")
+  returnUrl         String?         @map("return_url")
+  failureReason     String?         @map("failure_reason")
+  reference         String? // bank payment-order number and the like
+  createdById       String          @map("created_by_id") // buyer, or the manager who recorded it
+  recordedById      String?         @map("recorded_by_id") // manager who confirmed money arrived
+  expiresAt         DateTime?       @map("expires_at")
+  paidAt            DateTime?       @map("paid_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  order  Order          @relation(fields: [orderId], references: [id])
+  method PaymentMethod? @relation(fields: [methodId], references: [id])
+
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+/// Append-only log of every webhook and provider sync — audit trail and
+/// dispute evidence. Never read on a hot path.
+model PaymentEvent {
+  id               String          @id @default(uuid())
+  provider         PaymentProvider
+  eventType        String          @map("event_type")
+  providerObjectId String?         @map("provider_object_id")
+  paymentId        String?         @map("payment_id")
+  payload          Json
+  error            String?
+  receivedAt       DateTime        @default(now()) @map("received_at")
+
+  @@index([providerObjectId])
+  @@index([paymentId])
+  @@map("payment_events")
+}
+
+/// Singleton (id = 1), OWNER-editable.
+model PaymentSettings {
+  id             Int      @id @default(1)
+  depositPercent Decimal  @default(5) @map("deposit_percent") @db.Decimal(5, 2)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("payment_settings")
 }
 
 // ─── Delivery Tariff ───

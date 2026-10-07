@@ -39,11 +39,16 @@ const ORDER_USER_SELECT = {
   },
 } satisfies Prisma.OrderInclude;
 
-/** Full order shape (single order / mutations) — full address relation. */
+/** Full order shape (single order / mutations) — full address relation and the
+ *  payments ledger, oldest first, for the payment summary. */
 export const ORDER_DETAIL_INCLUDE = {
   ...ORDER_ITEMS_INCLUDE,
   ...ORDER_USER_SELECT,
   address: true,
+  payments: {
+    include: { method: { select: { code: true } } },
+    orderBy: { createdAt: 'asc' },
+  },
 } satisfies Prisma.OrderInclude;
 
 /** List shape — only the address fields the list mapper renders. */

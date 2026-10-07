@@ -9,6 +9,8 @@ import type {
   OrderStatus,
   PaymentStatus,
 } from '@zarify/shared-types';
+import { derivePaymentState } from '../payments/payment-state';
+import { toOrderPaymentSummary } from '../payments/payments.mapper';
 
 // Prisma's generated `$Enums.OrderStatus` is nominally distinct from the
 // `OrderStatus` declared in shared-types, even though the string values are
@@ -29,7 +31,8 @@ type OrderListRow = Prisma.OrderGetPayload<{
   };
 }>;
 
-// Row shape returned by Orders detail endpoint — same as list plus address.
+// Row shape returned by Orders detail endpoint — same as list plus the full
+// address and the payments ledger.
 type OrderDetailRow = Prisma.OrderGetPayload<{
   include: {
     items: {
@@ -40,6 +43,7 @@ type OrderDetailRow = Prisma.OrderGetPayload<{
     };
     user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true } };
     address: true;
+    payments: { include: { method: { select: { code: true } } } };
   };
 }>;
 
@@ -89,11 +93,14 @@ function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
 }
 
 export function toOrderListItem(o: OrderListRow): OrderListItem {
+  const money = derivePaymentState(o);
   return {
     id: o.id,
     orderNumber: o.orderNumber,
     status: o.status as OrderStatus,
     paymentStatus: o.paymentStatus as PaymentStatus,
+    paymentStage: money.stage,
+    amountDue: Number(money.amountDue.toFixed(2)),
     total: Number(o.total),
     createdAt: o.createdAt.toISOString(),
     itemCount: o.items.length,
@@ -124,5 +131,6 @@ export function toOrderDetail(o: OrderDetailRow): OrderDetail {
           longitude: o.address.longitude ?? null,
         }
       : null,
+    payment: toOrderPaymentSummary(o),
   };
 }

@@ -1,8 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { OrdersService } from './orders.service';
-import { CreateOrderDto, QueryOrdersDto, UpdateOrderStatusDto } from './dto/order.dto';
+import {
+  ConfirmOrderDto,
+  CreateOrderDto,
+  QueryOrdersDto,
+  UpdateOrderStatusDto,
+} from './dto/order.dto';
 import { CurrentUser, JwtUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 
@@ -30,9 +35,25 @@ export class OrdersController {
     return this.ordersService.findOne(id, user.sub, user.role);
   }
 
+  @Post(':id/confirm')
+  @Roles(Role.MANAGER, Role.OWNER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Confirm the order and fix its final price; the balance becomes due (manager)',
+  })
+  async confirm(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() dto: ConfirmOrderDto,
+  ) {
+    return this.ordersService.confirm(id, user.sub, dto);
+  }
+
   @Patch(':id/status')
   @Roles(Role.MANAGER, Role.OWNER)
-  @ApiOperation({ summary: 'Update order status (manager only)' })
+  @ApiOperation({
+    summary: 'Move an order through fulfilment (manager). CONFIRMED and payment statuses have their own endpoints',
+  })
   async updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,

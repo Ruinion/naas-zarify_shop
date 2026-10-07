@@ -28,6 +28,11 @@ services:
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_IN: 7d
       PORT: 3000
+      # Payments: the fake hosted checkout is on for local development.
+      PAYMENTS_TEST_PROVIDER_ENABLED: ${PAYMENTS_TEST_PROVIDER_ENABLED:-true}
+      PAYMENTS_TEST_SIGNING_SECRET: ${PAYMENTS_TEST_SIGNING_SECRET:-dev-test-checkout-signing-secret-change-me}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3000}
+      PAYMENT_RETURN_URL_PREFIXES: ${PAYMENT_RETURN_URL_PREFIXES:-zarify://,exp://,http://localhost:3002/,http://127.0.0.1:3002/}
     depends_on:
       postgres:
         condition: service_healthy

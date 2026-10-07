@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Currency, OrderStatus, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
@@ -11,29 +18,86 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CartService } from '../cart/cart.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateOrderDto, QueryOrdersDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { PaymentSettingsService } from '../payments/payment-settings.service';
+import {
+  computeDepositAmount,
+  computeFinalTotal,
+  derivePaymentState,
+  settleOrder,
+} from '../payments/payment-state';
+import { lockOrder } from '../payments/order-lock';
+import { voidStaleAttempts } from '../payments/stale-attempts';
+import {
+  ConfirmOrderDto,
+  CreateOrderDto,
+  QueryOrdersDto,
+  UpdateOrderStatusDto,
+} from './dto/order.dto';
 import { toOrderDetail, toOrderListItem } from './orders.mapper';
 import { ORDER_DETAIL_INCLUDE, ORDER_LIST_INCLUDE } from './orders.includes';
 
-// Admin can move an order to any status from any state.
-// Workflow direction is enforced by the UI, not the API.
-const ALL_ORDER_STATUSES = Object.values(OrderStatus);
-const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = Object.fromEntries(
-  ALL_ORDER_STATUSES.map((s) => [s, ALL_ORDER_STATUSES.filter((t) => t !== s)]),
-) as Record<OrderStatus, OrderStatus[]>;
+// Statuses a manager sets by hand. NEW, CONFIRMED and PAID follow from order
+// creation, POST /orders/:id/confirm and the payments ledger. Between the
+// manual ones the manager moves freely (corrections included), with two
+// exceptions: a NEW order has no final price yet, so fulfilment waits for the
+// confirmation; and a cancelled order stays cancelled — its attempts were
+// voided and any money it holds is under refund review.
+const MANUAL_TARGETS: OrderStatus[] = [
+  OrderStatus.PROCESSING,
+  OrderStatus.SHIPPED,
+  OrderStatus.DELIVERED,
+  OrderStatus.CANCELLED,
+];
+const manualTargetsFrom = (from: OrderStatus): OrderStatus[] =>
+  MANUAL_TARGETS.filter((to) => to !== from);
+const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  [OrderStatus.NEW]: [OrderStatus.CANCELLED],
+  [OrderStatus.CONFIRMED]: manualTargetsFrom(OrderStatus.CONFIRMED),
+  [OrderStatus.PAID]: manualTargetsFrom(OrderStatus.PAID),
+  [OrderStatus.PROCESSING]: manualTargetsFrom(OrderStatus.PROCESSING),
+  [OrderStatus.SHIPPED]: manualTargetsFrom(OrderStatus.SHIPPED),
+  [OrderStatus.DELIVERED]: manualTargetsFrom(OrderStatus.DELIVERED),
+  [OrderStatus.CANCELLED]: [],
+};
+
+const PAYMENT_STATUS_VALUES = Object.values(PaymentStatus) as string[];
+
+// A manager may fix — or re-fix — the final price until fulfilment starts.
+const CONFIRMABLE_STATUSES: OrderStatus[] = [OrderStatus.NEW, OrderStatus.CONFIRMED];
+
+/** Fail-closed: anyone who is not explicitly staff is treated as a buyer. */
+const isStaff = (role: string): boolean => role === Role.MANAGER || role === Role.OWNER;
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cartService: CartService,
     private readonly deliveryService: DeliveryService,
     private readonly notifications: NotificationsService,
+    private readonly paymentSettings: PaymentSettingsService,
   ) {}
 
   // ─── Create order from cart ───
 
   async create(userId: string, dto: CreateOrderDto): Promise<OrderDetail> {
+    // The destination decides the payment region (which methods are offered),
+    // so it is taken from the buyer's own address rather than trusted from the
+    // client. The ownership check also stops an order pointing at — and later
+    // displaying — another user's address.
+    const address = await this.prisma.address.findFirst({
+      where: { id: dto.addressId, userId },
+    });
+    if (!address) {
+      throw new BadRequestException('Delivery address not found');
+    }
+    if (dto.country && dto.country !== address.country) {
+      throw new BadRequestException('country does not match the delivery address');
+    }
+    const country = address.country;
+
     // Deliberately the source language, not the shopper's. The order lines below
     // snapshot `item.product.name`, and that snapshot is what managers read,
     // what invoices carry, and what the dashboard groups by — `groupBy(['productId',
@@ -46,7 +110,7 @@ export class OrdersService {
 
     // Calculate delivery
     const delivery = await this.deliveryService.calculate({
-      country: dto.country,
+      country,
       deliveryType: dto.deliveryType,
       totalWeightKg: cart.totalWeight,
       totalVolumeM3: cart.totalVolume,
@@ -56,6 +120,10 @@ export class OrdersService {
     // Sum with Decimal to avoid float drift; Prisma stores it in the Decimal
     // column and `.toFixed(2)` below yields the same string as before.
     const total = new Decimal(subtotal).add(delivery.cost);
+
+    // Snapshot the deposit: a later settings change must not alter this order.
+    const depositPercent = await this.paymentSettings.depositPercent();
+    const depositAmount = computeDepositAmount(total, depositPercent);
 
     // `generateOrderNumber` derives the sequence from count(today)+1 outside any
     // lock, so two concurrent creates can compute the same number and collide on
@@ -77,11 +145,13 @@ export class OrdersService {
               userId,
               addressId: dto.addressId,
               status: OrderStatus.NEW,
-              country: dto.country,
+              country,
               deliveryType: dto.deliveryType,
               subtotal,
               deliveryCost: delivery.cost,
               total,
+              depositPercent,
+              depositAmount,
               items: {
                 create: cart.items.map((item) => ({
                   // Snapshot product + variant identifiers and display strings so the
@@ -121,21 +191,28 @@ export class OrdersService {
     // order ledger — kept outside the transaction so a notification hiccup never
     // rolls back a paid-for order.
 
-    // Snapshot the buyer's currency at order creation time so the notification
-    // always shows the currency that was active when they placed the order,
-    // regardless of later currency-selector changes.
-    const buyer = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { currency: true },
-    });
-    const currency: string = buyer?.currency ?? Currency.RUB;
+    // Order money is RUB, so that is the label next to the amount. It used to
+    // carry the buyer's display currency, which put "USD" beside a RUB figure;
+    // clients that want another currency convert the RUB amount themselves.
+    const currency: string = order.payment.currency ?? Currency.RUB;
 
     // Send notification
+    const nextStep = depositAmount.gt(0)
+      ? `Внесите предоплату ${depositAmount.toFixed(2)} RUB, чтобы передать заказ менеджеру.`
+      : 'Менеджер подтвердит итоговую стоимость.';
     await this.notifications.create(userId, {
       title: 'Заказ создан',
-      body: `Заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency} создан. Ожидает оплаты.`,
+      body: `Заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency} создан. ${nextStep}`,
       type: 'order_status',
-      metadata: { orderId: order.id, orderNumber, status: 'NEW', currency, total: Number(total), titleKey: 'notifications.orderStatusTitle' },
+      metadata: {
+        orderId: order.id,
+        orderNumber,
+        status: 'NEW',
+        currency,
+        total: Number(total),
+        depositAmount: Number(depositAmount),
+        titleKey: 'notifications.orderStatusTitle',
+      },
     });
 
     // Notify manager(s). Fan out concurrently rather than awaiting each in series:
@@ -167,7 +244,8 @@ export class OrdersService {
     role: string,
     query: QueryOrdersDto = {},
   ): Promise<ApiResponse<OrderListItem[]>> {
-    const where = role === Role.BUYER ? { userId } : {};
+    // Fail-closed: only staff see everyone's orders.
+    const where = isStaff(role) ? {} : { userId };
 
     // Paginate only when the caller opts in; otherwise return the full list so
     // the admin's full-dataset filtering/aggregations keep working unchanged.
@@ -203,7 +281,7 @@ export class OrdersService {
     });
 
     if (!order) throw new NotFoundException('Order not found');
-    if (role === Role.BUYER && order.userId !== userId) {
+    if (!isStaff(role) && order.userId !== userId) {
       throw new ForbiddenException('Access denied');
     }
 
@@ -213,45 +291,47 @@ export class OrdersService {
   // ─── Update status (manager) ───
 
   async updateStatus(orderId: string, dto: UpdateOrderStatusDto): Promise<OrderDetail> {
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-    if (!order) throw new NotFoundException('Order not found');
+    // Money-derived statuses have their own, auditable paths. Note 'PAID' is
+    // both a PaymentStatus and an OrderStatus value; either way it now follows
+    // from the payments ledger.
+    if (PAYMENT_STATUS_VALUES.includes(dto.status as string)) {
+      throw new BadRequestException(
+        'Payment status follows the payments ledger: record money with ' +
+          'POST /orders/:id/payments/manual (orders become PAID once fully paid)',
+      );
+    }
+    if (dto.status === OrderStatus.CONFIRMED) {
+      throw new BadRequestException('Confirm an order with POST /orders/:id/confirm');
+    }
+    if (dto.status === OrderStatus.NEW) {
+      throw new BadRequestException('NEW is where an order starts; it cannot be set by hand');
+    }
 
-    // Detect whether the caller is changing the payment status or the order status.
-    const PAYMENT_STATUS_VALUES = Object.values(PaymentStatus) as string[];
-    const isPaymentUpdate = PAYMENT_STATUS_VALUES.includes(dto.status as string);
+    // Under the order lock: cancelling must not interleave with a payment settling.
+    const { order, updated } = await this.prisma.$transaction(async (tx) => {
+      await lockOrder(tx, orderId);
+      const current = await tx.order.findUnique({ where: { id: orderId } });
+      if (!current) throw new NotFoundException('Order not found');
 
-    if (isPaymentUpdate) {
-      const updated = await this.prisma.order.update({
+      const allowed = STATUS_TRANSITIONS[current.status];
+      if (!allowed.includes(dto.status as OrderStatus)) {
+        throw new BadRequestException(
+          `Cannot transition from ${current.status} to ${dto.status}. Allowed: ${allowed.join(', ') || 'none'}`,
+        );
+      }
+      if (dto.status === OrderStatus.CANCELLED) {
+        await voidStaleAttempts(tx, orderId, 'order_cancelled');
+      }
+
+      const next = await tx.order.update({
         where: { id: orderId },
         data: {
-          paymentStatus: dto.status as PaymentStatus,
-          ...(dto.status === PaymentStatus.PAID && { paidAt: new Date() }),
+          status: dto.status as OrderStatus,
+          ...(dto.trackingNumber && { trackingNumber: dto.trackingNumber }),
         },
         include: ORDER_DETAIL_INCLUDE,
       });
-      await this.notifications.create(order.userId, {
-        title: 'Статус оплаты изменён',
-        body: `Заказ ${order.orderNumber}: статус оплаты → ${dto.status}`,
-        type: 'order_status',
-        metadata: { orderId, orderNumber: order.orderNumber, status: dto.status, titleKey: 'notifications.paymentStatusTitle', isPaymentUpdate: true },
-      });
-      return toOrderDetail(updated);
-    }
-
-    const allowed = STATUS_TRANSITIONS[order.status];
-    if (!allowed.includes(dto.status as OrderStatus)) {
-      throw new BadRequestException(
-        `Cannot transition from ${order.status} to ${dto.status}. Allowed: ${allowed.join(', ') || 'none'}`,
-      );
-    }
-
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        status: dto.status as OrderStatus,
-        ...(dto.trackingNumber && { trackingNumber: dto.trackingNumber }),
-      },
-      include: ORDER_DETAIL_INCLUDE,
+      return { order: current, updated: next };
     });
 
     // Notify buyer
@@ -263,6 +343,90 @@ export class OrdersService {
     });
 
     return toOrderDetail(updated);
+  }
+
+  // ─── Confirm & set the final price (manager) ───
+
+  /**
+   * Fixes the final price — final delivery cost plus a signed adjustment — once
+   * the deposit is in, which makes the balance payable. A CONFIRMED order can be
+   * re-priced until fulfilment starts. If what was already paid covers the final
+   * total, the order goes straight to PAID.
+   */
+  async confirm(orderId: string, managerId: string, dto: ConfirmOrderDto): Promise<OrderDetail> {
+    const adjustment = new Decimal(dto.priceAdjustment ?? 0);
+    const note = dto.adjustmentNote?.trim() ?? '';
+    if (!adjustment.isZero() && note === '') {
+      throw new BadRequestException('adjustmentNote is required when priceAdjustment is not zero');
+    }
+
+    const confirmed = await this.prisma.$transaction(async (tx) => {
+      await lockOrder(tx, orderId);
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order) throw new NotFoundException('Order not found');
+      if (!CONFIRMABLE_STATUSES.includes(order.status)) {
+        throw new ConflictException(`A ${order.status} order can no longer be re-priced`);
+      }
+      if (derivePaymentState(order).stage === 'AWAITING_DEPOSIT') {
+        throw new ConflictException('The deposit has not been received yet');
+      }
+
+      const finalDeliveryCost = new Decimal(
+        dto.finalDeliveryCost ?? order.finalDeliveryCost ?? order.deliveryCost,
+      );
+      const finalTotal = computeFinalTotal(order.subtotal, finalDeliveryCost, adjustment);
+      if (finalTotal.lte(0)) {
+        throw new BadRequestException('The final total must be positive');
+      }
+
+      // Invoices and test checkouts for the old amounts must not stay payable.
+      await voidStaleAttempts(tx, orderId, 'superseded');
+      return tx.order.update({
+        where: { id: orderId },
+        data: {
+          finalDeliveryCost,
+          priceAdjustment: adjustment,
+          adjustmentNote: adjustment.isZero() ? null : note,
+          finalTotal,
+          confirmedAt: new Date(),
+          confirmedById: managerId,
+          ...settleOrder({ ...order, status: OrderStatus.CONFIRMED, finalTotal }),
+        },
+        include: ORDER_DETAIL_INCLUDE,
+      });
+    });
+
+    const detail = toOrderDetail(confirmed);
+    await this.notifyConfirmed(confirmed.userId, detail);
+    return detail;
+  }
+
+  private async notifyConfirmed(buyerId: string, order: OrderDetail): Promise<void> {
+    const { finalTotal, amountDue } = order.payment;
+    const money = (n: number | null) => `${(n ?? 0).toFixed(2)} RUB`;
+    try {
+      await this.notifications.create(buyerId, {
+        title: 'Заказ подтверждён',
+        body:
+          `Заказ ${order.orderNumber} подтверждён. Итоговая сумма ${money(finalTotal)}` +
+          (amountDue > 0 ? `, к доплате ${money(amountDue)}.` : ' — оплачено полностью.'),
+        type: 'order_status',
+        // Clients render the body from these in the reader's language.
+        metadata: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          finalTotal,
+          amountDue,
+          currency: order.payment.currency,
+          titleKey: 'notifications.orderStatusTitle',
+        },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Order ${order.orderNumber} confirmed but notifying failed: ${err instanceof Error ? err.message : err}`,
+      );
+    }
   }
 
   // ─── Order number generation ───
