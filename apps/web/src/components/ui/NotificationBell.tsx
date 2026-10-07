@@ -15,6 +15,7 @@ function formatTotal(n: number): string {
 
 const ORDER_STATUS_MAP: Record<string, string> = {
   NEW: 'orders.status.new',
+  CONFIRMED: 'orders.status.confirmed',
   PROCESSING: 'orders.status.processing',
   SHIPPED: 'orders.status.shipped',
   DELIVERED: 'orders.status.delivered',
@@ -39,6 +40,17 @@ function buildBody(item: NotificationItem, t: (k: string) => string): string | n
     if (isPayment && toStatus) {
       const label = t(PAYMENT_STATUS_MAP[toStatus] ?? `orders.paymentStatus.${toStatus.toLowerCase()}`);
       return `${t('notifications.order')} ${orderNum}: ${t('notifications.paymentStatusLabel')} → ${label}`;
+    }
+
+    // Confirmation: the manager fixed the final price; a balance may be due.
+    const finalTotal = meta.finalTotal;
+    if (typeof finalTotal === 'number') {
+      const amountDue = typeof meta.amountDue === 'number' ? meta.amountDue : 0;
+      const cur = typeof meta.currency === 'string' ? meta.currency : 'RUB';
+      const head = `${t('notifications.order')} ${orderNum}: ${t('notifications.confirmedTotal')} ${formatTotal(finalTotal)} ${cur}`;
+      return amountDue > 0
+        ? `${head}, ${t('notifications.balanceDue')} ${formatTotal(amountDue)} ${cur}`
+        : `${head} — ${t('notifications.paidInFull')}`;
     }
 
     const fromStatus = meta.fromStatus as string | undefined;
@@ -66,7 +78,7 @@ function buildBody(item: NotificationItem, t: (k: string) => string): string | n
 
   // Fallback for old notifications: translate status tokens in stored body
   if (!item.body) return null;
-  return item.body.replace(/\b(NEW|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
+  return item.body.replace(/\b(NEW|CONFIRMED|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
     const key = isPayment
       ? (PAYMENT_STATUS_MAP[token] ?? ORDER_STATUS_MAP[token])
       : (ORDER_STATUS_MAP[token] ?? PAYMENT_STATUS_MAP[token]);

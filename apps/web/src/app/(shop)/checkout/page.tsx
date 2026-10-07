@@ -128,9 +128,12 @@ export default function CheckoutPage() {
         setError(t('checkout.selectBoth'));
         return;
       }
-      await ordersApi.create({ addressId: selectedAddress, country: tariff.country, deliveryType: tariff.deliveryType });
-      clearCart();
+      // The server takes the country from the address; it rejects a mismatch.
+      const order = await ordersApi.create({ addressId: selectedAddress, deliveryType: tariff.deliveryType });
+      // `success` first: it stops the empty-cart redirect from racing this one.
       setSuccess(true);
+      clearCart();
+      router.replace(`/orders/${order.id}/pay`);
     } catch {
       setError(t('checkout.failedOrder'));
     } finally {

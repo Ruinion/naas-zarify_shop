@@ -8,6 +8,8 @@ import type {
   CategoryItem,
   ChatMessageView,
   ChatThread,
+  CreatedPayment,
+  CreatePaymentDto,
   DashboardMetrics,
   DeliveryCalcResult,
   DeliveryTariffDto,
@@ -15,6 +17,8 @@ import type {
   OrderDetail,
   OrderListItem,
   OrderItemView,
+  PaymentMethodOption,
+  PaymentView,
   ProductDetail,
   ProductListItem,
   SubcategoryItem,
@@ -46,6 +50,13 @@ export type {
   SubSubcategoryItem,
   TopProductItem,
   UserProfile,
+  BankTransferInstructions,
+  CreatedPayment,
+  OrderPaymentSummary,
+  PaymentAction,
+  PaymentMethodOption,
+  PaymentStage,
+  PaymentView,
 } from '@zarify/shared-types';
 /** Back-compat alias used by catalog cards, cart store, and other list-shape consumers. */
 export type Product = ProductListItem;
@@ -283,8 +294,26 @@ export const ordersApi = {
     const res = await api.get<OrderDetail>(`/orders/${id}`);
     return res.data;
   },
-  create: async (dto: { addressId: string; country: string; deliveryType: string }): Promise<OrderDetail> => {
+  /** The server takes the country (the payment region) from the address itself. */
+  create: async (dto: { addressId: string; deliveryType: string }): Promise<OrderDetail> => {
     const res = await api.post<OrderDetail>('/orders', dto);
+    return res.data;
+  },
+};
+
+// The server computes every amount from the order's stage; the client only
+// chooses a method and where the hosted checkout sends the buyer back.
+export const paymentsApi = {
+  methods: async (orderId: string): Promise<PaymentMethodOption[]> => {
+    const res = await api.get<PaymentMethodOption[]>(`/orders/${orderId}/payment-methods`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  create: async (orderId: string, dto: CreatePaymentDto): Promise<CreatedPayment> => {
+    const res = await api.post<CreatedPayment>(`/orders/${orderId}/payments`, dto);
+    return res.data;
+  },
+  get: async (orderId: string, paymentId: string): Promise<PaymentView> => {
+    const res = await api.get<PaymentView>(`/orders/${orderId}/payments/${paymentId}`);
     return res.data;
   },
 };

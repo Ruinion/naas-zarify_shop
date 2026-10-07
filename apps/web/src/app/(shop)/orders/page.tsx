@@ -5,18 +5,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Package, ChevronRight, Clock, CheckCircle, Truck, XCircle,
-  CreditCard, X, SlidersHorizontal,
+  X, SlidersHorizontal, BadgeCheck,
 } from 'lucide-react';
+import type { PaymentStage } from '@zarify/shared-types';
 import { Button } from '@zarify/ui';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { StageBadge } from '@/components/payments/StageBadge';
 import { useAuthStore } from '@/store/auth';
 import { ordersApi, type OrderListItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { STAGE_BADGE } from '@/lib/payments';
 
 // ─── Global order-lifecycle status ───────────────────────────────────────────
 
 const ORDER_STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
   NEW:        { icon: Clock,        color: 'text-primary bg-primary/10',        key: 'new' },
+  CONFIRMED:  { icon: BadgeCheck,   color: 'text-blue-400 bg-blue-400/10',      key: 'confirmed' },
   PAID:       { icon: Package,      color: 'text-purple-400 bg-purple-400/10',  key: 'paid' },       // legacy → shows as processing
   PROCESSING: { icon: Package,      color: 'text-purple-400 bg-purple-400/10',  key: 'processing' },
   SHIPPED:    { icon: Truck,        color: 'text-blue-400 bg-blue-400/10',      key: 'shipped' },
@@ -25,11 +29,12 @@ const ORDER_STATUS_CONFIG: Record<string, { icon: React.ElementType; color: stri
 };
 
 // Chips shown in the filter (PAID is a legacy DB value, mapped to PROCESSING)
-const ORDER_STATUS_CHIPS = ['NEW', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
+const ORDER_STATUS_CHIPS = ['NEW', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
 
 // When a chip is selected, which DB values count as a match
 const ORDER_STATUS_GROUPS: Record<string, string[]> = {
   NEW:        ['NEW'],
+  CONFIRMED:  ['CONFIRMED'],
   PROCESSING: ['PROCESSING', 'PAID'],
   SHIPPED:    ['SHIPPED'],
   DELIVERED:  ['DELIVERED'],
@@ -38,17 +43,19 @@ const ORDER_STATUS_GROUPS: Record<string, string[]> = {
 
 // ─── Payment status ───────────────────────────────────────────────────────────
 
-const PAYMENT_STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
-  UNPAID:  { icon: Clock,        color: 'text-primary bg-primary/10',       key: 'unpaid' },
-  PARTIAL: { icon: CreditCard,   color: 'text-blue-400 bg-blue-400/10',    key: 'partial' },
-  PAID:    { icon: CheckCircle,  color: 'text-success bg-success/10',      key: 'paid' },
-};
+// The payment filter works on stages: "what does this order wait for money-wise".
+const PAYMENT_STAGE_CHIPS: readonly PaymentStage[] = [
+  'AWAITING_DEPOSIT',
+  'AWAITING_CONFIRMATION',
+  'AWAITING_BALANCE',
+  'PAID',
+];
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
 interface Filters {
   orderStatuses: string[];
-  paymentStatuses: string[];
+  paymentStatuses: PaymentStage[];
   dateFrom: string;
   dateTo: string;
   priceMin: string;
@@ -104,7 +111,7 @@ export default function OrdersPage() {
       const expanded = filters.orderStatuses.flatMap((s) => ORDER_STATUS_GROUPS[s] ?? [s]);
       if (!expanded.includes(order.status)) return false;
     }
-    if (filters.paymentStatuses.length > 0 && !filters.paymentStatuses.includes(order.paymentStatus)) return false;
+    if (filters.paymentStatuses.length > 0 && !filters.paymentStatuses.includes(order.paymentStage)) return false;
     const d = new Date(order.createdAt);
     if (filters.dateFrom && d < new Date(filters.dateFrom)) return false;
     if (filters.dateTo) {
@@ -125,7 +132,7 @@ export default function OrdersPage() {
         : [...f.orderStatuses, s],
     }));
 
-  const togglePaymentStatus = (s: string) =>
+  const togglePaymentStatus = (s: PaymentStage) =>
     setFilters((f) => ({
       ...f,
       paymentStatuses: f.paymentStatuses.includes(s)
@@ -210,21 +217,20 @@ export default function OrdersPage() {
         {/* Row 2 — payment status */}
         <p className="text-xs font-medium text-cream/70 uppercase tracking-wide">{t('orders.filter.groupPayment')}</p>
         <div className="flex flex-wrap gap-2">
-          {Object.entries(PAYMENT_STATUS_CONFIG).map(([key, cfg]) => {
-            const Icon = cfg.icon;
-            const active = filters.paymentStatuses.includes(key);
+          {PAYMENT_STAGE_CHIPS.map((stage) => {
+            const active = filters.paymentStatuses.includes(stage);
             return (
               <button
-                key={key}
-                onClick={() => togglePaymentStatus(key)}
+                key={stage}
+                onClick={() => togglePaymentStatus(stage)}
+                aria-pressed={active}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all ${
                   active
-                    ? `${cfg.color} border-current/20`
+                    ? `${STAGE_BADGE[stage]} border-current/20`
                     : 'border-primary/10 text-cream/40 hover:border-primary/20 hover:text-cream/70'
                 }`}
               >
-                <Icon className="h-3 w-3" />
-                {t(`orders.paymentStatus.${cfg.key}`)}
+                {t(`payments.stage.${stage}`)}
               </button>
             );
           })}
@@ -307,8 +313,6 @@ export default function OrdersPage() {
           {filtered.map((order) => {
             const orderCfg = ORDER_STATUS_CONFIG[order.status] ?? ORDER_STATUS_CONFIG.NEW;
             const OrderIcon = orderCfg.icon;
-            const payCfg = PAYMENT_STATUS_CONFIG[order.paymentStatus] ?? PAYMENT_STATUS_CONFIG.UNPAID;
-            const PayIcon = payCfg.icon;
             const d = new Date(order.createdAt);
             const pad = (n: number) => String(n).padStart(2, '0');
             const dateStr = `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
@@ -329,11 +333,8 @@ export default function OrdersPage() {
                   {t(`orders.status.${orderCfg.key}`)}
                 </span>
 
-                {/* Payment status badge */}
-                <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${payCfg.color}`}>
-                  <PayIcon className="h-3 w-3" />
-                  {t(`orders.paymentStatus.${payCfg.key}`)}
-                </span>
+                {/* Payment stage badge */}
+                <StageBadge stage={order.paymentStage} size="sm" />
 
                 <span className="select-none text-cream/20">·</span>
                 <span className="shrink-0 text-sm text-cream/40">{dateStr}</span>

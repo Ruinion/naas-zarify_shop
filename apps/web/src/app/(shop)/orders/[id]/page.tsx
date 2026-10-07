@@ -4,24 +4,21 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Clock, CheckCircle, Package, Truck, XCircle, CreditCard, MapPin } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle, Package, Truck, XCircle, MapPin, BadgeCheck } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { ordersApi, type OrderDetail, type OrderItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { StageBadge } from '@/components/payments/StageBadge';
+import { PaymentSummaryCard } from '@/components/payments/PaymentSummaryCard';
 
 const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
   NEW:        { icon: Clock,       color: 'text-primary bg-primary/10',       key: 'new' },
+  CONFIRMED:  { icon: BadgeCheck,  color: 'text-blue-400 bg-blue-400/10',     key: 'confirmed' },
   PAID:       { icon: Package,     color: 'text-purple-400 bg-purple-400/10', key: 'paid' },
   PROCESSING: { icon: Package,     color: 'text-purple-400 bg-purple-400/10', key: 'processing' },
   SHIPPED:    { icon: Truck,       color: 'text-blue-400 bg-blue-400/10',     key: 'shipped' },
   DELIVERED:  { icon: CheckCircle, color: 'text-success bg-success/10',       key: 'delivered' },
   CANCELLED:  { icon: XCircle,     color: 'text-error bg-error/10',           key: 'cancelled' },
-};
-
-const PAYMENT_STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
-  UNPAID:  { icon: Clock,       color: 'text-primary bg-primary/10',    key: 'unpaid' },
-  PARTIAL: { icon: CreditCard,  color: 'text-blue-400 bg-blue-400/10', key: 'partial' },
-  PAID:    { icon: CheckCircle, color: 'text-success bg-success/10',   key: 'paid' },
 };
 
 function productNameFromItem(item: OrderItem): string {
@@ -69,8 +66,6 @@ export default function OrderDetailPage() {
 
   const status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.NEW;
   const StatusIcon = status.icon;
-  const payCfg = PAYMENT_STATUS_CONFIG[order.paymentStatus] ?? PAYMENT_STATUS_CONFIG.UNPAID;
-  const PayIcon = payCfg.icon;
   const date = new Date(order.createdAt);
   const { subtotal, deliveryCost, total } = order;
   const items = order.items ?? [];
@@ -113,10 +108,7 @@ export default function OrderDetailPage() {
             <StatusIcon className="h-4 w-4" />
             {t(`orders.status.${status.key}`)}
           </span>
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${payCfg.color}`}>
-            <PayIcon className="h-4 w-4" />
-            {t(`orders.paymentStatus.${payCfg.key}`)}
-          </span>
+          <StageBadge stage={order.payment.stage} />
         </div>
       </div>
 
@@ -299,8 +291,10 @@ export default function OrderDetailPage() {
           })}
         </div>
 
-        {/* Order summary — sticky panel */}
-        <div className="sticky top-[4.5rem] h-fit rounded-xl border border-primary/10 bg-surface p-6">
+        {/* Order summary + payment — sticky column */}
+        <div className="sticky top-[4.5rem] h-fit space-y-4">
+        <PaymentSummaryCard order={order} />
+        <div className="rounded-xl border border-primary/10 bg-surface p-6">
           <h2 className="font-display text-lg font-medium text-cream">{t('orders.summary')}</h2>
           <div className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
@@ -320,6 +314,7 @@ export default function OrderDetailPage() {
             </span>
             <span className="font-display text-xl font-medium text-primary">{formatPrice(total)}</span>
           </div>
+        </div>
         </div>
       </div>
     </div>
