@@ -7,6 +7,7 @@ import type {
   LoginDto, RegisterDto, CartItem, OrderListItem, OrderDetail, CreateOrderDto,
   Address, DeliveryTariff, DeliveryCalcResult, Category, Country, DeliveryType,
   NotificationItem, ChatMessage, ChatThread, ServerCartView, SortOption,
+  PaymentMethodOption, CreatedPayment, PaymentView,
 } from '@/types';
 
 const api = axios.create({
@@ -351,6 +352,28 @@ export const ordersApi = {
   },
   create: async (dto: CreateOrderDto): Promise<OrderDetail> => {
     const res = await api.post<OrderDetail>('/orders', dto);
+    return res.data;
+  },
+};
+
+// ─── Payments ───
+// The server computes every amount from the order's stage; the client only
+// chooses a method and where the hosted checkout sends the buyer back.
+
+export const paymentsApi = {
+  methods: async (orderId: string): Promise<PaymentMethodOption[]> => {
+    const res = await api.get<PaymentMethodOption[]>(`/orders/${orderId}/payment-methods`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  create: async (
+    orderId: string,
+    dto: { methodCode: string; returnUrl?: string },
+  ): Promise<CreatedPayment> => {
+    const res = await api.post<CreatedPayment>(`/orders/${orderId}/payments`, dto);
+    return res.data;
+  },
+  get: async (orderId: string, paymentId: string): Promise<PaymentView> => {
+    const res = await api.get<PaymentView>(`/orders/${orderId}/payments/${paymentId}`);
     return res.data;
   },
 };

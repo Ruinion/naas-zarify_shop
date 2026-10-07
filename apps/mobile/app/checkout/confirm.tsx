@@ -167,9 +167,10 @@ export default function ConfirmScreen() {
       await cartApi.syncFromLocal(useCartStore.getState().items);
       return ordersApi.create({ addressId, country, deliveryType });
     },
-    onSuccess: () => {
+    onSuccess: (order) => {
       qc.invalidateQueries({ queryKey: queryKeys.orders() });
-      router.replace('/orders');
+      // Straight to paying the deposit; the buyer can still choose "pay later".
+      router.replace({ pathname: '/orders/[id]/pay', params: { id: order.id } });
       clearCart();
     },
     onError: (error: unknown) => {

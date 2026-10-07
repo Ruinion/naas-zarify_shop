@@ -19,6 +19,7 @@ const LIST_GUTTER = 12;
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
   NEW: COLORS.warning,
+  CONFIRMED: COLORS.warning,
   PAID: COLORS.info,
   PROCESSING: COLORS.info,
   SHIPPED: COLORS.accent,
@@ -33,6 +34,8 @@ export default function OrdersScreen() {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: queryKeys.orders(),
     queryFn: ordersApi.list,
+    // Payment stages change on the server; never show a five-minute-old one.
+    staleTime: 0,
   });
 
   // Order-status pushes bump the badge shown on Home (bell + Orders tile);

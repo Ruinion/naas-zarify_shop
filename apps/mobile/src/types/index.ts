@@ -6,7 +6,14 @@
 // ─── Contract mirrors ───
 
 export type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
-export type OrderStatus = 'NEW' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus =
+  | 'NEW'
+  | 'CONFIRMED'
+  | 'PAID'
+  | 'PROCESSING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
 export type Country = 'RU' | 'BY' | 'TR';
 export type DeliveryType = 'TRUCK' | 'RAILWAY' | 'AIR';
@@ -97,11 +104,93 @@ export interface RegisterDto {
   phone?: string;
 }
 
+// ─── Payments (order money is always RUB) ───
+
+export type PaymentStage =
+  | 'AWAITING_DEPOSIT'
+  | 'AWAITING_CONFIRMATION'
+  | 'AWAITING_BALANCE'
+  | 'PAID'
+  | 'OVERPAID'
+  | 'REFUND_REVIEW'
+  | 'NONE';
+export type PaymentPurpose = 'DEPOSIT' | 'BALANCE';
+export type PaymentTxStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
+export type PaymentProviderCode = 'TEST' | 'BANK_TRANSFER' | 'YOOKASSA';
+export type MoneyCurrency = 'RUB' | 'USD' | 'TRY';
+
+export interface PaymentView {
+  id: string;
+  provider: PaymentProviderCode;
+  methodCode: string | null;
+  purpose: PaymentPurpose;
+  status: PaymentTxStatus;
+  amount: number;
+  currency: MoneyCurrency;
+  reference: string | null;
+  /** Public code only, e.g. 'superseded' or 'payment_failed'. */
+  failureReason: string | null;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface OrderPaymentSummary {
+  stage: PaymentStage;
+  currency: MoneyCurrency;
+  purpose: PaymentPurpose | null;
+  amountDue: number;
+  depositPercent: number;
+  depositAmount: number;
+  finalDeliveryCost: number | null;
+  priceAdjustment: number | null;
+  adjustmentNote: string | null;
+  finalTotal: number | null;
+  confirmedAt: string | null;
+  paidAmount: number;
+  payments: PaymentView[];
+}
+
+export interface PaymentMethodOption {
+  code: string;
+  provider: PaymentProviderCode;
+  flow: 'redirect' | 'offline';
+  name: string;
+  description: string | null;
+}
+
+export interface BankTransferInstructions {
+  recipient: string;
+  inn: string;
+  kpp: string | null;
+  bankName: string;
+  bik: string | null;
+  account: string;
+  corrAccount: string | null;
+  swift: string | null;
+  iban: string | null;
+  amount: number;
+  currency: MoneyCurrency;
+  paymentPurpose: string;
+}
+
+export type PaymentAction =
+  | { type: 'redirect'; url: string }
+  | { type: 'bank_transfer'; instructions: BankTransferInstructions }
+  | { type: 'none' };
+
+export interface CreatedPayment {
+  payment: PaymentView;
+  action: PaymentAction;
+}
+
 export interface OrderListItem {
   id: string;
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  paymentStage: PaymentStage;
+  /** RUB payable right now; 0 when nothing is. */
+  amountDue: number;
   total: number;
   createdAt: string;
   itemCount: number;
@@ -128,6 +217,7 @@ export interface OrderDetail extends OrderListItem {
   trackingNumber: string | null;
   paidAt: string | null;
   items: OrderItemView[];
+  payment: OrderPaymentSummary;
 }
 
 export interface CreateOrderDto {
@@ -281,18 +371,31 @@ import type {
   DeliveryType as SharedDeliveryType,
   ProductListItem as SharedProductListItem,
   OrderListItem as SharedOrderListItem,
+  OrderDetail as SharedOrderDetail,
   UserProfile as SharedUserProfile,
+  PaymentStage as SharedPaymentStage,
+  PaymentMethodOption as SharedPaymentMethodOption,
+  CreatedPayment as SharedCreatedPayment,
 } from '@zarify/shared-types';
 
-type Extends<A, B> = A extends B ? true : never;
-type _G1 = Extends<SharedOrderStatus, OrderStatus>;
-type _G2 = Extends<SharedProductStatus, ProductStatus>;
-type _G3 = Extends<SharedPaymentStatus, PaymentStatus>;
-type _G4 = Extends<SharedCountry, Country>;
-type _G5 = Extends<SharedDeliveryType, DeliveryType>;
-type _G6 = Extends<SharedProductListItem, ProductListItemWire>;
-type _G7 = Extends<SharedOrderListItem, OrderListItem>;
-type _G8 = Extends<SharedUserProfile, UserProfile>;
-type _G9 = Extends<SharedContentLang, ContentLang>;
-type _AllGuards = _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8 | _G9;
+// The tuple wrap stops the conditional from distributing over unions (which
+// let a partial match pass), and Assert turns a mismatch into a compile error —
+// an alias that merely resolves to `never` compiles silently.
+type Extends<A, B> = [A] extends [B] ? true : false;
+type Assert<T extends true> = T;
+type _G1 = Assert<Extends<SharedOrderStatus, OrderStatus>>;
+type _G2 = Assert<Extends<SharedProductStatus, ProductStatus>>;
+type _G3 = Assert<Extends<SharedPaymentStatus, PaymentStatus>>;
+type _G4 = Assert<Extends<SharedCountry, Country>>;
+type _G5 = Assert<Extends<SharedDeliveryType, DeliveryType>>;
+type _G6 = Assert<Extends<SharedProductListItem, ProductListItemWire>>;
+type _G7 = Assert<Extends<SharedOrderListItem, OrderListItem>>;
+type _G8 = Assert<Extends<SharedUserProfile, UserProfile>>;
+type _G9 = Assert<Extends<SharedContentLang, ContentLang>>;
+type _G10 = Assert<Extends<SharedPaymentStage, PaymentStage>>;
+type _G11 = Assert<Extends<SharedPaymentMethodOption, PaymentMethodOption>>;
+type _G12 = Assert<Extends<SharedCreatedPayment, CreatedPayment>>;
+type _G13 = Assert<Extends<SharedOrderDetail['payment'], OrderPaymentSummary>>;
+type _AllGuards =
+  | _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8 | _G9 | _G10 | _G11 | _G12 | _G13;
 export type ContractGuards = _AllGuards; // referenced so guards are not "unused"

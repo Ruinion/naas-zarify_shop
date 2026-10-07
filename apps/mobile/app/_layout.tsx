@@ -28,6 +28,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { CurrencyBootstrap } from '@/components/CurrencyBootstrap';
 import { queryClient } from '@/lib/session';
+import { queryKeys } from '@/lib/queryKeys';
 import { COLORS, FONTS } from '@/lib/config';
 // expo-notifications is NEVER imported directly here: it throws at import time
 // in Expo Go on Android (SDK 53+). All push wiring goes through the lazy,
@@ -97,9 +98,21 @@ export default function RootLayout() {
 
     // Foreground badge + tap navigation for order_update pushes; no-op cleanup
     // where push is unsupported (web, Expo Go on Android).
+    // An order update can change what is payable (a manager confirmed the
+    // final price): cached orders must not keep showing the old stage.
+    const refreshOrders = () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orderDetails() });
+    };
     const removeListeners = addOrderUpdateListeners({
-      onReceived: () => incrementOrderBadge(),
-      onTapped: () => router.push('/orders'),
+      onReceived: () => {
+        incrementOrderBadge();
+        refreshOrders();
+      },
+      onTapped: () => {
+        refreshOrders();
+        router.push('/orders');
+      },
     });
 
     // Cold start from a notification tap: the listeners above were not yet
@@ -151,8 +164,12 @@ export default function RootLayout() {
               options={{ headerShown: true, title: t('orders.title') }}
             />
             <Stack.Screen
-              name="orders/[id]"
+              name="orders/[id]/index"
               options={{ headerShown: true, title: t('orders.title') }}
+            />
+            <Stack.Screen
+              name="orders/[id]/pay"
+              options={{ headerShown: true, title: t('payments.title') }}
             />
             <Stack.Screen
               name="settings"

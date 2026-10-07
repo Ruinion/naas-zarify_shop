@@ -10,6 +10,7 @@ import api, {
   addressApi,
   deliveryApi,
   ordersApi,
+  paymentsApi,
   notificationsApi,
   chatApi,
 } from '@/lib/api';
@@ -462,6 +463,46 @@ describe('ordersApi', () => {
 
     expect(result).toEqual(order);
     expect(calls[0]).toMatchObject({ method: 'post', url: '/orders', data: dto });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// paymentsApi
+// ---------------------------------------------------------------------------
+
+describe('paymentsApi', () => {
+  it('methods fetches the options for the order and tolerates a non-array', async () => {
+    const options = [{ code: 'test', provider: 'TEST', flow: 'redirect', name: 'Test', description: null }];
+    installAdapter(() => options);
+
+    expect(await paymentsApi.methods('o1')).toEqual(options);
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/orders/o1/payment-methods' });
+
+    installAdapter(() => ({}));
+    expect(await paymentsApi.methods('o1')).toEqual([]);
+  });
+
+  it('create posts only the method and return URL — never an amount', async () => {
+    const created = { payment: { id: 'p1' }, action: { type: 'redirect', url: 'https://pay' } };
+    installAdapter(() => created);
+
+    const result = await paymentsApi.create('o1', { methodCode: 'test', returnUrl: 'zarify://orders/o1/pay' });
+
+    expect(result).toEqual(created);
+    expect(calls[0]).toEqual(
+      expect.objectContaining({
+        method: 'post',
+        url: '/orders/o1/payments',
+        data: { methodCode: 'test', returnUrl: 'zarify://orders/o1/pay' },
+      }),
+    );
+  });
+
+  it('get polls one attempt of the order', async () => {
+    installAdapter(() => ({ id: 'p1', status: 'SUCCEEDED' }));
+
+    expect(await paymentsApi.get('o1', 'p1')).toEqual({ id: 'p1', status: 'SUCCEEDED' });
+    expect(calls[0]).toMatchObject({ method: 'get', url: '/orders/o1/payments/p1' });
   });
 });
 

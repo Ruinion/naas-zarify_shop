@@ -1,5 +1,5 @@
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,10 +12,12 @@ import { usePrice } from '@/lib/usePrice';
 import { formatDate } from '@/lib/formatters';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { Skeleton } from '@/components/Skeleton';
+import { PaymentSummaryCard } from '@/components/payments/PaymentSummaryCard';
 import type { OrderStatus } from '@/types';
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
   NEW: COLORS.warning,
+  CONFIRMED: COLORS.warning,
   PAID: COLORS.info,
   PROCESSING: COLORS.info,
   SHIPPED: COLORS.accent,
@@ -34,6 +36,8 @@ export default function OrderDetailScreen() {
     queryKey: queryKeys.order(id),
     queryFn: () => ordersApi.get(id as string),
     enabled: Boolean(id),
+    // A manager may have confirmed the price since the last read.
+    staleTime: 0,
   });
 
   if (!id) {
@@ -120,6 +124,12 @@ export default function OrderDetailScreen() {
           </View>
         ) : null}
       </View>
+
+      <PaymentSummaryCard
+        payment={order.payment}
+        estimatedTotal={order.total}
+        onPay={() => router.push({ pathname: '/orders/[id]/pay', params: { id: order.id } })}
+      />
 
       <View style={styles.card}>
         {order.items.map((line, index) => (

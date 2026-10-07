@@ -1,5 +1,5 @@
 import type { AppLanguage } from './language';
-import type { Country, DeliveryType, SortOption } from '@/types';
+import type { Country, DeliveryType, PaymentStage, SortOption } from '@/types';
 
 /**
  * Every react-query key the app uses, built in one place.
@@ -53,6 +53,16 @@ export const queryKeys = {
   addresses: () => ['addresses'] as const,
   orders: () => ['orders'] as const,
   order: (id: string | undefined) => ['order', id] as const,
+  /** Prefix of every `order(id)`: invalidates them all at once. */
+  orderDetails: () => ['order'] as const,
+  /**
+   * Method names come back in the request language, so it is part of the key.
+   * So is the stage: the deposit and the balance can be offered different methods.
+   */
+  paymentMethods: (lang: AppLanguage, orderId: string | undefined, stage: PaymentStage | undefined) =>
+    ['payment-methods', lang, orderId, stage] as const,
+  paymentAttempt: (orderId: string | undefined, paymentId: string | null) =>
+    ['payment', orderId, paymentId] as const,
   currencyRates: () => ['currency', 'cbr'] as const,
   chatThreads: () => ['chat', 'threads'] as const,
   chatMessages: (partnerId: string | null) => ['chat', 'messages', partnerId] as const,
