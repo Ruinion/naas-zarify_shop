@@ -4,7 +4,7 @@ import { Layout, Menu, Typography } from 'antd';
 import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
-  FilterOutlined, TeamOutlined, TranslationOutlined,
+  FilterOutlined, TeamOutlined, TranslationOutlined, WalletOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -35,6 +35,8 @@ export default function Sidebar() {
     { key: '/translations',    icon: <TranslationOutlined />, label: t('nav.translations') },
     { type: 'divider' as const },
     { key: '/delivery',   icon: <CarOutlined />,          label: t('nav.delivery') },
+    // Managers see the payment methods read-only; only the owner edits them.
+    { key: '/payments',   icon: <WalletOutlined />,       label: t('nav.payments') },
     ...(isOwner ? [
       { key: '/currency', icon: <SwapOutlined />, label: t('nav.currencies') },
     ] : []),

@@ -10,12 +10,14 @@ import type { MenuProps } from 'antd';
 import type React from 'react';
 import {
   ArrowLeftOutlined, ArrowRightOutlined,
-  CheckOutlined, DownOutlined, MoreOutlined, StopOutlined,
+  DownOutlined, MoreOutlined, StopOutlined,
 } from '@ant-design/icons';
 import { MapPin, Truck } from 'lucide-react';
 import type { OrderDetail, OrderItemView } from '@zarify/shared-types';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
+import { STAGE_COLORS, apiErrorMessage } from '@/lib/payments';
+import { PaymentsPanel } from '@/components/payments/PaymentsPanel';
 
 function openOrderMap(addr: NonNullable<OrderDetail['addressFull']>, addressText: string) {
   if (addr.latitude != null && addr.longitude != null) {
@@ -29,19 +31,20 @@ function openOrderMap(addr: NonNullable<OrderDetail['addressFull']>, addressText
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: 'gold', PAID: 'blue', PROCESSING: 'orange',
+  NEW: 'gold', CONFIRMED: 'geekblue', PAID: 'blue', PROCESSING: 'orange',
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
 };
 
-const PAYMENT_STATUS_COLORS: Record<string, string> = {
-  UNPAID: 'gold', PARTIAL: 'orange', PAID: 'green',
+// Next fulfilment step. NEW → CONFIRMED happens in the payments panel (it
+// needs a final price) and CONFIRMED → PAID follows from the money arriving.
+const ORDER_WORKFLOW_NEXT: Record<string, string | null> = {
+  NEW: null, CONFIRMED: 'PROCESSING', PAID: 'PROCESSING',
+  PROCESSING: 'SHIPPED', SHIPPED: 'DELIVERED', DELIVERED: null, CANCELLED: null,
 };
 
-// Next operational order status (excluding payment and cancel)
-const ORDER_OP_NEXT: Record<string, string | null> = {
-  NEW: null, PAID: 'PROCESSING', PROCESSING: 'SHIPPED',
-  SHIPPED: 'DELIVERED', DELIVERED: null, CANCELLED: null,
-};
+// Statuses a manager may set by hand (the API refuses NEW, CONFIRMED and PAID,
+// moves a NEW order only to CANCELLED, and never reopens a cancelled one).
+const MANUAL_STATUSES = ['PROCESSING', 'SHIPPED', 'DELIVERED'];
 
 // CSS styles matching Ant Design preset tag colours
 const ANT_BTN_STYLE: Record<string, React.CSSProperties> = {
@@ -71,6 +74,7 @@ export default function OrderDetailPage() {
 
   const statusLabels: Record<string, string> = {
     NEW: t('orders.statusLabels.NEW'),
+    CONFIRMED: t('orders.statusLabels.CONFIRMED'),
     PAID: t('orders.statusLabels.PAID'),
     PROCESSING: t('orders.statusLabels.PROCESSING'),
     SHIPPED: t('orders.statusLabels.SHIPPED'),
@@ -105,8 +109,7 @@ export default function OrderDetailPage() {
       setOrder(updated);
       message.success(`${t('orders.statusChanged')} ${statusLabels[status]}`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t('orders.statusChangeError');
-      message.error(msg);
+      message.error(apiErrorMessage(err, t('orders.statusChangeError')));
     }
   };
 
@@ -153,37 +156,22 @@ export default function OrderDetailPage() {
             {t('orders.order')} {order.orderNumber}
           </span>
           <Tag color={STATUS_COLORS[order.status]}>{statusLabels[order.status]}</Tag>
-          <Tag color={PAYMENT_STATUS_COLORS[order.paymentStatus]}>
-            {t(`orders.paymentStatus.${order.paymentStatus}`)}
+          <Tag color={STAGE_COLORS[order.payment.stage]}>
+            {t(`payments.stage.${order.payment.stage}`)}
           </Tag>
           <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
             {new Date(order.createdAt).toLocaleString()}
           </span>
         </Space>
 
-        {/* ── Status action buttons ── */}
+        {/* ── Fulfilment actions (money lives in the payments panel) ── */}
         {(() => {
-          // Primary next step in the order workflow
-          const ORDER_WORKFLOW_NEXT: Record<string, string | null> = {
-            NEW: 'PROCESSING', PAID: 'PROCESSING',
-            PROCESSING: 'SHIPPED', SHIPPED: 'DELIVERED',
-            DELIVERED: null, CANCELLED: null,
-          };
           const nextOrder = ORDER_WORKFLOW_NEXT[order.status] ?? null;
-          const isTerminal = order.status === 'DELIVERED' || order.status === 'CANCELLED';
-          // Next payment status in sequence: UNPAID → PARTIAL → PAID
-          const PAYMENT_NEXT: Record<string, string | null> = {
-            UNPAID: 'PARTIAL', PARTIAL: 'PAID', PAID: null,
-          };
-          const nextPayment = PAYMENT_NEXT[order.paymentStatus] ?? null;
-          const canAdvancePayment = !!nextPayment && !isTerminal;
+          // A NEW order has no final price yet: fulfilment starts after the
+          // confirmation in the payments panel (the API refuses it too).
+          const canMoveByHand = !['NEW', 'DELIVERED', 'CANCELLED'].includes(order.status);
 
-          // All order-lifecycle statuses available in the dropdown (CANCELLED stays in …)
-          const ORDER_STATUSES = ['NEW', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
-          // All payment statuses in order
-          const PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID'];
-
-          const orderDropdownItems: MenuProps['items'] = ORDER_STATUSES.map((s) => ({
+          const orderDropdownItems: MenuProps['items'] = MANUAL_STATUSES.map((s) => ({
             key: s,
             disabled: s === order.status,
             label: (
@@ -194,19 +182,6 @@ export default function OrderDetailPage() {
             onClick: () => s !== order.status && changeStatus(s),
           }));
 
-          const paymentDropdownItems: MenuProps['items'] = PAYMENT_STATUSES.map((s) => ({
-            key: s,
-            disabled: s === order.paymentStatus || isTerminal,
-            label: (
-              <span style={s !== order.paymentStatus ? { color: ANT_BTN_STYLE[PAYMENT_STATUS_COLORS[s]]?.color } : {}}>
-                {t(`orders.paymentStatus.${s}`)}
-              </span>
-            ),
-            onClick: () => {
-              if (s !== order.paymentStatus && !isTerminal) changeStatus(s);
-            },
-          }));
-
           const moreItems: MenuProps['items'] = order.status !== 'CANCELLED' ? [{
             key: 'cancel',
             label: statusLabels['CANCELLED'],
@@ -215,7 +190,6 @@ export default function OrderDetailPage() {
             onClick: () => changeStatus('CANCELLED'),
           }] : [];
 
-          const payBtnStyle = canAdvancePayment ? ANT_BTN_STYLE[PAYMENT_STATUS_COLORS[nextPayment!]] : {};
           const orderBtnStyle = nextOrder ? ANT_BTN_STYLE[STATUS_COLORS[nextOrder]] : {};
 
           return (
@@ -231,22 +205,7 @@ export default function OrderDetailPage() {
                   {nextOrder ? statusLabels[nextOrder] : statusLabels[order.status]}
                 </Button>
                 <Dropdown menu={{ items: orderDropdownItems }} trigger={['click']}>
-                  <Button icon={<DownOutlined />} disabled={isTerminal} style={orderBtnStyle} />
-                </Dropdown>
-              </Space.Compact>
-
-              {/* Payment split button */}
-              <Space.Compact size="small">
-                <Button
-                  icon={<CheckOutlined />}
-                  disabled={!canAdvancePayment}
-                  style={payBtnStyle}
-                  onClick={() => canAdvancePayment && changeStatus(nextPayment!)}
-                >
-                  {nextPayment ? t(`orders.paymentStatus.${nextPayment}`) : t(`orders.paymentStatus.${order.paymentStatus}`)}
-                </Button>
-                <Dropdown menu={{ items: paymentDropdownItems }} trigger={['click']}>
-                  <Button icon={<DownOutlined />} style={payBtnStyle} />
+                  <Button icon={<DownOutlined />} disabled={!canMoveByHand} style={orderBtnStyle} />
                 </Dropdown>
               </Space.Compact>
 
@@ -399,22 +358,27 @@ export default function OrderDetailPage() {
                 </div>
               )}
 
-              {/* Total */}
+              {/* Total: the checkout estimate until a manager fixes the final price */}
               <div style={{
                 padding: '12px 16px',
                 borderTop: '1px solid var(--border-light)',
                 display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
               }}>
                 <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                  {t('orders.total')}
+                  {order.payment.finalTotal !== null
+                    ? t('payments.finalTotal')
+                    : t('payments.estimatedTotal')}
                 </span>
                 <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {formatRub(order.total)}
+                  {formatRub(order.payment.finalTotal ?? order.total)}
                 </span>
               </div>
             </Card>
           </Col>
         </Row>
+
+        {/* ── Payments: stage, deposit, final price, attempts and actions ── */}
+        <PaymentsPanel order={order} onChange={setOrder} />
 
         {/* ── Delivery + Address ── */}
         {(order.deliveryType || order.addressFull) && (() => {

@@ -15,7 +15,7 @@ import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
 
 const STATUS_COLOR: Record<string, string> = {
-  NEW: 'blue', PAID: 'green', PROCESSING: 'orange',
+  NEW: 'blue', CONFIRMED: 'geekblue', PAID: 'green', PROCESSING: 'orange',
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
 };
 const PAYMENT_COLOR: Record<string, string> = {

@@ -7,24 +7,24 @@ import {
   Tooltip, Dropdown,
 } from 'antd';
 import { CloseOutlined, MoreOutlined, RightOutlined } from '@ant-design/icons';
-import type { OrderDetail, OrderListItem, OrderItemView } from '@zarify/shared-types';
+import type { OrderDetail, OrderListItem, OrderItemView, PaymentStage } from '@zarify/shared-types';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
+import { PAYMENT_STAGES, STAGE_COLORS, apiErrorMessage, formatRubExact } from '@/lib/payments';
 
 type AdminOrderListItem = OrderListItem & { buyer: NonNullable<OrderListItem['buyer']> };
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: 'gold', PAID: 'blue', PROCESSING: 'orange',
+  NEW: 'gold', CONFIRMED: 'geekblue', PAID: 'blue', PROCESSING: 'orange',
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
 };
 
-const PAYMENT_STATUS_COLORS: Record<string, string> = {
-  UNPAID: 'gold', PARTIAL: 'orange', PAID: 'green',
-};
-
+// Quick actions. Confirming (with a final price) happens on the order page, and
+// PAID follows from the payments ledger, so neither is offered here.
 const NEXT_STATUSES: Record<string, string[]> = {
-  NEW: ['PAID', 'CANCELLED'],
+  NEW: ['CANCELLED'],
+  CONFIRMED: ['PROCESSING', 'CANCELLED'],
   PAID: ['PROCESSING', 'CANCELLED'],
   PROCESSING: ['SHIPPED', 'CANCELLED'],
   SHIPPED: ['DELIVERED'],
@@ -34,7 +34,7 @@ const NEXT_STATUSES: Record<string, string[]> = {
 
 interface AdminFilters {
   statuses: string[];
-  paymentStatuses: string[];
+  paymentStatuses: PaymentStage[];
   dateFrom: string;
   dateTo: string;
   priceMin: number | null;
@@ -92,6 +92,7 @@ export default function OrdersPage() {
 
   const statusLabels: Record<string, string> = {
     NEW: t('orders.statusLabels.NEW'),
+    CONFIRMED: t('orders.statusLabels.CONFIRMED'),
     PAID: t('orders.statusLabels.PAID'),
     PROCESSING: t('orders.statusLabels.PROCESSING'),
     SHIPPED: t('orders.statusLabels.SHIPPED'),
@@ -111,11 +112,7 @@ export default function OrdersPage() {
     TR: t('orders.countryLabels.TR'),
   };
 
-  const paymentLabels: Record<string, string> = {
-    UNPAID: t('orders.paymentStatus.UNPAID'),
-    PARTIAL: t('orders.paymentStatus.PARTIAL'),
-    PAID: t('orders.paymentStatus.PAID'),
-  };
+  const stageLabel = (stage: PaymentStage) => t(`payments.stage.${stage}`);
 
   const buyerOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -138,7 +135,7 @@ export default function OrdersPage() {
 
   const filtered = useMemo(() => orders.filter((o) => {
     if (filters.statuses.length > 0 && !filters.statuses.includes(o.status)) return false;
-    if (filters.paymentStatuses.length > 0 && !filters.paymentStatuses.includes(o.paymentStatus)) return false;
+    if (filters.paymentStatuses.length > 0 && !filters.paymentStatuses.includes(o.paymentStage)) return false;
     const d = new Date(o.createdAt);
     if (filters.dateFrom && d < new Date(filters.dateFrom)) return false;
     if (filters.dateTo) {
@@ -158,7 +155,7 @@ export default function OrdersPage() {
       statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s],
     }));
 
-  const togglePaymentStatus = (s: string) =>
+  const togglePaymentStatus = (s: PaymentStage) =>
     setFilters((f) => ({
       ...f,
       paymentStatuses: f.paymentStatuses.includes(s)
@@ -174,7 +171,7 @@ export default function OrdersPage() {
 
   const paymentCounts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const o of orders) c[o.paymentStatus] = (c[o.paymentStatus] ?? 0) + 1;
+    for (const o of orders) c[o.paymentStage] = (c[o.paymentStage] ?? 0) + 1;
     return c;
   }, [orders]);
 
@@ -205,8 +202,7 @@ export default function OrdersPage() {
         setDetailsCache((prev) => ({ ...prev, [orderId]: updated }));
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t('orders.statusChangeError');
-      message.error(msg);
+      message.error(apiErrorMessage(err, t('orders.statusChangeError')));
     }
   };
 
@@ -416,10 +412,12 @@ export default function OrdersPage() {
     },
     {
       title: t('orders.payment'),
-      dataIndex: 'paymentStatus',
-      width: 120,
-      render: (ps: string) => (
-        <Tag color={PAYMENT_STATUS_COLORS[ps]}>{paymentLabels[ps] ?? ps}</Tag>
+      dataIndex: 'paymentStage',
+      width: 170,
+      render: (stage: PaymentStage, r: AdminOrderListItem) => (
+        <Tooltip title={r.amountDue > 0 ? `${t('payments.due')}: ${formatRubExact(r.amountDue)}` : undefined}>
+          <Tag color={STAGE_COLORS[stage]}>{stageLabel(stage)}</Tag>
+        </Tooltip>
       ),
     },
     {
@@ -487,14 +485,14 @@ export default function OrdersPage() {
           <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginRight: 10 }}>
             {t('orders.filter.payment')}
           </span>
-          {Object.entries(paymentLabels).map(([key, label]) => (
+          {PAYMENT_STAGES.map((stage) => (
             <Tag
-              key={key}
-              color={filters.paymentStatuses.includes(key) ? PAYMENT_STATUS_COLORS[key] : 'default'}
-              onClick={() => togglePaymentStatus(key)}
-              style={{ cursor: 'pointer', userSelect: 'none' }}
+              key={stage}
+              color={filters.paymentStatuses.includes(stage) ? STAGE_COLORS[stage] : 'default'}
+              onClick={() => togglePaymentStatus(stage)}
+              style={{ cursor: 'pointer', userSelect: 'none', marginBottom: 4 }}
             >
-              {label}{paymentCounts[key] ? ` (${paymentCounts[key]})` : ' (0)'}
+              {stageLabel(stage)}{paymentCounts[stage] ? ` (${paymentCounts[stage]})` : ' (0)'}
             </Tag>
           ))}
         </div>

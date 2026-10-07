@@ -17,7 +17,7 @@ interface Props {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  NEW: 'blue', PAID: 'green', PROCESSING: 'orange',
+  NEW: 'blue', CONFIRMED: 'geekblue', PAID: 'green', PROCESSING: 'orange',
   SHIPPED: 'cyan', DELIVERED: 'green', CANCELLED: 'red',
 };
 const PAYMENT_COLOR: Record<string, string> = {

@@ -21,6 +21,7 @@ type Notification = NotificationItem;
 
 const ADMIN_ORDER_STATUS_MAP: Record<string, string> = {
   NEW: 'orders.statusLabels.NEW',
+  CONFIRMED: 'orders.statusLabels.CONFIRMED',
   PROCESSING: 'orders.statusLabels.PROCESSING',
   SHIPPED: 'orders.statusLabels.SHIPPED',
   DELIVERED: 'orders.statusLabels.DELIVERED',
@@ -91,7 +92,7 @@ function buildAdminBody(item: Notification, t: (k: string) => string): string | 
 
   // Fallback: translate status tokens in stored body
   if (!item.body) return null;
-  return item.body.replace(/\b(NEW|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
+  return item.body.replace(/\b(NEW|CONFIRMED|PROCESSING|SHIPPED|DELIVERED|CANCELLED|PAID|UNPAID|PARTIAL)\b/g, (token) => {
     const key = isPayment
       ? (ADMIN_PAYMENT_STATUS_MAP[token] ?? ADMIN_ORDER_STATUS_MAP[token])
       : (ADMIN_ORDER_STATUS_MAP[token] ?? ADMIN_PAYMENT_STATUS_MAP[token]);
