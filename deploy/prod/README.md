@@ -1,0 +1,71 @@
+# Production — one server in Yandex Cloud
+
+Everything runs on one VM (`zarify-prod`, folder `zarify-prod`, ru-central1-a)
+with docker compose: Caddy (HTTPS from Let's Encrypt), api, web, admin,
+PostgreSQL 16 and Redis 7. Media lives in Object Storage; the database is
+dumped to a private bucket every night.
+
+| Piece | Where |
+|-------|-------|
+| Hostnames | `api.` / `shop.` / `admin.` + `158-160-44-152.sslip.io` (temporary) |
+| Images | Container Registry `cr.yandex/<YC_REGISTRY_ID>/zarify-{api,web,admin}:<commit>` and `…/mirror/*` |
+| Secrets | Lockbox `zarify-prod-env` — read by the server's own service account, never by GitHub |
+| Media | bucket `zarify-prod-media` (public read) |
+| Dumps | bucket `zarify-prod-backups` (private, versioned, 30-day expiry) |
+| App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`) |
+
+## How a release ships
+
+1. Merge to `main` → **CI** runs.
+2. CI green → **Deploy production** (`.github/workflows/deploy-prod.yml`):
+   - `images` (GitHub-hosted) gets a short-lived Yandex token through OIDC,
+     builds and pushes the three images tagged with the commit, and mirrors the
+     third-party images.
+   - `deploy` runs on the server's own runner (`zarify-prod` label):
+     `deploy.sh <commit>` renders `.env` from Lockbox, pulls, migrates, starts,
+     health-checks over HTTPS, and rolls back to the previous tag if unhealthy.
+3. Re-deploy any time: Actions → Deploy production → *Run workflow* (deploys
+   the head of `main`).
+
+Configuration that is not secret lives in the GitHub `production` environment
+variables (hosts, bucket names, registry and Lockbox ids, `OWNER_EMAIL`,
+optional `ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY`, `YANDEX_SUGGEST_KEY`).
+
+## Changing a secret
+
+Add a new version of Lockbox `zarify-prod-env` (keys: `POSTGRES_PASSWORD`,
+`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `OWNER_INITIAL_PASSWORD`), then
+re-run the deploy. `POSTGRES_PASSWORD` is only read when the database volume is
+first created — changing it later also needs `ALTER USER zarify PASSWORD …`.
+
+## First owner
+
+With `OWNER_EMAIL` set, every deploy makes sure an OWNER exists (once; later
+runs do nothing). The password is Lockbox `OWNER_INITIAL_PASSWORD` — sign in
+to the admin panel and change it.
+
+## On the server
+
+The security group admits only 80/443 and no SSH key is installed. Boot and
+cloud-init logs: `yc compute instance get-serial-port-output zarify-prod`. For
+a shell, temporarily add an SSH key to the VM metadata and allow port 22 from
+your own IP in `zarify-prod-vm` (remove both afterwards), then:
+
+```bash
+cd /opt/zarify
+docker compose ps
+docker compose logs --tail 100 api
+sudo systemctl list-timers zarify-backup.timer   # nightly dump
+sudo systemctl start zarify-backup.service       # dump now
+```
+
+Restore a dump: see the comment at the top of `backup.sh`.
+
+## Rebuilding the server
+
+`cloud-init.yaml` is the whole server setup. Render it with a fresh runner
+registration token (`gh api -X POST repos/nitratum-sys/b2b_shop/actions/runners/registration-token`,
+valid one hour) and the current `actions/runner` version, then create the VM
+with the static IP, the `zarify-prod-vm` security group and the `sa-vm-prod`
+service account. The database comes back from the latest dump.

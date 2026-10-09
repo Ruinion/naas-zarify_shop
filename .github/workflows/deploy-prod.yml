@@ -1,0 +1,146 @@
+name: Deploy production
+
+# Runs after CI passes on main (or by hand). Two jobs:
+#   images  — GitHub-hosted: builds and pushes api/web/admin to Yandex Container
+#             Registry, and mirrors the third-party runtime images there too.
+#   deploy  — the self-hosted runner ON the production server runs deploy.sh.
+# No cloud credentials are stored in GitHub: `images` exchanges GitHub's OIDC
+# token for a short-lived Yandex IAM token (workload identity federation), and
+# the server uses its own service account through the metadata service.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  # The commit CI tested (workflow_run) or the branch head (manual run).
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  images:
+    name: Build & push images
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Yandex Cloud IAM token (OIDC exchange, nothing stored)
+        id: yc
+        uses: actions/github-script@v7
+        env:
+          AUDIENCE: ${{ vars.YC_OIDC_AUDIENCE }}
+          SA_ID: ${{ vars.YC_SA_ID }}
+        with:
+          script: |
+            const idToken = await core.getIDToken(process.env.AUDIENCE);
+            const res = await fetch('https://auth.yandex.cloud/oauth/token', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+                requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+                audience: process.env.SA_ID,
+                subject_token: idToken,
+                subject_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+              }),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.access_token) core.setFailed(`token exchange failed: HTTP ${res.status}`);
+            core.setSecret(body.access_token);
+            core.setOutput('token', body.access_token);
+
+      - name: Log in to Container Registry
+        run: echo "${{ steps.yc.outputs.token }}" | docker login --username iam --password-stdin cr.yandex
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Mirror third-party runtime images
+        env:
+          REGISTRY: cr.yandex/${{ vars.YC_REGISTRY_ID }}
+        # The server pulls only from our registry; Docker Hub is unreliable from
+        # Russian cloud networks. Each line: <source> <name under mirror/>.
+        run: |
+          while read -r src dst; do
+            docker buildx imagetools create --tag "$REGISTRY/mirror/$dst" "$src"
+          done <<'EOF'
+          caddy:2-alpine caddy:2-alpine
+          postgres:16-alpine postgres:16-alpine
+          redis:7-alpine redis:7-alpine
+          amazon/aws-cli:latest aws-cli:2
+          EOF
+
+      - name: Build & push api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-api:${{ env.SHA }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build & push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
+            NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=${{ vars.YANDEX_MAPS_JS_KEY }}
+            NEXT_PUBLIC_YANDEX_SUGGEST_KEY=${{ vars.YANDEX_SUGGEST_KEY }}
+          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-web:${{ env.SHA }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Build & push admin
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/admin/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
+          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-admin:${{ env.SHA }}
+          cache-from: type=gha,scope=admin
+          cache-to: type=gha,mode=max,scope=admin
+
+  deploy:
+    name: Deploy on the server
+    needs: images
+    runs-on: [self-hosted, zarify-prod]
+    environment: production
+    steps:
+      - name: Checkout deploy files
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+          sparse-checkout: deploy/prod
+
+      - name: Deploy
+        env:
+          YC_REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
+          YC_LOCKBOX_SECRET_ID: ${{ vars.YC_LOCKBOX_SECRET_ID }}
+          API_HOST: ${{ vars.API_HOST }}
+          SHOP_HOST: ${{ vars.SHOP_HOST }}
+          ADMIN_HOST: ${{ vars.ADMIN_HOST }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
+          ADMIN_ALLOW_CIDRS: ${{ vars.ADMIN_ALLOW_CIDRS }}
+        run: bash deploy/prod/deploy.sh "$SHA"

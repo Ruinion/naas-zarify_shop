@@ -1,0 +1,136 @@
+# Zarify Shop — production, one server (Yandex Cloud, folder zarify-prod).
+#
+# Lives in /opt/zarify on the server next to:
+#   .env         rendered by deploy.sh: runtime config + secrets from Lockbox
+#   backup.env   rendered by deploy.sh: the backup key only (never given to the app)
+#   Caddyfile
+# Every image comes from our own registry (${REGISTRY}); third-party images are
+# mirrored there by CI, so the server never depends on Docker Hub.
+name: zarify
+
+x-api-image: &api-image ${REGISTRY}/zarify-api:${IMAGE_TAG}
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "3000"
+  DATABASE_URL: postgresql://zarify:${POSTGRES_PASSWORD}@postgres:5432/zarify?schema=public&connection_limit=10
+  REDIS_URL: redis://redis:6379
+
+services:
+  caddy:
+    image: ${REGISTRY}/mirror/caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOST: ${API_HOST}
+      SHOP_HOST: ${SHOP_HOST}
+      ADMIN_HOST: ${ADMIN_HOST}
+      ADMIN_ALLOW_CIDRS: ${ADMIN_ALLOW_CIDRS:-0.0.0.0/0 ::/0}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+      - admin
+
+  api:
+    image: *api-image
+    restart: unless-stopped
+    env_file: .env
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  web:
+    image: ${REGISTRY}/zarify-web:${IMAGE_TAG}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  admin:
+    image: ${REGISTRY}/zarify-admin:${IMAGE_TAG}
+    restart: unless-stopped
+
+  postgres:
+    image: ${REGISTRY}/mirror/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zarify
+      POSTGRES_DB: zarify
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zarify -d zarify"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No published port: only the API (and the dump job) reach it.
+
+  redis:
+    image: ${REGISTRY}/mirror/redis:7-alpine
+    restart: unless-stopped
+    # Refresh tokens live here: append-only persistence and no eviction, so a
+    # full cache never silently logs users out.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ─── One-off jobs (deploy.sh runs them with `docker compose run --rm`) ───
+
+  migrate:
+    image: *api-image
+    profiles: ["ops"]
+    env_file: .env
+    environment: *api-env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  owner:
+    image: *api-image
+    profiles: ["ops"]
+    # owner.env holds the first owner's login and exists only for this job.
+    env_file: [.env, owner.env]
+    environment: *api-env
+    command: ["node", "prisma/create-owner.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backup:
+    image: ${REGISTRY}/mirror/aws-cli:2
+    profiles: ["ops"]
+    env_file: backup.env
+    environment:
+      AWS_DEFAULT_REGION: ru-central1
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

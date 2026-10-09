@@ -1,0 +1,24 @@
+# Zarify Shop — production reverse proxy. Caddy obtains and renews Let's Encrypt
+# certificates for each host on its own (ports 80 and 443 must be reachable).
+# Hostnames come from .env (API_HOST, SHOP_HOST, ADMIN_HOST): sslip.io names at
+# first, the real domain later — no change to this file either way.
+
+{$API_HOST} {
+	encode zstd gzip
+	# WebSocket upgrades (chat) pass through reverse_proxy as is.
+	reverse_proxy api:3000
+}
+
+{$SHOP_HOST} {
+	encode zstd gzip
+	reverse_proxy web:3002
+}
+
+{$ADMIN_HOST} {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	# Optional office/VPN allowlist; defaults to everyone (see compose.yml).
+	@outside not remote_ip {$ADMIN_ALLOW_CIDRS}
+	respond @outside "Forbidden" 403
+	reverse_proxy admin:3001
+}
