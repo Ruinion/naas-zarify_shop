@@ -4,6 +4,7 @@ import { Role } from '@prisma/client';
 import { UsersService } from './users.service';
 import { SetBlockedDto } from './dto/users.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser, JwtUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -37,15 +38,15 @@ export class UsersController {
   }
 
   @Patch(':id/block')
-  @ApiOperation({ summary: 'Block or unblock a user (manager+)' })
-  setBlocked(@Param('id') id: string, @Body() dto: SetBlockedDto) {
-    return this.usersService.setBlocked(id, dto);
+  @ApiOperation({ summary: 'Block or unblock a buyer (manager+) or a manager (owner)' })
+  setBlocked(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() dto: SetBlockedDto) {
+    return this.usersService.setBlocked(user, id, dto);
   }
 
   @Post(':id/reset-password')
-  @ApiOperation({ summary: 'Reset user password to a temporary one (manager+)' })
-  resetPassword(@Param('id') id: string) {
-    return this.usersService.resetPassword(id);
+  @ApiOperation({ summary: 'Reset the password of a buyer (manager+) or a manager (owner)' })
+  resetPassword(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.usersService.resetPassword(user, id);
   }
 
   @Patch('addresses/:addressId/coordinates')

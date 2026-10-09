@@ -14,6 +14,7 @@ import {
   parseReturnUrlPrefixes,
   validateReturnUrlPrefixes,
 } from '../modules/payments/return-url';
+import { corsOriginErrors, parseOriginList } from './cors';
 
 enum Environment {
   Development = 'development',
@@ -77,10 +78,53 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   PAYMENT_RETURN_URL_PREFIXES?: string;
+
+  // ─── HTTP ───
+
+  /** Comma list of browser origins (web storefront, admin). Required in production. */
+  @IsOptional()
+  @IsString()
+  CORS_ORIGINS?: string;
+
+  /** Serve the OpenAPI UI at /docs. Defaults to on in development only. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  SWAGGER_ENABLED?: 'true' | 'false';
 }
 
 /** The value shipped in docker-compose.yml / .env.example for local development. */
 const DEV_TEST_SIGNING_SECRET = 'dev-test-checkout-signing-secret-change-me';
+
+/** JWT secrets that are published in this repo (compose file, .env.example). */
+const PUBLIC_JWT_SECRETS = new Set([
+  'dev-access-secret-change-me',
+  'dev-refresh-secret-change-me',
+  'dev-access-secret-change-me-in-production',
+  'dev-refresh-secret-change-me-in-production',
+]);
+
+/** Production must name its browser origins and must not run on example secrets. */
+function deploymentConfigErrors(env: EnvironmentVariables): string[] {
+  const errors: string[] = [];
+  const origins = parseOriginList(env.CORS_ORIGINS);
+  if (env.NODE_ENV === Environment.Production && origins.length === 0) {
+    errors.push('CORS_ORIGINS is required in production (the web storefront and admin origins)');
+  }
+  errors.push(...corsOriginErrors(origins).map((e) => `CORS_ORIGINS: ${e}`));
+
+  if (env.NODE_ENV !== Environment.Development) {
+    if (PUBLIC_JWT_SECRETS.has(env.JWT_ACCESS_SECRET)) {
+      errors.push('JWT_ACCESS_SECRET is a public example value');
+    }
+    if (PUBLIC_JWT_SECRETS.has(env.JWT_REFRESH_SECRET)) {
+      errors.push('JWT_REFRESH_SECRET is a public example value');
+    }
+  }
+  if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+    errors.push('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ');
+  }
+  return errors;
+}
 
 /** Rules that span several variables, which decorators cannot express. */
 function paymentsConfigErrors(env: EnvironmentVariables): string[] {
@@ -111,9 +155,12 @@ export function validate(config: Record<string, unknown>) {
     throw new Error(`Config validation failed:\n${errors.toString()}`);
   }
 
-  const paymentErrors = paymentsConfigErrors(validatedConfig);
-  if (paymentErrors.length > 0) {
-    throw new Error(`Config validation failed:\n${paymentErrors.join('\n')}`);
+  const crossFieldErrors = [
+    ...deploymentConfigErrors(validatedConfig),
+    ...paymentsConfigErrors(validatedConfig),
+  ];
+  if (crossFieldErrors.length > 0) {
+    throw new Error(`Config validation failed:\n${crossFieldErrors.join('\n')}`);
   }
   return validatedConfig;
 }

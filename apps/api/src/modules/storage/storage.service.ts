@@ -154,6 +154,17 @@ export class StorageService {
     return `${this.endpoint}/${this.bucket}/${key}`;
   }
 
+  /**
+   * The object key behind one of this bucket's public URLs, or null for any
+   * other URL — so a stored link to somewhere else can never delete an object.
+   */
+  keyFromUrl(url: string): string | null {
+    const prefix = `${this.endpoint}/${this.bucket}/`;
+    if (!url.startsWith(prefix)) return null;
+    const key = decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]);
+    return key || null;
+  }
+
   // ─── Private helpers ───
 
   private async putObject(key: string, body: Buffer, contentType: string): Promise<void> {

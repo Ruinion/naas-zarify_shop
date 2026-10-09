@@ -7,6 +7,9 @@
 # context can neither `npm ci` nor type-check.
 FROM node:22-alpine AS builder
 
+# Prisma detects the OpenSSL version on Alpine to pick its query engine.
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
 # Workspace manifests first so the dependency layer is cached until a
@@ -42,6 +45,8 @@ RUN mkdir -p node_modules
 # ─── Production stage ───
 FROM node:22-alpine AS runner
 
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 ENV NODE_ENV=production
 
@@ -51,9 +56,13 @@ COPY --from=builder /app/packages/shared-types ./packages/shared-types
 COPY --from=builder /app/apps/api/package.json ./apps/api/
 COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+# prisma/ also carries the migrations (`npx prisma migrate deploy`) and
+# create-owner.js (first owner account) that the deploy script runs.
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 
 WORKDIR /app/apps/api
+# Unprivileged at runtime; the code and node_modules stay root-owned (read-only).
+USER node
 EXPOSE 3000
 
 CMD ["node", "dist/main"]

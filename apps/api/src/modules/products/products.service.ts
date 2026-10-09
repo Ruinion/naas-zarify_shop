@@ -447,8 +447,9 @@ export class ProductsService {
 
     // Delete associated media from S3
     for (const media of product.media) {
+      const key = this.storage.keyFromUrl(media.url);
+      if (!key) continue; // not in our bucket (e.g. seed placeholder images)
       try {
-        const key = new URL(media.url).pathname.replace(/^\/zarify-media\//, '');
         await this.storage.deleteFile(key);
       } catch {
         // Non-critical — log and continue
@@ -509,11 +510,13 @@ export class ProductsService {
       throw new NotFoundException('Media not found');
     }
 
-    try {
-      const key = new URL(media.url).pathname.replace(/^\/zarify-media\//, '');
-      await this.storage.deleteFile(key);
-    } catch {
-      // Non-critical
+    const key = this.storage.keyFromUrl(media.url);
+    if (key) {
+      try {
+        await this.storage.deleteFile(key);
+      } catch {
+        // Non-critical
+      }
     }
 
     await this.prisma.productMedia.delete({ where: { id: mediaId } });

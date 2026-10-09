@@ -18,19 +18,8 @@ interface AuthenticatedSocket extends Socket {
   userRole?: string;
 }
 
-@WebSocketGateway({
-  cors: {
-    origin: [
-      'http://localhost:3001',
-      'http://127.0.0.1:3001',
-      'http://localhost:3002',
-      'http://127.0.0.1:3002',
-      'http://localhost:19006',
-    ],
-    credentials: true,
-  },
-  namespace: '/chat',
-})
+// Allowed browser origins come from CorsIoAdapter (CORS_ORIGINS), see main.ts.
+@WebSocketGateway({ namespace: '/chat' })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;

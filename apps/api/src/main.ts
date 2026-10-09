@@ -1,15 +1,25 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { allowedOrigins } from './config/cors';
+import { CorsIoAdapter } from './common/cors-io.adapter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  const configService = app.get(ConfigService);
+  const nodeEnv = configService.get<string>('NODE_ENV', 'development');
 
   // ─── Pino logger ───
   app.useLogger(app.get(Logger));
+
+  // ─── Behind the reverse proxy (Caddy) ───
+  // req.ip must be the client's address, not the proxy's: rate limits and the
+  // payment webhook IP check depend on it.
+  app.set('trust proxy', 1);
 
   // ─── Global validation pipe ───
   app.useGlobalPipes(
@@ -21,22 +31,27 @@ async function bootstrap() {
     }),
   );
 
-  // ─── CORS ───
-  app.enableCors({
-    origin: [
-      'http://localhost:3001', // Admin panel (Next.js)
-      'http://127.0.0.1:3001', // Admin panel (Next.js, IPv4 host)
-      'http://localhost:3002', // Web buyer storefront (Next.js)
-      'http://127.0.0.1:3002', // Web buyer storefront (Next.js, IPv4 host)
-      'http://localhost:19006', // Expo web (legacy port)
-      'http://localhost:8081', // Expo web (Metro default)
-      'http://localhost:8082', // Expo web (fallback)
-      'http://localhost:19000', // Expo dev tools
-    ],
-    credentials: true,
-  });
+  // ─── CORS (HTTP + chat socket) ───
+  // CORS_ORIGINS in production (validated at boot); the local dev servers otherwise.
+  const origins = allowedOrigins({ CORS_ORIGINS: configService.get<string>('CORS_ORIGINS'), NODE_ENV: nodeEnv });
+  app.enableCors({ origin: origins, credentials: true });
+  app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
 
-  // ─── Swagger (OpenAPI 3.1) ───
+  // ─── Swagger (OpenAPI 3.1): development only unless SWAGGER_ENABLED=true ───
+  const swaggerFlag = configService.get<string>('SWAGGER_ENABLED');
+  if (swaggerFlag === 'true' || (swaggerFlag === undefined && nodeEnv === 'development')) {
+    setupSwagger(app);
+  }
+
+  // Docker stops containers with SIGTERM: close connections and Prisma cleanly.
+  app.enableShutdownHooks();
+
+  // ─── Start ───
+  const port = configService.get<number>('PORT', 3000);
+  await app.listen(port);
+}
+
+function setupSwagger(app: NestExpressApplication) {
   const config = new DocumentBuilder()
     .setTitle('Zarify Shop API')
     .setDescription('Wholesale B2B Online Store — REST API')
@@ -57,11 +72,6 @@ async function bootstrap() {
 
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
-
-  // ─── Start ───
-  const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT', 3000);
-  await app.listen(port);
 }
 
 bootstrap();

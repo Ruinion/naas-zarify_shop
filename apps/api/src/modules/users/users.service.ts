@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   AdminUserListItem,
   AdminUserDetail,
@@ -7,8 +7,23 @@ import type {
 } from '@zarify/shared-types';
 import { OrderStatus, PaymentStatus } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import { derivePaymentState } from '../payments/payment-state';
+import type { JwtUser } from '../auth/decorators/current-user.decorator';
 import { SetBlockedDto } from './dto/users.dto';
+
+/**
+ * Who may block, unblock or reset whom. Managers handle buyers; only the owner
+ * handles managers; nobody acts on the owner or on themselves. Without this a
+ * manager could lock the owner out or take over the owner's account through a
+ * password reset.
+ */
+function mayManage(actor: JwtUser, target: { id: string; role: string }): boolean {
+  if (actor.sub === target.id) return false;
+  if (target.role === 'BUYER') return actor.role === 'MANAGER' || actor.role === 'OWNER';
+  if (target.role === 'MANAGER') return actor.role === 'OWNER';
+  return false;
+}
 
 const ADMIN_USER_SELECT = {
   id: true,
@@ -26,7 +41,20 @@ const ADMIN_USER_SELECT = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
+
+  /** The target user, if the actor may manage them (404 before 403). */
+  private async managedUser(actor: JwtUser, userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (!mayManage(actor, user)) {
+      throw new ForbiddenException('You cannot manage this account');
+    }
+    return user;
+  }
 
   async findBuyers(): Promise<AdminUserListItem[]> {
     const rows = await this.prisma.user.findMany({
@@ -51,15 +79,20 @@ export class UsersService {
     }));
   }
 
-  async setBlocked(userId: string, dto: SetBlockedDto): Promise<{ id: string; isBlocked: boolean }> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+  async setBlocked(
+    actor: JwtUser,
+    userId: string,
+    dto: SetBlockedDto,
+  ): Promise<{ id: string; isBlocked: boolean }> {
+    await this.managedUser(actor, userId);
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: { isBlocked: dto.isBlocked },
       select: { id: true, isBlocked: true },
     });
+    // A blocked user's open sessions end now, not when their tokens expire.
+    if (dto.isBlocked) await this.redis.deleteAllRefreshTokens(userId);
     return updated;
   }
 
@@ -216,9 +249,8 @@ export class UsersService {
     });
   }
 
-  async resetPassword(userId: string): Promise<{ message: string }> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+  async resetPassword(actor: JwtUser, userId: string): Promise<{ message: string }> {
+    await this.managedUser(actor, userId);
 
     // Generate a random temporary password and hash it
     const { randomBytes } = await import('crypto');
@@ -230,6 +262,8 @@ export class UsersService {
       where: { id: userId },
       data: { password: hashed },
     });
+    // Whoever held the old password must not keep a live session.
+    await this.redis.deleteAllRefreshTokens(userId);
 
     // In production wire this to an email service; for now return the temp
     // password so the admin can relay it manually.
