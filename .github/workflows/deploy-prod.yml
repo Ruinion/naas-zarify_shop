@@ -90,12 +90,16 @@ jobs:
           amazon/aws-cli:latest aws-cli:2
           EOF
 
+      # provenance/sbom off: the attestation manifest buildx adds by default is
+      # refused by Yandex Container Registry ("Cannot read manifest data").
       - name: Build & push api
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/api/Dockerfile
           push: true
+          provenance: false
+          sbom: false
           tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-api:${{ env.SHA }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
@@ -106,6 +110,8 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           push: true
+          provenance: false
+          sbom: false
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
             NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=${{ vars.YANDEX_MAPS_JS_KEY }}
@@ -120,6 +126,8 @@ jobs:
           context: .
           file: apps/admin/Dockerfile
           push: true
+          provenance: false
+          sbom: false
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
           tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-admin:${{ env.SHA }}
