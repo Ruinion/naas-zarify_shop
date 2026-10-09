@@ -59,7 +59,13 @@ jobs:
               }),
             });
             const body = await res.json();
-            if (!res.ok || !body.access_token) core.setFailed(`token exchange failed: HTTP ${res.status}`);
+            if (!res.ok || !body.access_token) {
+              // The error fields carry no secret. A subject mismatch shows up
+              // here: this repo issues immutable subjects with owner/repo ids,
+              // repo:nitratum-sys@<id>/b2b_shop@<id>:environment:production.
+              core.setFailed(`token exchange failed: HTTP ${res.status} ${body.error || ''} ${body.error_description || ''}`.trim());
+              return;
+            }
             core.setSecret(body.access_token);
             core.setOutput('token', body.access_token);
 

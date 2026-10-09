@@ -138,8 +138,10 @@ Human access: the owner keeps `admin` on the cloud. Engineers get `editor` on `z
 - federation issuer `https://token.actions.githubusercontent.com`;
 - audience `https://github.com/nitratum-sys`;
 - JWKS `https://token.actions.githubusercontent.com/.well-known/jwks`;
-- subject `repo:nitratum-sys/b2b_shop:environment:staging` → `sa-ci-staging`;
-- subject `repo:nitratum-sys/b2b_shop:environment:production` → `sa-ci-prod`.
+- subject `repo:nitratum-sys@240740829/b2b_shop@1340369759:environment:staging` → `sa-ci-staging`;
+- subject `repo:nitratum-sys@240740829/b2b_shop@1340369759:environment:production` → `sa-ci-prod`.
+
+The repository issues **immutable subjects**: the owner and repo ids follow the names. Check the prefix with `gh api repos/nitratum-sys/b2b_shop/actions/oidc/customization/sub` (`sub_claim_prefix`). A name-only subject makes the exchange fail with HTTP 401.
 
 ### 3.2 Bootstrap commands (staging; repeat with `prod`)
 
@@ -188,7 +190,7 @@ yc iam workload-identity oidc federation create --name github \
   --jwks-url https://token.actions.githubusercontent.com/.well-known/jwks
 yc iam workload-identity federated-credential create \
   --service-account-name sa-ci-$ENV --federation-name github \
-  --external-subject-id "repo:nitratum-sys/b2b_shop:environment:$ENV"
+  --external-subject-id "repo:nitratum-sys@240740829/b2b_shop@1340369759:environment:$ENV"
 ```
 
 **Owner decision (2026-10-08): one environment only, production, on one server.**
@@ -210,7 +212,7 @@ The folder bootstrapped the day before was turned into production.
 | Bucket `zarify-prod-backups` | `e3ekb6sk5qabe0mov73d` | Private, versioned. `postgres/` objects and old versions expire after 30 days. 50 GB cap. |
 | Lockbox `zarify-prod-env` | `e6ql82rjjh4nu8bp31a0` | Keys `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PAYMENTS_TEST_SIGNING_SECRET`, `POSTGRES_PASSWORD`; deletion protection on |
 | OIDC federation `github-actions` | `aje3s0q6u5j34grgfems` | Issuer `https://token.actions.githubusercontent.com`, audience `https://github.com/nitratum-sys` |
-| Federated credential | `ajehf6noi8s5u3u3m7n4` | `repo:nitratum-sys/b2b_shop:environment:production` → `sa-ci-prod` |
+| Federated credential | `aje08uip0u8jcm6l22jd` | `repo:nitratum-sys@240740829/b2b_shop@1340369759:environment:production` → `sa-ci-prod` (replaced the name-only `ajehf6noi8s5u3u3m7n4` on 2026-10-09) |
 | Security group `zarify-prod-vm` | `enpdaonakloea6f82m9n` | In: 80, 443 from anywhere. Out: all. No SSH: deploys come through the runner on the server. |
 | Network | `default` `enphpg4gtaddfjo5dn2i` | Auto-created, subnets in zones a/b/d/e |
 
@@ -227,7 +229,7 @@ The GitHub environment `production` on `nitratum-sys/b2b_shop` is limited to the
 **Operational notes:**
 - The `yc` CLI writes a full trace log, including request and response bodies, to `%USERPROFILE%\.config\yandex-cloud\logs\` for every command. So anything that carries a secret value (static keys, Lockbox payloads) is created through the REST APIs with a token from `yc iam create-token`, never with `yc … --payload`.
 - In the Lockbox REST API, `addVersion` takes `payloadEntries`. Unknown fields are silently ignored, so check `payloadEntryKeys` of the new version after writing.
-- Not created yet: the server (waits for the first images).
+- Not created yet: the server. On 2026-10-09 every Compute create in this cloud, even an empty 1 GB disk, was refused with HTTP 429 "Resource allocation is restricted" (request `df1f9e61-b5ed-40bc-8f41-920dc8e58514`). VPC, Object Storage, Registry and Lockbox creates worked, so the block is account-side and only the owner can clear it: billing account status and verification, or support.
 - The second cloud `b1g4dbebpatrdb548mka` is unused and can be deleted by the owner.
 
 The rest of the resources follow 10-06 Phase 3, steps 3.1–3.8. The names below now carry the environment.
