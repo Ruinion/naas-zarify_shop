@@ -78,16 +78,20 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 border-t border-primary/10 pt-5">
-            <p className="mb-2 text-center text-[11px] uppercase tracking-widest text-cream/25">
-              тестовые аккаунты
-            </p>
-            <div className="rounded-lg border border-primary/10 bg-surface-elevated px-4 py-3 text-xs leading-loose text-cream/50">
-              <div><span className="text-cream/70">Менеджер:</span> manager@zarify.test</div>
-              <div><span className="text-cream/70">Владелец:</span> owner@zarify.test</div>
-              <div><span className="text-cream/70">Пароль:</span> Test1234</div>
+          {/* The demo seed's accounts exist only in local development; a
+              production build drops this block entirely. */}
+          {process.env.NODE_ENV === 'development' ? (
+            <div className="mt-6 border-t border-primary/10 pt-5">
+              <p className="mb-2 text-center text-[11px] uppercase tracking-widest text-cream/25">
+                тестовые аккаунты
+              </p>
+              <div className="rounded-lg border border-primary/10 bg-surface-elevated px-4 py-3 text-xs leading-loose text-cream/50">
+                <div><span className="text-cream/70">Менеджер:</span> manager@zarify.test</div>
+                <div><span className="text-cream/70">Владелец:</span> owner@zarify.test</div>
+                <div><span className="text-cream/70">Пароль:</span> Test1234</div>
+              </div>
             </div>
-          </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>
