@@ -13,6 +13,7 @@ dumped to a private bucket every night.
 | Media | bucket `zarify-prod-media` (public read) |
 | Dumps | bucket `zarify-prod-backups` (private, versioned, 30-day expiry) |
 | App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`) |
+| Disks | `zarify-prod-boot` 10 GB SSD (OS, runner, swap) · `zarify-prod-docker` 20 GB HDD, device `docker-data`, mounted at `/var/lib/docker` (images, the PostgreSQL volume, container logs). Sizes follow the zone `ru-central1-a` quotas of 2026-10-10. Both disks survive VM deletion. |
 
 ## How a release ships
 
@@ -68,4 +69,12 @@ Restore a dump: see the comment at the top of `backup.sh`.
 registration token (`gh api -X POST repos/nitratum-sys/b2b_shop/actions/runners/registration-token`,
 valid one hour) and the current `actions/runner` version, then create the VM
 with the static IP, the `zarify-prod-vm` security group and the `sa-vm-prod`
-service account. The database comes back from the latest dump.
+service account. Attach the existing `zarify-prod-docker` disk with device
+name `docker-data` to keep the database. cloud-init formats it only when it
+has no filesystem. Without that disk, the database comes back from the latest
+dump.
+
+**Watch the data disk.** It holds images for a week of releases (see the prune
+in `deploy.sh`): `df -h /var/lib/docker`. Grow it in the console, then run
+`sudo resize2fs /dev/disk/by-id/virtio-docker-data`, or move it to SSD once
+the zone quota allows.
