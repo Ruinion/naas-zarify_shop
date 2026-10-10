@@ -229,7 +229,14 @@ The GitHub environment `production` on `nitratum-sys/b2b_shop` is limited to the
 **Operational notes:**
 - The `yc` CLI writes a full trace log, including request and response bodies, to `%USERPROFILE%\.config\yandex-cloud\logs\` for every command. So anything that carries a secret value (static keys, Lockbox payloads) is created through the REST APIs with a token from `yc iam create-token`, never with `yc … --payload`.
 - In the Lockbox REST API, `addVersion` takes `payloadEntries`. Unknown fields are silently ignored, so check `payloadEntryKeys` of the new version after writing.
-- Not created yet: the server. On 2026-10-09 every Compute create in this cloud, even an empty 1 GB disk, was refused with HTTP 429 "Resource allocation is restricted" (request `df1f9e61-b5ed-40bc-8f41-920dc8e58514`). VPC, Object Storage, Registry and Lockbox creates worked, so the block is account-side and only the owner can clear it: billing account status and verification, or support.
+- **Server `zarify-prod` (`fhm396db2bmbi6960ro5`), created 2026-10-10:**
+  - On 2026-10-09 every Compute create in the cloud was refused with HTTP 429 "Resource allocation is restricted".
+  - On 2026-10-10 that block was lifted. New per-zone quotas replaced it:
+    - `ru-central1-a`: **10 GB network-ssd**, 20–29 GB network-hdd;
+    - zones d and e: about the same;
+    - zone b: still restricted.
+  - The server therefore runs on a 10 GB SSD system disk plus a 20 GB HDD (`zarify-prod-docker`, device `docker-data`) for `/var/lib/docker`.
+  - Request a zone-a quota increase to move to the planned 40 GB SSD.
 - The second cloud `b1g4dbebpatrdb548mka` is unused and can be deleted by the owner.
 
 The rest of the resources follow 10-06 Phase 3, steps 3.1–3.8. The names below now carry the environment.
