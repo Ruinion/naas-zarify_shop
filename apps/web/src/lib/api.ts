@@ -8,6 +8,7 @@ import type {
   CategoryItem,
   ChatMessageView,
   ChatThread,
+  CompanyLookupResponse,
   CreatedPayment,
   CreatePaymentDto,
   DashboardMetrics,
@@ -21,6 +22,8 @@ import type {
   PaymentView,
   ProductDetail,
   ProductListItem,
+  RegisterDto,
+  SignupCountry,
   SubcategoryItem,
   SubSubcategoryItem,
   TopProductItem,
@@ -182,7 +185,7 @@ export const authApi = {
     const res = await api.post<AuthTokens>('/auth/login', { email, password });
     return res.data;
   },
-  register: async (dto: { email: string; password: string; fullName?: string; phone?: string; companyName?: string }): Promise<AuthTokens> => {
+  register: async (dto: RegisterDto): Promise<AuthTokens> => {
     const res = await api.post<AuthTokens>('/auth/register', dto);
     return res.data;
   },
@@ -191,6 +194,21 @@ export const authApi = {
     return res.data;
   },
 };
+
+/** State company registers (business sign-up). */
+export const registryApi = {
+  lookupCompany: async (country: SignupCountry, taxId: string): Promise<CompanyLookupResponse> => {
+    const res = await api.get<CompanyLookupResponse>('/registry/company', { params: { country, taxId } });
+    return res.data;
+  },
+};
+
+/** HTTP status and the API's machine-readable `code` of a failed request. */
+export function apiErrorInfo(err: unknown): { status?: number; code?: string } {
+  if (!axios.isAxiosError(err)) return {};
+  const data = err.response?.data as { code?: unknown } | undefined;
+  return { status: err.response?.status, code: typeof data?.code === 'string' ? data.code : undefined };
+}
 
 export interface FilterOptionValue {
   id: string;

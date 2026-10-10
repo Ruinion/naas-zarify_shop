@@ -9,7 +9,7 @@ import {
   ArrowLeftOutlined, ArrowRightOutlined, EnvironmentOutlined,
   KeyOutlined, LockOutlined, StarFilled, UnlockOutlined,
 } from '@ant-design/icons';
-import type { AdminUserDetail, AdminUserCartItem, OrderListItem } from '@zarify/shared-types';
+import { REGISTRATION_COUNTRIES, type AdminUserDetail, type AdminUserCartItem, type OrderListItem } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
@@ -189,6 +189,33 @@ export default function UserDetailPage() {
       {detail.kpp && (
         <Descriptions.Item label={t('users.drawer.kpp')}>
           <span style={{ fontFamily: 'monospace' }}>{detail.kpp}</span>
+        </Descriptions.Item>
+      )}
+      {detail.ogrn && (
+        <Descriptions.Item label={t('users.drawer.ogrn')}>
+          <span style={{ fontFamily: 'monospace' }}>{detail.ogrn}</span>
+        </Descriptions.Item>
+      )}
+      {detail.legalAddress && (
+        <Descriptions.Item label={t('users.drawer.legalAddress')}>{detail.legalAddress}</Descriptions.Item>
+      )}
+      {detail.accountType === 'COMPANY' && (
+        <Descriptions.Item label={t('users.drawer.companyCheck')}>
+          {detail.companyVerifiedAt ? (
+            <Tooltip title={`${detail.companySource ?? ''} · ${new Date(detail.companyVerifiedAt).toLocaleString('ru-RU')}`}>
+              <Tag color="green">{t('users.drawer.verified')}</Tag>
+            </Tooltip>
+          ) : (
+            <Tag color="orange">{t('users.drawer.unverified')}</Tag>
+          )}
+          {detail.companyStatus && detail.companyStatus !== 'ACTIVE' && (
+            <Tag color="red">{detail.companyStatus}</Tag>
+          )}
+        </Descriptions.Item>
+      )}
+      {detail.country && (
+        <Descriptions.Item label={t('users.drawer.country')}>
+          {REGISTRATION_COUNTRIES.find((c) => c.code === detail.country)?.flag} {detail.country}
         </Descriptions.Item>
       )}
       <Descriptions.Item label={t('users.colEmail')}>{detail.email}</Descriptions.Item>

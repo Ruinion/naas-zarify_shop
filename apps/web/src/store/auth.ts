@@ -1,25 +1,10 @@
 import { create } from 'zustand';
+import type { RegisterDto } from '@zarify/shared-types';
 import { authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
 import { useCartStore } from './cart';
 import { toast } from './toast';
 
-export interface RegisterDto {
-  accountType: 'INDIVIDUAL' | 'LEGAL';
-  email: string;
-  password: string;
-  phone?: string;
-  // Individual
-  lastName?: string;
-  firstName?: string;
-  middleName?: string;
-  // Legal
-  companyName?: string;
-  inn?: string;
-  // Consents
-  consentPersonalData?: boolean;
-  consentProcessing?: boolean;
-  consentOffer: boolean;
-}
+export type { RegisterDto };
 
 interface AuthState {
   user: User | null;
@@ -65,7 +50,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       toast.success('Аккаунт успешно создан', 'Добро пожаловать в Naas-Zarify');
     } catch (error) {
       set({ isLoading: false });
-      toast.error('Email или телефон уже используются', 'Ошибка регистрации');
+      // The sign-up page shows the reason (by the API's error code) next to the form.
       throw error;
     }
   },
