@@ -59,6 +59,7 @@ REGISTRY=cr.yandex/$YC_REGISTRY_ID
 IMAGE_TAG=$TAG
 API_HOST=$API_HOST
 SHOP_HOST=$SHOP_HOST
+WWW_HOST=www.$SHOP_HOST
 ADMIN_HOST=$ADMIN_HOST
 ADMIN_ALLOW_CIDRS=${ADMIN_ALLOW_CIDRS:-0.0.0.0/0 ::/0}
 CORS_ORIGINS=https://$SHOP_HOST,https://$ADMIN_HOST
@@ -98,8 +99,11 @@ echo "$TOKEN" | docker login --username iam --password-stdin cr.yandex >/dev/nul
 log "pulling images for $TAG"
 docker compose pull --quiet caddy api web admin postgres redis
 
-# ─── 5. Database: start it, migrate, first owner ───
+# ─── 5. Database: start it, dump it, migrate, first owner ───
 docker compose up -d postgres redis
+# A failed dump stops here, before anything changes: the old release keeps running.
+log "backing up the database before migrations"
+bash "$APP_DIR/backup.sh"
 log "applying migrations"
 docker compose run --rm migrate
 if [ -s owner.env ]; then
@@ -132,7 +136,9 @@ healthy() {
 
 if healthy; then
   log "healthy: https://$API_HOST, https://$SHOP_HOST, https://$ADMIN_HOST"
-  docker image prune -af --filter "until=168h" >/dev/null || true
+  # Images live on the small system disk (Docker 29 keeps them in containerd's
+  # store): keep only what runs. A rollback or the backup job pulls again.
+  docker image prune -af >/dev/null || true
   docker logout cr.yandex >/dev/null || true
   disk_report
   exit 0

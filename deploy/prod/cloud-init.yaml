@@ -58,6 +58,12 @@ write_files:
     content: |
       {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
 
+  # The system disk is small: keep the system journal small too.
+  - path: /etc/systemd/journald.conf.d/zarify.conf
+    content: |
+      [Journal]
+      SystemMaxUse=200M
+
   # Containers must not borrow the server's cloud identity (registry pull,
   # Lockbox read): only the host itself talks to the metadata service.
   - path: /etc/systemd/system/zarify-block-metadata.service

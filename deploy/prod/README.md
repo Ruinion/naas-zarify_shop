@@ -13,7 +13,7 @@ dumped to a private bucket every night.
 | Media | bucket `zarify-prod-media` (public read) |
 | Dumps | bucket `zarify-prod-backups` (private, versioned, 30-day expiry) |
 | App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`) |
-| Disks | `zarify-prod-boot` 10 GB SSD (OS, runner, swap) · `zarify-prod-docker` 20 GB HDD, device `docker-data`, mounted at `/var/lib/docker` (images, the PostgreSQL volume, container logs). Sizes follow the zone `ru-central1-a` quotas of 2026-10-10. Both disks survive VM deletion. |
+| Disks | `zarify-prod-boot` 10 GB SSD: OS, runner, swap and the **images**, because Docker 29 keeps them in containerd's store under `/var/lib/containerd`. `zarify-prod-docker` 20 GB HDD, device `docker-data`, mounted at `/var/lib/docker`: the **volumes** (PostgreSQL, Redis, Caddy certificates) and container logs. Sizes follow the zone `ru-central1-a` quotas of 2026-10-10. Both disks survive VM deletion. |
 
 ## How a release ships
 
@@ -23,8 +23,10 @@ dumped to a private bucket every night.
      builds and pushes the three images tagged with the commit, and mirrors the
      third-party images.
    - `deploy` runs on the server's own runner (`zarify-prod` label):
-     `deploy.sh <commit>` renders `.env` from Lockbox, pulls, migrates, starts,
-     health-checks over HTTPS, and rolls back to the previous tag if unhealthy.
+     `deploy.sh <commit>` renders `.env` from Lockbox, pulls, dumps the
+     database to the backups bucket (a failed dump stops the deploy before
+     anything changes), migrates, starts, health-checks over HTTPS, and rolls
+     back to the previous tag if unhealthy.
 3. Re-deploy any time: Actions → Deploy production → *Run workflow* (deploys
    the head of `main`).
 
@@ -74,7 +76,9 @@ name `docker-data` to keep the database. cloud-init formats it only when it
 has no filesystem. Without that disk, the database comes back from the latest
 dump.
 
-**Watch the data disk.** It holds images for a week of releases (see the prune
-in `deploy.sh`): `df -h /var/lib/docker`. Grow it in the console, then run
-`sudo resize2fs /dev/disk/by-id/virtio-docker-data`, or move it to SSD once
-the zone quota allows.
+**Watch the disks.** Every deploy log ends with `[disk]` lines (`df` for `/`
+and `/var/lib/docker`). After a healthy deploy every unused image is pruned,
+so the system disk holds one release. A rollback or the backup job pulls what
+it needs again. To grow the data disk, resize it in the console, then run
+`sudo resize2fs /dev/disk/by-id/virtio-docker-data`. Move to SSD once the
+zone quota allows.

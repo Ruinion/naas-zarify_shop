@@ -1,7 +1,8 @@
 # Zarify Shop — production reverse proxy. Caddy obtains and renews Let's Encrypt
 # certificates for each host on its own (ports 80 and 443 must be reachable).
-# Hostnames come from .env (API_HOST, SHOP_HOST, ADMIN_HOST): sslip.io names at
-# first, the real domain later — no change to this file either way.
+# Hostnames come from .env (API_HOST, SHOP_HOST, ADMIN_HOST, WWW_HOST =
+# www.<shop>): sslip.io names at first, the real domain later — no change to
+# this file either way.
 
 {$API_HOST} {
 	encode zstd gzip
@@ -12,6 +13,11 @@
 {$SHOP_HOST} {
 	encode zstd gzip
 	reverse_proxy web:3002
+}
+
+# www.<shop> is only an alias: one canonical address for links and SEO.
+{$WWW_HOST} {
+	redir https://{$SHOP_HOST}{uri} permanent
 }
 
 {$ADMIN_HOST} {
