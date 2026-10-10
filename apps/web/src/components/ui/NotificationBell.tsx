@@ -174,9 +174,10 @@ function NotificationRow({
 
 interface NotificationBellProps {
   authenticated?: boolean;
+  className?: string;
 }
 
-export function NotificationBell({ authenticated = true }: NotificationBellProps) {
+export function NotificationBell({ authenticated = true, className }: NotificationBellProps) {
   const { items, unread, open, setOpen, markRead, markAllRead } =
     useNotifications(authenticated);
   const { t } = useI18n();
@@ -210,7 +211,7 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
   }, [open, setOpen]);
 
   return (
-    <div className="relative">
+    <div className={className ? `relative ${className}` : 'relative'}>
       <button
         ref={buttonRef}
         type="button"
@@ -228,9 +229,12 @@ export function NotificationBell({ authenticated = true }: NotificationBellProps
       </button>
 
       {open && (
+        // Phones: pinned under the header, 8 px from both screen edges (the
+        // header's backdrop-filter makes it the box `fixed` is relative to,
+        // and it sits at the viewport top). From sm up: dropped from the bell.
         <div
           ref={panelRef}
-          className="absolute right-[-240px] top-full mt-2 w-[32rem] rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden"
+          className="fixed inset-x-2 top-16 mt-2 rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden sm:absolute sm:inset-x-auto sm:right-[-240px] sm:top-full sm:w-[32rem]"
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-primary/10">
             <span className="text-sm font-semibold text-cream">
