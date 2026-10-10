@@ -149,7 +149,12 @@ api.interceptors.response.use(
     try {
       const rt = getRefreshToken();
       if (!rt) throw new Error('no_refresh_token');
-      const { data } = await axios.post<AuthTokens>(`${API_URL}/auth/refresh`, { refreshToken: rt });
+      // Same timeout as the client: a stalled refresh must not hang loadUser().
+      const { data } = await axios.post<AuthTokens>(
+        `${API_URL}/auth/refresh`,
+        { refreshToken: rt },
+        { timeout: api.defaults.timeout },
+      );
       setTokens(data);
       refreshQueue.forEach((cb) => cb(data.accessToken));
       refreshQueue = [];

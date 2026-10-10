@@ -11,12 +11,15 @@ export function useNotifications(enabled: boolean) {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Latest value for responses that land after a sign-out.
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
 
   const fetchCount = useCallback(async () => {
     if (!enabled) return;
     try {
       const count = await notificationsApi.unreadCount();
-      setUnread(count);
+      if (enabledRef.current) setUnread(count);
     } catch { /* stay on stale count */ }
   }, [enabled]);
 
@@ -24,6 +27,7 @@ export function useNotifications(enabled: boolean) {
     if (!enabled) return;
     try {
       const list = await notificationsApi.list();
+      if (!enabledRef.current) return;
       setItems(list);
       setUnread(list.filter((n) => !n.isRead).length);
     } catch { /* ignore */ }

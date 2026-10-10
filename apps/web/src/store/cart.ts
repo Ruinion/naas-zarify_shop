@@ -201,13 +201,16 @@ export const useCartStore = create<CartState>((set, get) => {
       set({ isLoading: true });
       try {
         const cart = await cartApi.get();
+        // Signed out while the request was in flight: don't bring the
+        // previous buyer's cart back.
+        if (!isAuthenticated()) return;
         // Reconcile to the server view unconditionally — including the empty
         // case, so a server-side removal/clear is reflected after a cold reload.
         set(fromCartView(cart));
       } catch {
         // keep local cart on error
       } finally {
-        set({ isLoading: false, hasSynced: true });
+        set({ isLoading: false, hasSynced: isAuthenticated() });
       }
     },
 

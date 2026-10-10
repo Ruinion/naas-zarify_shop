@@ -20,13 +20,22 @@ interface AuthState {
   loadUser: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+/** Empty the local mirror of the signed-in buyer's server cart, so it isn't
+ *  left on screen (or merged into the next account) after they leave. */
+function resetCart() {
+  useCartStore.setState({ items: [], totalWeight: 0, totalVolume: 0, hasSynced: false });
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   isLoading: false,
   isAuthenticated: false,
   isReady: false,
 
   login: async (email, password) => {
+    // Signing into another account without signing out first: the cart on
+    // screen is the previous buyer's, not a guest cart to carry over.
+    if (get().isAuthenticated) resetCart();
     set({ isLoading: true });
     try {
       const tokens = await authApi.login(email, password);
@@ -44,6 +53,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   register: async (dto) => {
+    if (get().isAuthenticated) resetCart();
     set({ isLoading: true });
     try {
       const tokens = await authApi.register(dto);
@@ -63,25 +73,26 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     clearTokens();
     set({ user: null, isAuthenticated: false });
-    // The local cart mirrors this buyer's server cart; don't leave it on
-    // screen for whoever uses the device next.
-    useCartStore.setState({ items: [], totalWeight: 0, totalVolume: 0, hasSynced: false });
+    resetCart();
     toast.info('Вы вышли из аккаунта');
   },
 
   loadUser: async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    if (!token) {
-      set({ isReady: true });
-      return;
-    }
-    set({ isLoading: true });
     try {
-      const user = await authApi.me();
-      set({ user, isAuthenticated: true, isLoading: false, isReady: true });
-    } catch {
-      clearTokens();
-      set({ user: null, isAuthenticated: false, isLoading: false, isReady: true });
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      if (!token) return;
+      set({ isLoading: true });
+      try {
+        const user = await authApi.me();
+        set({ user, isAuthenticated: true });
+      } catch {
+        clearTokens();
+        set({ user: null, isAuthenticated: false });
+      }
+    } finally {
+      // Always settle: pages waiting on isReady must not hang, even if
+      // storage access throws.
+      set({ isLoading: false, isReady: true });
     }
   },
 }));
