@@ -111,6 +111,14 @@ fi
 log "starting $TAG"
 docker compose up -d --remove-orphans
 
+# The disks are small (zone quotas): show their use in every deploy log.
+disk_report() {
+  df -h / /var/lib/docker | sed 's/^/[disk] /' || true
+  if [ -e /dev/disk/by-id/virtio-docker-data ] && ! mountpoint -q /var/lib/docker; then
+    log "WARNING: the docker-data disk is attached but /var/lib/docker is not mounted on it"
+  fi
+}
+
 healthy() {
   for _ in $(seq 1 30); do
     if curl -sSf --max-time 5 --resolve "$API_HOST:443:127.0.0.1" "https://$API_HOST/health" >/dev/null 2>&1 &&
@@ -126,10 +134,12 @@ if healthy; then
   log "healthy: https://$API_HOST, https://$SHOP_HOST, https://$ADMIN_HOST"
   docker image prune -af --filter "until=168h" >/dev/null || true
   docker logout cr.yandex >/dev/null || true
+  disk_report
   exit 0
 fi
 
 log "health check failed for $TAG"
+disk_report
 docker compose ps
 docker compose logs --tail 80 api web caddy || true
 if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
