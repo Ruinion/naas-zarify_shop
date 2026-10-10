@@ -26,7 +26,7 @@ const COUNTRY_LABEL: Record<string, string> = { RU: 'Россия', BY: 'Бел�
 export default function ProfilePage() {
   const { t } = useI18n();
   const router = useRouter();
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const { user, isAuthenticated, isReady: isAuthReady, logout } = useAuthStore();
 
   const [addresses, setAddresses]           = useState<Address[]>([]);
   const [showNew, setShowNew]               = useState(false);
@@ -34,9 +34,10 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving]             = useState(false);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (!isAuthenticated) { router.replace('/login'); return; }
     addressApi.list().then(setAddresses).catch(() => {});
-  }, [isAuthenticated, router]);
+  }, [isAuthReady, isAuthenticated, router]);
 
   const handleAdd = async (addr: SavedAddress) => {
     setIsSaving(true);

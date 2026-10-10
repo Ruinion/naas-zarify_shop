@@ -10,6 +10,10 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** False until the saved token has been checked (or found missing) on this
+   *  page load. Pages that bounce guests to /login must wait for it, or a
+   *  signed-in reload gets redirected before loadUser() has finished. */
+  isReady: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (dto: RegisterDto) => Promise<void>;
   logout: () => void;
@@ -20,6 +24,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isLoading: false,
   isAuthenticated: false,
+  isReady: false,
 
   login: async (email, password) => {
     set({ isLoading: true });
@@ -27,7 +32,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       const tokens = await authApi.login(email, password);
       setTokens(tokens);
       const user = await authApi.me();
-      set({ user, isAuthenticated: true, isLoading: false });
+      set({ user, isAuthenticated: true, isLoading: false, isReady: true });
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
       toast.success(`С возвращением${user.fullName ? ', ' + user.fullName : ''}!`, 'Вход выполнен');
@@ -44,7 +49,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       const tokens = await authApi.register(dto);
       setTokens(tokens);
       const user = await authApi.me();
-      set({ user, isAuthenticated: true, isLoading: false });
+      set({ user, isAuthenticated: true, isLoading: false, isReady: true });
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
       toast.success('Аккаунт успешно создан', 'Добро пожаловать в Naas-Zarify');
@@ -63,14 +68,17 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   loadUser: async () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    if (!token) return;
+    if (!token) {
+      set({ isReady: true });
+      return;
+    }
     set({ isLoading: true });
     try {
       const user = await authApi.me();
-      set({ user, isAuthenticated: true, isLoading: false });
+      set({ user, isAuthenticated: true, isLoading: false, isReady: true });
     } catch {
       clearTokens();
-      set({ user: null, isAuthenticated: false, isLoading: false });
+      set({ user: null, isAuthenticated: false, isLoading: false, isReady: true });
     }
   },
 }));

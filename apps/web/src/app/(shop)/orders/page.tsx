@@ -89,17 +89,19 @@ export default function OrdersPage() {
     currencies.find((c) => c.code === currency)?.symbol ?? '';
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthReady = useAuthStore((s) => s.isReady);
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (!isAuthenticated) { router.replace('/login'); return; }
     ordersApi.list()
       .then(setOrders)
       .catch(() => setOrders([]))
       .finally(() => setIsLoading(false));
-  }, [isAuthenticated, router]);
+  }, [isAuthReady, isAuthenticated, router]);
 
   const hasActiveFilters =
     filters.orderStatuses.length > 0 || filters.paymentStatuses.length > 0 ||

@@ -15,8 +15,9 @@ import { useI18n } from '@/lib/i18n';
 export default function CheckoutPage() {
   const { t, formatPrice } = useI18n();
   const router = useRouter();
-  const { items, total, clearCart, totalWeight, totalVolume } = useCartStore();
+  const { items, total, clearCart, totalWeight, totalVolume, hasSynced } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthReady = useAuthStore((s) => s.isReady);
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [tariffs, setTariffs] = useState<DeliveryTariff[]>([]);
@@ -32,6 +33,7 @@ export default function CheckoutPage() {
   const [deletingAddressId, setDeletingAddressId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (!isAuthenticated) {
       router.replace('/login');
       return;
@@ -44,7 +46,7 @@ export default function CheckoutPage() {
       setTariffs(t);
       if (t.length > 0) setSelectedTariff(t[0].id);
     }).catch(() => {});
-  }, [isAuthenticated, router]);
+  }, [isAuthReady, isAuthenticated, router]);
 
   const cartTotal = total();
   const totalQty = items.reduce((sum, i) => sum + i.quantity, 0);
@@ -142,10 +144,13 @@ export default function CheckoutPage() {
   };
 
   useEffect(() => {
+    // Until the server cart has arrived, empty means "not loaded yet" — a
+    // signed-in reload must not be bounced to /cart. Guests go to /login above.
+    if (!isAuthReady || !isAuthenticated || !hasSynced) return;
     if (items.length === 0 && !success) {
       router.replace('/cart');
     }
-  }, [items.length, success, router]);
+  }, [isAuthReady, isAuthenticated, hasSynced, items.length, success, router]);
 
   if (success) {
     return (

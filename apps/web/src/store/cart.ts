@@ -22,6 +22,9 @@ interface LocalCartItem {
 interface CartState {
   items: LocalCartItem[];
   isLoading: boolean;
+  /** True once a signed-in buyer's server cart has been fetched on this page
+   *  load. Until then an empty `items` means "not loaded yet", not "empty". */
+  hasSynced: boolean;
   totalWeight: number;
   totalVolume: number;
   /** For simple products: addItem(product, quantity). For variants:
@@ -106,6 +109,7 @@ export const useCartStore = create<CartState>((set, get) => {
   return {
     items: [],
     isLoading: false,
+    hasSynced: false,
     totalWeight: 0,
     totalVolume: 0,
 
@@ -203,7 +207,7 @@ export const useCartStore = create<CartState>((set, get) => {
       } catch {
         // keep local cart on error
       } finally {
-        set({ isLoading: false });
+        set({ isLoading: false, hasSynced: true });
       }
     },
 

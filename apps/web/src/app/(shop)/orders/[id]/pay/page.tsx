@@ -53,6 +53,7 @@ function PayContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthReady = useAuthStore((s) => s.isReady);
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [methods, setMethods] = useState<PaymentMethodOption[] | null>(null);
@@ -89,12 +90,13 @@ function PayContent() {
   }, [id, router]);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (!isAuthenticated) {
       router.replace('/login');
       return;
     }
     void loadOrder();
-  }, [isAuthenticated, loadOrder, router]);
+  }, [isAuthReady, isAuthenticated, loadOrder, router]);
 
   // The back button from a hosted checkout can restore this page from the
   // back-forward cache, pay button still busy and the order as it was.

@@ -34,10 +34,12 @@ export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthReady = useAuthStore((s) => s.isReady);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (!isAuthenticated) {
       router.replace('/login');
       return;
@@ -48,7 +50,7 @@ export default function OrderDetailPage() {
       .then(setOrder)
       .catch(() => router.replace('/orders'))
       .finally(() => setIsLoading(false));
-  }, [isAuthenticated, router, params.id]);
+  }, [isAuthReady, isAuthenticated, router, params.id]);
 
   if (isLoading) {
     return (
