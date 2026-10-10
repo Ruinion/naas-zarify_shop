@@ -7,7 +7,7 @@ dumped to a private bucket every night.
 
 | Piece | Where |
 |-------|-------|
-| Hostnames | `api.` / `shop.` / `admin.` + `158-160-44-152.sslip.io` (temporary) |
+| Hostnames | `naas-zarify.shop` (shop; `www.` redirects to it) · `api.naas-zarify.shop` · `admin.naas-zarify.shop`. DNS: REG.RU free servers (`ns1/ns2.reg.ru`), four A records → `158.160.44.152`. Set by the `SHOP_HOST` / `API_HOST` / `ADMIN_HOST` environment variables; changing them needs a deploy, which rebuilds web/admin with the new API URL. |
 | Images | Container Registry `cr.yandex/<YC_REGISTRY_ID>/zarify-{api,web,admin}:<commit>` and `…/mirror/*` |
 | Secrets | Lockbox `zarify-prod-env` — read by the server's own service account, never by GitHub |
 | Media | bucket `zarify-prod-media` (public read) |

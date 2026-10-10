@@ -195,7 +195,7 @@ yc iam workload-identity federated-credential create \
 
 **Owner decision (2026-10-08): one environment only, production, on one server.**
 - PostgreSQL runs in Docker on that server, with nightly dumps to a private bucket.
-- Hostnames start as sslip.io.
+- Hostnames started as sslip.io. **Since 2026-10-10 production runs on `naas-zarify.shop`** (shop, with `www.` redirecting to it), `api.naas-zarify.shop` and `admin.naas-zarify.shop`. The domain was registered at REG.RU that day; its zone went live about an hour after registration.
 - GitHub deploys through a self-hosted runner on the server, so no inbound SSH.
 
 The folder bootstrapped the day before was turned into production.
