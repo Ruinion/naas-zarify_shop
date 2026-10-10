@@ -63,6 +63,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     clearTokens();
     set({ user: null, isAuthenticated: false });
+    // The local cart mirrors this buyer's server cart; don't leave it on
+    // screen for whoever uses the device next.
+    useCartStore.setState({ items: [], totalWeight: 0, totalVolume: 0, hasSynced: false });
     toast.info('Вы вышли из аккаунта');
   },
 

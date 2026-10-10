@@ -29,9 +29,15 @@ export function useNotifications(enabled: boolean) {
     } catch { /* ignore */ }
   }, [enabled]);
 
-  // Poll unread count in background
+  // Poll unread count in background. Signing out drops the previous user's
+  // list and badge.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setItems([]);
+      setUnread(0);
+      setOpen(false);
+      return;
+    }
     fetchCount();
     timerRef.current = setInterval(fetchCount, POLL_INTERVAL);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
