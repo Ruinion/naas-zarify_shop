@@ -35,7 +35,7 @@ function openMap(a: AdminUserDetail['addresses'][number]) {
 export default function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useAdminI18n();
+  const { t, locale } = useAdminI18n();
   const { message, modal } = App.useApp();
 
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
@@ -215,7 +215,8 @@ export default function UserDetailPage() {
       )}
       {detail.country && (
         <Descriptions.Item label={t('users.drawer.country')}>
-          {REGISTRATION_COUNTRIES.find((c) => c.code === detail.country)?.flag} {detail.country}
+          {/* Name, not the flag emoji: Windows would render the emoji as "RU". */}
+          {REGISTRATION_COUNTRIES.find((c) => c.code === detail.country)?.names[locale] ?? detail.country} ({detail.country})
         </Descriptions.Item>
       )}
       <Descriptions.Item label={t('users.colEmail')}>{detail.email}</Descriptions.Item>

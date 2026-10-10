@@ -16,6 +16,7 @@ import { useAuthStore, type RegisterDto } from '@/store/auth';
 import { apiErrorInfo } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { CountryStep } from '@/components/auth/register/CountryStep';
+import { CountryFlag } from '@/components/ui/CountryFlag';
 import { PhoneField } from '@/components/auth/register/PhoneField';
 import { CompanyLookup } from '@/components/auth/register/CompanyLookup';
 import { registrationErrorView } from '@/components/auth/register/registration-errors';
@@ -201,7 +202,7 @@ export default function RegisterPage() {
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-lg border border-cream/10 bg-surface-deep px-3 py-2">
                 <span className="flex items-center gap-2 text-sm text-cream">
-                  <span className="text-xl leading-none" aria-hidden>{selected.flag}</span>
+                  <CountryFlag code={selected.code} />
                   {selected.names[locale]}
                 </span>
                 <button type="button" onClick={() => chooseCountry(null)} className="text-xs font-semibold uppercase tracking-wider text-primary hover:text-primary-light">
