@@ -173,7 +173,8 @@ export function CategoryNav() {
   const renderCheckboxGroup = (opt: FilterOption) => (
     <div key={opt.id}>
       <p className="mb-2 text-xs text-cream/50">{charName(opt)}</p>
-      <div className="space-y-1.5">
+      {/* One wrapping row above the products; a vertical list in the sidebar. */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 lg:block lg:space-y-1.5">
         {opt.values.map((v) => {
           const checked = filters.selectedValueIds.includes(v.id);
           return (
@@ -225,8 +226,9 @@ export function CategoryNav() {
               : `${total} ${t('catalog.products')}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
+        {/* Full-width row on phones, with the search box taking the slack. */}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span className="text-xs text-cream/40">{t('catalog.show')}</span>
             <select
               value={pageSize}
@@ -238,21 +240,24 @@ export function CategoryNav() {
               ))}
             </select>
           </div>
-          <div className="relative">
+          <div className="relative min-w-0 flex-1 sm:flex-none">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/25" />
             <Input
               placeholder={t('catalog.search')}
               value={filters.search}
               onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-              className="w-52 pl-9"
+              className="w-full pl-9 sm:w-52"
             />
           </div>
         </div>
       </div>
 
-      <div className="flex gap-8">
+      {/* Below lg the filters sit above the products as a compact grid (a
+          fixed sidebar would leave the grid ~90 px wide on a phone); from lg
+          up they are a sidebar. */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         {/* ── SIDEBAR ─────────────────────────────────────────────────── */}
-        <aside className="flex w-52 shrink-0 flex-col gap-5">
+        <aside className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4 lg:flex lg:w-52 lg:shrink-0 lg:flex-col lg:gap-5">
 
           {/* Category */}
           <div>
@@ -308,7 +313,7 @@ export function CategoryNav() {
 
           {/* Attributes — visible only when BOTH category + subcategory selected */}
           {bothSelected && filterOptions.attributes.length > 0 && (
-            <div className="space-y-3">
+            <div className="col-span-full space-y-3 sm:col-span-2">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                 {t('catalog.attributes')}
               </p>
@@ -318,7 +323,7 @@ export function CategoryNav() {
 
           {/* Variants — visible only when BOTH category + subcategory selected */}
           {bothSelected && filterOptions.variants.length > 0 && (
-            <div className="space-y-3">
+            <div className="col-span-full space-y-3 sm:col-span-2">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                 {t('catalog.variants')}
               </p>
@@ -326,12 +331,12 @@ export function CategoryNav() {
             </div>
           )}
 
-          {/* Price */}
-          <div>
+          {/* Price — min and max side by side until the sidebar takes over */}
+          <div className="col-span-2">
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/60">
               {t('catalog.price')}
             </p>
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               <Input
                 type="number"
                 min={0}
@@ -349,7 +354,7 @@ export function CategoryNav() {
                 className="h-8 text-sm"
               />
               {(filters.priceMin || filters.priceMax) && (
-                <p className="text-[11px] text-cream/30">
+                <p className="col-span-2 text-[11px] text-cream/30 lg:col-span-1">
                   {filters.priceMin ? formatPrice(parseFloat(filters.priceMin)) : '…'}
                   {' – '}
                   {filters.priceMax ? formatPrice(parseFloat(filters.priceMax)) : '…'}
@@ -360,7 +365,7 @@ export function CategoryNav() {
 
           {/* Clear filters only — Apply button removed */}
           {hasActiveFilters && (
-            <div className="border-t border-primary/10 pt-4">
+            <div className="col-span-full border-t border-primary/10 pt-4">
               <Button size="sm" variant="outline" className="w-full" onClick={clearFilters}>
                 <X className="mr-1.5 h-3 w-3" />
                 {t('catalog.clearFilter')}

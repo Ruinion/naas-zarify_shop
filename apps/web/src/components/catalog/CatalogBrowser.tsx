@@ -247,12 +247,14 @@ export function CatalogBrowser() {
            Sidebar with variant/attribute selectors only visible when
            both category AND subcategory are selected (this level). */}
       {activeSubcategory && (
-        <div className="flex gap-8">
+        // Below lg the filters sit above the products as a compact grid (a
+        // fixed sidebar would leave the grid ~70 px wide on a phone).
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
           {/* ── Filter sidebar ──────────────────────────────────────── */}
-          <aside className="w-56 shrink-0 space-y-5">
+          <aside className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4 lg:block lg:w-56 lg:shrink-0 lg:space-y-5">
 
             {/* Search */}
-            <div>
+            <div className="col-span-2">
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                 {t('catalog.search')}
               </p>
@@ -268,12 +270,12 @@ export function CatalogBrowser() {
               </div>
             </div>
 
-            {/* Price */}
-            <div>
+            {/* Price — min and max side by side until the sidebar takes over */}
+            <div className="col-span-2">
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                 {t('catalog.price')}
               </p>
-              <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
                 <Input
                   type="number"
                   min={0}
@@ -291,7 +293,7 @@ export function CatalogBrowser() {
                   className="h-8 text-sm"
                 />
                 {(priceMin || priceMax) && (
-                  <p className="text-[11px] text-cream/30">
+                  <p className="col-span-2 text-[11px] text-cream/30 lg:col-span-1">
                     {priceMin ? formatPrice(parseFloat(priceMin)) : '…'}
                     {' – '}
                     {priceMax ? formatPrice(parseFloat(priceMax)) : '…'}
@@ -302,7 +304,7 @@ export function CatalogBrowser() {
 
             {/* Filter options loading skeleton */}
             {loadingFilters && (
-              <div className="space-y-4 animate-pulse">
+              <div className="col-span-full space-y-4 animate-pulse">
                 {[1, 2].map((i) => (
                   <div key={i} className="space-y-2">
                     <div className="h-2.5 w-16 rounded bg-cream/10" />
@@ -316,7 +318,7 @@ export function CatalogBrowser() {
 
             {/* Variants */}
             {!loadingFilters && filterOptions?.variants && filterOptions.variants.length > 0 && (
-              <div className="space-y-3">
+              <div className="col-span-full space-y-3 sm:col-span-2">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                   {t('catalog.variants')}
                 </p>
@@ -334,7 +336,7 @@ export function CatalogBrowser() {
 
             {/* Attributes */}
             {!loadingFilters && filterOptions?.attributes && filterOptions.attributes.length > 0 && (
-              <div className="space-y-3">
+              <div className="col-span-full space-y-3 sm:col-span-2">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-cream/60">
                   {t('catalog.attributes')}
                 </p>
@@ -352,7 +354,7 @@ export function CatalogBrowser() {
 
             {/* Clear */}
             {hasActiveFilters && (
-              <div className="border-t border-primary/10 pt-4">
+              <div className="col-span-full border-t border-primary/10 pt-4">
                 <Button size="sm" variant="outline" className="w-full" onClick={resetFilters}>
                   <X className="mr-1.5 h-3 w-3" />
                   {t('catalog.clearFilter')}
@@ -360,7 +362,7 @@ export function CatalogBrowser() {
               </div>
             )}
 
-            <p className="text-xs text-cream/25">
+            <p className="col-span-full text-xs text-cream/25">
               {displayProducts.length !== products.length
                 ? `${displayProducts.length} / ${total}`
                 : total}{' '}
@@ -427,7 +429,8 @@ function FilterGroup({
   return (
     <div>
       <p className="mb-2 text-xs text-cream/50">{groupName}</p>
-      <div className="space-y-1.5">
+      {/* One wrapping row above the products; a vertical list in the sidebar. */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 lg:block lg:space-y-1.5">
         {option.values.map((v) => {
           const checked = selectedIds.includes(v.id);
           return (
