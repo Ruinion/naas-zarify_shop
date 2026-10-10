@@ -199,6 +199,10 @@ model Category {
   nameFa    String?  @map("name_fa")
   iconUrl   String?  @map("icon_url")
   sortOrder Int      @default(0) @map("sort_order")
+  // Key of the node in the owner's catalog spreadsheet (prisma/catalog/*.csv):
+  // "01" here, "01.02" on a subcategory, "01.02.03" on a sub-subcategory.
+  // The import matches on it; nodes made in the admin panel have none.
+  code      String?  @unique
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -216,6 +220,7 @@ model Subcategory {
   nameFa     String?  @map("name_fa")
   iconUrl    String?  @map("icon_url")
   sortOrder  Int      @default(0) @map("sort_order")
+  code       String?  @unique // spreadsheet key — see the note on Category.code
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
@@ -234,6 +239,7 @@ model SubSubcategory {
   nameFa        String?  @map("name_fa")
   iconUrl       String?  @map("icon_url")
   sortOrder     Int      @default(0) @map("sort_order")
+  code          String?  @unique // spreadsheet key — see the note on Category.code
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 

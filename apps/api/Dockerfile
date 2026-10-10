@@ -35,9 +35,9 @@ RUN npx prisma generate
 # (it resolves through the workspace link to the dist built above) and pins
 # rootDir to src. With the default tsconfig, tsc widens the root to cover the
 # mapped sources and emits dist/apps/api/src/main.js — which `node dist/main`
-# cannot find. The test below turns that into a build failure instead of a
-# container that dies on start.
-RUN npx nest build --path tsconfig.docker.json && test -f dist/main.js
+# cannot find. The tests below turn that into a build failure instead of a
+# container that dies on start (or a catalog import that dies mid-deploy).
+RUN npx nest build --path tsconfig.docker.json && test -f dist/main.js && test -f dist/cli/import-catalog.js
 # Guarantee the workspace-local node_modules exists so the runner COPY below
 # never fails when everything happened to hoist to the root.
 RUN mkdir -p node_modules
