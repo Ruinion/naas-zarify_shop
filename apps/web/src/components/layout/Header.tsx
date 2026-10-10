@@ -14,10 +14,12 @@ import { NotificationBell } from '@/components/ui/NotificationBell';
 import { CurrencySelector, LanguageSelector } from './LocaleControls';
 import { MobileMenu } from './MobileMenu';
 
-// Below `sm` the bar keeps only the brand, cart, notifications (signed in),
+// Below `lg` the bar keeps only the brand, cart, notifications (signed in),
 // the account button and MobileMenu; the catalog link, orders, sign-out and
-// the currency / language / theme controls move into the menu. The `max-sm:`
-// overrides squeeze those buttons to 36 px so the row fits a 360 px phone.
+// the currency / language / theme controls move into the menu. The full row
+// needs ~800 px for a guest and more once signed in, so it starts at `lg`.
+// Below `sm` the account button turns into an icon and the `max-sm:`
+// overrides squeeze the buttons to 36 px so the row fits a 360 px phone.
 
 export function Header() {
   const pathname = usePathname();
@@ -63,10 +65,10 @@ export function Header() {
               Naas-Zarify
             </span>
           </Link>
-          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
+          <div className="hidden h-5 w-px bg-primary/10 lg:block" />
           <Link
             href="/catalog"
-            className={`hidden rounded-md border px-3 py-1 text-sm font-medium transition-colors sm:block ${
+            className={`hidden rounded-md border px-3 py-1 text-sm font-medium transition-colors lg:block ${
               pathname?.startsWith('/catalog')
                 ? 'border-primary/40 bg-primary/10 text-primary'
                 : 'border-primary/15 text-cream/60 hover:border-primary/30 hover:bg-primary/5 hover:text-cream'
@@ -98,34 +100,38 @@ export function Header() {
             </Link>
           </Button>
           {isAuthenticated && (
-            <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex">
+            <Button asChild variant="ghost" size="icon" className="hidden lg:inline-flex">
               <Link href="/orders" aria-label={t('orders.title')}>
                 <Package className="h-5 w-5" />
               </Link>
             </Button>
           )}
-          <div className="ml-1 hidden h-5 w-px bg-primary/10 sm:block" />
-          <div className="hidden items-center gap-2 sm:flex">
+          <div className="ml-1 hidden h-5 w-px bg-primary/10 lg:block" />
+          <div className="hidden items-center gap-2 lg:flex">
             <CurrencySelector />
             <LanguageSelector />
             <ThemeToggle />
           </div>
 
-          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
-          {/* A guest's bell is always empty, so phones show it only when signed in. */}
+          <div className="hidden h-5 w-px bg-primary/10 lg:block" />
+          {/* A guest's bell is always empty, so the compact bar shows it only when signed in. */}
           <NotificationBell
             authenticated={isAuthenticated}
-            className={isAuthenticated ? undefined : 'hidden sm:block'}
+            className={isAuthenticated ? undefined : 'hidden lg:block'}
           />
-          <div className="hidden h-5 w-px bg-primary/10 sm:block" />
+          <div className="hidden h-5 w-px bg-primary/10 lg:block" />
 
           {/* Account — far right */}
           {isAuthenticated ? (
             <>
               <Button asChild variant="ghost" size="sm" className="gap-1.5 max-sm:w-9 max-sm:px-0">
-                <Link href="/profile">
+                <Link href="/profile" title={user?.fullName || user?.email}>
                   <User className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
-                  <span className="hidden sm:inline">{user?.fullName || user?.email}</span>
+                  {/* Capped so a long name can't push the row past the viewport;
+                      tightest at lg, where the full row first appears. */}
+                  <span className="hidden max-w-[8rem] truncate sm:block lg:max-w-[6rem] xl:max-w-[16rem]">
+                    {user?.fullName || user?.email}
+                  </span>
                   <span className="sr-only sm:hidden">{t('profile.title')}</span>
                 </Link>
               </Button>
@@ -134,7 +140,7 @@ export function Header() {
                 size="icon"
                 onClick={logout}
                 aria-label={t('profile.signOut')}
-                className="hidden sm:inline-flex"
+                className="hidden lg:inline-flex"
               >
                 <LogOut className="h-5 w-5 text-cream/30" />
               </Button>

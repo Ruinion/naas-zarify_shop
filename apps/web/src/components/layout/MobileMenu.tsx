@@ -21,9 +21,9 @@ import { useI18n, LOCALES, type CurrencyOption, type Locale } from '@/lib/i18n';
 import { useTheme, type Theme } from '@/components/theme/useTheme';
 import { Flag, splitCurrencies } from './LocaleControls';
 
-// Tailwind's `sm` breakpoint: from here up the full header shows these
+// Tailwind's `lg` breakpoint: from here up the full header shows these
 // controls inline and this menu is hidden.
-const SM_QUERY = '(min-width: 640px)';
+const LG_QUERY = '(min-width: 1024px)';
 
 interface SegmentOption<T extends string> {
   value: T;
@@ -136,10 +136,11 @@ function MenuLink({ href, icon: Icon, label, hint, active, onNavigate }: MenuLin
 }
 
 /**
- * Phone-only header menu (below `sm`): the catalog and account links plus the
+ * Compact header menu (below `lg`): the catalog and account links plus the
  * currency, language and theme settings that sit inline in the desktop header.
- * A disclosure panel that drops under the sticky header, so the cart and the
- * account button stay reachable while it is open.
+ * A disclosure panel under the sticky header — a full-width sheet on phones,
+ * a card at the end edge on tablets — so the cart and the account button stay
+ * reachable while it is open.
  */
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
@@ -180,7 +181,7 @@ export function MobileMenu() {
     };
     // Rotating to a width where the full header shows hides this menu, so
     // it must not stay open (and keep the page scroll-locked) unseen.
-    const wide = window.matchMedia(SM_QUERY);
+    const wide = window.matchMedia(LG_QUERY);
     const onWide = () => {
       if (wide.matches) setOpen(false);
     };
@@ -222,7 +223,7 @@ export function MobileMenu() {
   const captionClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wider text-cream/40';
 
   return (
-    <div ref={rootRef} className="sm:hidden">
+    <div ref={rootRef} className="lg:hidden">
       <Button
         ref={buttonRef}
         variant="ghost"
@@ -245,7 +246,7 @@ export function MobileMenu() {
           />
           <div
             id={panelId}
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-primary/15 bg-surface-deep px-4 pb-6 pt-3 shadow-xl shadow-black/40"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-primary/15 bg-surface-deep px-4 pb-6 pt-3 shadow-xl shadow-black/40 sm:inset-x-auto sm:end-6 sm:mt-2 sm:max-h-[calc(100dvh-5rem)] sm:w-[22rem] sm:rounded-xl sm:border sm:pb-4"
           >
             <ul className="space-y-0.5">
               <li>
