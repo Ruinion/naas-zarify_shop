@@ -52,7 +52,7 @@ const resources = {
         tagline: 'Shop smarter, live better',
       },
       home: {
-        title: 'Zarify Shop',
+        title: 'Naas-Zarify',
         search: 'Search products...',
         allCategories: 'All',
         noProducts: 'No products found',
@@ -355,7 +355,7 @@ const resources = {
         estimatedPrefix: '{{estimate}} · ',
         toPay: 'Total due',
         agree1: 'By placing the order you accept',
-        agree2: 'the Zarify terms of service and payment',
+        agree2: 'the Naas-Zarify terms of service and payment',
         pay: 'Place order · {{total}}',
         chooseFirst: 'Select address and delivery',
       },
@@ -377,7 +377,7 @@ const resources = {
       },
       rtl: {
         restartTitle: 'Restart required',
-        restartMessage: 'Close Zarify Shop completely and open it again to switch the layout direction.',
+        restartMessage: 'Close Naas-Zarify completely and open it again to switch the layout direction.',
         reloadNow: 'Reload now',
       },
       a11y: {
@@ -425,7 +425,7 @@ const resources = {
         tagline: 'Покупайте с умом, живите лучше',
       },
       home: {
-        title: 'Zarify Shop',
+        title: 'Naas-Zarify',
         search: 'Поиск товаров...',
         allCategories: 'Все',
         noProducts: 'Товары не найдены',
@@ -728,7 +728,7 @@ const resources = {
         estimatedPrefix: '{{estimate}} · ',
         toPay: 'К оплате',
         agree1: 'Оформляя заказ, вы соглашаетесь',
-        agree2: 'с условиями использования и оплаты сервиса Zarify',
+        agree2: 'с условиями использования и оплаты сервиса Naas-Zarify',
         pay: 'Оформить заказ · {{total}}',
         chooseFirst: 'Выберите адрес и доставку',
       },
@@ -750,7 +750,7 @@ const resources = {
       },
       rtl: {
         restartTitle: 'Нужен перезапуск',
-        restartMessage: 'Полностью закройте Zarify Shop и откройте снова, чтобы применить новое направление интерфейса.',
+        restartMessage: 'Полностью закройте Naas-Zarify и откройте снова, чтобы применить новое направление интерфейса.',
         reloadNow: 'Перезагрузить',
       },
       a11y: {
@@ -798,7 +798,7 @@ const resources = {
         tagline: 'Akıllı alışveriş, daha iyi yaşam',
       },
       home: {
-        title: 'Zarify Shop',
+        title: 'Naas-Zarify',
         search: 'Ürün ara...',
         allCategories: 'Tümü',
         noProducts: 'Ürün bulunamadı',
@@ -1101,7 +1101,7 @@ const resources = {
         estimatedPrefix: '{{estimate}} · ',
         toPay: 'Ödenecek',
         agree1: 'Sipariş vererek',
-        agree2: 'Zarify kullanım ve ödeme koşullarını kabul etmiş olursunuz',
+        agree2: 'Naas-Zarify kullanım ve ödeme koşullarını kabul etmiş olursunuz',
         pay: 'Sipariş ver · {{total}}',
         chooseFirst: 'Adres ve teslimatı seçin',
       },
@@ -1123,7 +1123,7 @@ const resources = {
       },
       rtl: {
         restartTitle: 'Yeniden başlatma gerekli',
-        restartMessage: 'Düzen yönünü değiştirmek için Zarify Shop’u tamamen kapatıp yeniden açın.',
+        restartMessage: 'Düzen yönünü değiştirmek için Naas-Zarify’yi tamamen kapatıp yeniden açın.',
         reloadNow: 'Şimdi yenile',
       },
       a11y: {
@@ -1171,7 +1171,7 @@ const resources = {
         tagline: 'خرید هوشمند، زندگی بهتر',
       },
       home: {
-        title: 'Zarify Shop',
+        title: 'Naas-Zarify',
         search: 'جستجوی کالا...',
         allCategories: 'همه',
         noProducts: 'کالایی یافت نشد',
@@ -1474,7 +1474,7 @@ const resources = {
         estimatedPrefix: '{{estimate}} · ',
         toPay: 'مبلغ قابل پرداخت',
         agree1: 'با ثبت سفارش،',
-        agree2: 'شرایط استفاده و پرداخت سرویس Zarify را می‌پذیرید',
+        agree2: 'شرایط استفاده و پرداخت سرویس Naas-Zarify را می‌پذیرید',
         pay: 'ثبت سفارش · {{total}}',
         chooseFirst: 'آدرس و روش ارسال را انتخاب کنید',
       },
@@ -1496,7 +1496,7 @@ const resources = {
       },
       rtl: {
         restartTitle: 'نیاز به راه‌اندازی مجدد',
-        restartMessage: 'برای تغییر جهت چیدمان، Zarify Shop را کاملاً ببندید و دوباره باز کنید.',
+        restartMessage: 'برای تغییر جهت چیدمان، Naas-Zarify را کاملاً ببندید و دوباره باز کنید.',
         reloadNow: 'بارگذاری مجدد',
       },
       a11y: {

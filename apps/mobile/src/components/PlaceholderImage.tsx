@@ -55,7 +55,7 @@ export function PlaceholderImage({
       {/* Center icon */}
       <Text style={styles.icon}>{icon}</Text>
       {/* Brand mark */}
-      <Text style={styles.brand}>ZARIFY</Text>
+      <Text style={styles.brand} numberOfLines={1} adjustsFontSizeToFit>NAAS-ZARIFY</Text>
     </View>
   );
 }
@@ -87,8 +87,9 @@ const styles = StyleSheet.create({
     fontSize: 7,
     fontFamily: FONTS.serifMedium,
     color: COLORS.primary,
-    letterSpacing: 5,
+    letterSpacing: 3,
     marginTop: 8,
+    maxWidth: '86%',
     opacity: 0.5,
   },
 });

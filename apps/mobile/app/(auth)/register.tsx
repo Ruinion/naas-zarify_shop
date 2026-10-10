@@ -65,7 +65,7 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={[styles.header, { paddingTop: insets.top + 40 }]}>
-        <Text style={styles.logo}>Zarify</Text>
+        <Text style={styles.logo} numberOfLines={1} adjustsFontSizeToFit>Naas-Zarify</Text>
         <Text style={styles.subtitle}>{t('auth.createAccount')}</Text>
       </View>
 
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
   },
-  logo: { fontSize: 38, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 4 },
+  logo: { fontSize: 34, fontFamily: FONTS.serifBold, color: COLORS.primary, letterSpacing: 3 },
   subtitle: {
     fontSize: 12,
     fontFamily: FONTS.serif,

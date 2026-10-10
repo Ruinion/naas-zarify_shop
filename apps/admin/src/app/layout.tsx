@@ -13,7 +13,7 @@ const appFont = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Zarify Shop — Admin',
+  title: 'Naas-Zarify — Admin',
   description: 'Wholesale B2B Store — Admin Panel',
 };
 

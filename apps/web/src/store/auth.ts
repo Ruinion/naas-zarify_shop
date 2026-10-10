@@ -62,7 +62,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ user, isAuthenticated: true, isLoading: false });
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
-      toast.success('Аккаунт успешно создан', 'Добро пожаловать в Zarify');
+      toast.success('Аккаунт успешно создан', 'Добро пожаловать в Naas-Zarify');
     } catch (error) {
       set({ isLoading: false });
       toast.error('Email или телефон уже используются', 'Ошибка регистрации');

@@ -15,7 +15,7 @@ const appFont = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Zarify — Wholesale Atelier',
+  title: 'Naas-Zarify — Wholesale Atelier',
   description: 'Curated wholesale fashion. Premium collections delivered at scale.',
 };
 

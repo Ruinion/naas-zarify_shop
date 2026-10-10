@@ -192,15 +192,15 @@ export function Header() {
             <span className="relative block h-9 w-9 overflow-hidden rounded-full ring-1 ring-primary/30">
               <Image
                 src="/logo.png"
-                alt="Zarify"
+                alt="Naas-Zarify"
                 fill
                 sizes="36px"
                 priority
                 className="object-cover"
               />
             </span>
-            <span className="font-display text-2xl font-medium tracking-wider text-cream">
-              Zarify
+            <span className="whitespace-nowrap font-display text-xl font-medium tracking-wider text-cream sm:text-2xl">
+              Naas-Zarify
             </span>
           </Link>
           <div className="hidden h-5 w-px bg-primary/10 sm:block" />

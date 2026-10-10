@@ -53,7 +53,7 @@ async function bootstrap() {
 
 function setupSwagger(app: NestExpressApplication) {
   const config = new DocumentBuilder()
-    .setTitle('Zarify Shop API')
+    .setTitle('Naas-Zarify API')
     .setDescription('Wholesale B2B Online Store — REST API')
     .setVersion('0.1.0')
     .addBearerAuth()

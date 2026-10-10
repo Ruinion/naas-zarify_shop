@@ -73,8 +73,8 @@ export default function Sidebar() {
           <ShopOutlined style={{ fontSize: 20, color: '#0A0A0A' }} />
         </div>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2, color: 'var(--text-primary)' }}>
-            Zarify
+          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+            Naas-Zarify
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-tertiary)', lineHeight: 1 }}>wholesale</div>
         </div>

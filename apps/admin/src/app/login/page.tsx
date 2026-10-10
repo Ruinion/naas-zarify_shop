@@ -40,7 +40,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-gold-light">
             <ShoppingBag className="h-7 w-7 text-ink" />
           </div>
-          <CardTitle>Zarify Shop</CardTitle>
+          <CardTitle>Naas-Zarify</CardTitle>
           <CardDescription>Панель управления</CardDescription>
         </CardHeader>
 
