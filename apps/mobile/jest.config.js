@@ -4,6 +4,8 @@ module.exports = {
   moduleNameMapper: {
     // Path alias matching tsconfig "@/*" → "src/*"
     '^@/(.*)$': '<rootDir>/src/$1',
+    // Shared contract from source, as metro.config.js bundles it.
+    '^@zarify/shared-types$': '<rootDir>/../../packages/shared-types/src/index.ts',
     // Use the official in-memory AsyncStorage mock
     '^@react-native-async-storage/async-storage$':
       '@react-native-async-storage/async-storage/jest/async-storage-mock',

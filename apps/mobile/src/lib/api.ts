@@ -8,6 +8,7 @@ import type {
   Address, DeliveryTariff, DeliveryCalcResult, Category, Country, DeliveryType,
   NotificationItem, ChatMessage, ChatThread, ServerCartView, SortOption,
   PaymentMethodOption, CreatedPayment, PaymentView,
+  SignupCountry, CompanyLookupResponse,
 } from '@/types';
 
 const api = axios.create({
@@ -192,6 +193,15 @@ export const SORT_PARAMS: Record<SortOption, { sortBy?: string; sortOrder?: 'asc
   newest: { sortBy: 'createdAt', sortOrder: 'desc' },
   price_asc: { sortBy: 'basePrice', sortOrder: 'asc' },
   price_desc: { sortBy: 'basePrice', sortOrder: 'desc' },
+};
+
+// ─── Company registers (business sign-up) ───
+
+export const registryApi = {
+  lookupCompany: async (country: SignupCountry, taxId: string): Promise<CompanyLookupResponse> => {
+    const res = await api.get<CompanyLookupResponse>('/registry/company', { params: { country, taxId } });
+    return res.data;
+  },
 };
 
 // ─── Auth / profile ───

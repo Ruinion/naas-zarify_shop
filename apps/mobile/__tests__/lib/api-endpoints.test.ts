@@ -13,6 +13,7 @@ import api, {
   paymentsApi,
   notificationsApi,
   chatApi,
+  registryApi,
 } from '@/lib/api';
 import type { CartItem, ProductDetailWire } from '@/types';
 
@@ -146,12 +147,37 @@ describe('authApi', () => {
   it('register posts the registration dto and returns the token pair', async () => {
     const tokens = { accessToken: 'a2', refreshToken: 'r2' };
     installAdapter(() => tokens);
-    const dto = { email: 'new@example.com', password: 'secret123', fullName: 'New User' };
+    const dto = {
+      accountType: 'INDIVIDUAL' as const,
+      country: 'RU' as const,
+      email: 'new@example.com',
+      password: 'secret123',
+      phone: '+7 (999) 123-45-67',
+      lastName: 'Петров',
+      firstName: 'Иван',
+      consentPersonalData: true,
+      consentProcessing: true,
+      consentOffer: true,
+    };
 
     const result = await authApi.register(dto);
 
     expect(result).toEqual(tokens);
     expect(calls[0]).toMatchObject({ method: 'post', url: '/auth/register', data: dto });
+  });
+
+  it('looks a company up by country and tax number', async () => {
+    const answer = { status: 'NOT_FOUND' };
+    installAdapter(() => answer);
+
+    const result = await registryApi.lookupCompany('BY', '190657494');
+
+    expect(result).toEqual(answer);
+    expect(calls[0]).toMatchObject({
+      method: 'get',
+      url: '/registry/company',
+      params: { country: 'BY', taxId: '190657494' },
+    });
   });
 
   it('logout posts the refresh token for revocation', async () => {

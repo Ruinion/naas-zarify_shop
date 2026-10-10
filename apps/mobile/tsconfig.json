@@ -6,6 +6,9 @@
     "paths": {
       "@/*": [
         "src/*"
+      ],
+      "@zarify/shared-types": [
+        "../../packages/shared-types/src"
       ]
     }
   },

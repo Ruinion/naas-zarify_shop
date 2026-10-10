@@ -96,13 +96,14 @@ export interface LoginDto {
   password: string;
 }
 
-export interface RegisterDto {
-  email: string;
-  password: string;
-  fullName?: string;
-  companyName?: string;
-  phone?: string;
-}
+// Sign-up is the shared contract itself (country step, company lookup): the
+// API validates these exact shapes, so there is no local mirror to drift.
+export type {
+  RegisterDto,
+  SignupCountry,
+  CompanyInfo,
+  CompanyLookupResponse,
+} from '@zarify/shared-types';
 
 // ─── Payments (order money is always RUB) ───
 

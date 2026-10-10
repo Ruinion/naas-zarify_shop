@@ -17,6 +17,13 @@ export function getRawErrorMessage(error: unknown): string | null {
   return null;
 }
 
+/** HTTP status and the API's machine-readable `code` (e.g. sign-up errors). */
+export function getApiErrorInfo(error: unknown): { status?: number; code?: string } {
+  if (!isAxiosError(error)) return {};
+  const data = error.response?.data as { code?: unknown } | undefined;
+  return { status: error.response?.status, code: typeof data?.code === 'string' ? data.code : undefined };
+}
+
 /**
  * User-facing error text: always the translated `fallback` passed by the
  * caller (e.g. t('common.genericError')). In development builds the raw
