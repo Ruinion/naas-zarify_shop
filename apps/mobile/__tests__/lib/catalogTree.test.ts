@@ -1,6 +1,6 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { findCatalogLevelName } from '@/lib/catalogTree';
-import type { Category } from '@/types';
+import { findCatalogLevelName, opensTypeList } from '@/lib/catalogTree';
+import type { Category, Subcategory } from '@/types';
 
 const TREE: Category[] = [
   {
@@ -82,5 +82,36 @@ describe('findCatalogLevelName', () => {
 
     expect(findCatalogLevelName(flat, { categoryId: 'cat-3' })?.name).toBe('Ayakkabı');
     expect(findCatalogLevelName(flat, { subcategoryId: 'sub-9' })).toBeUndefined();
+  });
+});
+
+describe('opensTypeList', () => {
+  const sub = (leafNames: string[]): Subcategory => ({
+    id: 'sub',
+    name: 'Туники',
+    iconUrl: null,
+    sortOrder: 0,
+    categoryId: 'cat',
+    subSubcategories: leafNames.map((name, i) => ({
+      id: `leaf-${i}`,
+      name,
+      iconUrl: null,
+      sortOrder: i,
+      subcategoryId: 'sub',
+    })),
+  });
+
+  it('opens a list of types when there are several to choose from', () => {
+    expect(opensTypeList(sub(['Куртки', 'Пуховики']))).toBe(true);
+  });
+
+  it('goes straight to the products when the only type is the subcategory itself', () => {
+    // The catalog import gives a subcategory with no types one of its own name.
+    expect(opensTypeList(sub(['Туники']))).toBe(false);
+  });
+
+  it('goes straight to the products when there are no types at all', () => {
+    expect(opensTypeList(sub([]))).toBe(false);
+    expect(opensTypeList({ ...sub([]), subSubcategories: undefined })).toBe(false);
   });
 });

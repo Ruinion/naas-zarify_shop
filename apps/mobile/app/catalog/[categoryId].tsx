@@ -6,6 +6,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi } from '@/lib/api';
+import { opensTypeList } from '@/lib/catalogTree';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { contentFontFamily, isolateContent } from '@/lib/contentLang';
 import { resolveAppLanguage } from '@/lib/language';
@@ -118,15 +119,15 @@ function buildRows(
     onPress: () => pushList({ categoryId: category.id }),
   };
   const children = (category.subcategories ?? []).map<Row>((sub) => {
-    const hasChildren = (sub.subSubcategories?.length ?? 0) > 0;
+    const drillsDown = opensTypeList(sub);
     return {
       id: sub.id,
       label: sub.name,
       labelLang: sub.nameLang,
       emphasized: false,
-      drillsDown: hasChildren,
+      drillsDown,
       onPress: () =>
-        hasChildren
+        drillsDown
           ? pushSubcategory(category.id, sub.id)
           : pushList({ subcategoryId: sub.id }),
     };

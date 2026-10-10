@@ -1,4 +1,4 @@
-import type { Category, ContentLang } from '@/types';
+import type { Category, ContentLang, Subcategory } from '@/types';
 
 /** The level a product list is filtered to; only the deepest id set matters. */
 export interface CatalogLevel {
@@ -46,6 +46,17 @@ export function findCatalogLevelName(
     return pick(tree.find((category) => category.id === level.categoryId));
   }
   return undefined;
+}
+
+/**
+ * Whether tapping a subcategory opens a screen of its types. With one type or
+ * none it goes straight to the product list instead: that screen would offer
+ * "all items" and the single type, two rows with the same products. The
+ * catalog sheet relies on this — a subcategory it lists no types for gets one
+ * type of its own name, which the buyer should never have to step through.
+ */
+export function opensTypeList(subcategory: Subcategory): boolean {
+  return (subcategory.subSubcategories?.length ?? 0) > 1;
 }
 
 function pick(node: CatalogLevelName | undefined): CatalogLevelName | undefined {
