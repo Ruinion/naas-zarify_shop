@@ -1,17 +1,47 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { ConflictException, UnauthorizedException, HttpException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException, HttpException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import type { CompanyInfo } from '@zarify/shared-types';
 import { AuthService } from './auth.service';
-import { AccountType } from './dto/register.dto';
+import { AccountType, type RegisterDto } from './dto/register.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { CompanyLookupService } from '../registry/company-lookup.service';
+
+/** The `code` an HttpException carries for the clients, or the thrown value. */
+async function errorOf(promise: Promise<unknown>): Promise<{ status: number; code?: string } | unknown> {
+  try {
+    await promise;
+  } catch (err) {
+    if (!(err instanceof HttpException)) return err;
+    const body = err.getResponse() as { code?: string };
+    return { status: err.getStatus(), code: body.code };
+  }
+  throw new Error('expected the promise to reject');
+}
+
+const sber: CompanyInfo = {
+  country: 'RU',
+  taxId: '7707083893',
+  kind: 'LEGAL',
+  fullName: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО "СБЕРБАНК РОССИИ"',
+  shortName: 'ПАО СБЕРБАНК',
+  kpp: '773601001',
+  ogrn: '1027700132195',
+  address: '117312, г Москва, ул Вавилова, д 19',
+  directorName: 'Греф Герман Оскарович',
+  status: 'ACTIVE',
+  registeredAt: '1991-06-20',
+  source: 'DADATA',
+};
 
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: { user: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock } };
   let redis: jest.Mocked<Partial<RedisService>>;
   let config: jest.Mocked<Partial<ConfigService>>;
+  let companyLookup: { lookup: jest.Mock };
 
   const mockUser = {
     id: 'user-1',
@@ -56,12 +86,15 @@ describe('AuthService', () => {
       }),
     };
 
+    companyLookup = { lookup: jest.fn().mockResolvedValue({ status: 'FOUND', company: sber }) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
         { provide: RedisService, useValue: redis },
         { provide: ConfigService, useValue: config },
+        { provide: CompanyLookupService, useValue: companyLookup },
       ],
     }).compile();
 
@@ -69,33 +102,195 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
-    it('should create a new user and return tokens', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue(mockUser);
+    const individual = (over: Partial<RegisterDto> = {}): RegisterDto => ({
+      accountType: AccountType.INDIVIDUAL,
+      country: 'RU',
+      email: 'New@Example.com',
+      password: 'Test1234',
+      phone: '8 (999) 123-45-67',
+      lastName: 'Петров',
+      firstName: 'Иван',
+      consentPersonalData: true,
+      consentProcessing: true,
+      consentOffer: true,
+      ...over,
+    });
 
-      const result = await service.register({
-        email: 'new@example.com',
-        password: 'Test1234',
-        accountType: AccountType.LEGAL,
-        consentOffer: true,
-      });
+    const legal = (over: Partial<RegisterDto> = {}): RegisterDto => ({
+      accountType: AccountType.LEGAL,
+      country: 'RU',
+      email: 'buyer@company.ru',
+      password: 'Test1234',
+      phone: '+7 (999) 123-45-67',
+      inn: '7707083893',
+      consentOffer: true,
+      ...over,
+    });
+
+    const created = () => prisma.user.create.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue(mockUser);
+    });
+
+    it('creates an individual with the country and an E.164 phone', async () => {
+      const result = await service.register(individual());
 
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
-      expect(prisma.user.create).toHaveBeenCalled();
+      expect(created()).toMatchObject({
+        email: 'new@example.com',
+        country: 'RU',
+        phone: '+79991234567',
+        fullName: 'Петров Иван',
+        companyVerifiedAt: null,
+      });
+      expect(companyLookup.lookup).not.toHaveBeenCalled();
     });
 
-    it('should throw ConflictException if email exists', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
+    it('rejects a phone that does not belong to the chosen country', async () => {
+      await expect(errorOf(service.register(individual({ phone: '+375 (29) 123-45-67' })))).resolves.toEqual({
+        status: 400,
+        code: 'INVALID_PHONE',
+      });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
 
-      await expect(
-        service.register({
-          email: 'test@example.com',
-          password: 'Test1234',
-          accountType: AccountType.LEGAL,
-          consentOffer: true,
-        }),
-      ).rejects.toThrow(ConflictException);
+    it('checks phone uniqueness on the normalised number', async () => {
+      prisma.user.findUnique.mockImplementation(({ where }: { where: { phone?: string } }) =>
+        Promise.resolve(where.phone === '+79991234567' ? mockUser : null),
+      );
+
+      await expect(errorOf(service.register(individual()))).resolves.toEqual({ status: 409, code: 'PHONE_TAKEN' });
+    });
+
+    it('rejects a registered email', async () => {
+      prisma.user.findUnique.mockImplementation(({ where }: { where: { email?: string } }) =>
+        Promise.resolve(where.email ? mockUser : null),
+      );
+
+      await expect(service.register(individual())).rejects.toThrow(ConflictException);
+    });
+
+    it('fills a business from the state register and marks it verified', async () => {
+      await service.register(legal());
+
+      expect(companyLookup.lookup).toHaveBeenCalledWith('RU', '7707083893');
+      expect(created()).toMatchObject({
+        accountType: AccountType.LEGAL,
+        country: 'RU',
+        inn: '7707083893',
+        companyName: 'ПАО СБЕРБАНК',
+        legalName: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО "СБЕРБАНК РОССИИ"',
+        kpp: '773601001',
+        ogrn: '1027700132195',
+        legalAddress: '117312, г Москва, ул Вавилова, д 19',
+        companyStatus: 'ACTIVE',
+        companySource: 'DADATA',
+        companyVerifiedAt: expect.any(Date),
+      });
+    });
+
+    it('ignores a company name typed by the client when the register answered', async () => {
+      await service.register(legal({ companyName: 'ООО «Подделка»' }));
+
+      expect(created().companyName).toBe('ПАО СБЕРБАНК');
+    });
+
+    it('refuses a company that is not active', async () => {
+      companyLookup.lookup.mockResolvedValue({ status: 'FOUND', company: { ...sber, status: 'LIQUIDATED' } });
+
+      await expect(errorOf(service.register(legal()))).resolves.toEqual({ status: 400, code: 'COMPANY_INACTIVE' });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('signs up a reorganising company with register data but unverified', async () => {
+      companyLookup.lookup.mockResolvedValue({ status: 'FOUND', company: { ...sber, status: 'REORGANIZING' } });
+
+      await service.register(legal());
+
+      expect(created()).toMatchObject({
+        companyName: 'ПАО СБЕРБАНК',
+        companyStatus: 'REORGANIZING',
+        companySource: 'DADATA',
+        companyVerifiedAt: null,
+      });
+    });
+
+    it('refuses a tax number the register does not know', async () => {
+      companyLookup.lookup.mockResolvedValue({ status: 'NOT_FOUND' });
+
+      await expect(errorOf(service.register(legal()))).resolves.toEqual({ status: 400, code: 'COMPANY_NOT_FOUND' });
+    });
+
+    it('accepts typed company data, unverified, while the register is unavailable', async () => {
+      companyLookup.lookup.mockResolvedValue({ status: 'UNAVAILABLE' });
+
+      await service.register(legal({ companyName: '  ООО «Оптторг»  ' }));
+
+      expect(created()).toMatchObject({
+        inn: '7707083893',
+        companyName: 'ООО «Оптторг»',
+        legalName: null,
+        companySource: null,
+        companyVerifiedAt: null,
+      });
+    });
+
+    it('needs a company name while the register is unavailable', async () => {
+      companyLookup.lookup.mockResolvedValue({ status: 'UNAVAILABLE' });
+
+      await expect(errorOf(service.register(legal()))).resolves.toEqual({ status: 400, code: 'COMPANY_NAME_REQUIRED' });
+    });
+
+    it('rejects an ИНН with wrong check digits before asking the register', async () => {
+      await expect(errorOf(service.register(legal({ inn: '7707083894' })))).resolves.toEqual({
+        status: 400,
+        code: 'INVALID_TAX_ID',
+      });
+      expect(companyLookup.lookup).not.toHaveBeenCalled();
+    });
+
+    it('registers a Belarusian ИП by УНП', async () => {
+      companyLookup.lookup.mockResolvedValue({
+        status: 'FOUND',
+        company: {
+          ...sber,
+          country: 'BY',
+          taxId: '190657494',
+          kind: 'INDIVIDUAL',
+          fullName: 'Индивидуальный предприниматель Иванов Иван Иванович',
+          shortName: null,
+          kpp: null,
+          ogrn: null,
+          source: 'BY_MNS',
+        },
+      });
+
+      await service.register(legal({ country: 'BY', inn: '190657494', phone: '+375 (29) 123-45-67' }));
+
+      expect(companyLookup.lookup).toHaveBeenCalledWith('BY', '190657494');
+      expect(created()).toMatchObject({
+        country: 'BY',
+        phone: '+375291234567',
+        inn: '190657494',
+        companyName: 'Индивидуальный предприниматель Иванов Иван Иванович',
+        companySource: 'BY_MNS',
+      });
+    });
+
+    it('limits sign-up attempts per client address (IPv6 by /64)', async () => {
+      (redis.checkRateLimit as jest.Mock).mockResolvedValue({ allowed: false, remaining: 0, retryAfter: 1200 });
+
+      await expect(errorOf(service.register(legal(), '2001:db8:1:2::abcd'))).resolves.toEqual({ status: 429, code: undefined });
+      expect(redis.checkRateLimit).toHaveBeenCalledWith('rate:register:2001:db8:1:2::/64', 10, 3600);
+      expect(companyLookup.lookup).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('still requires the offer consent from a business', async () => {
+      await expect(service.register(legal({ consentOffer: false }))).rejects.toThrow(BadRequestException);
     });
   });
 

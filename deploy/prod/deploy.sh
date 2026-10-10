@@ -40,6 +40,8 @@ TOKEN="$(curl -sSf -H 'Metadata-Flavor: Google' "$METADATA_TOKEN_URL" | jq -er .
 PAYLOAD="$(curl -sSf -H "Authorization: Bearer $TOKEN" \
   "https://payload.lockbox.api.cloud.yandex.net/lockbox/v1/secrets/$YC_LOCKBOX_SECRET_ID/payload")"
 secret() { jq -er --arg k "$1" '.entries[] | select(.key == $k) | .textValue' <<<"$PAYLOAD"; }
+# Optional keys: empty when Lockbox does not have them (the feature degrades).
+secret_optional() { jq -r --arg k "$1" '[.entries[] | select(.key == $k) | .textValue][0] // empty' <<<"$PAYLOAD"; }
 
 # Assignments (not inline substitutions) so a missing key stops the deploy.
 S3_ACCESS_KEY="$(secret S3_ACCESS_KEY)"
@@ -49,6 +51,8 @@ JWT_REFRESH_SECRET="$(secret JWT_REFRESH_SECRET)"
 POSTGRES_PASSWORD="$(secret POSTGRES_PASSWORD)"
 BACKUP_S3_ACCESS_KEY="$(secret BACKUP_S3_ACCESS_KEY)"
 BACKUP_S3_SECRET_KEY="$(secret BACKUP_S3_SECRET_KEY)"
+# Russian company lookup at sign-up; without it businesses register unverified.
+DADATA_API_KEY="$(secret_optional DADATA_API_KEY)"
 
 PREV_TAG="$(sed -n 's/^IMAGE_TAG=//p' .env 2>/dev/null || true)"
 
@@ -77,6 +81,7 @@ JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+DADATA_API_KEY=$DADATA_API_KEY
 EOF
 cat > backup.env.next <<EOF
 AWS_ACCESS_KEY_ID=$BACKUP_S3_ACCESS_KEY

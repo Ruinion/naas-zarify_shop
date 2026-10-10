@@ -90,6 +90,16 @@ class EnvironmentVariables {
   @IsOptional()
   @IsIn(['true', 'false'])
   SWAGGER_ENABLED?: 'true' | 'false';
+
+  // ─── Company registers ───
+
+  /**
+   * DaData API key: Russian company lookup by ИНН (and Belarus fallback).
+   * Unset = business sign-up in Russia falls back to manual, unverified entry.
+   */
+  @IsOptional()
+  @IsString()
+  DADATA_API_KEY?: string;
 }
 
 /** The value shipped in docker-compose.yml / .env.example for local development. */

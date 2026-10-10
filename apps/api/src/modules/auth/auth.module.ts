@@ -4,8 +4,11 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { RegistryModule } from '../registry/registry.module';
 
 @Module({
+  // Business sign-up re-checks the tax number in the state register.
+  imports: [RegistryModule],
   controllers: [AuthController],
   providers: [
     AuthService,

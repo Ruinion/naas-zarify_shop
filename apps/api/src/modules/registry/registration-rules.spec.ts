@@ -1,0 +1,196 @@
+import {
+  companySignupVerdict,
+  formatPhoneInput,
+  formatStoredPhone,
+  isSignupCountry,
+  isValidByUnp,
+  isValidRuInn,
+  isValidTaxId,
+  normalizeAnyPhone,
+  normalizePhone,
+  REGISTRATION_COUNTRIES,
+  SIGNUP_COUNTRIES,
+  type CompanyStatus,
+} from '@zarify/shared-types';
+
+// The sign-up rules live in packages/shared-types so the API, web and mobile
+// agree; they are tested here because that package has no test runner.
+
+describe('registration countries', () => {
+  it('enables exactly the sign-up countries', () => {
+    const enabled = REGISTRATION_COUNTRIES.filter((c) => c.enabled).map((c) => c.code);
+    expect(enabled).toEqual([...SIGNUP_COUNTRIES]);
+  });
+
+  it('names every country in every content language', () => {
+    for (const country of REGISTRATION_COUNTRIES) {
+      for (const lang of ['ru', 'en', 'tr', 'fa'] as const) {
+        expect(country.names[lang]).toBeTruthy();
+      }
+    }
+  });
+
+  it('recognises only enabled countries as sign-up countries', () => {
+    expect(isSignupCountry('RU')).toBe(true);
+    expect(isSignupCountry('BY')).toBe(true);
+    expect(isSignupCountry('TR')).toBe(false);
+    expect(isSignupCountry(undefined)).toBe(false);
+  });
+});
+
+describe('Russian ИНН', () => {
+  it.each(['7707083893', '7736207543', '500100732259'])('accepts %s (valid check digits)', (inn) => {
+    expect(isValidRuInn(inn)).toBe(true);
+  });
+
+  it.each([
+    ['7707083894', 'wrong check digit'],
+    ['500100732258', 'wrong 12th digit'],
+    ['500100732269', 'wrong 11th digit'],
+    ['770708389', '9 digits'],
+    ['77070838931', '11 digits'],
+    ['77070838a3', 'a letter'],
+    ['', 'empty'],
+  ])('rejects %s (%s)', (inn) => {
+    expect(isValidRuInn(inn)).toBe(false);
+  });
+});
+
+describe('Belarusian УНП', () => {
+  it('accepts 9 digits', () => expect(isValidByUnp('190657494')).toBe(true));
+  it.each(['19065749', '1906574940', '19065749a'])('rejects %s', (unp) => expect(isValidByUnp(unp)).toBe(false));
+  it('dispatches by country', () => {
+    expect(isValidTaxId('RU', '7707083893')).toBe(true);
+    expect(isValidTaxId('BY', '7707083893')).toBe(false);
+    expect(isValidTaxId('BY', '190657494')).toBe(true);
+  });
+});
+
+describe('company sign-up verdict', () => {
+  it.each<[CompanyStatus, string]>([
+    ['ACTIVE', 'VERIFIED'],
+    ['LIQUIDATED', 'BLOCKED'],
+    ['LIQUIDATING', 'BLOCKED'],
+    ['BANKRUPT', 'BLOCKED'],
+    ['REORGANIZING', 'REVIEW'],
+    ['SUSPENDED', 'REVIEW'],
+    ['UNKNOWN', 'REVIEW'],
+  ])('%s → %s', (status, verdict) => {
+    expect(companySignupVerdict({ status })).toBe(verdict);
+  });
+});
+
+describe('phones', () => {
+  describe('Russia', () => {
+    it.each([
+      '+7 (999) 123-45-67',
+      '+79991234567',
+      '89991234567',
+      '79991234567',
+      '9991234567',
+      '8 (999) 123 45 67',
+    ])('normalises %s', (raw) => {
+      expect(normalizePhone('RU', raw)).toBe('+79991234567');
+    });
+
+    it('accepts city numbers such as Saint Petersburg (812)', () => {
+      expect(normalizePhone('RU', '+7 (812) 345-67-89')).toBe('+78123456789');
+    });
+
+    it.each([
+      ['+7 (999) 123-45-6', 'incomplete'],
+      ['+7 (199) 123-45-67', 'no such area code'],
+      ['+375291234567', 'a Belarusian number'],
+      ['', 'empty'],
+    ])('rejects %s (%s)', (raw) => {
+      expect(normalizePhone('RU', raw)).toBeNull();
+    });
+
+    it('masks while typing', () => {
+      expect(formatPhoneInput('RU', '+7 9')).toBe('+7 (9');
+      expect(formatPhoneInput('RU', '+7 (999')).toBe('+7 (999');
+      expect(formatPhoneInput('RU', '+7 (999) 1234')).toBe('+7 (999) 123-4');
+      expect(formatPhoneInput('RU', '89991234567')).toBe('+7 (999) 123-45-67');
+      expect(formatPhoneInput('RU', '+7 (999) 123-45-6789')).toBe('+7 (999) 123-45-67');
+    });
+
+    it('lets backspace remove the closing bracket', () => {
+      // Deleting ")" from "+7 (999) 1" leaves "+7 (999 1": the digits stay.
+      expect(formatPhoneInput('RU', '+7 (999')).toBe('+7 (999');
+      expect(formatPhoneInput('RU', '+7 (99')).toBe('+7 (99');
+    });
+
+    it.each([
+      ['+7 +7 999 123-45-67', 'a full number pasted after the "+7 " the field starts with'],
+      ['+7 89991234567', 'a domestic number pasted after "+7 "'],
+      ['+7 +79991234567', 'an E.164 number pasted after "+7 "'],
+    ])('reads %s (%s)', (raw) => {
+      expect(normalizePhone('RU', raw)).toBe('+79991234567');
+      expect(formatPhoneInput('RU', raw)).toBe('+7 (999) 123-45-67');
+    });
+
+    it('rejects a number with an extra digit instead of cutting it', () => {
+      expect(normalizePhone('RU', '+7 999 123 45 678')).toBeNull();
+      expect(normalizePhone('RU', '+7 (812) 345-67-899')).toBeNull();
+      // …and the extra digit does not shift a Saint Petersburg number.
+      expect(formatPhoneInput('RU', '+7 (812) 345-67-899')).toBe('+7 (812) 345-67-89');
+    });
+
+    it('clears when everything after the prefix is deleted', () => {
+      expect(formatPhoneInput('RU', '+7 ')).toBe('');
+      expect(formatPhoneInput('RU', '')).toBe('');
+    });
+  });
+
+  describe('Belarus', () => {
+    it.each([
+      '+375 (29) 123-45-67',
+      '+375291234567',
+      '375291234567',
+      '80291234567',
+      '291234567',
+    ])('normalises %s', (raw) => {
+      expect(normalizePhone('BY', raw)).toBe('+375291234567');
+    });
+
+    it('accepts Minsk city numbers (17)', () => {
+      expect(normalizePhone('BY', '+375 (17) 123-45-67')).toBe('+375171234567');
+    });
+
+    it.each([
+      ['+375 (99) 123-45-67', 'no such operator code'],
+      ['+375 (29) 123-45', 'incomplete'],
+      ['+79991234567', 'a Russian number'],
+    ])('rejects %s (%s)', (raw) => {
+      expect(normalizePhone('BY', raw)).toBeNull();
+    });
+
+    it('masks while typing', () => {
+      expect(formatPhoneInput('BY', '+375 2')).toBe('+375 (2');
+      expect(formatPhoneInput('BY', '+375 (29')).toBe('+375 (29');
+      expect(formatPhoneInput('BY', '+375 (29) 12')).toBe('+375 (29) 12');
+      expect(formatPhoneInput('BY', '80291234567')).toBe('+375 (29) 123-45-67');
+    });
+
+    it.each(['+375 +375 29 123-45-67', '+375 80291234567'])('reads %s pasted after "+375 "', (raw) => {
+      expect(normalizePhone('BY', raw)).toBe('+375291234567');
+    });
+
+    it('rejects an extra digit', () => {
+      expect(normalizePhone('BY', '+375 (29) 123-45-678')).toBeNull();
+    });
+  });
+
+  it('finds the country of a number', () => {
+    expect(normalizeAnyPhone('8 (999) 123-45-67')).toBe('+79991234567');
+    expect(normalizeAnyPhone('+375 29 123 45 67')).toBe('+375291234567');
+    expect(normalizeAnyPhone('+90 555 123 45 67')).toBeNull();
+  });
+
+  it('formats stored numbers for display', () => {
+    expect(formatStoredPhone('+79991234567')).toBe('+7 (999) 123-45-67');
+    expect(formatStoredPhone('+375291234567')).toBe('+375 (29) 123-45-67');
+    expect(formatStoredPhone('+90 555 000')).toBe('+90 555 000');
+    expect(formatStoredPhone(null)).toBe('');
+  });
+});

@@ -28,6 +28,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { CurrencyModule } from './modules/currency/currency.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { UsersModule } from './modules/users/users.module';
+import { RegistryModule } from './modules/registry/registry.module';
 
 @Module({
   imports: [
@@ -100,6 +101,7 @@ import { UsersModule } from './modules/users/users.module';
     CurrencyModule,
     DashboardModule,
     UsersModule,
+    RegistryModule,
   ],
 })
 export class AppModule {}

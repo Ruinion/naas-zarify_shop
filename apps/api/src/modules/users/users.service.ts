@@ -25,6 +25,11 @@ function mayManage(actor: JwtUser, target: { id: string; role: string }): boolea
   return false;
 }
 
+/** The admin contract calls a legal entity COMPANY; the database says LEGAL. */
+function adminAccountType(accountType: string): AdminUserListItem['accountType'] {
+  return accountType === 'LEGAL' ? 'COMPANY' : 'INDIVIDUAL';
+}
+
 const ADMIN_USER_SELECT = {
   id: true,
   email: true,
@@ -67,7 +72,7 @@ export class UsersService {
       id: u.id,
       email: u.email,
       role: u.role as AdminUserListItem['role'],
-      accountType: u.accountType as AdminUserListItem['accountType'],
+      accountType: adminAccountType(u.accountType),
       fullName: u.fullName,
       companyName: u.companyName,
       phone: u.phone,
@@ -110,6 +115,12 @@ export class UsersService {
         phone: true,
         inn: true,
         kpp: true,
+        country: true,
+        ogrn: true,
+        legalAddress: true,
+        companyStatus: true,
+        companySource: true,
+        companyVerifiedAt: true,
         isBlocked: true,
         createdAt: true,
         language: true,
@@ -138,13 +149,19 @@ export class UsersService {
       id: user.id,
       email: user.email,
       role: user.role as AdminUserDetail['role'],
-      accountType: user.accountType as AdminUserDetail['accountType'],
+      accountType: adminAccountType(user.accountType),
       fullName: user.fullName,
       companyName: user.companyName,
       legalName: user.legalName,
       phone: user.phone,
       inn: user.inn,
       kpp: user.kpp,
+      country: (user.country as AdminUserDetail['country']) ?? null,
+      ogrn: user.ogrn,
+      legalAddress: user.legalAddress,
+      companyStatus: user.companyStatus as AdminUserDetail['companyStatus'],
+      companySource: user.companySource as AdminUserDetail['companySource'],
+      companyVerifiedAt: user.companyVerifiedAt?.toISOString() ?? null,
       isBlocked: user.isBlocked,
       createdAt: user.createdAt.toISOString(),
       language: user.language,

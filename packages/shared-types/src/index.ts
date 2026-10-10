@@ -1,6 +1,10 @@
 // ─── Zarify Shop — Shared Types ───
 // Used by: apps/api, apps/admin, apps/mobile
 
+import type { SignupCountry, CompanySource, CompanyStatus } from './registration';
+
+export * from './registration';
+
 // ─── Enums ───
 
 export enum Role {
@@ -111,12 +115,28 @@ export interface LoginDto {
   password: string;
 }
 
+/** POST /auth/register — mirrors apps/api/src/modules/auth/dto/register.dto.ts. */
 export interface RegisterDto {
+  accountType: 'INDIVIDUAL' | 'LEGAL';
+  /** Sign-up country; decides the phone mask and the tax-number rules. */
+  country: SignupCountry;
   email: string;
   password: string;
-  fullName?: string;
+  /** Any accepted input format; the server stores E.164. */
+  phone: string;
+  // Individual
+  lastName?: string;
+  firstName?: string;
+  middleName?: string;
+  // Legal entity / ИП: the tax number (ИНН in Russia, УНП in Belarus). The
+  // server looks it up in the state register and fills the company data itself;
+  // companyName is used only when the register is unavailable.
+  inn?: string;
   companyName?: string;
-  phone?: string;
+  // Consents
+  consentPersonalData?: boolean;
+  consentProcessing?: boolean;
+  consentOffer: boolean;
 }
 
 export interface AuthTokens {
@@ -186,6 +206,16 @@ export interface AdminUserDetail {
   phone: string | null;
   inn: string | null;
   kpp: string | null;
+  /** Sign-up country; null for accounts created before the country step. */
+  country: SignupCountry | null;
+  /** ОГРН / ОГРНИП (Russian companies). */
+  ogrn: string | null;
+  legalAddress: string | null;
+  companyStatus: CompanyStatus | null;
+  /** Where the company data came from; null = typed by the user, not verified. */
+  companySource: CompanySource | null;
+  /** When the state register confirmed the company; null = not verified. */
+  companyVerifiedAt: string | null;
   isBlocked: boolean;
   createdAt: string;
   language: string;

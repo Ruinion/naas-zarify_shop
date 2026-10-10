@@ -107,9 +107,18 @@ model User {
   fullName    String?  @map("full_name")
   companyName String?  @map("company_name")
   phone       String?  @unique
-  inn         String?  // Tax ID
+  inn         String?  // Tax ID: ИНН (Russia) or УНП (Belarus), by `country`
   kpp         String?  // Tax registration reason code
   legalName   String?  @map("legal_name")
+
+  // Sign-up country (null for accounts created before the country step) and
+  // the company as the state register knows it (legal entities / ИП).
+  country           Country?
+  ogrn              String?   // ОГРН / ОГРНИП (Russia)
+  legalAddress      String?   @map("legal_address")
+  companyStatus     String?   @map("company_status")   // ACTIVE, LIQUIDATED… (CompanyStatus)
+  companySource     String?   @map("company_source")   // DADATA | BY_MNS; null = typed by the user
+  companyVerifiedAt DateTime? @map("company_verified_at") // null = not verified by a register
   language    Language @default(RU)
   currency    Currency @default(RUB)
 

@@ -3,13 +3,16 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { SIGNUP_COUNTRIES, type SignupCountry } from '@zarify/shared-types';
 
 export enum AccountType {
   INDIVIDUAL = 'INDIVIDUAL',
@@ -22,6 +25,10 @@ export class RegisterDto {
   @ApiProperty({ enum: AccountType, example: 'INDIVIDUAL' })
   @IsEnum(AccountType)
   accountType: AccountType;
+
+  @ApiProperty({ enum: SIGNUP_COUNTRIES, example: 'RU', description: 'Sign-up country: phone mask and tax-number rules' })
+  @IsIn(SIGNUP_COUNTRIES as unknown as string[], { message: 'Sign-up is open for Russia and Belarus only' })
+  country: SignupCountry;
 
   @ApiProperty({ example: 'buyer@example.com' })
   @IsEmail()
@@ -57,27 +64,31 @@ export class RegisterDto {
   @Matches(LETTERS_PATTERN, { message: 'Middle name must contain only letters' })
   middleName?: string;
 
-  // ─── Legal entity fields ───
+  // ─── Legal entity / ИП fields ───
+  // The server looks the tax number up in the state register and stores the
+  // register's company data; companyName counts only while the register is
+  // unavailable (the account then stays unverified).
 
-  @ApiPropertyOptional({ example: 'ООО «Оптторг»' })
+  @ApiPropertyOptional({ example: '7707083893', description: 'ИНН (Russia: 10 digits company, 12 digits ИП) or УНП (Belarus: 9 digits)' })
   @ValidateIf((o) => o.accountType === AccountType.LEGAL)
-  @IsNotEmpty({ message: 'Company name is required for legal entities' })
+  @IsNotEmpty({ message: 'Tax number is required for business accounts' })
   @IsString()
-  companyName?: string;
-
-  @ApiPropertyOptional({ example: '7701234567' })
-  @ValidateIf((o) => o.accountType === AccountType.LEGAL)
-  @IsNotEmpty({ message: 'INN is required for legal entities' })
-  @IsString()
-  @Matches(/^\d{10}$|^\d{12}$/, { message: 'INN must be 10 or 12 digits' })
+  @Matches(/^\d{9}$|^\d{10}$|^\d{12}$/, { message: 'Tax number must be 9, 10 or 12 digits' })
   inn?: string;
+
+  @ApiPropertyOptional({ example: 'ООО «Оптторг»', description: 'Used only when the state register is unavailable' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  companyName?: string;
 
   // ─── Shared fields ───
 
-  @ApiPropertyOptional({ example: '+7 (999) 123-45-67' })
-  @IsOptional()
+  @ApiProperty({ example: '+7 (999) 123-45-67', description: 'Must match the country; stored as E.164' })
   @IsString()
-  phone?: string;
+  @IsNotEmpty({ message: 'Phone is required' })
+  @MaxLength(32)
+  phone: string;
 
   // ─── Consent fields ───
 

@@ -1,5 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { UserProfile } from '@zarify/shared-types';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  isSignupCountry,
+  normalizeAnyPhone,
+  normalizePhone,
+  type UserProfile,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
@@ -21,6 +26,21 @@ const PROFILE_SELECT = {
   currency: true,
 } as const;
 
+/** Company columns the state register owns once it has confirmed the company. */
+const REGISTER_OWNED = ['inn', 'kpp', 'legalName', 'companyName'] as const;
+
+interface ProfileOwner {
+  id: string;
+  email: string;
+  phone: string | null;
+  country: string | null;
+  inn: string | null;
+  kpp: string | null;
+  legalName: string | null;
+  companyName: string | null;
+  companyVerifiedAt: Date | null;
+}
+
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -39,21 +59,25 @@ export class ProfileService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserProfile> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = (await this.prisma.user.findUnique({ where: { id: userId } })) as ProfileOwner | null;
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    this.assertCompanyEditable(user, dto);
+    const phone = await this.checkedPhone(user, dto.phone);
+    const email = await this.checkedEmail(user, dto.email);
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         fullName: dto.fullName,
         companyName: dto.companyName,
-        phone: dto.phone,
+        phone,
         inn: dto.inn,
         kpp: dto.kpp,
         legalName: dto.legalName,
-        ...(dto.email && { email: dto.email.toLowerCase() }),
+        ...(email && { email }),
       },
       select: PROFILE_SELECT,
     });
@@ -77,5 +101,54 @@ export class ProfileService {
       select: PROFILE_SELECT,
     });
     return toUserProfile(updated);
+  }
+
+  /**
+   * A company the state register confirmed keeps the register's data: changing
+   * it here would leave forged data under the admin's "verified" badge. Forms
+   * that send the unchanged values back are fine.
+   */
+  private assertCompanyEditable(user: ProfileOwner, dto: UpdateProfileDto): void {
+    if (!user.companyVerifiedAt) return;
+    const changed = REGISTER_OWNED.filter((key) => dto[key] !== undefined && (dto[key] ?? null) !== (user[key] ?? null));
+    if (changed.length > 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: `Company data confirmed by the state register cannot be changed: ${changed.join(', ')}`,
+        code: 'COMPANY_DATA_LOCKED',
+      });
+    }
+  }
+
+  /** E.164 for the account's country (any sign-up country for older accounts); undefined = keep. */
+  private async checkedPhone(user: ProfileOwner, raw: string | undefined): Promise<string | undefined> {
+    if (raw === undefined || raw.trim() === '') return undefined;
+    const phone = isSignupCountry(user.country) ? normalizePhone(user.country, raw) : normalizeAnyPhone(raw);
+    if (!phone) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Phone number does not match the account country',
+        code: 'INVALID_PHONE',
+      });
+    }
+    if (phone !== user.phone) {
+      const owner = await this.prisma.user.findUnique({ where: { phone } });
+      if (owner && owner.id !== user.id) {
+        throw new ConflictException({ statusCode: 409, error: 'Conflict', message: 'Phone number is already registered', code: 'PHONE_TAKEN' });
+      }
+    }
+    return phone;
+  }
+
+  private async checkedEmail(user: ProfileOwner, raw: string | undefined): Promise<string | undefined> {
+    const email = raw?.trim().toLowerCase();
+    if (!email || email === user.email) return undefined;
+    const owner = await this.prisma.user.findUnique({ where: { email } });
+    if (owner && owner.id !== user.id) {
+      throw new ConflictException({ statusCode: 409, error: 'Conflict', message: 'Email is already registered', code: 'EMAIL_TAKEN' });
+    }
+    return email;
   }
 }
