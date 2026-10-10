@@ -11,6 +11,7 @@
 # Optional:
 #   OWNER_EMAIL        creates the first owner once (password: Lockbox OWNER_INITIAL_PASSWORD)
 #   ADMIN_ALLOW_CIDRS  space-separated CIDRs allowed to open the admin panel
+#   CATALOG_IMPORT     none (default) | dry-run | apply | photos — load apps/api/prisma/catalog
 #
 # Secrets never pass through GitHub: the server reads them from Lockbox with
 # its own service account (sa-vm-prod) through the instance metadata service.
@@ -115,6 +116,14 @@ if [ -s owner.env ]; then
   log "ensuring the first owner exists"
   docker compose run --rm owner
 fi
+# Only when asked for (workflow input catalog_import); covered by the dump above.
+case "${CATALOG_IMPORT:-none}" in
+  none) ;;
+  dry-run) log "catalog import: dry run"; docker compose run --rm catalog --dry-run ;;
+  apply) log "importing the catalog sheet"; docker compose run --rm catalog ;;
+  photos) log "attaching catalog photos"; docker compose run --rm catalog --photos-only ;;
+  *) echo "deploy: CATALOG_IMPORT must be none, dry-run, apply or photos" >&2; exit 2 ;;
+esac
 
 # ─── 6. Everything else ───
 log "starting $TAG"

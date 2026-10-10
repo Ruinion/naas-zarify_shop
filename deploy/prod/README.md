@@ -48,6 +48,26 @@ With `OWNER_EMAIL` set, every deploy makes sure an OWNER exists (once; later
 runs do nothing). The password is Lockbox `OWNER_INITIAL_PASSWORD` — sign in
 to the admin panel and change it.
 
+## Catalog sheet
+
+The category tree comes from the owner's spreadsheet,
+`apps/api/prisma/catalog/catalog-b2b-v2.csv` (format and rules in the README
+next to it). Automatic deploys never touch it. To load it, merge to `main`
+first, then Actions → Deploy production → *Run workflow* on `main` (each run
+is a full release) with **catalog_import**:
+
+- `dry-run` — prints the plan in the Deploy step's log: `+` creates, `~`
+  changes. Always read it before an `apply`.
+- `apply` — makes the shop match the sheet. The sheet wins for every node it
+  codes: a node deleted in the admin panel comes back, and a rename made there
+  is reverted. Nothing is ever deleted, and categories made in the admin panel
+  are left alone.
+- `photos` — only attaches photos uploaded to the bucket's `catalog/` folder
+  (named as in the sheet) to nodes that exist; it undoes no admin-panel edit.
+  Use this after uploading photos.
+
+It runs after the pre-migration dump, in one transaction.
+
 ## On the server
 
 The security group admits only 80/443 and no SSH key is installed. Boot and

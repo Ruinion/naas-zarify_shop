@@ -123,6 +123,19 @@ services:
       postgres:
         condition: service_healthy
 
+  # The owner's catalog sheet (apps/api/prisma/catalog) → category tree.
+  # An entrypoint (which also drops the image's CMD), so arguments append:
+  # `docker compose run --rm catalog --dry-run`.
+  catalog:
+    image: *api-image
+    profiles: ["ops"]
+    env_file: .env
+    environment: *api-env
+    entrypoint: ["node", "dist/cli/import-catalog.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   backup:
     image: ${REGISTRY}/mirror/aws-cli:2
     profiles: ["ops"]

@@ -13,6 +13,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      catalog_import:
+        description: Load the catalog sheet (apps/api/prisma/catalog) after migrations
+        type: choice
+        options: [none, dry-run, apply, photos]
+        default: none
 
 concurrency:
   group: deploy-production
@@ -157,4 +163,6 @@ jobs:
           BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
           OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
           ADMIN_ALLOW_CIDRS: ${{ vars.ADMIN_ALLOW_CIDRS }}
+          # Empty on the automatic (workflow_run) deploys: no import.
+          CATALOG_IMPORT: ${{ inputs.catalog_import || 'none' }}
         run: bash deploy/prod/deploy.sh "$SHA"
