@@ -20,8 +20,14 @@ set -a
 set +a
 KEY="postgres/zarify-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
 
-docker compose exec -T postgres pg_dump -U zarify -d zarify --format=custom --no-owner \
-  | rclone rcat "backup:$BACKUP_S3_BUCKET/$KEY"
+# rcat has already stored whatever arrived when pg_dump fails: remove that
+# partial dump so it can never be mistaken for the latest good one.
+if ! docker compose exec -T postgres pg_dump -U zarify -d zarify --format=custom --no-owner \
+  | rclone rcat "backup:$BACKUP_S3_BUCKET/$KEY"; then
+  rclone deletefile "backup:$BACKUP_S3_BUCKET/$KEY" 2>/dev/null || true
+  echo "backup: FAILED, nothing kept for $KEY" >&2
+  exit 1
+fi
 echo "backup: uploaded $BACKUP_S3_BUCKET/$KEY"
 
 rclone delete --min-age 30d "backup:$BACKUP_S3_BUCKET/postgres/" || echo "backup: could not prune old dumps" >&2

@@ -12,7 +12,7 @@ the database started fresh).
 | Hostnames | `naas-zarify.shop` (shop; `www.` redirects to it) · `api.naas-zarify.shop` · `admin.naas-zarify.shop`. DNS: REG.RU free servers (`ns1/ns2.reg.ru`), four A records → `91.105.197.213`. Set by the `SHOP_HOST` / `API_HOST` / `ADMIN_HOST` environment variables; changing them needs a deploy, which rebuilds web/admin with the new API URL. |
 | Server | `SL1.2-4096` (2 vCPU / 4 GB), boot volume `zarify-prod-boot` 40 GB `universal2` (survives server deletion), network `zarify-net` 10.20.0.0/24 behind router `zarify-router`, floating IP `91.105.197.213`, security group `zarify-web` (80/tcp, 443/tcp, 443/udp in). |
 | Images | GitHub Container Registry `ghcr.io/nitratum-sys/zarify-{api,web,admin}:<commit>` and `…/mirror/*`, pushed and pulled with each job's own `GITHUB_TOKEN` |
-| Secrets | GitHub environment `production` → secrets; the deploy job renders them into `.env`. Owner's copy of record: `C:\Users\qwe\.zarify\selectel\app-secrets.env` on the owner's PC |
+| Secrets | GitHub environment `production` → secrets (the environment only deploys from `main`); the deploy job renders them into `.env`. Owner's copy of record: `C:\Users\qwe\.zarify\selectel\app-secrets.env` on the owner's PC |
 | Media | bucket `zarify-prod-media` (public read, vHosted). The S3 API host does not serve anonymous reads: public links use the bucket's public domain, the `S3_PUBLIC_URL` variable (`https://<id>.selstorage.ru`) |
 | Dumps | bucket `zarify-prod-backups` (private, vHosted); `backup.sh` deletes dumps older than 30 days |
 | App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`, `backup.env`) |

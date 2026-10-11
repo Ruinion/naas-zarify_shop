@@ -24,7 +24,8 @@ set -euo pipefail
 TAG="${1:?usage: deploy.sh <image-tag>}"
 APP_DIR=/opt/zarify
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
-REGISTRY=ghcr.io/nitratum-sys
+# The workflow exports REGISTRY (ghcr.io/<repository owner>); same default here.
+REGISTRY="${REGISTRY:-ghcr.io/nitratum-sys}"
 
 log() { echo "[deploy $(date -u +%H:%M:%S)] $*"; }
 
@@ -43,7 +44,9 @@ install -m 0755 "$SRC_DIR/backup.sh" "$APP_DIR/backup.sh"
 cd "$APP_DIR"
 
 # ─── 2. Secrets → .env (app), backup.env (dumps), owner.env (first owner) ───
-PREV_TAG="$(sed -n 's/^IMAGE_TAG=//p' .env 2>/dev/null || true)"
+# The rollback target is the last release that passed its health check, not
+# whatever .env named last: a deploy that failed at pull or migrate never ran.
+PREV_TAG="$(cat .last-healthy-tag 2>/dev/null || true)"
 
 umask 077
 cat > .env.next <<EOF
@@ -75,18 +78,19 @@ JWT_REFRESH_EXPIRES_IN=7d
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 DADATA_API_KEY=${DADATA_API_KEY:-}
 EOF
-# rclone reads its S3 remote "backup" from these variables (backup.sh).
-cat > backup.env.next <<EOF
-RCLONE_CONFIG_BACKUP_TYPE=s3
-RCLONE_CONFIG_BACKUP_PROVIDER=Other
-RCLONE_CONFIG_BACKUP_ENDPOINT=$S3_ENDPOINT
-RCLONE_CONFIG_BACKUP_REGION=$S3_REGION
-RCLONE_CONFIG_BACKUP_FORCE_PATH_STYLE=false
-RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET=true
-RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID=${BACKUP_S3_ACCESS_KEY:-$S3_ACCESS_KEY}
-RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY=${BACKUP_S3_SECRET_KEY:-$S3_SECRET_KEY}
-BACKUP_S3_BUCKET=$BACKUP_S3_BUCKET
-EOF
+# rclone reads its S3 remote "backup" from these variables. backup.sh sources
+# the file with bash, so every value is written shell-escaped (%q).
+{
+  printf 'RCLONE_CONFIG_BACKUP_TYPE=s3\n'
+  printf 'RCLONE_CONFIG_BACKUP_PROVIDER=Other\n'
+  printf 'RCLONE_CONFIG_BACKUP_ENDPOINT=%q\n' "$S3_ENDPOINT"
+  printf 'RCLONE_CONFIG_BACKUP_REGION=%q\n' "$S3_REGION"
+  printf 'RCLONE_CONFIG_BACKUP_FORCE_PATH_STYLE=false\n'
+  printf 'RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET=true\n'
+  printf 'RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID=%q\n' "${BACKUP_S3_ACCESS_KEY:-$S3_ACCESS_KEY}"
+  printf 'RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY=%q\n' "${BACKUP_S3_SECRET_KEY:-$S3_SECRET_KEY}"
+  printf 'BACKUP_S3_BUCKET=%q\n' "$BACKUP_S3_BUCKET"
+} > backup.env.next
 if [ -n "${OWNER_EMAIL:-}" ]; then
   printf 'OWNER_EMAIL=%s\nOWNER_PASSWORD=%s\n' "$OWNER_EMAIL" "$OWNER_INITIAL_PASSWORD" > owner.env.next
 else
@@ -104,7 +108,9 @@ log "pulling images for $TAG"
 docker compose pull --quiet caddy api web admin postgres redis
 
 # ─── 4. Database: start it, dump it, migrate, first owner ───
-docker compose up -d postgres redis
+# --wait: a first start (initdb) or a recreated container is not ready for
+# pg_dump the moment `up` returns.
+docker compose up -d --wait postgres redis
 # A failed dump stops here, before anything changes: the old release keeps running.
 log "backing up the database before migrations"
 bash "$APP_DIR/backup.sh"
@@ -129,8 +135,9 @@ docker compose up -d --remove-orphans
 
 disk_report() { df -h / | sed 's/^/[disk] /' || true; }
 
+# Up to 5 minutes: on a new server Caddy first has to get its certificates.
 healthy() {
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 60); do
     if curl -sSf --max-time 5 --resolve "$API_HOST:443:127.0.0.1" "https://$API_HOST/health" >/dev/null 2>&1 &&
        curl -sSf --max-time 10 --resolve "$SHOP_HOST:443:127.0.0.1" -o /dev/null "https://$SHOP_HOST/" 2>/dev/null; then
       return 0
@@ -142,6 +149,7 @@ healthy() {
 
 if healthy; then
   log "healthy: https://$API_HOST, https://$SHOP_HOST, https://$ADMIN_HOST"
+  echo "$TAG" > .last-healthy-tag
   # Keep only the images that run; a rollback pulls again inside its own job.
   docker image prune -af >/dev/null || true
   disk_report

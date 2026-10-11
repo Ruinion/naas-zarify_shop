@@ -61,9 +61,13 @@ jobs:
       - name: Mirror third-party runtime images
         # The server pulls only from ghcr.io; Docker Hub is unreliable from
         # Russian cloud networks. Each line: <source> <name under mirror/>.
+        # The source annotation links each package to this repository, so the
+        # deploy job's GITHUB_TOKEN may pull it (all three are multi-arch indexes).
         run: |
           while read -r src dst; do
-            docker buildx imagetools create --tag "$REGISTRY/mirror/$dst" "$src"
+            docker buildx imagetools create \
+              --annotation "index:org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+              --tag "$REGISTRY/mirror/$dst" "$src"
           done <<'EOF'
           caddy:2-alpine caddy:2-alpine
           postgres:16-alpine postgres:16-alpine
