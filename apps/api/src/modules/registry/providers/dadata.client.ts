@@ -42,7 +42,7 @@ const STATUSES: readonly CompanyStatus[] = ['ACTIVE', 'LIQUIDATING', 'LIQUIDATED
 
 /**
  * DaData "find by id" API — Russian companies and ИП by ИНН/ОГРН, Belarusian by
- * УНП. Free plan: 10,000 requests a day. Key: DADATA_API_KEY (Lockbox).
+ * УНП. Free plan: 10,000 requests a day. Key: DADATA_API_KEY (GitHub `production` secret).
  */
 @Injectable()
 export class DadataClient {

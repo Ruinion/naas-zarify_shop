@@ -1,52 +1,57 @@
-# Production — one server in Yandex Cloud
+# Production — one server in Selectel (Moscow)
 
-Everything runs on one VM (`zarify-prod`, folder `zarify-prod`, ru-central1-a)
-with docker compose: Caddy (HTTPS from Let's Encrypt), api, web, admin,
-PostgreSQL 16 and Redis 7. Media lives in Object Storage; the database is
-dumped to a private bucket every night.
+Everything runs on one cloud server (`zarify-prod`, Selectel account 709287,
+project **NAAS ZARIFY SHOP**, pool **ru-7**, zone ru-7a) with docker compose:
+Caddy (HTTPS from Let's Encrypt), api, web, admin, PostgreSQL 16 and Redis 7.
+Media lives in Selectel S3; the database is dumped to a private bucket every
+night. Moved from Yandex Cloud on 2026-10-11 (that account became unavailable;
+the database started fresh).
 
 | Piece | Where |
 |-------|-------|
-| Hostnames | `naas-zarify.shop` (shop; `www.` redirects to it) · `api.naas-zarify.shop` · `admin.naas-zarify.shop`. DNS: REG.RU free servers (`ns1/ns2.reg.ru`), four A records → `158.160.44.152`. Set by the `SHOP_HOST` / `API_HOST` / `ADMIN_HOST` environment variables; changing them needs a deploy, which rebuilds web/admin with the new API URL. |
-| Images | Container Registry `cr.yandex/<YC_REGISTRY_ID>/zarify-{api,web,admin}:<commit>` and `…/mirror/*` |
-| Secrets | Lockbox `zarify-prod-env` — read by the server's own service account, never by GitHub |
-| Media | bucket `zarify-prod-media` (public read) |
-| Dumps | bucket `zarify-prod-backups` (private, versioned, 30-day expiry) |
-| App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`) |
-| Disks | `zarify-prod-boot` 10 GB SSD: OS, runner, swap and the **images**, because Docker 29 keeps them in containerd's store under `/var/lib/containerd`. `zarify-prod-docker` 20 GB HDD, device `docker-data`, mounted at `/var/lib/docker`: the **volumes** (PostgreSQL, Redis, Caddy certificates) and container logs. Sizes follow the zone `ru-central1-a` quotas of 2026-10-10. Both disks survive VM deletion. |
+| Hostnames | `naas-zarify.shop` (shop; `www.` redirects to it) · `api.naas-zarify.shop` · `admin.naas-zarify.shop`. DNS: REG.RU free servers (`ns1/ns2.reg.ru`), four A records → `91.105.197.213`. Set by the `SHOP_HOST` / `API_HOST` / `ADMIN_HOST` environment variables; changing them needs a deploy, which rebuilds web/admin with the new API URL. |
+| Server | `SL1.2-4096` (2 vCPU / 4 GB), boot volume `zarify-prod-boot` 40 GB `universal2` (survives server deletion), network `zarify-net` 10.20.0.0/24 behind router `zarify-router`, floating IP `91.105.197.213`, security group `zarify-web` (80/tcp, 443/tcp, 443/udp in). |
+| Images | GitHub Container Registry `ghcr.io/nitratum-sys/zarify-{api,web,admin}:<commit>` and `…/mirror/*`, pushed and pulled with each job's own `GITHUB_TOKEN` |
+| Secrets | GitHub environment `production` → secrets; the deploy job renders them into `.env`. Owner's copy of record: `C:\Users\qwe\.zarify\selectel\app-secrets.env` on the owner's PC |
+| Media | bucket `zarify-prod-media` (public read), `https://s3.ru-7.storage.selcloud.ru/zarify-prod-media/<key>` |
+| Dumps | bucket `zarify-prod-backups` (private); `backup.sh` deletes dumps older than 30 days |
+| App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`, `backup.env`) |
 
 ## How a release ships
 
 1. Merge to `main` → **CI** runs.
 2. CI green → **Deploy production** (`.github/workflows/deploy-prod.yml`):
-   - `images` (GitHub-hosted) gets a short-lived Yandex token through OIDC,
-     builds and pushes the three images tagged with the commit, and mirrors the
-     third-party images.
+   - `images` (GitHub-hosted) builds and pushes the three images tagged with
+     the commit to ghcr.io, and mirrors the third-party images there.
    - `deploy` runs on the server's own runner (`zarify-prod` label):
-     `deploy.sh <commit>` renders `.env` from Lockbox, pulls, dumps the
-     database to the backups bucket (a failed dump stops the deploy before
-     anything changes), migrates, starts, health-checks over HTTPS, and rolls
-     back to the previous tag if unhealthy.
+     `deploy.sh <commit>` renders `.env` from the environment's secrets, pulls,
+     dumps the database to the backups bucket (a failed dump stops the deploy
+     before anything changes), migrates, starts, health-checks over HTTPS, and
+     rolls back to the previous tag if unhealthy.
 3. Re-deploy any time: Actions → Deploy production → *Run workflow* (deploys
    the head of `main`).
 
 Configuration that is not secret lives in the GitHub `production` environment
-variables (hosts, bucket names, registry and Lockbox ids, `OWNER_EMAIL`,
-optional `ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY`, `YANDEX_SUGGEST_KEY`).
+variables: hosts, `S3_ENDPOINT` (`https://s3.ru-7.storage.selcloud.ru`),
+`S3_REGION` (`ru-7`), bucket names, `OWNER_EMAIL`, optional
+`ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY`, `YANDEX_SUGGEST_KEY`.
 
 ## Changing a secret
 
-Add a new version of Lockbox `zarify-prod-env` (keys: `POSTGRES_PASSWORD`,
-`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
-`BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `OWNER_INITIAL_PASSWORD`), then
-re-run the deploy. `POSTGRES_PASSWORD` is only read when the database volume is
-first created — changing it later also needs `ALTER USER zarify PASSWORD …`.
+Secrets: `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
+`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `BACKUP_S3_ACCESS_KEY`,
+`BACKUP_S3_SECRET_KEY`, `OWNER_INITIAL_PASSWORD`, `DADATA_API_KEY`. Update the
+owner's copy, then `gh secret set <NAME> --env production -R nitratum-sys/b2b_shop`
+(the value on stdin) and re-run the deploy. `POSTGRES_PASSWORD` is only read
+when the database volume is first created — changing it later also needs
+`ALTER USER zarify PASSWORD …`. S3 keys are made in the Selectel panel: IAM →
+service user → Доступ → S3-ключи, on project NAAS ZARIFY SHOP.
 
 ## First owner
 
 With `OWNER_EMAIL` set, every deploy makes sure an OWNER exists (once; later
-runs do nothing). The password is Lockbox `OWNER_INITIAL_PASSWORD` — sign in
-to the admin panel and change it.
+runs do nothing). The password is the secret `OWNER_INITIAL_PASSWORD` (owner's
+copy in `app-secrets.env`) — sign in to the admin panel and change it.
 
 ## Catalog sheet
 
@@ -62,18 +67,20 @@ is a full release) with **catalog_import**:
   codes: a node deleted in the admin panel comes back, and a rename made there
   is reverted. Nothing is ever deleted, and categories made in the admin panel
   are left alone.
-- `photos` — only attaches photos uploaded to the bucket's `catalog/` folder
-  (named as in the sheet) to nodes that exist; it undoes no admin-panel edit.
-  Use this after uploading photos.
+- `photos` — only attaches photos uploaded to the media bucket's `catalog/`
+  folder (named as in the sheet) to nodes that exist; it undoes no admin-panel
+  edit. Use this after uploading photos.
 
 It runs after the pre-migration dump, in one transaction.
 
 ## On the server
 
-The security group admits only 80/443 and no SSH key is installed. Boot and
-cloud-init logs: `yc compute instance get-serial-port-output zarify-prod`. For
-a shell, temporarily add an SSH key to the VM metadata and allow port 22 from
-your own IP in `zarify-prod-vm` (remove both afterwards), then:
+The security group admits only 80/443. The server has the SSH key
+`zarify-emergency` (private half: `C:\Users\qwe\.zarify\selectel\id_ed25519`
+on the owner's PC); for a shell, temporarily add an ingress rule for 22/tcp
+from your own IP to `zarify-web` (remove it afterwards) and
+`ssh -i …\id_ed25519 root@91.105.197.213` (try `ubuntu@` if the image's
+default user differs). The Selectel panel also has a web console. Then:
 
 ```bash
 cd /opt/zarify
@@ -89,16 +96,11 @@ Restore a dump: see the comment at the top of `backup.sh`.
 
 `cloud-init.yaml` is the whole server setup. Render it with a fresh runner
 registration token (`gh api -X POST repos/nitratum-sys/b2b_shop/actions/runners/registration-token`,
-valid one hour) and the current `actions/runner` version, then create the VM
-with the static IP, the `zarify-prod-vm` security group and the `sa-vm-prod`
-service account. Attach the existing `zarify-prod-docker` disk with device
-name `docker-data` to keep the database. cloud-init formats it only when it
-has no filesystem. Without that disk, the database comes back from the latest
-dump.
+valid one hour) and the current `actions/runner` version, and pass it as the
+server's user data. Boot the new server from the existing `zarify-prod-boot`
+volume to keep everything, or from a fresh Ubuntu 24.04 volume — then the
+database comes back from the latest dump. Move the floating IP over and the
+DNS stays as it is.
 
-**Watch the disks.** Every deploy log ends with `[disk]` lines (`df` for `/`
-and `/var/lib/docker`). After a healthy deploy every unused image is pruned,
-so the system disk holds one release. A rollback or the backup job pulls what
-it needs again. To grow the data disk, resize it in the console, then run
-`sudo resize2fs /dev/disk/by-id/virtio-docker-data`. Move to SSD once the
-zone quota allows.
+Every deploy log ends with a `[disk]` line (`df /`). After a healthy deploy
+every unused image is pruned, so the disk holds one release.

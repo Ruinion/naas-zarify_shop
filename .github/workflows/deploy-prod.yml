@@ -1,12 +1,15 @@
 name: Deploy production
 
 # Runs after CI passes on main (or by hand). Two jobs:
-#   images  — GitHub-hosted: builds and pushes api/web/admin to Yandex Container
-#             Registry, and mirrors the third-party runtime images there too.
-#   deploy  — the self-hosted runner ON the production server runs deploy.sh.
-# No cloud credentials are stored in GitHub: `images` exchanges GitHub's OIDC
-# token for a short-lived Yandex IAM token (workload identity federation), and
-# the server uses its own service account through the metadata service.
+#   images  — GitHub-hosted: builds and pushes api/web/admin to the GitHub
+#             Container Registry (ghcr.io), and mirrors the third-party runtime
+#             images there too.
+#   deploy  — the self-hosted runner ON the production server (Selectel, Moscow
+#             pool ru-7) runs deploy.sh.
+# No cloud credentials are needed for images: both jobs use the workflow's own
+# short-lived GITHUB_TOKEN for ghcr.io. The app's runtime secrets live in the
+# GitHub `production` environment and reach only the deploy job, which renders
+# them into the server's .env.
 on:
   workflow_run:
     workflows: [CI]
@@ -26,11 +29,12 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
+  packages: write
 
 env:
   # The commit CI tested (workflow_run) or the branch head (manual run).
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
 
 jobs:
   images:
@@ -44,47 +48,18 @@ jobs:
         with:
           ref: ${{ env.SHA }}
 
-      - name: Yandex Cloud IAM token (OIDC exchange, nothing stored)
-        id: yc
-        uses: actions/github-script@v7
-        env:
-          AUDIENCE: ${{ vars.YC_OIDC_AUDIENCE }}
-          SA_ID: ${{ vars.YC_SA_ID }}
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
-          script: |
-            const idToken = await core.getIDToken(process.env.AUDIENCE);
-            const res = await fetch('https://auth.yandex.cloud/oauth/token', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: new URLSearchParams({
-                grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
-                requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
-                audience: process.env.SA_ID,
-                subject_token: idToken,
-                subject_token_type: 'urn:ietf:params:oauth:token-type:id_token',
-              }),
-            });
-            const body = await res.json();
-            if (!res.ok || !body.access_token) {
-              // The error fields carry no secret. A subject mismatch shows up
-              // here: this repo issues immutable subjects with owner/repo ids,
-              // repo:nitratum-sys@<id>/b2b_shop@<id>:environment:production.
-              core.setFailed(`token exchange failed: HTTP ${res.status} ${body.error || ''} ${body.error_description || ''}`.trim());
-              return;
-            }
-            core.setSecret(body.access_token);
-            core.setOutput('token', body.access_token);
-
-      - name: Log in to Container Registry
-        run: echo "${{ steps.yc.outputs.token }}" | docker login --username iam --password-stdin cr.yandex
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Mirror third-party runtime images
-        env:
-          REGISTRY: cr.yandex/${{ vars.YC_REGISTRY_ID }}
-        # The server pulls only from our registry; Docker Hub is unreliable from
+        # The server pulls only from ghcr.io; Docker Hub is unreliable from
         # Russian cloud networks. Each line: <source> <name under mirror/>.
         run: |
           while read -r src dst; do
@@ -93,11 +68,10 @@ jobs:
           caddy:2-alpine caddy:2-alpine
           postgres:16-alpine postgres:16-alpine
           redis:7-alpine redis:7-alpine
-          amazon/aws-cli:latest aws-cli:2
           EOF
 
-      # provenance/sbom off: the attestation manifest buildx adds by default is
-      # refused by Yandex Container Registry ("Cannot read manifest data").
+      # The source label links each package to this repository, so the deploy
+      # job's GITHUB_TOKEN may pull it.
       - name: Build & push api
         uses: docker/build-push-action@v6
         with:
@@ -106,7 +80,8 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-api:${{ env.SHA }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: ${{ env.REGISTRY }}/zarify-api:${{ env.SHA }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
@@ -118,11 +93,12 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
             NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=${{ vars.YANDEX_MAPS_JS_KEY }}
             NEXT_PUBLIC_YANDEX_SUGGEST_KEY=${{ vars.YANDEX_SUGGEST_KEY }}
-          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-web:${{ env.SHA }}
+          tags: ${{ env.REGISTRY }}/zarify-web:${{ env.SHA }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 
@@ -134,9 +110,10 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
-          tags: cr.yandex/${{ vars.YC_REGISTRY_ID }}/zarify-admin:${{ env.SHA }}
+          tags: ${{ env.REGISTRY }}/zarify-admin:${{ env.SHA }}
           cache-from: type=gha,scope=admin
           cache-to: type=gha,mode=max,scope=admin
 
@@ -145,6 +122,9 @@ jobs:
     needs: images
     runs-on: [self-hosted, zarify-prod]
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout deploy files
         uses: actions/checkout@v5
@@ -154,15 +134,26 @@ jobs:
 
       - name: Deploy
         env:
-          YC_REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
-          YC_LOCKBOX_SECRET_ID: ${{ vars.YC_LOCKBOX_SECRET_ID }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           API_HOST: ${{ vars.API_HOST }}
           SHOP_HOST: ${{ vars.SHOP_HOST }}
           ADMIN_HOST: ${{ vars.ADMIN_HOST }}
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_REGION: ${{ vars.S3_REGION }}
           S3_BUCKET: ${{ vars.S3_BUCKET }}
           BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
           OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
           ADMIN_ALLOW_CIDRS: ${{ vars.ADMIN_ALLOW_CIDRS }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          OWNER_INITIAL_PASSWORD: ${{ secrets.OWNER_INITIAL_PASSWORD }}
+          DADATA_API_KEY: ${{ secrets.DADATA_API_KEY }}
           # Empty on the automatic (workflow_run) deploys: no import.
           CATALOG_IMPORT: ${{ inputs.catalog_import || 'none' }}
         run: bash deploy/prod/deploy.sh "$SHA"

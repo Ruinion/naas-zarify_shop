@@ -1,19 +1,20 @@
 #cloud-config
-# First boot of the Zarify production server (Ubuntu 24.04, Yandex Cloud).
-# Passed as `user-data` when the VM is created; the placeholders
-# __RUNNER_VERSION__ and __RUNNER_TOKEN__ are filled in at that moment (the
-# registration token expires one hour after it is issued).
+# First boot of the Zarify production server (Ubuntu 24.04, Selectel cloud
+# server, project NAAS ZARIFY SHOP, pool ru-7). Passed as `user_data` when the
+# server is created; the placeholders __RUNNER_VERSION__ and __RUNNER_TOKEN__
+# are filled in at that moment (the registration token expires one hour after
+# it is issued).
 #
-# Result: Docker + compose from Ubuntu's own repositories, a `runner` user
-# running the GitHub Actions runner (labels: zarify-prod), /opt/zarify for the
-# app, Docker data on the "docker-data" disk when attached, nightly database
-# dumps, 1 GB swap, rotated container logs, and no container access to the
-# cloud metadata service.
+# Result: Docker + compose and rclone from Ubuntu's own repositories, a
+# `runner` user running the GitHub Actions runner (labels: zarify-prod),
+# /opt/zarify for the app, nightly database dumps, 1 GB swap, rotated
+# container logs, and no container access to the cloud metadata service.
 
 package_update: true
 packages:
   - docker.io
   - docker-compose-v2
+  - rclone
   - jq
   - curl
   - git
@@ -22,27 +23,6 @@ packages:
 swap:
   filename: /swapfile
   size: 1073741824
-
-# Docker's data (images, volumes incl. PostgreSQL, container logs) lives on a
-# second disk when the VM has one with device name "docker-data", so a small
-# system disk is enough. bootcmd runs on every boot, before packages are
-# installed, so Docker never writes to the system disk. The disk is formatted
-# only once: never when a filesystem is already on it, and never twice from the
-# same system disk (marker file), so a reboot or a re-attach cannot wipe it.
-bootcmd:
-  - - sh
-    - -c
-    - |
-      DEV=/dev/disk/by-id/virtio-docker-data
-      for i in 1 2 3 4 5 6 7 8 9 10; do [ -e "$DEV" ] && break; sleep 1; done
-      [ -e "$DEV" ] || exit 0
-      if [ ! -e /etc/zarify-docker-data.formatted ]; then
-        blkid -p "$DEV" >/dev/null 2>&1 || mkfs.ext4 -q -L docker-data "$DEV"
-        touch /etc/zarify-docker-data.formatted
-      fi
-      mkdir -p /var/lib/docker
-      grep -q 'LABEL=docker-data' /etc/fstab || echo 'LABEL=docker-data /var/lib/docker ext4 defaults,nofail 0 2' >> /etc/fstab
-      mountpoint -q /var/lib/docker || mount /var/lib/docker
 
 # The docker group is joined in runcmd: here (before packages) cloud-init would
 # create it as a regular group and the docker.io package expects a system one.
@@ -58,14 +38,13 @@ write_files:
     content: |
       {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
 
-  # The system disk is small: keep the system journal small too.
   - path: /etc/systemd/journald.conf.d/zarify.conf
     content: |
       [Journal]
       SystemMaxUse=200M
 
-  # Containers must not borrow the server's cloud identity (registry pull,
-  # Lockbox read): only the host itself talks to the metadata service.
+  # The metadata service serves this file (with the runner registration
+  # token in it): only the host itself talks to it, never a container.
   - path: /etc/systemd/system/zarify-block-metadata.service
     content: |
       [Unit]
@@ -82,7 +61,7 @@ write_files:
   - path: /etc/systemd/system/zarify-backup.service
     content: |
       [Unit]
-      Description=Zarify nightly PostgreSQL dump to Object Storage
+      Description=Zarify nightly PostgreSQL dump to S3
       After=docker.service
       Requires=docker.service
       [Service]

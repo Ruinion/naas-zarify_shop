@@ -1,11 +1,11 @@
-# Zarify Shop — production, one server (Yandex Cloud, folder zarify-prod).
+# Zarify Shop — production, one server (Selectel, project NAAS ZARIFY SHOP, pool ru-7).
 #
 # Lives in /opt/zarify on the server next to:
-#   .env         rendered by deploy.sh: runtime config + secrets from Lockbox
-#   backup.env   rendered by deploy.sh: the backup key only (never given to the app)
+#   .env         rendered by deploy.sh: runtime config + secrets from the GitHub environment
+#   backup.env   rendered by deploy.sh: rclone's backup remote (never given to the app)
 #   Caddyfile
-# Every image comes from our own registry (${REGISTRY}); third-party images are
-# mirrored there by CI, so the server never depends on Docker Hub.
+# Every image comes from our ghcr.io namespace (${REGISTRY}); third-party images
+# are mirrored there by CI, so the server never depends on Docker Hub.
 name: zarify
 
 x-api-image: &api-image ${REGISTRY}/zarify-api:${IMAGE_TAG}
@@ -135,13 +135,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-
-  backup:
-    image: ${REGISTRY}/mirror/aws-cli:2
-    profiles: ["ops"]
-    env_file: backup.env
-    environment:
-      AWS_DEFAULT_REGION: ru-central1
 
 volumes:
   postgres_data:
