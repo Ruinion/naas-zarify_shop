@@ -51,10 +51,14 @@ export const useCheckoutStore = create<CheckoutState>()(
  * that, or a reload mid-flow would bounce back to step one.
  */
 export function useCheckoutHydrated(): boolean {
-  const [hydrated, setHydrated] = useState(() => useCheckoutStore.persist.hasHydrated());
+  // `persist` is absent on the server (no sessionStorage), so the pre-render
+  // and the first client render both report "not hydrated".
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    const unsubscribe = useCheckoutStore.persist.onFinishHydration(() => setHydrated(true));
-    if (useCheckoutStore.persist.hasHydrated()) setHydrated(true);
+    const api = useCheckoutStore.persist;
+    if (!api) return;
+    const unsubscribe = api.onFinishHydration(() => setHydrated(true));
+    if (api.hasHydrated()) setHydrated(true);
     return unsubscribe;
   }, []);
   return hydrated;

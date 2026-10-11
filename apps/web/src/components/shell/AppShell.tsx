@@ -25,9 +25,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // localStorage. They rehydrate after mount so server and client markup
   // agree on the first render.
   useEffect(() => {
-    useFavoritesStore.persist.rehydrate();
-    useSearchStore.persist.rehydrate();
-    useCheckoutStore.persist.rehydrate();
+    void useFavoritesStore.persist?.rehydrate();
+    void useSearchStore.persist?.rehydrate();
+    void useCheckoutStore.persist?.rehydrate();
   }, []);
 
   return (
