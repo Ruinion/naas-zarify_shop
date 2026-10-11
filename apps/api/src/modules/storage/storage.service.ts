@@ -10,6 +10,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as sharp from 'sharp';
 import * as crypto from 'crypto';
 import * as path from 'path';
+import { forcePathStyle, publicBaseUrl } from '../../common/storage/public-url';
 
 export interface UploadResult {
   key: string;
@@ -31,11 +32,14 @@ export class StorageService {
   private readonly s3: S3Client;
   private readonly bucket: string;
   private readonly endpoint: string;
+  /** Prefix of every public object URL; see common/storage/public-url.ts. */
+  private readonly publicBase: string;
   private readonly logger = new Logger(StorageService.name);
 
   constructor(private readonly config: ConfigService) {
     this.endpoint = this.config.get<string>('S3_ENDPOINT', 'http://localhost:9000');
     this.bucket = this.config.get<string>('S3_BUCKET', 'zarify-media');
+    this.publicBase = publicBaseUrl(this.endpoint, this.bucket, this.config.get<string>('S3_PUBLIC_URL'));
 
     this.s3 = new S3Client({
       endpoint: this.endpoint,
@@ -44,7 +48,8 @@ export class StorageService {
         accessKeyId: this.config.get<string>('S3_ACCESS_KEY', 'minioadmin'),
         secretAccessKey: this.config.get<string>('S3_SECRET_KEY', 'minioadmin'),
       },
-      forcePathStyle: true, // Required for MinIO
+      // MinIO needs path style; Selectel's buckets are virtual-hosted.
+      forcePathStyle: forcePathStyle(this.config.get<string>('S3_FORCE_PATH_STYLE')),
     });
   }
 
@@ -148,10 +153,10 @@ export class StorageService {
     return getSignedUrl(this.s3, command, { expiresIn: PRESIGNED_URL_EXPIRY });
   }
 
-  // ─── Public URL (for MinIO public bucket) ───
+  // ─── Public URL ───
 
   getPublicUrl(key: string): string {
-    return `${this.endpoint}/${this.bucket}/${key}`;
+    return `${this.publicBase}/${key}`;
   }
 
   /**
@@ -159,7 +164,7 @@ export class StorageService {
    * other URL — so a stored link to somewhere else can never delete an object.
    */
   keyFromUrl(url: string): string | null {
-    const prefix = `${this.endpoint}/${this.bucket}/`;
+    const prefix = `${this.publicBase}/`;
     if (!url.startsWith(prefix)) return null;
     const key = decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]);
     return key || null;

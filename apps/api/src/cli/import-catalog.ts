@@ -13,7 +13,8 @@
  * attaches them without touching anything else.
  *
  * Env: DATABASE_URL; S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY,
- * S3_SECRET_KEY for photos (without them the tree is imported without photos).
+ * S3_SECRET_KEY for photos (without them the tree is imported without photos),
+ * S3_PUBLIC_URL and S3_FORCE_PATH_STYLE as the API reads them.
  */
 import { readFileSync } from 'fs';
 import * as path from 'path';
@@ -73,6 +74,8 @@ async function photoSource(enabled: boolean): Promise<CatalogPhotos> {
       region: env.S3_REGION ?? 'us-east-1',
       accessKeyId: env.S3_ACCESS_KEY,
       secretAccessKey: env.S3_SECRET_KEY,
+      publicUrl: env.S3_PUBLIC_URL,
+      pathStyle: env.S3_FORCE_PATH_STYLE,
     });
   } catch (err) {
     // Photos are an extra: a bucket hiccup must not block the tree itself.

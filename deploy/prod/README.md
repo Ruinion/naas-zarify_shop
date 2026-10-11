@@ -13,8 +13,8 @@ the database started fresh).
 | Server | `SL1.2-4096` (2 vCPU / 4 GB), boot volume `zarify-prod-boot` 40 GB `universal2` (survives server deletion), network `zarify-net` 10.20.0.0/24 behind router `zarify-router`, floating IP `91.105.197.213`, security group `zarify-web` (80/tcp, 443/tcp, 443/udp in). |
 | Images | GitHub Container Registry `ghcr.io/nitratum-sys/zarify-{api,web,admin}:<commit>` and `…/mirror/*`, pushed and pulled with each job's own `GITHUB_TOKEN` |
 | Secrets | GitHub environment `production` → secrets; the deploy job renders them into `.env`. Owner's copy of record: `C:\Users\qwe\.zarify\selectel\app-secrets.env` on the owner's PC |
-| Media | bucket `zarify-prod-media` (public read), `https://s3.ru-7.storage.selcloud.ru/zarify-prod-media/<key>` |
-| Dumps | bucket `zarify-prod-backups` (private); `backup.sh` deletes dumps older than 30 days |
+| Media | bucket `zarify-prod-media` (public read, vHosted). The S3 API host does not serve anonymous reads: public links use the bucket's public domain, the `S3_PUBLIC_URL` variable (`https://<id>.selstorage.ru`) |
+| Dumps | bucket `zarify-prod-backups` (private, vHosted); `backup.sh` deletes dumps older than 30 days |
 | App files | `/opt/zarify` on the server (`compose.yml`, `Caddyfile`, rendered `.env`, `backup.env`) |
 
 ## How a release ships
@@ -33,7 +33,7 @@ the database started fresh).
 
 Configuration that is not secret lives in the GitHub `production` environment
 variables: hosts, `S3_ENDPOINT` (`https://s3.ru-7.storage.selcloud.ru`),
-`S3_REGION` (`ru-7`), bucket names, `OWNER_EMAIL`, optional
+`S3_REGION` (`ru-7`), `S3_PUBLIC_URL`, bucket names, `OWNER_EMAIL`, optional
 `ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY`, `YANDEX_SUGGEST_KEY`.
 
 ## Changing a secret

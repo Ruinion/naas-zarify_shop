@@ -50,6 +50,19 @@ class EnvironmentVariables {
   @IsString()
   S3_BUCKET: string;
 
+  /**
+   * Base URL public objects are served from, e.g. a Selectel bucket's public
+   * domain. Unset = `${S3_ENDPOINT}/${S3_BUCKET}`, the path-style URL MinIO serves.
+   */
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  S3_PUBLIC_URL?: string;
+
+  /** 'false' for virtual-hosted buckets (Selectel); MinIO needs path style (the default). */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  S3_FORCE_PATH_STYLE?: 'true' | 'false';
+
   @IsString()
   @MinLength(16)
   JWT_ACCESS_SECRET: string;

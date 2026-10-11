@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
       { protocol: 'http',  hostname: 'localhost', port: '9000' },
       { protocol: 'http',  hostname: 'localhost', port: '3000' },
       { protocol: 'https', hostname: 'picsum.photos' },
-      // Selectel S3 (pool ru-7), path-style URLs: s3.ru-7.storage.selcloud.ru/<bucket>/<key>
-      { protocol: 'https', hostname: 's3.ru-7.storage.selcloud.ru', pathname: '/zarify-*/**' },
+      // Selectel S3: public objects are served on the bucket's public domain (S3_PUBLIC_URL).
+      { protocol: 'https', hostname: '*.selstorage.ru' },
     ],
   },
 };
