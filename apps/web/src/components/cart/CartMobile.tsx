@@ -10,7 +10,7 @@ import { useAuthStore } from '@/store/auth';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { toast } from '@/store/toast';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
@@ -59,7 +59,7 @@ function CartRow({ item }: { item: CartLine }) {
         {/* Line total leads: the number a buyer scans first when comparing lines. */}
         <p className="t-price truncate text-xl">{formatPrice(lineTotal(priced, quantity))}</p>
         <p className="t-body mt-0.5 line-clamp-2 text-[15px] leading-5 text-cream">
-          <TranslatedText text={product.name} textLang={product.nameLang} />
+          <CatalogText text={product.name} textLang={product.nameLang} />
           {item.variantLabel ? <span className="text-cream-dim"> · {item.variantLabel}</span> : null}
         </p>
         <div className="mt-[3px] flex flex-wrap items-center gap-1.5">

@@ -12,7 +12,7 @@ import { useProducts } from '@/hooks/useProducts';
 import { FiltersSheet } from '@/components/catalog/FiltersSheet';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { ProductCardSkeleton, ProductGrid } from '@/components/catalog/ProductCardSkeleton';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { SortPills } from '@/components/shell/SortPills';
@@ -48,7 +48,7 @@ function CatalogListScreen() {
   const { categories } = useCategories();
   const levelName = findCatalogLevelName(categories, level);
   const title = levelName ? (
-    <TranslatedText text={levelName.name} textLang={levelName.nameLang} />
+    <CatalogText text={levelName.name} textLang={levelName.nameLang} />
   ) : (
     t('shell.results')
   );

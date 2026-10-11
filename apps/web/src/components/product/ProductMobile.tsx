@@ -18,7 +18,7 @@ import {
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { toast } from '@/store/toast';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { HeaderAction, StackHeader } from '@/components/shell/StackHeader';
@@ -341,7 +341,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
   return (
     <div className="flex flex-1 flex-col">
       <StackHeader
-        title={<TranslatedText text={product.name} textLang={product.nameLang} />}
+        title={<CatalogText text={product.name} textLang={product.nameLang} />}
         backHref="/"
         right={
           <>
@@ -457,11 +457,11 @@ export function ProductMobile({ id }: ProductMobileProps) {
 
       <div className="space-y-2.5 px-4 pb-2 pt-[18px]">
         <h1 className="t-strong text-[22px] leading-7 text-cream">
-          <TranslatedText text={product.name} textLang={product.nameLang} />
+          <CatalogText text={product.name} textLang={product.nameLang} />
         </h1>
         {product.description?.trim() ? (
           <p className="t-body whitespace-pre-line text-[15px] leading-6 text-cream-dim">
-            <TranslatedText text={product.description} textLang={product.descriptionLang} />
+            <CatalogText text={product.description} textLang={product.descriptionLang} />
           </p>
         ) : null}
       </div>

@@ -25,7 +25,7 @@ export function SelectorPill({ leading, label, suffix, ariaLabel, onClick }: Sel
       // growing the row.
       className="-my-2 flex h-11 items-center py-2"
     >
-      <span className="flex h-7 items-center gap-1.5 rounded-[10px] border border-primary/[0.32] px-2 transition-colors active:bg-primary/10">
+      <span className="flex h-7 items-center gap-1 rounded-[10px] border border-primary/[0.32] px-1.5 transition-colors active:bg-primary/10">
         {leading}
         <span className="t-label text-xs text-cream">{label}</span>
         {suffix ? <span className="text-xs text-cream-dim">{suffix}</span> : null}

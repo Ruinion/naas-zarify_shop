@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { categoryGlyph } from '@/lib/categoryIcon';
 import { IonIcon } from '@/components/shell/IonIcon';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import type { ContentLang } from '@zarify/shared-types';
 
 interface CategoryTileProps {
@@ -32,7 +32,7 @@ export function CategoryTile({ id, name, nameLang, iconUrl, href }: CategoryTile
       className="relative flex aspect-[0.92] flex-col overflow-hidden rounded-[14px] border border-border bg-surface-elevated p-3 transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       <span className="t-label line-clamp-2 text-[13px] leading-[17px] text-cream">
-        <TranslatedText text={name} textLang={nameLang} />
+        <CatalogText text={name} textLang={nameLang} />
       </span>
       <span className="absolute bottom-2.5 end-2.5 flex h-11 w-11 items-center justify-center">
         {showImage ? (

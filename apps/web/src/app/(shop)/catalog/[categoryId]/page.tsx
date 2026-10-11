@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/i18n';
 import { listHref, opensTypeList } from '@/lib/catalogTree';
 import { useCategories } from '@/hooks/useCategories';
 import type { Category, Subcategory } from '@/lib/api';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon, type IonIconName } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
@@ -119,7 +119,7 @@ function CategoryScreen() {
   );
 
   const title = level ? (
-    <TranslatedText text={level.name} textLang={level.nameLang} />
+    <CatalogText text={level.name} textLang={level.nameLang} />
   ) : (
     t('shell.catalogTitle')
   );
@@ -185,11 +185,7 @@ function CategoryScreen() {
                   row.emphasized ? 't-strong' : 't-label',
                 )}
               >
-                {row.labelLang !== undefined || !row.emphasized ? (
-                  <TranslatedText text={row.label} textLang={row.labelLang} />
-                ) : (
-                  row.label
-                )}
+                {row.emphasized ? row.label : <CatalogText text={row.label} textLang={row.labelLang} />}
               </span>
               {row.drillsDown ? (
                 <IonIcon name="chevron-forward" size={18} className="text-muted rtl:-scale-x-100" />

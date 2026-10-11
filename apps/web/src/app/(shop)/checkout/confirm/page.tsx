@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store/auth';
 import { useCartStore } from '@/store/cart';
 import { useCheckoutStore, useCheckoutHydrated } from '@/store/checkout';
 import { toast } from '@/store/toast';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { CheckoutStep, SectionBand, TotalsRow } from '@/components/checkout/CheckoutStep';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { PrimaryButton } from '@/components/shell/FormField';
@@ -181,7 +181,7 @@ export default function CheckoutConfirmPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="t-label line-clamp-2 text-sm leading-[19px] text-cream">
-                  <TranslatedText text={item.product.name} textLang={item.product.nameLang} />
+                  <CatalogText text={item.product.name} textLang={item.product.nameLang} />
                   {item.variantLabel ? <span className="text-cream-dim"> · {item.variantLabel}</span> : null}
                 </span>
                 <span className="t-body mt-0.5 block text-[13px] tabular-nums text-cream-dim">

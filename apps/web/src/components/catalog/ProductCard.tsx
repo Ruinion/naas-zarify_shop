@@ -11,7 +11,7 @@ import { useI18n } from '@/lib/i18n';
 import { interpolate } from '@/lib/format';
 import { minUnitPrice } from '@/lib/pricing';
 import type { Product } from '@/lib/api';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CatalogText } from '@/components/i18n/CatalogText';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { useShell } from '@/components/shell/ShellProvider';
 
@@ -139,7 +139,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           })}
         </p>
         <p className="t-label line-clamp-2 h-[38px] text-sm leading-[19px] text-cream">
-          <TranslatedText text={product.name} textLang={product.nameLang} />
+          <CatalogText text={product.name} textLang={product.nameLang} />
         </p>
         {variant === 'home' ? (
           <p className="t-body h-3.5 truncate text-[11px] leading-[14px] text-cream-dim">

@@ -119,7 +119,9 @@ export function HomeMobile() {
     <div className="flex flex-1 flex-col">
       {/* Greeting + selector pills + bell */}
       <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-[calc(env(safe-area-inset-top)+10px)]">
-        <h1 className="t-strong min-w-0 flex-1 truncate text-xl tracking-tight text-cream">
+        {/* "Добро пожаловать!" does not fit beside the pills on a 375 px
+            phone: the greeting may take two lines rather than truncate. */}
+        <h1 className="t-strong line-clamp-2 min-w-0 flex-1 text-lg leading-[22px] tracking-tight text-cream">
           {greeting}
         </h1>
         <div className="flex shrink-0 items-center gap-[7px]">
