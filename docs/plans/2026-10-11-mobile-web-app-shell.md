@@ -1,5 +1,14 @@
 # Zarify Shop — Mobile Web "App Shell" Implementation Plan
 
+> **Status (2026-10-11):** Phases 0–3 are implemented on branch
+> `claude/naas-zarify-mobile-web-design-a0263c` (commits 5680cd1 → ad5a073):
+> tokens, Ionicons, tab bar, sheets, unified card, Home, Categories + drill-down +
+> list with filters, Product, Cart, Favorites, Profile + Settings + Edit + Addresses,
+> Orders, Payment, three-step Checkout, Chat, Auth. `tsc` and `next build` pass;
+> every screen was checked at 375 px against a mock API. Still open: Phase 4 polish
+> on real devices, Phase 5 Playwright smoke suite and release, Phase 6 Farsi/RTL.
+> Decisions D1–D9 were applied with their defaults.
+
 Make the Naas‑Zarify storefront (`apps/web`, Next.js 15 + Tailwind) look and behave like the
 Expo mobile app (`apps/mobile`, SDK 56) when it is opened on a phone, while the desktop
 storefront keeps working unchanged. Reference for every visual decision is the **mobile app on
