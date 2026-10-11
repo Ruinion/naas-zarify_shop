@@ -4,7 +4,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useI18n, LOCALES, type Locale, type CurrencyCode, type CurrencyOption } from '@/lib/i18n';
 
 /** A small country flag; a globe when the country is unknown (e.g. XDR). */
-export function Flag({ countryCode, alt }: { countryCode: string; alt: string }) {
+export function Flag({ countryCode, alt, width = 20 }: { countryCode: string; alt: string; width?: number }) {
+  const height = Math.round(width * 0.75);
   if (!countryCode) {
     return <span className="w-5 shrink-0 text-center text-sm leading-none">🌐</span>;
   }
@@ -13,8 +14,8 @@ export function Flag({ countryCode, alt }: { countryCode: string; alt: string })
     <img
       src={`https://flagcdn.com/24x18/${countryCode}.png`}
       srcSet={`https://flagcdn.com/48x36/${countryCode}.png 2x`}
-      width={20}
-      height={15}
+      width={width}
+      height={height}
       alt={alt}
       loading="lazy"
       className="block shrink-0 rounded-[2px] object-cover"

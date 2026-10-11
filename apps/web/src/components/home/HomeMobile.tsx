@@ -125,7 +125,7 @@ export function HomeMobile() {
         <div className="flex shrink-0 items-center gap-[7px]">
           {currentCurrency ? (
             <SelectorPill
-              leading={<Flag countryCode={currentCurrency.countryCode} alt="" />}
+              leading={<Flag countryCode={currentCurrency.countryCode} alt="" width={16} />}
               label={currentCurrency.code}
               suffix={currentCurrency.symbol}
               ariaLabel={`${t('shell.sheetCurrency')}: ${currentCurrency.code}`}
@@ -133,7 +133,7 @@ export function HomeMobile() {
             />
           ) : null}
           <SelectorPill
-            leading={<Flag countryCode={currentLocale.countryCode} alt="" />}
+            leading={<Flag countryCode={currentLocale.countryCode} alt="" width={16} />}
             label={currentLocale.label}
             ariaLabel={`${t('shell.sheetLanguage')}: ${currentLocale.label}`}
             onClick={() => setLanguageOpen(true)}

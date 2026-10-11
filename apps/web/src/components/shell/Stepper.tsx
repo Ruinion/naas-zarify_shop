@@ -84,7 +84,7 @@ export function Stepper({
   return (
     <div
       className={cn(
-        'flex items-center overflow-hidden rounded-[10px] border border-border bg-surface-elevated',
+        'flex shrink-0 items-center overflow-hidden rounded-[10px] border border-border bg-surface-elevated',
         className,
       )}
     >
@@ -110,9 +110,11 @@ export function Stepper({
         }}
         onFocus={(e) => e.target.select()}
         aria-label={t('shell.productQuantity')}
+        // Fixed width like the app's 44 pt value column: the CTA next to the
+        // stepper takes the remaining room, not the other way round.
         className={cn(
-          't-strong min-w-0 flex-1 bg-transparent text-center text-base tabular-nums text-cream outline-none',
-          footer ? 'h-[52px]' : 'h-10',
+          't-strong bg-transparent text-center text-base tabular-nums text-cream outline-none',
+          footer ? 'h-[52px] w-14' : 'h-10 w-10',
         )}
       />
       <button
