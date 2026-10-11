@@ -36,16 +36,19 @@ function Gallery({ images, alt }: { images: string[]; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
+  // In a right-to-left session the pager scrolls into negative offsets, so
+  // the page index is read from the magnitude and the target negated.
   const onScroll = () => {
     const el = ref.current;
     if (!el) return;
-    setIndex(Math.round(el.scrollLeft / el.clientWidth));
+    setIndex(Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
   };
 
   const scrollTo = (i: number) => {
     const el = ref.current;
     if (!el) return;
-    el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+    const sign = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
+    el.scrollTo({ left: sign * i * el.clientWidth, behavior: 'smooth' });
   };
 
   if (images.length === 0) {

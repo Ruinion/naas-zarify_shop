@@ -94,6 +94,17 @@ body {
 }
 ::selection { background: rgba(212, 175, 55, 0.3); color: rgb(var(--color-cream)); }
 
+/* Persian sessions run in Vazirmatn (loaded in layout.tsx as --font-fa) with
+   Inter as the fallback for Latin runs. Tracking is switched off: letter
+   spacing is applied between every glyph and breaks the cursive joining of
+   Persian script, and Vazirmatn's deeper descenders need taller lines. */
+html[lang='fa'] body { font-family: var(--font-fa), var(--font-app), system-ui, sans-serif; }
+html[lang='fa'] .t-hero { letter-spacing: 0; line-height: 40px; }
+html[lang='fa'] .tracking-tight, html[lang='fa'] .tracking-wide, html[lang='fa'] .tracking-wider,
+html[lang='fa'] .tracking-widest { letter-spacing: 0; }
+/* The native-script name "فارسی" in a Latin session's language picker. */
+.font-fa { font-family: var(--font-fa), var(--font-app), system-ui, sans-serif; }
+
 /* Phones: no desktop scrollbar gutter, no rubber-band over the shell, and
    taps that feel native (no grey flash, no 300 ms double-tap delay). */
 @media (max-width: 767px) {

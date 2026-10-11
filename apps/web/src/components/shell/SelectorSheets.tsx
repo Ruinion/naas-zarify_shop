@@ -15,7 +15,13 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
   en: 'English',
   ru: 'Русский',
   tr: 'Türkçe',
+  fa: 'فارسی',
 };
+
+/** Class for a language's native name: the Persian face for "فارسی", nothing otherwise. */
+export function languageNameClass(code: Locale): string | undefined {
+  return code === 'fa' ? 'font-fa' : undefined;
+}
 
 export function LanguageSheet({ open, onOpenChange }: SelectorSheetProps) {
   const { t, locale, setLocale } = useI18n();
@@ -28,6 +34,7 @@ export function LanguageSheet({ open, onOpenChange }: SelectorSheetProps) {
           leading={<Flag countryCode={l.countryCode} alt="" />}
           code={l.label}
           name={LANGUAGE_NAMES[l.code]}
+          nameClassName={languageNameClass(l.code)}
           selected={l.code === locale}
           onSelect={() => {
             setLocale(l.code);

@@ -10,7 +10,7 @@ import { useFavoritesStore } from '@/store/favorites';
 import { Flag } from '@/components/layout/LocaleControls';
 import { IonIcon, type IonIconName } from '@/components/shell/IonIcon';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
-import { CurrencySheet, LANGUAGE_NAMES, LanguageSheet } from '@/components/shell/SelectorSheets';
+import { CurrencySheet, LANGUAGE_NAMES, LanguageSheet, languageNameClass } from '@/components/shell/SelectorSheets';
 import { ConfirmSheet } from '@/components/shell/ConfirmSheet';
 
 type SheetKind = 'language' | 'currency' | 'logout' | null;
@@ -134,7 +134,7 @@ export function ProfileMobile() {
           icon="globe-outline"
           label={t('shell.menuLanguage')}
           value={
-            <span className="inline-flex items-center gap-1.5">
+            <span className={cn('inline-flex items-center gap-1.5', languageNameClass(currentLocale.code))}>
               <Flag countryCode={currentLocale.countryCode} alt="" /> {LANGUAGE_NAMES[currentLocale.code]}
             </span>
           }

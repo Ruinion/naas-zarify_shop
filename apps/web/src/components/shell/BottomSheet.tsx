@@ -52,13 +52,15 @@ interface SheetRowProps {
   leading?: ReactNode;
   code: string;
   name: string;
+  /** Face for `name` when the session font cannot render its script. */
+  nameClassName?: string;
   trailing?: string;
   selected: boolean;
   onSelect: () => void;
 }
 
 /** One selectable row: [flag] CODE  Name ........ sym ✓ */
-export function SheetRow({ leading, code, name, trailing, selected, onSelect }: SheetRowProps) {
+export function SheetRow({ leading, code, name, nameClassName, trailing, selected, onSelect }: SheetRowProps) {
   return (
     <button
       type="button"
@@ -78,7 +80,7 @@ export function SheetRow({ leading, code, name, trailing, selected, onSelect }: 
       >
         {code}
       </span>
-      <span className="t-body min-w-0 flex-1 truncate text-sm text-cream-dim">{name}</span>
+      <span className={cn('t-body min-w-0 flex-1 truncate text-sm text-cream-dim', nameClassName)}>{name}</span>
       {trailing ? <span className="text-[15px] text-cream-dim">{trailing}</span> : null}
       {selected ? <IonIcon name="checkmark" size={18} className="text-primary" /> : null}
     </button>

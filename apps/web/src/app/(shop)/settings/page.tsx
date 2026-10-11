@@ -9,7 +9,7 @@ import { toast } from '@/store/toast';
 import { useTheme, type Theme } from '@/components/theme/useTheme';
 import { Flag, splitCurrencies } from '@/components/layout/LocaleControls';
 import { currencyName } from '@/lib/currencyNames';
-import { LANGUAGE_NAMES } from '@/components/shell/SelectorSheets';
+import { LANGUAGE_NAMES, languageNameClass } from '@/components/shell/SelectorSheets';
 import { FormField, PrimaryButton } from '@/components/shell/FormField';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
@@ -109,7 +109,7 @@ export default function SettingsPage() {
             onClick={() => setLocale(l.code)}
             leading={<Flag countryCode={l.countryCode} alt="" />}
           >
-            {LANGUAGE_NAMES[l.code]}
+            <span className={languageNameClass(l.code)}>{LANGUAGE_NAMES[l.code]}</span>
           </RadioRow>
         ))}
       </Section>
