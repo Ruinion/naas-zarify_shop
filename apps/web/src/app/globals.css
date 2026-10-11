@@ -67,6 +67,8 @@
 :root {
   --tabbar-h: 0px;
   --footer-h: 0px;
+  /* Height of the on-screen keyboard over the layout viewport (iOS); set by ShellProvider. */
+  --keyboard-h: 0px;
   --footer-pad: max(env(safe-area-inset-bottom), 12px);
   --shell-bottom-inset: calc(var(--tabbar-h) + var(--footer-h));
 }

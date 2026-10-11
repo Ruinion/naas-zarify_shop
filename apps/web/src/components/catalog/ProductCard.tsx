@@ -57,7 +57,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
   };
 
   return (
-    <article className="relative flex flex-col">
+    <article className="relative flex flex-col" data-testid="product-card">
       <div className="relative aspect-[0.86] w-full overflow-hidden rounded-[14px] border border-border bg-surface-elevated">
         {imageUrl ? (
           <Image
@@ -99,6 +99,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           onClick={handleFavorite}
           aria-label={t(isFavorite ? 'shell.favoritesRemoveLabel' : 'shell.favoritesAddLabel')}
           aria-pressed={isFavorite}
+          data-testid="favorite-toggle"
           className="absolute end-2 top-2 z-[2] flex h-[34px] w-[34px] items-center justify-center rounded-full bg-surface-deep/[0.65] transition-transform active:scale-90"
         >
           <IonIcon
@@ -113,6 +114,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           onClick={handleQuickAdd}
           disabled={!inStock}
           aria-label={t('shell.productAddToCart')}
+          data-testid="quick-add"
           className={cn(
             'absolute bottom-2 end-2 z-[2] flex h-[42px] w-[42px] items-center justify-center rounded-full transition-transform active:scale-90',
             inStock

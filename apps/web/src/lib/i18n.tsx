@@ -537,6 +537,15 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       coAgree2: 'the Naas-Zarify terms of service and payment',
       coPay: 'Place order · {{total}}',
       coChooseFirst: 'Select address and delivery',
+      cartItemRemoved: 'Removed from cart',
+      cartCleared: 'Cart cleared',
+      cartUpdateFailed: 'Could not update the quantity',
+      cartRemoveFailed: 'Could not remove the item',
+      authWelcomeBack: 'Welcome back, {{name}}!',
+      authWelcomeBackGuest: 'Welcome back!',
+      authSignedIn: 'Signed in',
+      authAccountCreated: 'Account created',
+      authSignedOut: 'You have signed out',
       a11yLabelValue: '{{label}}: {{value}}',
     },
     footer: {
@@ -1092,6 +1101,15 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       coAgree2: 'с условиями использования и оплаты сервиса Naas-Zarify',
       coPay: 'Оформить заказ · {{total}}',
       coChooseFirst: 'Выберите адрес и доставку',
+      cartItemRemoved: 'Товар удалён из корзины',
+      cartCleared: 'Корзина очищена',
+      cartUpdateFailed: 'Не удалось обновить количество',
+      cartRemoveFailed: 'Не удалось удалить товар',
+      authWelcomeBack: 'С возвращением, {{name}}!',
+      authWelcomeBackGuest: 'С возвращением!',
+      authSignedIn: 'Вход выполнен',
+      authAccountCreated: 'Аккаунт создан',
+      authSignedOut: 'Вы вышли из аккаунта',
       a11yLabelValue: '{{label}}: {{value}}',
     },
     footer: {
@@ -1647,6 +1665,15 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       coAgree2: 'Naas-Zarify kullanım ve ödeme koşullarını kabul etmiş olursunuz',
       coPay: 'Sipariş ver · {{total}}',
       coChooseFirst: 'Adres ve teslimatı seçin',
+      cartItemRemoved: 'Sepetten kaldırıldı',
+      cartCleared: 'Sepet temizlendi',
+      cartUpdateFailed: 'Adet güncellenemedi',
+      cartRemoveFailed: 'Ürün kaldırılamadı',
+      authWelcomeBack: 'Tekrar hoş geldiniz, {{name}}!',
+      authWelcomeBackGuest: 'Tekrar hoş geldiniz!',
+      authSignedIn: 'Giriş yapıldı',
+      authAccountCreated: 'Hesap oluşturuldu',
+      authSignedOut: 'Çıkış yapıldı',
       a11yLabelValue: '{{label}}: {{value}}',
     },
     footer: {
@@ -1808,6 +1835,32 @@ export function getContentLocale(): Locale {
   return activeLocale;
 }
 
+/** `section.key` or `section.key.sub` in one locale's dictionary; the key itself when missing. */
+function lookup(dict: Record<string, TranslationDict> | undefined, key: string): string {
+  const parts = key.split('.');
+  const section = dict?.[parts[0]];
+  const rest = parts.slice(1);
+  if (!section) return key;
+
+  if (rest.length === 1) {
+    const val = section[rest[0]];
+    return typeof val === 'string' ? val : key;
+  }
+  if (rest.length === 2) {
+    const nested = section[rest[0]];
+    if (typeof nested === 'object') return nested[rest[1]] ?? key;
+  }
+  return key;
+}
+
+/**
+ * Translation outside React (stores, API code), in the locale the provider
+ * last set — so a toast raised by the cart store speaks the UI language.
+ */
+export function translate(key: string): string {
+  return lookup(translations[getContentLocale()], key);
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('ru');
   const [currency, setCurrencyState] = useState<CurrencyCode>('RUB');
@@ -1874,26 +1927,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [currency, currencies],
   );
 
-  const t = useCallback(
-    (key: string): string => {
-      const parts = key.split('.');
-      const section = parts[0];
-      const rest = parts.slice(1);
-      const dict = translations[locale]?.[section];
-      if (!dict) return key;
-
-      if (rest.length === 1) {
-        const val = dict[rest[0]];
-        return typeof val === 'string' ? val : key;
-      }
-      if (rest.length === 2) {
-        const nested = dict[rest[0]];
-        if (typeof nested === 'object') return nested[rest[1]] ?? key;
-      }
-      return key;
-    },
-    [locale],
-  );
+  const t = useCallback((key: string): string => lookup(translations[locale], key), [locale]);
 
   return (
     <I18nContext.Provider

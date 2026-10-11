@@ -1,0 +1,181 @@
+// Minimal mock of the Zarify API for driving the storefront locally:
+// categories tree, products (with sort / search / paging), one product
+// detail, profile, cart, notifications, currencies, delivery, orders, chat.
+// Any Bearer token = signed in.
+const http = require('http');
+
+const PORT = Number(process.env.MOCK_PORT || 3999);
+const IMG = (seed, w = 600, h = 700) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+
+const categories = [
+  { id: 'c1', name: 'Женская одежда', nameLang: 'ru', iconUrl: null, sortOrder: 1, subcategories: [
+    { id: 's1', name: 'Платья', iconUrl: null, sortOrder: 1, categoryId: 'c1', subSubcategories: [
+      { id: 'ss1', name: 'Вечерние', iconUrl: null, sortOrder: 1, subcategoryId: 's1' },
+      { id: 'ss2', name: 'Повседневные', iconUrl: null, sortOrder: 2, subcategoryId: 's1' },
+    ] },
+    { id: 's2', name: 'Блузы', iconUrl: null, sortOrder: 2, categoryId: 'c1', subSubcategories: [] },
+  ] },
+  { id: 'c2', name: 'Обувь', iconUrl: IMG('shoes', 200, 200), sortOrder: 2, subcategories: [
+    { id: 's3', name: 'Кроссовки', iconUrl: null, sortOrder: 1, categoryId: 'c2', subSubcategories: [] },
+  ] },
+  { id: 'c3', name: 'Аксессуары', iconUrl: null, sortOrder: 3, subcategories: [] },
+  { id: 'c4', name: 'Сумки', iconUrl: null, sortOrder: 4, subcategories: [] },
+  { id: 'c5', name: 'Украшения', iconUrl: null, sortOrder: 5, subcategories: [] },
+  { id: 'c6', name: 'Детская одежда', iconUrl: null, sortOrder: 6, subcategories: [] },
+];
+
+const products = Array.from({ length: 30 }, (_, i) => ({
+  id: `p${i + 1}`,
+  name: i % 3 === 0
+    ? `Платье миди с длинным рукавом, артикул ${1000 + i}`
+    : i % 3 === 1 ? `Кроссовки кожаные ${1000 + i}` : `Сумка кросс-боди ${1000 + i}`,
+  nameLang: 'ru',
+  sku: `SKU-${1000 + i}`,
+  basePrice: 1200 + i * 137,
+  minOrderQty: i % 2 === 0 ? 10 : 50,
+  thumbnailUrl: i % 7 === 6 ? null : IMG(`p${i}`),
+  stock: 0,
+  status: i % 9 === 8 ? 'OUT_OF_STOCK' : 'ACTIVE',
+  isActive: true,
+  categoryName: 'Женская одежда',
+  subcategoryName: i % 3 === 0 ? 'Платья' : i % 3 === 1 ? 'Кроссовки' : 'Сумки',
+  subSubcategoryName: null,
+  priceTiers: i % 2 === 0 ? [{ minQty: 50, price: 1100 + i * 130 }, { minQty: 200, price: 990 + i * 120 }] : [],
+  variantsCount: 0,
+  createdAt: new Date(Date.now() - i * 86400000).toISOString(),
+}));
+
+const detail = (p) => ({
+  ...p,
+  description: 'Оптовая партия. Модели и расцветки в ассортименте в рамках описания.\nТкань: вискоза 95%, эластан 5%.',
+  descriptionLang: 'ru',
+  keywords: [],
+  weightKg: 0.4,
+  volumeM3: 0.002,
+  categoryId: 'c1',
+  subcategoryId: 's1',
+  subSubcategoryId: 'ss1',
+  media: [
+    { id: 'm1', url: IMG(`${p.id}a`, 900, 900), type: 'photo', sortOrder: 0 },
+    { id: 'm2', url: IMG(`${p.id}b`, 900, 900), type: 'photo', sortOrder: 1 },
+    { id: 'm3', url: IMG(`${p.id}c`, 900, 900), type: 'photo', sortOrder: 2 },
+  ],
+  characteristics: [
+    { characteristicId: 'ch1', characteristicName: 'Material', characteristicNameRu: 'Материал', value: 'Viscose', valueRu: 'Вискоза', unit: null },
+  ],
+  variants: [],
+  variantAxes: [],
+});
+
+const profile = {
+  id: 'u1', email: 'buyer@zarify.test', role: 'BUYER', fullName: 'Анна Петрова', companyName: 'ООО Мода',
+  phone: '+7 900 000-00-00', inn: null, kpp: null, legalName: null, language: 'RU', currency: 'RUB',
+};
+
+let cartLines = [
+  { id: 'cl1', product: products[0], quantity: 50, unitPrice: 1100, total: 55000, variant: null, variantLabel: null },
+  { id: 'cl2', product: products[1], quantity: 50, unitPrice: products[1].basePrice, total: products[1].basePrice * 50, variant: null, variantLabel: null },
+];
+const cartView = () => ({
+  items: cartLines,
+  subtotal: cartLines.reduce((s, l) => s + l.total, 0),
+  totalWeight: 0.4 * cartLines.reduce((s, l) => s + l.quantity, 0),
+  totalVolume: 0.002 * cartLines.reduce((s, l) => s + l.quantity, 0),
+  itemCount: cartLines.length,
+});
+
+const addresses = [
+  { id: 'a1', country: 'RU', city: 'Москва', street: 'Тверская', building: '12', apartment: '4', zipCode: '125009', label: 'Склад' },
+];
+const tariffs = [
+  { id: 't1', country: 'RU', deliveryType: 'TRUCK', ratePerKg: 120, ratePerM3: 9000, fixedFee: 1500 },
+  { id: 't2', country: 'RU', deliveryType: 'AIR', ratePerKg: 480, ratePerM3: 30000, fixedFee: 2500 },
+  { id: 't3', country: 'RU', deliveryType: 'RAILWAY', ratePerKg: 90, ratePerM3: 7000, fixedFee: 1000 },
+];
+const orders = [
+  { id: 'o1', orderNumber: 'ZF-2026-0001', status: 'NEW', paymentStatus: 'UNPAID', paymentStage: 'AWAITING_DEPOSIT', amountDue: 3250, total: 65000, createdAt: new Date().toISOString(), itemCount: 2 },
+  { id: 'o2', orderNumber: 'ZF-2026-0002', status: 'SHIPPED', paymentStatus: 'PAID', paymentStage: 'PAID', amountDue: 0, total: 128000, createdAt: new Date(Date.now() - 5 * 86400000).toISOString(), itemCount: 4 },
+];
+
+function send(res, status, body) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
+  });
+  res.end(body === undefined ? '' : JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => { data += c; });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); } });
+  });
+}
+
+http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return send(res, 204);
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const p = url.pathname;
+  const auth = Boolean(req.headers.authorization);
+  const body = req.method === 'GET' ? {} : await readBody(req);
+  console.log(req.method, p, url.search);
+
+  if (p === '/categories') return send(res, 200, categories);
+  if (p === '/products') {
+    let list = [...products];
+    const search = url.searchParams.get('search');
+    if (search) list = list.filter((x) => x.name.toLowerCase().includes(search.toLowerCase()));
+    const sortBy = url.searchParams.get('sortBy');
+    const sortOrder = url.searchParams.get('sortOrder') === 'asc' ? 1 : -1;
+    if (sortBy === 'basePrice') list.sort((a, b) => (a.basePrice - b.basePrice) * sortOrder);
+    const pageSize = Number(url.searchParams.get('pageSize') || 24);
+    const page = Number(url.searchParams.get('page') || 1);
+    return send(res, 200, { data: list.slice((page - 1) * pageSize, page * pageSize), meta: { total: list.length } });
+  }
+  if (p === '/products/filter-options') return send(res, 200, { attributes: [{ id: 'ch1', name: 'Material', nameRu: 'Материал', nameTr: null, sortOrder: 1, values: [{ id: 'v1', value: 'Viscose', valueRu: 'Вискоза', valueTr: null, sortOrder: 1 }, { id: 'v2', value: 'Cotton', valueRu: 'Хлопок', valueTr: null, sortOrder: 2 }] }], variants: [] });
+  if (p.startsWith('/products/')) {
+    const found = products.find((x) => x.id === p.slice('/products/'.length));
+    return found ? send(res, 200, detail(found)) : send(res, 404, { message: 'not found' });
+  }
+  if (p === '/currency/cbr') return send(res, 200, { rates: [
+    { code: 'RUB', name: 'Российский рубль', rateToRub: 1, payable: true },
+    { code: 'USD', name: 'Доллар США', rateToRub: 92.5, payable: true },
+    { code: 'CNY', name: 'Китайский юань', rateToRub: 12.7, payable: true },
+    { code: 'TRY', name: 'Турецкая лира', rateToRub: 2.8, payable: true },
+    { code: 'EUR', name: 'Евро', rateToRub: 100.2, payable: false },
+  ] });
+  if (!auth) return send(res, 401, { message: 'unauthorized' });
+  if (p === '/profile' && req.method === 'GET') return send(res, 200, profile);
+  if (p === '/profile' && req.method === 'PATCH') return send(res, 200, { ...profile, ...body });
+  if (p === '/cart' && req.method === 'GET') return send(res, 200, cartView());
+  if (p === '/cart' && req.method === 'POST') {
+    const prod = products.find((x) => x.id === body.productId);
+    const existing = cartLines.find((l) => l.product.id === body.productId);
+    if (existing) existing.quantity += body.quantity; else cartLines.push({ id: `cl${Date.now()}`, product: prod, quantity: body.quantity, unitPrice: prod.basePrice, total: prod.basePrice * body.quantity, variant: null, variantLabel: null });
+    cartLines = cartLines.map((l) => ({ ...l, total: l.unitPrice * l.quantity }));
+    return send(res, 200, cartView());
+  }
+  if (p.startsWith('/cart/') && req.method === 'PATCH') {
+    cartLines = cartLines.map((l) => (l.id === p.slice(6) ? { ...l, quantity: body.quantity, total: l.unitPrice * body.quantity } : l));
+    return send(res, 200, cartView());
+  }
+  if (p.startsWith('/cart/') && req.method === 'DELETE') { cartLines = cartLines.filter((l) => l.id !== p.slice(6)); return send(res, 204); }
+  if (p === '/cart' && req.method === 'DELETE') { cartLines = []; return send(res, 204); }
+  if (p === '/notifications/unread-count') return send(res, 200, { count: 2 });
+  if (p === '/notifications') return send(res, 200, []);
+  if (p === '/addresses' && req.method === 'GET') return send(res, 200, addresses);
+  if (p === '/addresses' && req.method === 'POST') { const a = { id: `a${Date.now()}`, ...body }; addresses.push(a); return send(res, 201, a); }
+  if (p === '/delivery/tariffs') return send(res, 200, tariffs);
+  if (p === '/delivery/calculate') { const tr = tariffs.find((x) => x.deliveryType === body.deliveryType) || tariffs[0]; const w = body.totalWeightKg * tr.ratePerKg; const v = body.totalVolumeM3 * tr.ratePerM3; return send(res, 200, { country: body.country, deliveryType: body.deliveryType, cost: Math.max(w, v) + tr.fixedFee, breakdown: { weightCost: w, volumeCost: v, appliedCost: w >= v ? 'weight' : 'volume', fixedFee: tr.fixedFee } }); }
+  if (p === '/orders' && req.method === 'GET') return send(res, 200, orders);
+  if (p === '/orders' && req.method === 'POST') return send(res, 201, { ...orders[0], id: 'o1' });
+  if (p === '/chat/threads') return send(res, 200, [{ partnerId: 'm1', partnerName: 'Менеджер Ольга', lastMessage: 'Здравствуйте!', lastMessageAt: new Date().toISOString(), unreadCount: 1 }]);
+  if (p.startsWith('/chat/messages/')) return send(res, 200, [
+    { id: 'msg1', senderId: 'm1', receiverId: 'u1', text: 'Здравствуйте! Чем могу помочь?', isRead: true, createdAt: new Date(Date.now() - 3600000).toISOString() },
+    { id: 'msg2', senderId: 'u1', receiverId: 'm1', text: 'Добрый день, интересует партия платьев.', isRead: true, createdAt: new Date(Date.now() - 3500000).toISOString() },
+  ]);
+  return send(res, 200, {});
+}).listen(PORT, '127.0.0.1', () => console.log(`mock api on http://127.0.0.1:${PORT}`));

@@ -110,6 +110,7 @@ export function Stepper({
         }}
         onFocus={(e) => e.target.select()}
         aria-label={t('shell.productQuantity')}
+        data-testid="stepper-value"
         // Fixed width like the app's 44 pt value column: the CTA next to the
         // stepper takes the remaining room, not the other way round.
         className={cn(

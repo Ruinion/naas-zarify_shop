@@ -28,6 +28,7 @@ export function CategoryTile({ id, name, nameLang, iconUrl, href }: CategoryTile
   return (
     <Link
       href={href}
+      data-testid="category-tile"
       className="relative flex aspect-[0.92] flex-col overflow-hidden rounded-[14px] border border-border bg-surface-elevated p-3 transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       <span className="t-label line-clamp-2 text-[13px] leading-[17px] text-cream">

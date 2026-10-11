@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { cartApi, type CartView, type Product } from '@/lib/api';
+import { translate } from '@/lib/i18n';
 import { useAuthStore } from './auth';
 import { toast } from './toast';
 
@@ -117,7 +118,7 @@ export const useCartStore = create<CartState>((set, get) => {
       // Guests have no server cart — keep the optimistic local behaviour.
       if (!isAuthenticated()) {
         addLocal(product, quantity, variant);
-        toast.success(`${product.name} добавлен в корзину`, 'В корзине');
+        toast.success(translate('shell.productAddedToCart'), product.name);
         return;
       }
       // Authenticated: the server is the source of truth. Persist, then mirror
@@ -125,9 +126,9 @@ export const useCartStore = create<CartState>((set, get) => {
       try {
         const cart = await cartApi.addItem(product.id, quantity, variant?.id ?? undefined);
         set(fromCartView(cart));
-        toast.success(`${product.name} добавлен в корзину`, 'В корзине');
+        toast.success(translate('shell.productAddedToCart'), product.name);
       } catch {
-        toast.error('Не удалось добавить товар в корзину');
+        toast.error(translate('product.addToCartError'));
       }
     },
 
@@ -139,7 +140,7 @@ export const useCartStore = create<CartState>((set, get) => {
             (i) => !(i.productId === productId && (i.variantId ?? null) === vid),
           ),
         }));
-        toast.info('Товар удалён из корзины');
+        toast.info(translate('shell.cartItemRemoved'));
         return;
       }
       const itemId = findItemId(productId, vid);
@@ -148,9 +149,9 @@ export const useCartStore = create<CartState>((set, get) => {
         await cartApi.removeItem(itemId);
         // DELETE returns no body — drop the line locally to match the server.
         set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
-        toast.info('Товар удалён из корзины');
+        toast.info(translate('shell.cartItemRemoved'));
       } catch {
-        toast.error('Не удалось удалить товар');
+        toast.error(translate('shell.cartRemoveFailed'));
       }
     },
 
@@ -174,7 +175,7 @@ export const useCartStore = create<CartState>((set, get) => {
         const cart = await cartApi.updateItem(itemId, quantity);
         set(fromCartView(cart));
       } catch {
-        toast.error('Не удалось обновить количество');
+        toast.error(translate('shell.cartUpdateFailed'));
       }
     },
 
@@ -187,7 +188,7 @@ export const useCartStore = create<CartState>((set, get) => {
         }
       }
       set({ items: [], totalWeight: 0, totalVolume: 0 });
-      toast.info('Корзина очищена');
+      toast.info(translate('shell.cartCleared'));
     },
 
     itemCount: () => get().items.length,

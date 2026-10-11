@@ -5,9 +5,12 @@
 > tokens, Ionicons, tab bar, sheets, unified card, Home, Categories + drill-down +
 > list with filters, Product, Cart, Favorites, Profile + Settings + Edit + Addresses,
 > Orders, Payment, three-step Checkout, Chat, Auth. `tsc` and `next build` pass;
-> every screen was checked at 375 px against a mock API. Still open: Phase 4 polish
-> on real devices, Phase 5 Playwright smoke suite and release, Phase 6 Farsi/RTL.
-> Decisions D1–D9 were applied with their defaults.
+> every screen was checked at 375 px against a mock API. Phases 4–5 followed the
+> same day: keyboard-aware footers, per-tab scroll restoration, translated store
+> toasts, focus states, and the Playwright smoke suite in `apps/web/e2e` (phone +
+> desktop projects, mock API, CI job "Storefront smoke"). Still open: a pass on real
+> iOS/Android devices, the push to `b2b_shop` main (= production deploy), and the
+> optional Phase 6 Farsi/RTL. Decisions D1–D9 were applied with their defaults.
 
 Make the Naas‑Zarify storefront (`apps/web`, Next.js 15 + Tailwind) look and behave like the
 Expo mobile app (`apps/mobile`, SDK 56) when it is opened on a phone, while the desktop

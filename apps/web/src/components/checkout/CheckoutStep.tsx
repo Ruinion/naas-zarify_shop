@@ -51,7 +51,7 @@ export function RadioCard({ selected, onSelect, icon, title, subtitle, trailing,
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-3.5 rounded-xl border p-3.5 text-start transition-colors disabled:opacity-50',
+        'flex w-full items-center gap-3.5 rounded-xl border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50',
         selected ? 'border-primary bg-primary/10' : 'border-border bg-surface active:bg-surface-elevated',
       )}
     >

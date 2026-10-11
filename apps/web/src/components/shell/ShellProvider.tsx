@@ -36,6 +36,28 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener('change', apply);
   }, []);
 
+  // On-screen keyboard: iOS Safari shrinks the visual viewport but leaves
+  // `position: fixed` boxes behind the keyboard. The height it takes is
+  // published as --keyboard-h so sticky footers (stepper, composer) lift
+  // above it; Android resizes the layout viewport itself, so it reads 0.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const apply = () => {
+      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      root.style.setProperty('--keyboard-h', `${Math.round(covered)}px`);
+    };
+    apply();
+    viewport.addEventListener('resize', apply);
+    viewport.addEventListener('scroll', apply);
+    return () => {
+      viewport.removeEventListener('resize', apply);
+      viewport.removeEventListener('scroll', apply);
+      root.style.removeProperty('--keyboard-h');
+    };
+  }, []);
+
   return <ShellContext.Provider value={state}>{children}</ShellContext.Provider>;
 }
 

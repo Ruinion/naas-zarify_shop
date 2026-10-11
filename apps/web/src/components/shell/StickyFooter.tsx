@@ -40,7 +40,7 @@ export function StickyFooter({ children, className }: StickyFooterProps) {
         'md:static md:border-0 md:bg-transparent md:p-0',
         className,
       )}
-      style={{ bottom: 'var(--tabbar-h)' }}
+      style={{ bottom: 'calc(var(--tabbar-h) + var(--keyboard-h, 0px))' }}
     >
       {children}
     </div>

@@ -106,6 +106,7 @@ export default function CheckoutAddressPage() {
 
           <StickyFooter className="md:px-4">
             <PrimaryButton
+              testId="checkout-continue"
               disabled={!selected}
               onClick={() => router.push('/checkout/delivery')}
             >

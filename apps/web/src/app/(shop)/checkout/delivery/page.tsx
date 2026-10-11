@@ -174,7 +174,7 @@ export default function CheckoutDeliveryPage() {
                     )}
           </span>
         </div>
-        <PrimaryButton disabled={!canContinue} onClick={() => router.push('/checkout/confirm')}>
+        <PrimaryButton testId="checkout-continue" disabled={!canContinue} onClick={() => router.push('/checkout/confirm')}>
           {t('shell.checkoutContinueToConfirm')}
         </PrimaryButton>
       </StickyFooter>

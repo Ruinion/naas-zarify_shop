@@ -35,6 +35,7 @@ export function StackHeader({ title, backHref = '/', right, className }: StackHe
 
   return (
     <header
+      data-testid="stack-header"
       className={cn(
         'sticky top-0 z-30 bg-surface-deep pt-[env(safe-area-inset-top)] md:hidden',
         className,

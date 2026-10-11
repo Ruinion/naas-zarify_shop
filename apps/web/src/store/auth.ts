@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { RegisterDto } from '@zarify/shared-types';
 import { authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
+import { translate } from '@/lib/i18n';
+import { interpolate } from '@/lib/format';
 import { useCartStore } from './cart';
 import { toast } from './toast';
 
@@ -44,10 +46,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user, isAuthenticated: true, isLoading: false, isReady: true });
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
-      toast.success(`С возвращением${user.fullName ? ', ' + user.fullName : ''}!`, 'Вход выполнен');
+      toast.success(
+        user.fullName
+          ? interpolate(translate('shell.authWelcomeBack'), { name: user.fullName })
+          : translate('shell.authWelcomeBackGuest'),
+        translate('shell.authSignedIn'),
+      );
     } catch (error) {
       set({ isLoading: false });
-      toast.error('Неверный email или пароль', 'Ошибка входа');
+      toast.error(translate('auth.loginError'));
       throw error;
     }
   },
@@ -62,7 +69,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user, isAuthenticated: true, isLoading: false, isReady: true });
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
-      toast.success('Аккаунт успешно создан', 'Добро пожаловать в Naas-Zarify');
+      toast.success(translate('shell.authAccountCreated'), 'Naas-Zarify');
     } catch (error) {
       set({ isLoading: false });
       // The sign-up page shows the reason (by the API's error code) next to the form.
@@ -74,7 +81,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     clearTokens();
     set({ user: null, isAuthenticated: false });
     resetCart();
-    toast.info('Вы вышли из аккаунта');
+    toast.info(translate('shell.authSignedOut'));
   },
 
   loadUser: async () => {

@@ -166,6 +166,7 @@ export function HomeMobile() {
           <IonIcon name="search" size={20} className="shrink-0 text-cream-dim" />
           <input
             type="search"
+            role="searchbox"
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"

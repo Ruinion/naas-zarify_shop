@@ -309,6 +309,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
         <button
           type="button"
           onClick={() => router.push('/cart')}
+          data-testid="go-to-cart"
           className="t-strong flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-[17px] text-ink active:opacity-85"
         >
           {t('shell.productGoToCart')}
@@ -321,6 +322,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
         type="button"
         onClick={handleAddToCart}
         aria-label={`${t('shell.productAddToCart')}, ${formatPrice(total)}`}
+        data-testid="add-to-cart"
         className="flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink active:opacity-85"
       >
         {/* Stacked: label / total / "qty × unit", so an 8-digit amount never truncates. */}

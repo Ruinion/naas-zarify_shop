@@ -45,18 +45,20 @@ interface PrimaryButtonProps {
   disabled?: boolean;
   busy?: boolean;
   className?: string;
+  testId?: string;
 }
 
 /** 52 px gold CTA with ink text; keeps its height while busy. */
-export function PrimaryButton({ children, onClick, type = 'button', disabled, busy, className }: PrimaryButtonProps) {
+export function PrimaryButton({ children, onClick, type = 'button', disabled, busy, className, testId }: PrimaryButtonProps) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy}
+      data-testid={testId}
       className={cn(
-        't-strong flex h-[52px] w-full items-center justify-center rounded-xl bg-primary px-4 text-base text-ink transition-opacity active:opacity-85 disabled:bg-surface-elevated disabled:text-cream-dim',
+        't-strong flex h-[52px] w-full items-center justify-center rounded-xl bg-primary px-4 text-base text-ink transition-opacity active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:bg-surface-elevated disabled:text-cream-dim',
         className,
       )}
     >

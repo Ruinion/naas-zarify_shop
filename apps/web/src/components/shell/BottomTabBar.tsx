@@ -49,6 +49,7 @@ export function BottomTabBar() {
   return (
     <nav
       aria-label={t('nav.menu')}
+      data-testid="tab-bar"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-deep pb-[max(env(safe-area-inset-bottom),8px)] pt-2 md:hidden"
     >
       <ul className="flex h-12 items-stretch">
@@ -62,7 +63,7 @@ export function BottomTabBar() {
                 aria-label={badge ? `${t(tab.labelKey)} (${badge})` : t(tab.labelKey)}
                 aria-current={current ? 'page' : undefined}
                 className={cn(
-                  'relative flex flex-1 items-center justify-center transition-colors active:opacity-80',
+                  'relative flex flex-1 items-center justify-center rounded-lg transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
                   // Idle glyphs stay clearly present, only the active one is gold.
                   current ? 'text-primary' : 'text-cream-dim',
                 )}
@@ -70,7 +71,10 @@ export function BottomTabBar() {
                 <IonIcon name={current ? tab.active : tab.idle} size={26} />
                 {badge !== null && (
                   // Item count is informational, not an alert — brand gold, not red.
-                  <span className="t-title absolute start-1/2 top-0 ms-1 flex h-[18px] min-w-[18px] -translate-y-1 items-center justify-center rounded-full bg-primary px-1 text-[11px] leading-none text-ink">
+                  <span
+                    data-testid="cart-badge"
+                    className="t-title absolute start-1/2 top-0 ms-1 flex h-[18px] min-w-[18px] -translate-y-1 items-center justify-center rounded-full bg-primary px-1 text-[11px] leading-none text-ink"
+                  >
                     {badge > 99 ? '99+' : badge}
                   </span>
                 )}

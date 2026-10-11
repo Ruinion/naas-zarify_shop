@@ -65,7 +65,7 @@ export function SheetRow({ leading, code, name, trailing, selected, onSelect }: 
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3 px-5 py-3 text-start transition-colors active:bg-surface-elevated',
+        'flex min-h-12 w-full items-center gap-3 px-5 py-3 text-start transition-colors active:bg-surface-elevated focus-visible:outline-none focus-visible:bg-cream/5',
         selected ? 'bg-primary/10' : 'hover:bg-cream/5',
       )}
     >

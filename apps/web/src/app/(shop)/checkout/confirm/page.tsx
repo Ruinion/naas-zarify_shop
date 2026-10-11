@@ -211,7 +211,7 @@ export default function CheckoutConfirmPage() {
       </div>
 
       <StickyFooter className="md:px-4">
-        <PrimaryButton disabled={!canPlace} busy={isPlacing} onClick={placeOrder}>
+        <PrimaryButton testId="place-order" disabled={!canPlace} busy={isPlacing} onClick={placeOrder}>
           {interpolate(t('shell.coPay'), { total: formatPrice(total) })}
         </PrimaryButton>
       </StickyFooter>

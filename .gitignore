@@ -47,3 +47,8 @@ apps/mobile/android/app/build/
 *.apk
 *.aab
 *.ipa
+
+# --- Playwright (apps/web/e2e) ---
+test-results/
+playwright-report/
+blob-report/
