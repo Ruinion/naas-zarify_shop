@@ -393,6 +393,18 @@ export const deliveryApi = {
   },
 };
 
+export const chatApi = {
+  threads: async (): Promise<ChatThread[]> => {
+    const res = await api.get<ChatThread[]>('/chat/threads');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+  /** History with a partner; the server marks their messages read on read. */
+  messages: async (partnerId: string): Promise<ChatMessageView[]> => {
+    const res = await api.get<ChatMessageView[]>(`/chat/messages/${partnerId}`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
 export const notificationsApi = {
   list: async (): Promise<NotificationItem[]> => {
     const res = await api.get<NotificationItem[]>('/notifications');

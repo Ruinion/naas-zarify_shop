@@ -20,6 +20,7 @@ import { CountryFlag } from '@/components/ui/CountryFlag';
 import { PhoneField } from '@/components/auth/register/PhoneField';
 import { CompanyLookup } from '@/components/auth/register/CompanyLookup';
 import { registrationErrorView } from '@/components/auth/register/registration-errors';
+import { StackHeader } from '@/components/shell/StackHeader';
 
 type AccountType = 'INDIVIDUAL' | 'LEGAL';
 
@@ -178,8 +179,10 @@ export default function RegisterPage() {
   const isIndividual = accountType === 'INDIVIDUAL';
 
   return (
-    <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-lg">
+    <div className="flex flex-1 flex-col items-center justify-start px-0 pb-8 md:min-h-[calc(100vh-10rem)] md:justify-center md:px-4 md:py-12">
+      {/* Phones: full-bleed form under the app's stack header; desktop: the card. */}
+      <StackHeader title={country ? t('auth.registerTitle') : t('auth.stepCountryTitle')} backHref="/login" className="w-full" />
+      <Card className="w-full max-w-lg max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">{country ? t('auth.registerTitle') : t('auth.stepCountryTitle')}</CardTitle>
           <CardDescription>{country ? t('auth.registerDesc') : t('auth.stepCountryDesc')}</CardDescription>

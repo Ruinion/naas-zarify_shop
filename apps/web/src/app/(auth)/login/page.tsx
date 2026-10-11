@@ -9,6 +9,7 @@ import { Input } from '@zarify/ui';
 import { Label } from '@zarify/ui';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@zarify/ui';
 import { useI18n } from '@/lib/i18n';
+import { StackHeader } from '@/components/shell/StackHeader';
 
 export default function LoginPage() {
   const { t } = useI18n();
@@ -31,8 +32,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 flex-col items-center justify-start px-0 pb-8 md:min-h-[calc(100vh-10rem)] md:justify-center md:px-4 md:py-12">
+      {/* Phones: full-bleed form under the app's stack header; desktop: the card. */}
+      <StackHeader title={t('auth.loginTitle')} backHref="/" className="w-full" />
+      <Card className="w-full max-w-md max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">{t('auth.loginTitle')}</CardTitle>
           <CardDescription>{t('auth.loginDesc')}</CardDescription>

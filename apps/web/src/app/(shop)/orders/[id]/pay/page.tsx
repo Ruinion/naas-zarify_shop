@@ -33,6 +33,7 @@ import {
   PaymentResultPanel,
   type PaymentResultState,
 } from '@/components/payments/PaymentResultPanel';
+import { StackHeader } from '@/components/shell/StackHeader';
 
 export default function PayPage() {
   return (
@@ -184,18 +185,22 @@ function PayContent() {
   const choosing = !result && !instructions && payable;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-2xl md:px-6 md:py-8">
+      {/* Phones: the app's stack header; desktop: the back link below. */}
+      <StackHeader title={t('payments.title')} backHref={`/orders/${id}`} />
+      <div className="px-4 pb-8 pt-4 md:p-0">
       <Link
         href={`/orders/${id}`}
-        className="mb-6 inline-flex items-center gap-1.5 text-sm text-cream/40 transition-colors hover:text-primary"
+        className="mb-6 hidden items-center gap-1.5 text-sm text-cream/40 transition-colors hover:text-primary md:inline-flex"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" />
         {t('payments.toOrder')}
       </Link>
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-medium text-cream">
-          {t('payments.title')} · {order.orderNumber}
+        <h1 className="t-strong text-xl text-cream md:font-display md:text-2xl md:font-medium">
+          <span className="hidden md:inline">{t('payments.title')} · </span>
+          {order.orderNumber}
         </h1>
         <StageBadge stage={p.stage} />
       </header>
@@ -245,6 +250,7 @@ function PayContent() {
             </Button>
           </div>
         ) : null}
+      </div>
       </div>
     </div>
   );

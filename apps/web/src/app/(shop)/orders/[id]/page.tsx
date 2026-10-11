@@ -10,6 +10,7 @@ import { ordersApi, type OrderDetail, type OrderItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { StageBadge } from '@/components/payments/StageBadge';
 import { PaymentSummaryCard } from '@/components/payments/PaymentSummaryCard';
+import { StackHeader } from '@/components/shell/StackHeader';
 
 const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
   NEW:        { icon: Clock,       color: 'text-primary bg-primary/10',       key: 'new' },
@@ -92,10 +93,13 @@ export default function OrderDetailPage() {
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="mx-auto max-w-[95rem] px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[95rem] md:px-6 md:py-8 lg:px-8">
+      {/* Phones: the app's stack header; desktop: the back link below. */}
+      <StackHeader title={order.orderNumber ?? t('orders.order')} backHref="/orders" className="-mx-0" />
+      <div className="px-4 pb-8 pt-4 md:p-0">
       <Link
         href="/orders"
-        className="mb-6 inline-flex items-center gap-1.5 text-sm text-cream/40 transition-colors hover:text-primary"
+        className="mb-6 hidden items-center gap-1.5 text-sm text-cream/40 transition-colors hover:text-primary md:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" />
         {t('orders.backToOrders')}
@@ -318,6 +322,7 @@ export default function OrderDetailPage() {
           </div>
         </div>
         </div>
+      </div>
       </div>
     </div>
   );

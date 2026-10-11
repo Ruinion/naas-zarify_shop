@@ -15,6 +15,15 @@ import { useAuthStore } from '@/store/auth';
 import { ordersApi, type OrderListItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { STAGE_BADGE } from '@/lib/payments';
+import { OrdersMobile } from '@/components/orders/OrdersMobile';
+import { useShell } from '@/components/shell/ShellProvider';
+
+/** The app's Orders stack screen on phones; the filterable list on desktop. */
+export default function OrdersPage() {
+  const { isMobile, ready } = useShell();
+  if (!ready) return null;
+  return isMobile ? <OrdersMobile /> : <OrdersDesktop />;
+}
 
 // ─── Global order-lifecycle status ───────────────────────────────────────────
 
@@ -83,7 +92,7 @@ function stripFormatting(formatted: string): string {
   return formatted.replace(/\D/g, '');
 }
 
-export default function OrdersPage() {
+function OrdersDesktop() {
   const { t, formatPrice, currency, currencies } = useI18n();
   const currencySymbol =
     currencies.find((c) => c.code === currency)?.symbol ?? '';
