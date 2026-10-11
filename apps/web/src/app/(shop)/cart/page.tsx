@@ -9,6 +9,8 @@ import { Button } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { useI18n } from '@/lib/i18n';
+import { CartMobile } from '@/components/cart/CartMobile';
+import { useShell } from '@/components/shell/ShellProvider';
 
 type SortKey = 'variant' | 'qty' | 'pricePerUnit' | 'subtotal';
 type SortDir = 'asc' | 'desc';
@@ -20,7 +22,14 @@ function SortIcon({ active, dir }: { active: boolean; dir?: SortDir }) {
     : <ArrowDown className="ml-1 inline h-3 w-3" />;
 }
 
+/** The app's Cart tab on phones; the grouped variants table on desktop. */
 export default function CartPage() {
+  const { isMobile, ready } = useShell();
+  if (!ready) return null;
+  return isMobile ? <CartMobile /> : <CartDesktop />;
+}
+
+function CartDesktop() {
   const { t, formatPrice } = useI18n();
   const { items, updateQuantity, removeItem, total } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);

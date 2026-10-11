@@ -9,6 +9,15 @@ import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapFor
 import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { ProfileMobile } from '@/components/profile/ProfileMobile';
+import { useShell } from '@/components/shell/ShellProvider';
+
+/** The app's Profile tab on phones (guests welcome); the account page on desktop. */
+export default function ProfilePage() {
+  const { isMobile, ready } = useShell();
+  if (!ready) return null;
+  return isMobile ? <ProfileMobile /> : <ProfileDesktop />;
+}
 
 function buildPayload(addr: SavedAddress) {
   const { comment: _c, apartment, building, zipCode, label, ...required } = addr;
@@ -23,7 +32,7 @@ function buildPayload(addr: SavedAddress) {
 
 const COUNTRY_LABEL: Record<string, string> = { RU: 'Россия', BY: 'Беларусь', TR: 'Türkiye' };
 
-export default function ProfilePage() {
+function ProfileDesktop() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, isAuthenticated, isReady: isAuthReady, logout } = useAuthStore();

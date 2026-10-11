@@ -11,6 +11,7 @@ import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, deliveryApi, ordersApi, cartApi, type Address, type DeliveryTariff } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { useShell } from '@/components/shell/ShellProvider';
 
 export default function CheckoutPage() {
   const { t, formatPrice } = useI18n();
@@ -18,6 +19,12 @@ export default function CheckoutPage() {
   const { items, total, clearCart, totalWeight, totalVolume, hasSynced } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isAuthReady = useAuthStore((s) => s.isReady);
+  const { isMobile, ready: shellReady } = useShell();
+
+  // Phones run the app's three-step checkout; this page stays the desktop flow.
+  useEffect(() => {
+    if (shellReady && isMobile) router.replace('/checkout/address');
+  }, [shellReady, isMobile, router]);
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [tariffs, setTariffs] = useState<DeliveryTariff[]>([]);

@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { useCheckoutStore } from '@/store/checkout';
 import { useFavoritesStore } from '@/store/favorites';
 import { useSearchStore } from '@/store/search';
 import { BottomTabBar, isTabRoute } from './BottomTabBar';
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     useFavoritesStore.persist.rehydrate();
     useSearchStore.persist.rehydrate();
+    useCheckoutStore.persist.rehydrate();
   }, []);
 
   return (

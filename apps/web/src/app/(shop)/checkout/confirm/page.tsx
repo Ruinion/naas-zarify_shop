@@ -1,0 +1,220 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { addressApi, deliveryApi, ordersApi, type Address } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { interpolate, isolateLTR } from '@/lib/format';
+import { formatAddressLine } from '@/lib/address';
+import { DELIVERY_META } from '@/lib/delivery';
+import { lineTotal, roundMoney } from '@/lib/pricing';
+import { useAuthStore } from '@/store/auth';
+import { useCartStore } from '@/store/cart';
+import { useCheckoutStore, useCheckoutHydrated } from '@/store/checkout';
+import { toast } from '@/store/toast';
+import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { CheckoutStep, SectionBand, TotalsRow } from '@/components/checkout/CheckoutStep';
+import { EmptyState } from '@/components/shell/EmptyState';
+import { PrimaryButton } from '@/components/shell/FormField';
+import { IonIcon } from '@/components/shell/IonIcon';
+import { StickyFooter } from '@/components/shell/StickyFooter';
+
+/**
+ * Checkout step 3 of 3, like the app's checkout/confirm: the chosen address
+ * and delivery method, the order lines, totals with the delivery cost, the
+ * terms line and the "Place order · total" CTA. Creating the order clears
+ * the cart and opens the payment screen.
+ */
+export default function CheckoutConfirmPage() {
+  const { t, formatPrice } = useI18n();
+  const router = useRouter();
+  const { isAuthenticated, isReady } = useAuthStore();
+  const hydrated = useCheckoutHydrated();
+  const { addressId, country, deliveryType, reset } = useCheckoutStore();
+  const items = useCartStore((s) => s.items);
+  const hasSynced = useCartStore((s) => s.hasSynced);
+  const totalWeight = useCartStore((s) => s.totalWeight);
+  const totalVolume = useCartStore((s) => s.totalVolume);
+  const clearCart = useCartStore((s) => s.clearCart);
+  const [address, setAddress] = useState<Address | null>(null);
+  const [deliveryCost, setDeliveryCost] = useState<number | null>(null);
+  const [calcFailed, setCalcFailed] = useState(false);
+  const [calcAttempt, setCalcAttempt] = useState(0);
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [placed, setPlaced] = useState(false);
+
+  useEffect(() => {
+    if (!isReady) return;
+    if (!isAuthenticated) router.replace('/login');
+  }, [isReady, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (!addressId) return;
+    let active = true;
+    addressApi
+      .list()
+      .then((list) => {
+        if (active) setAddress(list.find((a) => a.id === addressId) ?? null);
+      })
+      .catch(() => {
+        // The summary falls back to the country alone.
+      });
+    return () => {
+      active = false;
+    };
+  }, [addressId]);
+
+  useEffect(() => {
+    if (!country || !deliveryType || !hasSynced) return;
+    let active = true;
+    setCalcFailed(false);
+    setDeliveryCost(null);
+    deliveryApi
+      .calculate({ country, deliveryType, totalWeightKg: totalWeight, totalVolumeM3: totalVolume })
+      .then((result) => {
+        if (active) setDeliveryCost(result.cost);
+      })
+      .catch(() => {
+        if (active) setCalcFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [country, deliveryType, hasSynced, totalWeight, totalVolume, calcAttempt]);
+
+  // An emptied cart (another tab, a server-side clear) ends the flow — unless
+  // we emptied it ourselves after placing the order.
+  useEffect(() => {
+    if (!isReady || !isAuthenticated || !hasSynced || placed) return;
+    if (items.length === 0) router.replace('/cart');
+  }, [isReady, isAuthenticated, hasSynced, items.length, placed, router]);
+
+  if (!hydrated) return <CheckoutStep title={t('shell.checkoutStepConfirm')} backHref="/checkout/delivery">{null}</CheckoutStep>;
+
+  if (!addressId || !country || !deliveryType) {
+    return (
+      <CheckoutStep title={t('shell.checkoutStepConfirm')} backHref="/cart">
+        <EmptyState
+          icon="alert-circle-outline"
+          title={t('shell.coChooseFirst')}
+          action={
+            <Link href="/checkout/address" className="t-strong inline-flex h-11 items-center rounded-xl bg-primary px-6 text-[15px] text-ink">
+              {t('shell.checkoutChooseAddress')}
+            </Link>
+          }
+        />
+      </CheckoutStep>
+    );
+  }
+
+  const meta = DELIVERY_META[deliveryType];
+  const subtotal = roundMoney(
+    items.reduce((sum, i) => sum + (i.unitPrice !== undefined && i.variantId ? i.unitPrice * i.quantity : lineTotal(i.product, i.quantity)), 0),
+  );
+  const total = deliveryCost === null ? subtotal : roundMoney(subtotal + deliveryCost);
+  const canPlace = deliveryCost !== null && !isPlacing && items.length > 0;
+
+  const placeOrder = async () => {
+    setIsPlacing(true);
+    try {
+      const order = await ordersApi.create({ addressId, deliveryType });
+      setPlaced(true);
+      reset();
+      await clearCart();
+      router.replace(`/orders/${order.id}/pay`);
+    } catch {
+      toast.error(t('shell.checkoutOrderFailed'));
+      setIsPlacing(false);
+    }
+  };
+
+  return (
+    <CheckoutStep title={t('shell.checkoutStepConfirm')} backHref="/checkout/delivery">
+      <SectionBand>{t('shell.coAddress')}</SectionBand>
+      <Link href="/checkout/address" className="flex items-center gap-3.5 px-4 py-3.5 active:bg-surface">
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface-elevated">
+          <IonIcon name="location-outline" size={24} className="text-primary-light" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="t-title block truncate text-base text-cream">
+            {address ? address.label || address.city : t(`orders.country${country}`)}
+          </span>
+          {address ? (
+            <span className="t-body mt-0.5 block text-[13px] leading-[18px] text-cream-dim">{formatAddressLine(address, t)}</span>
+          ) : null}
+        </span>
+        <IonIcon name="chevron-forward" size={18} className="shrink-0 text-muted rtl:-scale-x-100" />
+      </Link>
+
+      <SectionBand>{t('shell.coDeliveryMethod')}</SectionBand>
+      <Link href="/checkout/delivery" className="flex items-center gap-3.5 px-4 py-3.5 active:bg-surface">
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface-elevated">
+          <IonIcon name={meta.icon} size={24} className="text-primary-light" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="t-title block truncate text-base text-cream">{t(meta.labelKey)}</span>
+          <span className="t-body mt-0.5 block text-[13px] leading-[18px] text-cream-dim">
+            {interpolate(t('shell.coEstimated'), { days: isolateLTR(meta.days) })}
+            {' · '}
+            {calcFailed ? (
+              <button type="button" onClick={() => setCalcAttempt((n) => n + 1)} className="text-primary-light">
+                {t('shell.checkoutCalcFailed')} · {t('shell.retry')}
+              </button>
+            ) : deliveryCost === null ? '…' : formatPrice(deliveryCost)}
+          </span>
+        </span>
+        <IonIcon name="chevron-forward" size={18} className="shrink-0 text-muted rtl:-scale-x-100" />
+      </Link>
+
+      <SectionBand>{t('shell.checkoutOrderSummary')}</SectionBand>
+      <ul className="px-4">
+        {items.map((item) => {
+          const unit = item.unitPrice !== undefined && item.variantId ? item.unitPrice : undefined;
+          const line = unit !== undefined ? roundMoney(unit * item.quantity) : lineTotal(item.product, item.quantity);
+          const imageUrl = item.product.thumbnailUrl ?? undefined;
+          return (
+            <li key={item.id} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
+              <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-surface-elevated">
+                {imageUrl ? <Image src={imageUrl} alt="" fill sizes="64px" className="object-cover" /> : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="t-label line-clamp-2 text-sm leading-[19px] text-cream">
+                  <TranslatedText text={item.product.name} textLang={item.product.nameLang} />
+                  {item.variantLabel ? <span className="text-cream-dim"> · {item.variantLabel}</span> : null}
+                </span>
+                <span className="t-body mt-0.5 block text-[13px] tabular-nums text-cream-dim">
+                  {interpolate(t('shell.productPerUnitLine'), {
+                    qty: item.quantity,
+                    price: formatPrice(unit ?? line / item.quantity),
+                  })}
+                </span>
+              </span>
+              <span className="t-price shrink-0 text-[15px]">{formatPrice(line)}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="px-4 pb-4 pt-3">
+        <TotalsRow label={t('shell.checkoutSubtotal')} value={formatPrice(subtotal)} />
+        <TotalsRow
+          label={t('shell.checkoutDeliveryCost')}
+          value={deliveryCost === null ? '…' : formatPrice(deliveryCost)}
+        />
+        <div className="my-1 border-t border-border" />
+        <TotalsRow label={t('shell.coToPay')} value={formatPrice(total)} strong />
+        <p className="t-body pt-3 text-xs leading-[18px] text-cream-dim">
+          {t('shell.coAgree1')} {t('shell.coAgree2')}.
+        </p>
+      </div>
+
+      <StickyFooter className="md:px-4">
+        <PrimaryButton disabled={!canPlace} busy={isPlacing} onClick={placeOrder}>
+          {interpolate(t('shell.coPay'), { total: formatPrice(total) })}
+        </PrimaryButton>
+      </StickyFooter>
+    </CheckoutStep>
+  );
+}

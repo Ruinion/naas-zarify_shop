@@ -1,0 +1,61 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Country, DeliveryType } from '@zarify/shared-types';
+
+interface CheckoutState {
+  addressId: string | null;
+  /** Destination country of the chosen address — filters the tariffs. */
+  country: Country | null;
+  deliveryType: DeliveryType | null;
+  setAddress: (addressId: string, country: Country) => void;
+  setDeliveryType: (deliveryType: DeliveryType) => void;
+  reset: () => void;
+}
+
+/**
+ * The three checkout steps (address → delivery → confirm) share their
+ * choices here, the way the app passes them as route params. Kept in
+ * sessionStorage so a reload mid-flow lands on the same step with the same
+ * selections, and cleared once the order is placed.
+ */
+export const useCheckoutStore = create<CheckoutState>()(
+  persist(
+    (set) => ({
+      addressId: null,
+      country: null,
+      deliveryType: null,
+      // A new address may be in another country, so the delivery choice resets.
+      setAddress: (addressId, country) =>
+        set((state) => ({
+          addressId,
+          country,
+          deliveryType: state.country === country ? state.deliveryType : null,
+        })),
+      setDeliveryType: (deliveryType) => set({ deliveryType }),
+      reset: () => set({ addressId: null, country: null, deliveryType: null }),
+    }),
+    {
+      name: 'zarify-checkout',
+      storage: createJSONStorage(() => sessionStorage),
+      skipHydration: true,
+    },
+  ),
+);
+
+/**
+ * True once the persisted choices have been read back (AppShell triggers the
+ * rehydrate after mount). A step must not judge "no address chosen" before
+ * that, or a reload mid-flow would bounce back to step one.
+ */
+export function useCheckoutHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(() => useCheckoutStore.persist.hasHydrated());
+  useEffect(() => {
+    const unsubscribe = useCheckoutStore.persist.onFinishHydration(() => setHydrated(true));
+    if (useCheckoutStore.persist.hasHydrated()) setHydrated(true);
+    return unsubscribe;
+  }, []);
+  return hydrated;
+}

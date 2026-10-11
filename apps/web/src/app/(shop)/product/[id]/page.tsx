@@ -11,10 +11,19 @@ import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
 import { ProductStatus } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
+import { ProductMobile } from '@/components/product/ProductMobile';
+import { useShell } from '@/components/shell/ShellProvider';
 
+/** The app's product screen on phones; the two-column page on desktop. */
 export default function ProductDetailPage() {
-  const { t, formatPrice, locale } = useI18n();
   const { id } = useParams<{ id: string }>();
+  const { isMobile, ready } = useShell();
+  if (!ready) return null;
+  return isMobile ? <ProductMobile id={id} /> : <ProductDesktop id={id} />;
+}
+
+function ProductDesktop({ id }: { id: string }) {
+  const { t, formatPrice, locale } = useI18n();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const syncCart = useCartStore((s) => s.syncWithServer);

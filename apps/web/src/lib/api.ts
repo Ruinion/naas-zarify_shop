@@ -9,11 +9,13 @@ import type {
   ChatMessageView,
   ChatThread,
   CompanyLookupResponse,
+  Country,
   CreatedPayment,
   CreatePaymentDto,
   DashboardMetrics,
   DeliveryCalcResult,
   DeliveryTariffDto,
+  DeliveryType,
   NotificationItem,
   OrderDetail,
   OrderListItem,
@@ -378,6 +380,16 @@ export const deliveryApi = {
   tariffs: async (): Promise<DeliveryTariffDto[]> => {
     const res = await api.get<DeliveryTariffDto[]>('/delivery/tariffs');
     return Array.isArray(res.data) ? res.data : [];
+  },
+  /** Prices one shipment: the larger of the weight and volume costs plus the fixed fee. */
+  calculate: async (params: {
+    country: Country;
+    deliveryType: DeliveryType;
+    totalWeightKg: number;
+    totalVolumeM3: number;
+  }): Promise<DeliveryCalcResult> => {
+    const res = await api.post<DeliveryCalcResult>('/delivery/calculate', params);
+    return res.data;
   },
 };
 
