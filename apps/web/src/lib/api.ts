@@ -237,22 +237,37 @@ export interface ProductFilterOptions {
   variants: FilterOption[];
 }
 
+/** Catalog sort options shared with the app's SortPills. */
+export type SortOption = 'newest' | 'price_asc' | 'price_desc';
+
+const SORT_PARAMS: Record<SortOption, { sortBy: string; sortOrder: 'asc' | 'desc' }> = {
+  newest: { sortBy: 'createdAt', sortOrder: 'desc' },
+  price_asc: { sortBy: 'basePrice', sortOrder: 'asc' },
+  price_desc: { sortBy: 'basePrice', sortOrder: 'desc' },
+};
+
+export interface ProductListParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  categoryId?: string;
+  subcategoryId?: string;
+  subSubcategoryId?: string;
+  characteristicValueIds?: string[];
+  sort?: SortOption;
+}
+
 export const productsApi = {
-  list: async (params?: {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    categoryId?: string;
-    subcategoryId?: string;
-    characteristicValueIds?: string[];
-  }): Promise<{ products: ProductListItem[]; total: number }> => {
+  list: async (params?: ProductListParams): Promise<{ products: ProductListItem[]; total: number }> => {
     // Backend accepts repeated params or CSV — use CSV to keep URLs compact.
+    const { sort, ...rest } = params ?? {};
     const flat: Record<string, unknown> | undefined = params
       ? {
-          ...params,
+          ...rest,
+          ...(sort ? SORT_PARAMS[sort] : {}),
           characteristicValueIds:
-            params.characteristicValueIds && params.characteristicValueIds.length > 0
-              ? params.characteristicValueIds.join(',')
+            rest.characteristicValueIds && rest.characteristicValueIds.length > 0
+              ? rest.characteristicValueIds.join(',')
               : undefined,
         }
       : undefined;

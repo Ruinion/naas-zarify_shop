@@ -2,109 +2,149 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
-import { useCartStore } from '@/store/cart';
-import { useI18n } from '@/lib/i18n';
-import { TranslatedText } from '@/components/i18n/TranslatedText';
-import type { Product } from '@/lib/api';
+import { cn } from '@zarify/ui';
 import { ProductStatus } from '@zarify/shared-types';
+import { useCartStore } from '@/store/cart';
+import { useFavoritesStore } from '@/store/favorites';
+import { toast } from '@/store/toast';
+import { useI18n } from '@/lib/i18n';
+import { interpolate } from '@/lib/format';
+import { minUnitPrice } from '@/lib/pricing';
+import type { Product } from '@/lib/api';
+import { TranslatedText } from '@/components/i18n/TranslatedText';
+import { IonIcon } from '@/components/shell/IonIcon';
+import { useShell } from '@/components/shell/ShellProvider';
 
 interface ProductCardProps {
   product: Product;
+  /** 'home' shows the category line under the name; 'compact' hides it. */
+  variant?: 'home' | 'compact';
+  /** First row of a grid above the fold. */
+  priority?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+/**
+ * Catalog card, mirroring the app's ProductCard: portrait image (aspect
+ * 0.86) with a round gold quick-add button and a heart in the corners; under
+ * it "from {best tier price}", then "from {minQty} pcs", the name, and a
+ * muted category line.
+ *
+ * The text block is fixed-height so grid rows never jump — every line owns
+ * an explicit height: price 20, min-qty 14, name 38 (2 × 19), category 14,
+ * with a 6 px top pad and 2 px gaps. ProductCardSkeleton reserves the same
+ * rows. One card for every breakpoint; desktop grids just show more columns.
+ */
+export function ProductCard({ product, variant = 'home', priority = false }: ProductCardProps) {
   const { t, formatPrice } = useI18n();
-  const qtyInCart = useCartStore(
-    (s) => s.items
-      .filter((i) => i.productId === product.id)
-      .reduce((sum, i) => sum + i.quantity, 0),
-  );
+  const { isMobile } = useShell();
+  const addItem = useCartStore((s) => s.addItem);
+  const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
+  const toggleFavorite = useFavoritesStore((s) => s.toggle);
 
   const inStock = product.status === ProductStatus.ACTIVE;
-  const inCart = qtyInCart > 0;
+  const hasTiers = (product.priceTiers?.length ?? 0) > 0;
+  const minQty = Math.max(1, product.minOrderQty ?? 1);
   const imageUrl = product.thumbnailUrl ?? undefined;
+  const category = product.subcategoryName ?? product.categoryName ?? '';
 
-  const tierPrices = product.priceTiers?.map((tier) => tier.price) ?? [];
-  const minPrice = tierPrices.length
-    ? Math.min(product.basePrice, ...tierPrices)
-    : product.basePrice;
-  const hasVolumeDiscount = minPrice < product.basePrice;
+  const handleFavorite = () => {
+    const added = toggleFavorite(product);
+    toast.info(t(added ? 'shell.favoritesAdded' : 'shell.favoritesRemoved'));
+  };
+
+  const handleQuickAdd = () => {
+    void addItem(product, minQty);
+  };
 
   return (
-    <Link
-      href={`/product/${product.id}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group relative flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-surface transition-all hover:border-primary/25 hover:-translate-y-0.5"
-    >
-      <div className="relative aspect-square overflow-hidden bg-surface-deep">
+    <article className="relative flex flex-col">
+      <div className="relative aspect-[0.86] w-full overflow-hidden rounded-[14px] border border-border bg-surface-elevated">
         {imageUrl ? (
           <Image
             src={imageUrl}
-            alt={product.name}
+            alt=""
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            priority={priority}
+            sizes="(max-width: 767px) 50vw, (max-width: 1279px) 25vw, 16vw"
+            className="object-cover"
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src="/placeholders/product.svg"
-            alt="No image available"
+            alt=""
             className="h-full w-full object-cover opacity-80"
           />
         )}
 
         {!inStock && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-            <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-cream/70">
-              {t('product.outOfStock')}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60">
+            <span className="t-label rounded-full bg-surface px-3 py-1 text-xs text-cream-dim">
+              {t('shell.outOfStock')}
             </span>
           </div>
         )}
 
-        {/* In-cart sticker */}
-        {inCart && (
-          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-primary/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-surface-deep shadow-sm backdrop-blur-sm">
-            <Check className="h-3 w-3" strokeWidth={3} />
-            <span className="tabular-nums">{qtyInCart}</span>
-          </div>
-        )}
-      </div>
+        {/* The whole tile opens the product; the two round buttons sit above it. */}
+        <Link
+          href={`/product/${product.id}`}
+          target={isMobile ? undefined : '_blank'}
+          rel={isMobile ? undefined : 'noopener noreferrer'}
+          aria-label={product.name}
+          className="absolute inset-0 z-[1] rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        />
 
-      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-        <h3 className="line-clamp-2 text-sm font-medium text-cream transition-colors group-hover:text-primary">
-          <TranslatedText text={product.name} textLang={product.nameLang} />
-        </h3>
+        <button
+          type="button"
+          onClick={handleFavorite}
+          aria-label={t(isFavorite ? 'shell.favoritesRemoveLabel' : 'shell.favoritesAddLabel')}
+          aria-pressed={isFavorite}
+          className="absolute end-2 top-2 z-[2] flex h-[34px] w-[34px] items-center justify-center rounded-full bg-surface-deep/[0.65] transition-transform active:scale-90"
+        >
+          <IonIcon
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={20}
+            className={isFavorite ? 'text-primary' : 'text-cream'}
+          />
+        </button>
 
-        {product.categoryName && (
-          // Server-resolved, and shown as-is. It carries no language marker of
-          // its own — `nameLang` describes the product name, not this — and a
-          // catalogue has tens of categories against hundreds of products, so
-          // they are the first thing translated and the least worth paying an
-          // on-the-fly round trip for.
-          <span className="text-xs text-cream/30">{product.categoryName}</span>
-        )}
-
-        <div className="mt-auto flex items-baseline justify-between gap-2 pt-2">
-          <span className="flex items-baseline gap-1 leading-none">
-            {hasVolumeDiscount && (
-              <span className="text-[11px] font-normal lowercase text-cream/35">
-                {t('catalog.from')}
-              </span>
-            )}
-            <span className="text-base font-semibold tabular-nums tracking-tight text-primary-dark">
-              {formatPrice(minPrice)}
-            </span>
-          </span>
-          {product.minOrderQty && product.minOrderQty > 1 && (
-            <span className="text-[11px] tabular-nums text-cream/25">
-              {t('catalog.from')} {product.minOrderQty} {t('product.units')}
-            </span>
+        <button
+          type="button"
+          onClick={handleQuickAdd}
+          disabled={!inStock}
+          aria-label={t('shell.productAddToCart')}
+          className={cn(
+            'absolute bottom-2 end-2 z-[2] flex h-[42px] w-[42px] items-center justify-center rounded-full transition-transform active:scale-90',
+            inStock
+              ? 'bg-primary text-ink shadow-[0_4px_12px_rgba(212,175,55,0.45)]'
+              : 'bg-surface-elevated text-muted',
           )}
-        </div>
+        >
+          <IonIcon name="cart-outline" size={20} />
+        </button>
       </div>
-    </Link>
+
+      <div className="flex flex-col gap-0.5 pt-1.5">
+        <p className="t-price h-5 truncate text-base leading-5">
+          {hasTiers ? (
+            <span className="t-body text-xs text-cream-dim">{t('shell.from')} </span>
+          ) : null}
+          {formatPrice(minUnitPrice(product))}
+        </p>
+        <p className="t-body h-3.5 truncate text-[11px] leading-[14px] text-cream-dim">
+          {interpolate(t('shell.fromUnits'), {
+            units: interpolate(t('shell.units'), { count: minQty }),
+          })}
+        </p>
+        <p className="t-label line-clamp-2 h-[38px] text-sm leading-[19px] text-cream">
+          <TranslatedText text={product.name} textLang={product.nameLang} />
+        </p>
+        {variant === 'home' ? (
+          <p className="t-body h-3.5 truncate text-[11px] leading-[14px] text-cream-dim">
+            {category || ' '}
+          </p>
+        ) : null}
+      </div>
+    </article>
   );
 }
