@@ -1,6 +1,6 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import { isolateLTR } from '@/lib/rtl';
-import type { DeliveryType } from '@/types';
+import type { DeliveryOptionQuote, DeliveryType } from '@/types';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -27,3 +27,20 @@ export const DELIVERY_META: Record<DeliveryType, DeliveryMeta> = {
 
 /** Display order: fastest first, like the prototype's radio cards. */
 export const DELIVERY_ORDER: readonly DeliveryType[] = ['AIR', 'TRUCK', 'RAILWAY'];
+
+/**
+ * The transit window of a quoted option ("10–20", bidi-isolated), from the
+ * rates the owner set; the generic window of the type when none was set.
+ */
+export function transitDaysLabel(option: DeliveryOptionQuote | null | undefined, type: DeliveryType): string {
+  const min = option?.transitDaysMin ?? null;
+  const max = option?.transitDaysMax ?? null;
+  if (min !== null && max !== null) return isolateLTR(min === max ? String(min) : `${min}–${max}`);
+  if (min !== null || max !== null) return isolateLTR(String(min ?? max));
+  return DELIVERY_META[type].days;
+}
+
+/** The quote's options that can actually ship, fastest first. */
+export function availableOptions(options: readonly DeliveryOptionQuote[] | undefined): DeliveryOptionQuote[] {
+  return DELIVERY_ORDER.flatMap((type) => (options ?? []).filter((o) => o.deliveryType === type && o.available));
+}

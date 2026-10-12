@@ -415,6 +415,14 @@ describe('addressApi', () => {
 // ---------------------------------------------------------------------------
 
 describe('deliveryApi', () => {
+  it('quote posts the address id and returns the quote as-is', async () => {
+    const quote = { country: 'RU', city: 'Москва', zone: null, totalWeightKg: 1, totalVolumeM3: 0.01, options: [] };
+    installAdapter(() => quote);
+
+    expect(await deliveryApi.quote('addr-1')).toEqual(quote);
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/delivery/quote', data: { addressId: 'addr-1' } });
+  });
+
   it('tariffs returns the tariff array as-is', async () => {
     const tariffs = [{ id: 't1', country: 'RU' }];
     installAdapter(() => tariffs);

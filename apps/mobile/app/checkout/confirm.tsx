@@ -16,7 +16,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { isolateLTR, leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { lineTotal, roundMoney } from '@/lib/pricing';
-import { DELIVERY_META } from '@/lib/delivery';
+import { DELIVERY_META, transitDaysLabel } from '@/lib/delivery';
 import { formatCityLine, formatStreetLine } from '@/lib/address';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import type { Address, Country, DeliveryType } from '@/types';
@@ -134,27 +134,20 @@ export default function ConfirmScreen() {
   });
   const serverCart = syncQuery.data;
 
+  // Same key as the delivery step's quote, so a straight-through flow reuses it.
   const calcQuery = useQuery({
-    queryKey: queryKeys.deliveryCalc({
-      country,
-      deliveryType,
-      totalWeightKg: serverCart?.totalWeight,
-      totalVolumeM3: serverCart?.totalVolume,
-    }),
+    queryKey: queryKeys.deliveryQuote(addressId, serverCart?.totalWeight, serverCart?.totalVolume, serverCart?.items.length),
     queryFn: () => {
-      // Internal guard only — a calc failure renders the Retry link, never this text.
-      if (!country || !deliveryType || !serverCart) throw new Error('Delivery calculation is not ready');
-      return deliveryApi.calculate({
-        country,
-        deliveryType,
-        totalWeightKg: serverCart.totalWeight,
-        totalVolumeM3: serverCart.totalVolume,
-      });
+      // Internal guard only — a quote failure renders the Retry link, never this text.
+      if (!addressId) throw new Error('Delivery quote is not ready');
+      return deliveryApi.quote(addressId);
     },
     enabled: paramsValid && serverCart !== undefined,
     retry: false,
   });
-  const deliveryCost = calcQuery.data?.cost;
+  const option = calcQuery.data?.options.find((o) => o.deliveryType === deliveryType && o.available);
+  // Order creation prices the cart the same way, so this is the order's cost.
+  const deliveryCost = option?.cost ?? undefined;
 
   const place = useMutation({
     mutationFn: async () => {
@@ -242,7 +235,10 @@ export default function ConfirmScreen() {
   // The seller can still price delivery after the fact (see deliveryTbd), so a
   // failed calculation degrades to "Place Order" without an amount rather than
   // blocking the buyer.
-  const canOrder = !isCostLoading && items.length > 0 && !place.isPending;
+  // …but a quote that says this transport cannot reach the address is final:
+  // the server would refuse the order.
+  const optionUnavailable = calcQuery.isSuccess && !calcQuery.isFetching && option === undefined;
+  const canOrder = !isCostLoading && items.length > 0 && !place.isPending && !optionUnavailable;
   const meta = deliveryType ? DELIVERY_META[deliveryType] : undefined;
   const methodLabel = meta ? t(meta.labelKey) : '—';
   const addressSummary = describeAddress(t, address, country ? t(`countries.${country}`) : '—');
@@ -370,7 +366,7 @@ export default function ConfirmScreen() {
                     amount), so only the estimate-plus-separator is templated. */}
                 <Text style={styles.cardSubtitle}>
                   {t('co.estimatedPrefix', {
-                    estimate: meta ? t('co.estimated', { days: meta.days }) : '—',
+                    estimate: deliveryType ? t('co.estimated', { days: transitDaysLabel(option, deliveryType) }) : '—',
                   })}
                 </Text>
                 {renderDeliveryCost(styles.cardSubtitle)}

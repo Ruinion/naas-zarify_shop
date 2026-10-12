@@ -10,8 +10,11 @@ import { buildAddressPayload } from '@/lib/address';
 import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
-import { addressApi, deliveryApi, ordersApi, cartApi, type Address, type DeliveryTariff } from '@/lib/api';
+import type { DeliveryType } from '@zarify/shared-types';
+import { addressApi, ordersApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { interpolate, isolateLTR } from '@/lib/format';
+import { optionFor, transitDays, useDeliveryQuote } from '@/lib/useDeliveryQuote';
 import { useShell } from '@/components/shell/ShellProvider';
 
 export default function CheckoutPage() {
@@ -28,9 +31,9 @@ export default function CheckoutPage() {
   }, [shellReady, isMobile, router]);
 
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [tariffs, setTariffs] = useState<DeliveryTariff[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
-  const [selectedTariff, setSelectedTariff] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<DeliveryType | null>(null);
+  const { state: quote } = useDeliveryQuote(selectedAddress);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -50,25 +53,31 @@ export default function CheckoutPage() {
       setAddresses(a);
       if (a.length > 0) setSelectedAddress(a[0].id);
     }).catch(() => {});
-    deliveryApi.tariffs().then((t) => {
-      setTariffs(t);
-      if (t.length > 0) setSelectedTariff(t[0].id);
-    }).catch(() => {});
   }, [isAuthReady, isAuthenticated, router]);
+
+  // Keep the transport valid for the current address: the first available
+  // one (fastest first) when the previous choice cannot reach it.
+  useEffect(() => {
+    if (quote.status !== 'done') return;
+    const available = quote.quote.options.filter((o) => o.available);
+    if (selectedType && available.some((o) => o.deliveryType === selectedType)) return;
+    setSelectedType(available[0]?.deliveryType ?? null);
+  }, [quote, selectedType]);
 
   const cartTotal = total();
   const totalQty = items.reduce((sum, i) => sum + i.quantity, 0);
-  const shippingWeight = (totalWeight * 1.15).toFixed(2);
-  const shippingVolume = (totalVolume * 1.15).toFixed(3);
-  const selectedDelivery = tariffs.find((t) => t.id === selectedTariff);
+  const shippingWeight = (quote.status === 'done' ? quote.quote.totalWeightKg : totalWeight).toFixed(2);
+  const shippingVolume = (quote.status === 'done' ? quote.quote.totalVolumeM3 : totalVolume).toFixed(3);
+  const selectedOption = optionFor(quote, selectedType);
 
   const DELIVERY_TYPES = [
     { type: 'TRUCK',   icon: Truck, label: t('checkout.deliveryTruck') },
     { type: 'RAILWAY', icon: Train, label: t('checkout.deliveryRail') },
     { type: 'AIR',     icon: Plane, label: t('checkout.deliveryAir') },
   ] as const;
-  const deliveryFee = selectedDelivery ? Number(selectedDelivery.fixedFee) : 0;
+  const deliveryFee = selectedOption?.available ? selectedOption.cost ?? 0 : 0;
   const grandTotal = cartTotal + deliveryFee;
+  const noOptions = quote.status === 'done' && !quote.quote.options.some((o) => o.available);
 
   const handleAddAddress = async (newAddr: SavedAddress) => {
     setIsSavingAddress(true);
@@ -110,20 +119,15 @@ export default function CheckoutPage() {
   }
 
   const handleSubmit = async () => {
-    if (!selectedAddress || !selectedTariff) {
+    if (!selectedAddress || !selectedType || !selectedOption?.available) {
       setError(t('checkout.selectBoth'));
       return;
     }
     setIsSubmitting(true);
     setError('');
     try {
-      const tariff = tariffs.find((t) => t.id === selectedTariff);
-      if (!tariff) {
-        setError(t('checkout.selectBoth'));
-        return;
-      }
-      // The server takes the country from the address; it rejects a mismatch.
-      const order = await ordersApi.create({ addressId: selectedAddress, deliveryType: tariff.deliveryType });
+      // The server prices delivery the same way the quote did.
+      const order = await ordersApi.create({ addressId: selectedAddress, deliveryType: selectedType });
       // `success` first: it stops the empty-cart redirect from racing this one.
       setSuccess(true);
       clearCart();
@@ -273,14 +277,14 @@ export default function CheckoutPage() {
               {/* Delivery type selector */}
               <div className="flex gap-2">
                 {DELIVERY_TYPES.map(({ type, icon: Icon, label }) => {
-                  const tariff = tariffs.find((t) => t.deliveryType === type);
-                  const isSelected = !!tariff && selectedTariff === tariff.id;
-                  const disabled = !tariff;
+                  const option = optionFor(quote, type as DeliveryType);
+                  const isSelected = selectedType === type && !!option?.available;
+                  const disabled = !option?.available;
                   return (
                     <button
                       key={type}
                       disabled={disabled}
-                      onClick={() => tariff && setSelectedTariff(tariff.id)}
+                      onClick={() => option?.available && setSelectedType(type as DeliveryType)}
                       className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-3 transition-colors ${
                         isSelected
                           ? 'border-primary bg-primary/8 text-primary'
@@ -312,12 +316,20 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Selected tariff price */}
-              {selectedDelivery && (
+              {/* Selected transport: server price for this cart and address */}
+              {selectedOption?.available && selectedType && (
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-cream/40">{t('checkout.delivery')}</span>
-                  <span className="font-semibold text-cream">{formatPrice(selectedDelivery.fixedFee)}</span>
+                  <span className="text-cream/40">
+                    {t('checkout.delivery')} · {interpolate(t('shell.coEstimated'), { days: isolateLTR(transitDays(selectedOption, selectedType)) })}
+                    {selectedOption.shipments.length > 1
+                      ? ` · ${interpolate(t('shell.checkoutShipmentsCount'), { count: selectedOption.shipments.length })}`
+                      : ''}
+                  </span>
+                  <span className="font-semibold text-cream">{formatPrice(selectedOption.cost ?? 0)}</span>
                 </div>
+              )}
+              {noOptions && (
+                <p className="text-sm text-cream/60">{t('shell.checkoutNoDeliveryOptions')}</p>
               )}
             </CardContent>
           </Card>
@@ -339,7 +351,7 @@ export default function CheckoutPage() {
             <span className="text-base font-bold text-cream">{t('checkout.total')}</span>
             <span className="font-display text-xl font-medium text-primary">{formatPrice(grandTotal)}</span>
           </div>
-          <Button className="mt-6 w-full" size="lg" disabled={isSubmitting || !selectedAddress || !selectedTariff} onClick={handleSubmit}>
+          <Button className="mt-6 w-full" size="lg" disabled={isSubmitting || !selectedAddress || !selectedOption?.available} onClick={handleSubmit}>
             {isSubmitting ? t('checkout.placing') : t('checkout.placeOrder')}
           </Button>
         </div>

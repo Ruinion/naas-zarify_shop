@@ -188,7 +188,27 @@ async function main() {
   }
   console.log(`  ✓ ${productCount} products with price tiers created`);
 
-  // ─── Delivery Tariffs (3 countries × 3 types = 9) ───
+  // ─── Delivery: 1 warehouse, 1 rest-of-country zone per country, 9 rates ───
+  // Deterministic ids, and the same ids the warehouses migration gives a
+  // database it converts, so the seed is re-runnable on either.
+  await prisma.warehouse.upsert({
+    where: { id: 'wh-default' },
+    update: {},
+    create: { id: 'wh-default', name: 'Основной склад', country: 'CN', city: 'Guangzhou', isDefault: true },
+  });
+  const zoneNames: Record<Country, string> = {
+    [Country.RU]: 'Вся Россия',
+    [Country.BY]: 'Вся Беларусь',
+    [Country.TR]: 'Вся Турция',
+  };
+  for (const country of [Country.RU, Country.BY, Country.TR]) {
+    await prisma.deliveryZone.upsert({
+      where: { id: `zone-${country.toLowerCase()}` },
+      update: {},
+      create: { id: `zone-${country.toLowerCase()}`, country, name: zoneNames[country], cities: [], isFallback: true },
+    });
+  }
+  const days = { AIR: [7, 12], TRUCK: [10, 20], RAILWAY: [18, 25] } as const;
   const tariffs = [
     { country: Country.RU, deliveryType: DeliveryType.TRUCK, ratePerKg: 50, ratePerM3: 3000, fixedFee: 5000 },
     { country: Country.RU, deliveryType: DeliveryType.RAILWAY, ratePerKg: 35, ratePerM3: 2000, fixedFee: 3000 },
@@ -201,14 +221,20 @@ async function main() {
     { country: Country.TR, deliveryType: DeliveryType.AIR, ratePerKg: 300, ratePerM3: 20000, fixedFee: 20000 },
   ];
 
-  for (const t of tariffs) {
-    await prisma.deliveryTariff.upsert({
-      where: { country_deliveryType: { country: t.country, deliveryType: t.deliveryType } },
+  for (const { country, ...t } of tariffs) {
+    const lane = { warehouseId: 'wh-default', zoneId: `zone-${country.toLowerCase()}`, deliveryType: t.deliveryType };
+    await prisma.deliveryRate.upsert({
+      where: { warehouseId_zoneId_deliveryType: lane },
       update: {},
-      create: t,
+      create: {
+        ...lane,
+        ...t,
+        transitDaysMin: days[t.deliveryType][0],
+        transitDaysMax: days[t.deliveryType][1],
+      },
     });
   }
-  console.log(`  ✓ ${tariffs.length} delivery tariffs created`);
+  console.log(`  ✓ 1 warehouse, 3 zones, ${tariffs.length} delivery rates created`);
 
   // ─── Currency Rates (mock) ───
   const rates = [

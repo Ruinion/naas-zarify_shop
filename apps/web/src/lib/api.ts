@@ -16,6 +16,7 @@ import type {
   CreatePaymentDto,
   DashboardMetrics,
   DeliveryCalcResult,
+  DeliveryQuote,
   DeliveryTariffDto,
   DeliveryType,
   NotificationItem,
@@ -43,6 +44,8 @@ export type {
   ChatThread,
   DashboardMetrics,
   DeliveryCalcResult,
+  DeliveryOptionQuote,
+  DeliveryQuote,
   DeliveryTariffDto,
   NotificationItem,
   PriceTierItem,
@@ -389,6 +392,16 @@ export const addressApi = {
 };
 
 export const deliveryApi = {
+  /**
+   * Prices the signed-in buyer's server cart to one of their addresses, for
+   * every transport — one shipment per warehouse the goods leave from. This
+   * is the same calculation order creation runs, so the price shown is the
+   * price the order gets.
+   */
+  quote: async (addressId: string): Promise<DeliveryQuote> => {
+    const res = await api.post<DeliveryQuote>('/delivery/quote', { addressId });
+    return res.data;
+  },
   tariffs: async (): Promise<DeliveryTariffDto[]> => {
     const res = await api.get<DeliveryTariffDto[]>('/delivery/tariffs');
     return Array.isArray(res.data) ? res.data : [];

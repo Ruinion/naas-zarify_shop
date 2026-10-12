@@ -339,6 +339,8 @@ export interface ProductDetail extends ProductListItem {
   variantAxes: ProductVariantAxisItem[];
   /** All variants of this product. Empty when the product has no variants. */
   variants: ProductVariantItem[];
+  /** Warehouses it ships from; empty = the default warehouse. */
+  warehouseIds?: string[];
 }
 
 export interface ProductMediaItem {
@@ -589,6 +591,8 @@ export interface OrderDetail extends OrderListItem {
   items: OrderItemView[];
   addressFull: OrderAddressFull | null;
   payment: OrderPaymentSummary;
+  /** How the delivery was priced (zone, shipments per warehouse); null on older orders. */
+  deliveryBreakdown?: DeliveryBreakdown | null;
 }
 
 // ─── Payments ───
@@ -761,7 +765,119 @@ export interface OrderItemView {
 }
 
 // ─── Delivery ───
+// Priced per warehouse × destination zone × transport. A cart whose products
+// sit in several warehouses ships as several shipments, each priced alone.
 
+export interface WarehouseDto {
+  id: string;
+  name: string;
+  /** ISO 3166-1 alpha-2 of the origin (CN, TR, RU, …) — not limited to `Country`. */
+  country: string;
+  city: string;
+  address: string | null;
+  /** Products without an assignment ship from here. At most one warehouse. */
+  isDefault: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  /** Products explicitly assigned (the default warehouse also serves unassigned ones). */
+  productCount: number;
+}
+
+export interface DeliveryZoneDto {
+  id: string;
+  /** Destination country. */
+  country: Country;
+  name: string;
+  /** City names this zone covers; empty on a fallback zone. */
+  cities: string[];
+  /** "Rest of the country": every city no other zone of `country` lists. */
+  isFallback: boolean;
+  sortOrder: number;
+}
+
+/** One lane: (warehouse, zone, transport). */
+export interface DeliveryRateDto {
+  id: string;
+  warehouseId: string;
+  zoneId: string;
+  deliveryType: DeliveryType;
+  ratePerKg: number;
+  ratePerM3: number;
+  fixedFee: number;
+  /** Floor for the variable (kg / m³) part. */
+  minCharge: number;
+  transitDaysMin: number | null;
+  transitDaysMax: number | null;
+}
+
+/** One shipment of a quote: the cart lines that leave from one warehouse. */
+export interface DeliveryShipmentQuote {
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCountry: string;
+  warehouseCity: string;
+  /** Cart lines in this shipment. */
+  lineCount: number;
+  weightKg: number;
+  volumeM3: number;
+  ratePerKg: number;
+  ratePerM3: number;
+  fixedFee: number;
+  minCharge: number;
+  /** Which variable cost won: weight, volume, or the minimum charge. */
+  appliedCost: 'weight' | 'volume' | 'minimum';
+  cost: number;
+  transitDaysMin: number | null;
+  transitDaysMax: number | null;
+}
+
+export type DeliveryUnavailableReason =
+  /** No zone covers the address and its country has no fallback zone. */
+  | 'NO_ZONE'
+  /** Some warehouse in the cart has no rate for this zone and transport. */
+  | 'NO_RATE'
+  /** No warehouse is set up (or the products' warehouses are all inactive). */
+  | 'NO_WAREHOUSE';
+
+export interface DeliveryOptionQuote {
+  deliveryType: DeliveryType;
+  available: boolean;
+  /** Σ shipment costs; null when unavailable. */
+  cost: number | null;
+  /** The slowest shipment decides the window. */
+  transitDaysMin: number | null;
+  transitDaysMax: number | null;
+  shipments: DeliveryShipmentQuote[];
+  unavailableReason: DeliveryUnavailableReason | null;
+}
+
+export interface DeliveryQuoteRequest {
+  /** One of the buyer's saved addresses; the quote prices the buyer's cart to it. */
+  addressId: string;
+}
+
+export interface DeliveryQuote {
+  country: Country;
+  city: string;
+  zone: { id: string; name: string } | null;
+  totalWeightKg: number;
+  totalVolumeM3: number;
+  /** Every transport, in the order AIR, TRUCK, RAILWAY; check `available`. */
+  options: DeliveryOptionQuote[];
+}
+
+/** Snapshot stored on an order: how its delivery cost was priced at checkout. */
+export interface DeliveryBreakdown {
+  zoneId: string;
+  zoneName: string;
+  deliveryType: DeliveryType;
+  transitDaysMin: number | null;
+  transitDaysMax: number | null;
+  shipments: DeliveryShipmentQuote[];
+}
+
+/** Legacy flat tariff (one per destination × transport) for installed app builds.
+ *  Served from the default warehouse's rates to each country's fallback zone. */
 export interface DeliveryTariffDto {
   id: string;
   country: Country;

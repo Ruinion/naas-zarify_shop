@@ -12,7 +12,7 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
   let db: FakePrisma;
   let service: OrdersService;
   let cart: { getCart: jest.Mock };
-  let delivery: { calculate: jest.Mock };
+  let delivery: { priceForOrder: jest.Mock };
   let notifications: { create: jest.Mock };
   let buyerId: string;
   let managerId: string;
@@ -37,7 +37,7 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
         totalVolume: 0.5,
       }),
     };
-    delivery = { calculate: jest.fn().mockResolvedValue({ cost: 500 }) };
+    delivery = { priceForOrder: jest.fn().mockResolvedValue({ cost: 500, breakdown: null }) };
     notifications = { create: jest.fn().mockResolvedValue(undefined) };
     service = new OrdersService(
       db as unknown as PrismaService,
@@ -80,7 +80,11 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       const order = await service.create(buyerId, { addressId: address.id, deliveryType: 'RAILWAY' });
 
       expect(db.findOrder(order.id).country).toBe('BY');
-      expect(delivery.calculate).toHaveBeenCalledWith(expect.objectContaining({ country: 'BY' }));
+      expect(delivery.priceForOrder).toHaveBeenCalledWith(
+        buyerId,
+        expect.objectContaining({ country: 'BY' }),
+        'RAILWAY',
+      );
     });
 
     test("refuses another user's address", async () => {

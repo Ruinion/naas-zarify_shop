@@ -11,18 +11,15 @@ import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { directional, isolateLTR } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
-import { DELIVERY_META, DELIVERY_ORDER } from '@/lib/delivery';
-import type { Country, DeliveryTariff, DeliveryType, ServerCartView } from '@/types';
+import { DELIVERY_META, availableOptions, transitDaysLabel } from '@/lib/delivery';
+import type { Country, DeliveryOptionQuote, DeliveryType, ServerCartView } from '@/types';
 
 const COUNTRIES: readonly Country[] = ['RU', 'BY', 'TR'];
 
 // The footer summary row is always mounted at a fixed height so the Continue
-// button never shifts under the finger when a method is picked, the cost
-// loads, or the calculation fails. 28pt row + 14pt slop on every side lifts
-// the inline Retry link past the 44pt touch-target minimum without growing
-// the row.
+// button never shifts under the finger when a method is picked or the cost
+// loads.
 const SUMMARY_ROW_HEIGHT = 28;
-const RETRY_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
 const CTA_HEIGHT = 52;
 // Prototype radio card: 52pt icon tile, 26pt radio ring with a 13pt dot.
 const TILE_SIZE = 52;
@@ -80,44 +77,21 @@ export default function DeliveryScreen() {
   });
   const cart = syncQuery.data;
 
-  const tariffsQuery = useQuery({
-    queryKey: queryKeys.deliveryTariffs(),
-    queryFn: deliveryApi.tariffs,
-    enabled: paramsValid,
-  });
-  const tariffs = tariffsQuery.data ?? [];
-
-  // Only offer delivery types that actually have a tariff for the destination,
-  // in the prototype's fastest-first order.
-  const availableTypes = DELIVERY_ORDER.filter((type) =>
-    tariffs.some((tariff) => tariff.country === country && tariff.deliveryType === type)
-  );
-
-  const calcQuery = useQuery({
-    queryKey: queryKeys.deliveryCalc({
-      country,
-      deliveryType: selectedType,
-      totalWeightKg: cart?.totalWeight,
-      totalVolumeM3: cart?.totalVolume,
-    }),
+  // The server prices the synced cart to this address for every transport —
+  // one shipment per warehouse — with the calculation order creation re-runs.
+  const quoteQuery = useQuery({
+    queryKey: queryKeys.deliveryQuote(addressId, cart?.totalWeight, cart?.totalVolume, cart?.items.length),
     queryFn: () => {
-      if (!country || !selectedType || !cart) throw new Error('Delivery calculation is not ready');
-      return deliveryApi.calculate({
-        country,
-        deliveryType: selectedType,
-        totalWeightKg: cart.totalWeight,
-        totalVolumeM3: cart.totalVolume,
-      });
+      if (!addressId) throw new Error('Delivery quote is not ready');
+      return deliveryApi.quote(addressId);
     },
-    enabled: paramsValid && selectedType !== null && cart !== undefined,
+    enabled: paramsValid && cart !== undefined,
     retry: false,
   });
+  const options = availableOptions(quoteQuery.data?.options);
+  const selected = options.find((o) => o.deliveryType === selectedType);
 
-  const canContinue = selectedType !== null && calcQuery.isSuccess && !calcQuery.isFetching;
-  const calcFailed = selectedType !== null && !calcQuery.isFetching && calcQuery.isError;
-  // The settled calculation, if any — only ever for the selected type, since
-  // the type is part of the query key.
-  const calcResult = calcQuery.isSuccess && !calcQuery.isFetching ? calcQuery.data : undefined;
+  const canContinue = selected !== undefined && !quoteQuery.isFetching;
 
   const handleNext = () => {
     if (!paramsValid || !selectedType || !canContinue) return;
@@ -127,26 +101,17 @@ export default function DeliveryScreen() {
     });
   };
 
-  /** Rate card shown until the server has priced this shipment for the type. */
-  const tariffLine = (tariff: DeliveryTariff | undefined): string => {
-    if (!tariff) return '—';
-    const rates = t('checkout.tariffRates', {
-      kg: price(tariff.ratePerKg),
-      m3: price(tariff.ratePerM3),
-    });
-    const fee = tariff.fixedFee > 0 ? t('checkout.tariffFee', { fee: price(tariff.fixedFee) }) : '';
-    // The amounts inside both fragments are already bidi-isolated by
-    // formatPrice, so the surrounding words (" · … сбор", "کارمزد") follow the
-    // paragraph direction and the template decides how the fragments join.
-    return t('checkout.tariffLine', { rates, fee });
+  /** Price of an option, plus the number of parts when goods leave from several warehouses. */
+  const costLine = (option: DeliveryOptionQuote): string => {
+    const cost = price(option.cost ?? 0);
+    return option.shipments.length > 1
+      ? `${cost} · ${t('checkout.shipmentsCount', { count: option.shipments.length })}`
+      : cost;
   };
 
   const renderSummaryValue = () => {
-    if (selectedType === null) return <Text style={styles.summaryPlaceholder}>—</Text>;
-    if (calcQuery.isFetching) return <ActivityIndicator size="small" color={COLORS.primary} />;
-    if (calcQuery.isSuccess) {
-      return <Text style={styles.summaryValue}>{price(calcQuery.data.cost)}</Text>;
-    }
+    if (quoteQuery.isFetching) return <ActivityIndicator size="small" color={COLORS.primary} />;
+    if (selected?.cost != null) return <Text style={styles.summaryValue}>{price(selected.cost)}</Text>;
     return <Text style={styles.summaryPlaceholder}>—</Text>;
   };
 
@@ -185,18 +150,18 @@ export default function DeliveryScreen() {
     );
   }
 
-  if (tariffsQuery.isError) {
+  if (quoteQuery.isError) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorTitle}>{t('checkout.tariffsFailed')}</Text>
-        <TouchableOpacity style={styles.retryBtn} onPress={() => tariffsQuery.refetch()}>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => quoteQuery.refetch()}>
           <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  if (syncQuery.isPending || tariffsQuery.isPending) {
+  if (syncQuery.isPending || quoteQuery.isPending) {
     return <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
   }
 
@@ -214,22 +179,15 @@ export default function DeliveryScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('co.deliveryMethod')}</Text>
-          {availableTypes.length === 0 ? (
+          {options.length === 0 ? (
             <Text style={styles.emptyText}>{t('checkout.noDeliveryOptions')}</Text>
           ) : (
             <View style={styles.cards}>
-              {availableTypes.map((type) => {
+              {options.map((option) => {
+                const type = option.deliveryType;
                 const meta = DELIVERY_META[type];
-                const tariff = tariffs.find(
-                  (candidate) => candidate.country === country && candidate.deliveryType === type
-                );
                 const isSelected = selectedType === type;
-                // Server-priced cost once it lands for the selected method;
-                // the per-kg / per-m³ rates for everything else.
-                const costLabel =
-                  isSelected && calcResult && calcResult.deliveryType === type
-                    ? price(calcResult.cost)
-                    : tariffLine(tariff);
+                const costLabel = costLine(option);
                 return (
                   <TouchableOpacity
                     key={type}
@@ -251,7 +209,7 @@ export default function DeliveryScreen() {
                           rates + fee clause is long in ru/tr and was clipping
                           when joined onto one two-line string. */}
                       <Text style={styles.cardSubtitle} numberOfLines={1}>
-                        {t('co.estimated', { days: meta.days })}
+                        {t('co.estimated', { days: transitDaysLabel(option, type) })}
                       </Text>
                       <Text style={styles.cardRates} numberOfLines={2}>{costLabel}</Text>
                     </View>
@@ -268,26 +226,8 @@ export default function DeliveryScreen() {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View style={styles.summary}>
-          {calcFailed ? (
-            <>
-              <Text style={styles.summaryError} numberOfLines={2}>
-                {t('checkout.calcFailed')}
-              </Text>
-              <TouchableOpacity
-                style={styles.retryLinkBtn}
-                onPress={() => calcQuery.refetch()}
-                hitSlop={RETRY_HIT_SLOP}
-                accessibilityRole="button"
-              >
-                <Text style={styles.retryLink}>{t('common.retry')}</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
-              {renderSummaryValue()}
-            </>
-          )}
+          <Text style={styles.summaryLabel}>{t('checkout.deliveryCost')}</Text>
+          {renderSummaryValue()}
         </View>
         <TouchableOpacity
           style={[styles.nextBtn, !canContinue && styles.nextBtnDisabled]}

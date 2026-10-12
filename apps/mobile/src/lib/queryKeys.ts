@@ -69,6 +69,12 @@ export const queryKeys = {
   /** The checkout's server-cart push, shared by the delivery and confirm steps. */
   cartSync: () => ['checkout', 'cart-sync'] as const,
   deliveryTariffs: () => ['delivery-tariffs'] as const,
+  /**
+   * The quote prices the SERVER cart, so the synced cart's shape is part of
+   * the key: a quantity change on the way back refetches it.
+   */
+  deliveryQuote: (addressId: string | null, cartWeight: number | undefined, cartVolume: number | undefined, lines: number | undefined) =>
+    ['delivery-quote', addressId, cartWeight, cartVolume, lines] as const,
   deliveryCalc: (query: DeliveryCalcQuery) =>
     [
       'delivery-calc',

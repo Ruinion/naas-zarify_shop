@@ -108,13 +108,14 @@ export class OrdersService {
       throw new BadRequestException('Cart is empty');
     }
 
-    // Calculate delivery
-    const delivery = await this.deliveryService.calculate({
-      country,
-      deliveryType: dto.deliveryType,
-      totalWeightKg: cart.totalWeight,
-      totalVolumeM3: cart.totalVolume,
-    });
+    // Price delivery the way the checkout quote did: one shipment per
+    // warehouse to the address's zone. Throws when the transport cannot reach
+    // the address, so no order is created with a guessed cost.
+    const delivery = await this.deliveryService.priceForOrder(
+      userId,
+      { country, city: address.city },
+      dto.deliveryType,
+    );
 
     const subtotal = cart.subtotal;
     // Sum with Decimal to avoid float drift; Prisma stores it in the Decimal
@@ -149,6 +150,7 @@ export class OrdersService {
               deliveryType: dto.deliveryType,
               subtotal,
               deliveryCost: delivery.cost,
+              deliveryBreakdown: delivery.breakdown as unknown as Prisma.InputJsonValue,
               total,
               depositPercent,
               depositAmount,

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsService } from './products.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { WarehousesService } from '../delivery/warehouses.service';
 
 /**
  * Focused unit tests for the search-filter construction in findAll().
@@ -29,6 +30,7 @@ describe('ProductsService — search mechanics', () => {
         ProductsService,
         { provide: PrismaService, useValue: prisma },
         { provide: StorageService, useValue: {} },
+        { provide: WarehousesService, useValue: { setProductWarehouses: jest.fn(), assertExist: jest.fn() } },
       ],
     }).compile();
 

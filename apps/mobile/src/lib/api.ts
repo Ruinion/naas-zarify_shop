@@ -5,7 +5,7 @@ import { currentAppLanguage } from './language';
 import type {
   Product, ProductListItemWire, ProductDetailWire, UserProfile, AuthTokens,
   LoginDto, RegisterDto, CartItem, OrderListItem, OrderDetail, CreateOrderDto,
-  Address, DeliveryTariff, DeliveryCalcResult, Category, Country, DeliveryType,
+  Address, DeliveryTariff, DeliveryCalcResult, DeliveryQuote, Category, Country, DeliveryType,
   NotificationItem, ChatMessage, ChatThread, ServerCartView, SortOption,
   PaymentMethodOption, CreatedPayment, PaymentView,
   SignupCountry, CompanyLookupResponse,
@@ -334,6 +334,14 @@ export const addressApi = {
 // ─── Delivery ───
 
 export const deliveryApi = {
+  /**
+   * The server cart priced to one of the buyer's addresses, per transport,
+   * one shipment per warehouse. Order creation runs the same calculation.
+   */
+  quote: async (addressId: string): Promise<DeliveryQuote> => {
+    const res = await api.post<DeliveryQuote>('/delivery/quote', { addressId });
+    return res.data;
+  },
   tariffs: async (): Promise<DeliveryTariff[]> => {
     const res = await api.get<DeliveryTariff[]>('/delivery/tariffs');
     return Array.isArray(res.data) ? res.data : [];

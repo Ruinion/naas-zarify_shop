@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { addressApi, deliveryApi, ordersApi, type Address } from '@/lib/api';
+import { addressApi, ordersApi, type Address } from '@/lib/api';
+import { optionFor, transitDays, useDeliveryQuote } from '@/lib/useDeliveryQuote';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
 import { formatAddressLine } from '@/lib/address';
@@ -35,13 +36,13 @@ export default function CheckoutConfirmPage() {
   const { addressId, country, deliveryType, reset } = useCheckoutStore();
   const items = useCartStore((s) => s.items);
   const hasSynced = useCartStore((s) => s.hasSynced);
-  const totalWeight = useCartStore((s) => s.totalWeight);
-  const totalVolume = useCartStore((s) => s.totalVolume);
   const clearCart = useCartStore((s) => s.clearCart);
   const [address, setAddress] = useState<Address | null>(null);
-  const [deliveryCost, setDeliveryCost] = useState<number | null>(null);
-  const [calcFailed, setCalcFailed] = useState(false);
-  const [calcAttempt, setCalcAttempt] = useState(0);
+  const { state: quote, retry: retryQuote } = useDeliveryQuote(addressId);
+  const option = optionFor(quote, deliveryType);
+  // The order is priced by the same calculation on the server.
+  const deliveryCost = option?.available && option.cost !== null ? option.cost : null;
+  const calcFailed = quote.status === 'failed' || (quote.status === 'done' && !option?.available);
   const [isPlacing, setIsPlacing] = useState(false);
   const [placed, setPlaced] = useState(false);
 
@@ -65,24 +66,6 @@ export default function CheckoutConfirmPage() {
       active = false;
     };
   }, [addressId]);
-
-  useEffect(() => {
-    if (!country || !deliveryType || !hasSynced) return;
-    let active = true;
-    setCalcFailed(false);
-    setDeliveryCost(null);
-    deliveryApi
-      .calculate({ country, deliveryType, totalWeightKg: totalWeight, totalVolumeM3: totalVolume })
-      .then((result) => {
-        if (active) setDeliveryCost(result.cost);
-      })
-      .catch(() => {
-        if (active) setCalcFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [country, deliveryType, hasSynced, totalWeight, totalVolume, calcAttempt]);
 
   // An emptied cart (another tab, a server-side clear) ends the flow — unless
   // we emptied it ourselves after placing the order.
@@ -156,10 +139,10 @@ export default function CheckoutConfirmPage() {
         <span className="min-w-0 flex-1">
           <span className="t-title block truncate text-base text-cream">{t(meta.labelKey)}</span>
           <span className="t-body mt-0.5 block text-[13px] leading-[18px] text-cream-dim">
-            {interpolate(t('shell.coEstimated'), { days: isolateLTR(meta.days) })}
+            {interpolate(t('shell.coEstimated'), { days: isolateLTR(transitDays(option, deliveryType)) })}
             {' · '}
             {calcFailed ? (
-              <button type="button" onClick={() => setCalcAttempt((n) => n + 1)} className="text-primary-light">
+              <button type="button" onClick={retryQuote} className="text-primary-light">
                 {t('shell.checkoutCalcFailed')} · {t('shell.retry')}
               </button>
             ) : deliveryCost === null ? '…' : formatPrice(deliveryCost)}

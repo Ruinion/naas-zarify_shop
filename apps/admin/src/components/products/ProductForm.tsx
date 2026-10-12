@@ -9,7 +9,7 @@ import { DeleteOutlined, PlusOutlined, UploadOutlined, ArrowLeftOutlined } from 
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, apiPatch, apiDelete, api } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import type { CharacteristicItem } from '@zarify/shared-types';
+import type { CharacteristicItem, WarehouseDto } from '@zarify/shared-types';
 import { TranslationsButton } from '@/components/i18n/TranslationsButton';
 import VariantsBlock from './VariantsBlock';
 
@@ -59,6 +59,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [warehouses, setWarehouses] = useState<WarehouseDto[]>([]);
 
   // Characteristics
   const [allChars, setAllChars] = useState<CharacteristicItem[]>([]);
@@ -107,6 +108,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
   useEffect(() => {
     apiGet<Category[]>('/categories').then(setCategories).catch(() => {});
     apiGet<CharacteristicItem[]>('/characteristics').then(setAllChars).catch(() => {});
+    apiGet<WarehouseDto[]>('/warehouses').then(setWarehouses).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -129,6 +131,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
           weightKg: product.weightKg ? Number(product.weightKg) : undefined,
           volumeM3: product.volumeM3 ? Number(product.volumeM3) : undefined,
           keywords: product.keywords?.join(', '),
+          warehouseIds: product.warehouseIds ?? [],
         });
         setStatus((product.status as ProductStatus) ?? (product.isActive ? 'ACTIVE' : 'HIDDEN'));
         setPriceTiers(product.priceTiers.map((pt: any) => ({ minQty: pt.minQty, price: Number(pt.price) })));
@@ -362,6 +365,26 @@ export default function ProductForm({ productId }: ProductFormProps) {
           <Form.Item name="description" label={t('products.description')}>
             <TextArea rows={4} placeholder={t('products.descriptionPlaceholder')} />
           </Form.Item>
+
+          {/* Hidden until a warehouse exists; an absent field leaves the
+              product's assignment untouched on save. */}
+          {warehouses.length > 0 && (
+            <Form.Item
+              name="warehouseIds"
+              label={t('delivery.productWarehouses')}
+              extra={t('delivery.productWarehousesHint')}
+            >
+              <Select
+                mode="multiple"
+                allowClear
+                placeholder={warehouses.find((w) => w.isDefault)?.name}
+                options={warehouses.map((w) => ({
+                  value: w.id,
+                  label: `${w.name} · ${w.country}, ${w.city}${w.isActive ? '' : ` (${t('delivery.inactive')})`}`,
+                }))}
+              />
+            </Form.Item>
+          )}
 
           <Row gutter={16}>
             <Col span={8}>

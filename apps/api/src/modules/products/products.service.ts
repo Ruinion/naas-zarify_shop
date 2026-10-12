@@ -9,6 +9,7 @@ import {
 } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { WarehousesService } from '../delivery/warehouses.service';
 import { CreateProductDto, UpdateProductDto, QueryProductsDto } from './dto/product.dto';
 import { toProductDetail, toProductListItem } from './products.mapper';
 
@@ -45,6 +46,7 @@ const PRODUCT_INCLUDE = {
       },
     },
   },
+  warehouses: { select: { warehouseId: true } },
 };
 
 @Injectable()
@@ -52,6 +54,7 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly warehouses: WarehousesService,
   ) {}
 
   // ─── List with search, filters, pagination ───
@@ -344,6 +347,8 @@ export class ProductsService {
     }
 
     const status = dto.status ?? ProductStatus.ACTIVE;
+    // Before the product row: a bad id must not leave a half-saved product.
+    if (dto.warehouseIds?.length) await this.warehouses.assertExist(dto.warehouseIds);
 
     const created = await this.prisma.product.create({
       data: {
@@ -366,6 +371,9 @@ export class ProductsService {
     if (dto.characteristics?.length) {
       await this.saveCharacteristics(created.id, dto.characteristics);
     }
+    if (dto.warehouseIds?.length) {
+      await this.warehouses.setProductWarehouses(created.id, dto.warehouseIds);
+    }
     return this.findOne(created.id, lang);
   }
 
@@ -374,6 +382,7 @@ export class ProductsService {
   async update(id: string, dto: UpdateProductDto, lang: ContentLang): Promise<ProductDetail> {
     // Existence check — the mapped result is discarded.
     await this.findOne(id, SOURCE_LANG);
+    if (dto.warehouseIds?.length) await this.warehouses.assertExist(dto.warehouseIds);
 
     const updated = await this.prisma.product.update({
       where: { id },
@@ -404,6 +413,9 @@ export class ProductsService {
 
     if (dto.characteristics !== undefined) {
       await this.saveCharacteristics(id, dto.characteristics);
+    }
+    if (dto.warehouseIds !== undefined) {
+      await this.warehouses.setProductWarehouses(id, dto.warehouseIds);
     }
     return this.findOne(id, lang);
   }

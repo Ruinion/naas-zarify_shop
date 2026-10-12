@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type {
   Country,
+  DeliveryBreakdown,
   DeliveryType,
   OrderBuyerInfo,
   OrderDetail,
@@ -132,5 +133,7 @@ export function toOrderDetail(o: OrderDetailRow): OrderDetail {
         }
       : null,
     payment: toOrderPaymentSummary(o),
+    // Written by OrdersService.create from the planner's output; JSON in the DB.
+    deliveryBreakdown: (o.deliveryBreakdown as unknown as DeliveryBreakdown | null) ?? null,
   };
 }

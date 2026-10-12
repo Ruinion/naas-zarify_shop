@@ -191,6 +191,19 @@ http.createServer(async (req, res) => {
     if (i >= 0) addresses.splice(i, 1);
     return send(res, 200, { deleted: true });
   }
+  if (p === '/delivery/quote') {
+    // One warehouse, one zone: each transport priced from the matching tariff.
+    const view = cartView();
+    const options = ['AIR', 'TRUCK', 'RAILWAY'].map((deliveryType) => {
+      const tr = tariffs.find((x) => x.deliveryType === deliveryType);
+      if (!tr) return { deliveryType, available: false, cost: null, transitDaysMin: null, transitDaysMax: null, shipments: [], unavailableReason: 'NO_RATE' };
+      const w = view.totalWeight * tr.ratePerKg; const v = view.totalVolume * tr.ratePerM3;
+      const cost = Math.max(w, v) + tr.fixedFee;
+      return { deliveryType, available: true, cost, transitDaysMin: 10, transitDaysMax: 20, unavailableReason: null,
+        shipments: [{ warehouseId: 'wh', warehouseName: 'Склад', warehouseCountry: 'CN', warehouseCity: 'Guangzhou', lineCount: cartLines.length, weightKg: view.totalWeight, volumeM3: view.totalVolume, ratePerKg: tr.ratePerKg, ratePerM3: tr.ratePerM3, fixedFee: tr.fixedFee, minCharge: 0, appliedCost: w >= v ? 'weight' : 'volume', cost, transitDaysMin: 10, transitDaysMax: 20 }] };
+    });
+    return send(res, 200, { country: 'RU', city: 'Москва', zone: { id: 'z', name: 'Вся Россия' }, totalWeightKg: view.totalWeight, totalVolumeM3: view.totalVolume, options });
+  }
   if (p === '/delivery/tariffs') return send(res, 200, tariffs);
   if (p === '/delivery/calculate') { const tr = tariffs.find((x) => x.deliveryType === body.deliveryType) || tariffs[0]; const w = body.totalWeightKg * tr.ratePerKg; const v = body.totalVolumeM3 * tr.ratePerM3; return send(res, 200, { country: body.country, deliveryType: body.deliveryType, cost: Math.max(w, v) + tr.fixedFee, breakdown: { weightCost: w, volumeCost: v, appliedCost: w >= v ? 'weight' : 'volume', fixedFee: tr.fixedFee } }); }
   if (p === '/orders' && req.method === 'GET') return send(res, 200, orders);

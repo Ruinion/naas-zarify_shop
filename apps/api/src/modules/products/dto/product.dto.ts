@@ -105,6 +105,13 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => ProductCharacteristicAssignDto)
   characteristics?: ProductCharacteristicAssignDto[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Warehouses it ships from; [] = the default warehouse' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  warehouseIds?: string[];
 }
 
 // ─── Update product ───

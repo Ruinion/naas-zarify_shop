@@ -30,6 +30,8 @@ type ProductRow = ProductListRow & {
   characteristics: Prisma.ProductCharacteristicGetPayload<{
     include: { characteristic: true; characteristicValue: true };
   }>[];
+  /** Absent on rows loaded without the assignment include. */
+  warehouses?: { warehouseId: string }[];
   variantAxes: Prisma.ProductVariantAxisGetPayload<{
     include: { characteristic: { include: { values: true } } };
   }>[];
@@ -146,5 +148,6 @@ export function toProductDetail(p: ProductRow, lang: ContentLang): ProductDetail
     characteristics: sortedChars.map(toProductCharacteristicItem),
     variantAxes: sortedAxes.map(toVariantAxisItem),
     variants: sortedVariants.map(toVariantItem),
+    warehouseIds: (p.warehouses ?? []).map((w) => w.warehouseId),
   };
 }

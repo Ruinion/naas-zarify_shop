@@ -142,7 +142,8 @@ const resources = {
         shipment: 'Shipment',
         shipmentLine: '{{count}} item(s) · {{weight}} kg · {{volume}} m³',
         deliveryMethod: 'Delivery method',
-        noDeliveryOptions: 'No delivery options are available for the selected country yet.',
+        noDeliveryOptions: 'No delivery options are available for this address yet. Write to us in the chat and we will arrange it.',
+        shipmentsCount: '{{count}} shipments',
         deliveryTypes: {
           truck: 'Truck',
           railway: 'Railway',
@@ -559,7 +560,8 @@ const resources = {
         shipment: 'Груз',
         shipmentLine: '{{count}} поз. · {{weight}} кг · {{volume}} м³',
         deliveryMethod: 'Способ доставки',
-        noDeliveryOptions: 'Для выбранной страны пока нет доступных способов доставки.',
+        noDeliveryOptions: 'Для этого адреса пока нет доступных способов доставки. Напишите нам в чат — подберём вариант.',
+        shipmentsCount: 'Отправок: {{count}}',
         deliveryTypes: {
           truck: 'Авто',
           railway: 'Ж/Д',
@@ -976,7 +978,8 @@ const resources = {
         shipment: 'Gönderi',
         shipmentLine: '{{count}} ürün · {{weight}} kg · {{volume}} m³',
         deliveryMethod: 'Teslimat yöntemi',
-        noDeliveryOptions: 'Seçilen ülke için henüz teslimat seçeneği yok.',
+        noDeliveryOptions: 'Bu adres için henüz teslimat seçeneği yok. Sohbetten bize yazın, bir çözüm bulalım.',
+        shipmentsCount: '{{count}} gönderi',
         deliveryTypes: {
           truck: 'Karayolu',
           railway: 'Demiryolu',
@@ -1393,7 +1396,8 @@ const resources = {
         shipment: 'محموله',
         shipmentLine: '{{count}} کالا · {{weight}} kg · {{volume}} m³',
         deliveryMethod: 'روش ارسال',
-        noDeliveryOptions: 'برای کشور انتخاب‌شده هنوز روش ارسالی در دسترس نیست.',
+        noDeliveryOptions: 'برای این نشانی هنوز روش ارسالی در دسترس نیست. در گفتگو به ما پیام دهید تا راهی پیدا کنیم.',
+        shipmentsCount: '{{count}} مرسوله',
         deliveryTypes: {
           truck: 'زمینی',
           railway: 'ریلی',

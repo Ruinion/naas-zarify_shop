@@ -227,6 +227,14 @@ export interface CreateOrderDto {
   deliveryType: DeliveryType;
 }
 
+// The checkout quote is the shared contract itself: the API builds it and
+// order creation re-runs the same calculation, so there is nothing to mirror.
+export type {
+  DeliveryQuote,
+  DeliveryOptionQuote,
+  DeliveryShipmentQuote,
+} from '@zarify/shared-types';
+
 export interface DeliveryTariff {
   id: string;
   country: Country;

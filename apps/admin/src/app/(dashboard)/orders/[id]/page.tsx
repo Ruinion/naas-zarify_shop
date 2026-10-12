@@ -351,6 +351,26 @@ export default function OrderDetailPage() {
                 </div>
               </div>
 
+              {/* How the delivery was priced: zone + one shipment per warehouse */}
+              {order.deliveryBreakdown && (
+                <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border-light)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 4 }}>
+                    {t('delivery.shipments')} · {order.deliveryBreakdown.zoneName}
+                  </div>
+                  {order.deliveryBreakdown.shipments.map((s) => (
+                    <div key={s.warehouseId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+                      <span>
+                        {s.warehouseName} ({s.warehouseCountry}) · {s.weightKg} кг · {s.volumeM3} м³
+                        {s.transitDaysMin !== null || s.transitDaysMax !== null
+                          ? ` · ${s.transitDaysMin ?? '?'}–${s.transitDaysMax ?? '?'} ${t('delivery.days')}`
+                          : ''}
+                      </span>
+                      <span style={{ whiteSpace: 'nowrap' }}>{formatRub(s.cost)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Paid at (optional) */}
               {order.paidAt && (
                 <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border-light)', fontSize: 12, color: 'var(--text-tertiary)' }}>

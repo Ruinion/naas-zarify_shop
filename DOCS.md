@@ -255,9 +255,14 @@ Zarify Shop is a **wholesale B2B online store** (single-vendor) serving buyers i
 | **PriceTier** | `price_tiers` | id, productId, minQty, price | → Product (unique: productId + minQty) |
 | **Banner** | `banners` | id, imageUrl, linkUrl, sortOrder, isActive | — |
 | **CartItem** | `cart_items` | id, userId, productId, quantity | → User, Product (unique: userId + productId) |
-| **Order** | `orders` | id, orderNumber, userId, addressId, status, country, deliveryType, subtotal, deliveryCost, total, trackingNumber, paidAt | → User, Address, OrderItem[] |
+| **Order** | `orders` | id, orderNumber, userId, addressId, status, country, deliveryType, subtotal, deliveryCost, deliveryBreakdown (JSON snapshot: zone + shipment per warehouse), total, trackingNumber, paidAt | → User, Address, OrderItem[] |
 | **OrderItem** | `order_items` | id, orderId, productId, name, sku, quantity, unitPrice, total | → Order, Product |
-| **DeliveryTariff** | `delivery_tariffs` | id, country, deliveryType, ratePerKg, ratePerM3, fixedFee | — (unique: country + deliveryType) |
+| **Warehouse** | `warehouses` | id, name, country (ISO origin, free string), city, address, isDefault, isActive, sortOrder | → ProductWarehouse[], DeliveryRate[] (at most one isDefault — partial index) |
+| **ProductWarehouse** | `product_warehouses` | productId, warehouseId | → Product, Warehouse (none = ships from the default warehouse) |
+| **DeliveryZone** | `delivery_zones` | id, country (destination), name, cities[], isFallback, sortOrder | → DeliveryRate[] (at most one isFallback per country — partial index) |
+| **DeliveryRate** | `delivery_rates` | id, warehouseId, zoneId, deliveryType, ratePerKg, ratePerM3, fixedFee, minCharge, transitDaysMin/Max | → Warehouse, DeliveryZone (unique: warehouse + zone + type) |
+
+**Delivery pricing.** The buyer's city picks the zones to price from: the zone listing the city, then the country's fallback zone — each lane uses the first of the two that has a rate, so a city zone only needs the transports it prices differently. Each cart line ships from its product's first assigned warehouse that has a rate for that transport (unassigned products → the default warehouse); lines are grouped into one shipment per warehouse, and each shipment costs `max(kg × ratePerKg, m³ × ratePerM3, minCharge) + fixedFee`. `POST /delivery/quote` returns this for every transport; `POST /orders` re-runs it and stores the breakdown. `GET /delivery/tariffs` and `POST /delivery/calculate` stay for installed app builds (default warehouse → fallback zones). Code: `apps/api/src/modules/delivery/{shipment-planner,zone-match}.ts`.
 | **ChatMessage** | `chat_messages` | id, senderId, receiverId, text, isRead | → User (sender) |
 | **Notification** | `notifications` | id, userId, title, body, type, isRead, metadata (JSON) | → User |
 | **CurrencyRate** | `currency_rates` | id, from, to, rate | — (unique: from + to) |

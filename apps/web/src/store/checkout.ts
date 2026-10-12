@@ -27,12 +27,13 @@ export const useCheckoutStore = create<CheckoutState>()(
       addressId: null,
       country: null,
       deliveryType: null,
-      // A new address may be in another country, so the delivery choice resets.
+      // Another address may be another delivery zone (or ship differently), so
+      // the transport choice only survives re-picking the same address.
       setAddress: (addressId, country) =>
         set((state) => ({
           addressId,
           country,
-          deliveryType: state.country === country ? state.deliveryType : null,
+          deliveryType: state.addressId === addressId ? state.deliveryType : null,
         })),
       setDeliveryType: (deliveryType) => set({ deliveryType }),
       reset: () => set({ addressId: null, country: null, deliveryType: null }),
