@@ -8,7 +8,7 @@ name: Mobile release (Android, RuStore)
 #
 # Secrets (GitHub environment `production`): ANDROID_KEYSTORE_BASE64,
 # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
-# RUSTORE_KEY_ID, RUSTORE_PRIVATE_KEY. Variables: API_HOST, YANDEX_SUGGEST_KEY.
+# RUSTORE_KEY_ID, RUSTORE_PRIVATE_KEY. Variables: API_HOST.
 
 on:
   workflow_dispatch:
@@ -46,7 +46,6 @@ jobs:
     env:
       # Inlined into the JS bundle by `expo export:embed` during the Gradle build.
       EXPO_PUBLIC_API_URL: https://${{ vars.API_HOST }}
-      EXPO_PUBLIC_YANDEX_SUGGEST_KEY: ${{ vars.YANDEX_SUGGEST_KEY }}
       APP_VERSION: ${{ inputs.version_name }}
       CI: 1
 

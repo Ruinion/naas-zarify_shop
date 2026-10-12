@@ -95,13 +95,15 @@ test.describe('phone app shell', () => {
     await expect(page.getByTestId('address-building')).toHaveValue('12');
     await expect(page.getByTestId('address-zip')).toHaveValue('125009');
 
-    // The fields stay editable, e.g. for the office number.
+    // The fields stay editable, e.g. for the office number. The label is
+    // unique per run: a long-lived local mock API keeps earlier saves.
+    const label = `Склад №${Date.now() % 100000}`;
     await page.getByTestId('address-apartment').fill('7');
-    await page.getByTestId('address-label').fill('Склад №2');
+    await page.getByTestId('address-label').fill(label);
     await page.getByTestId('address-save').click();
 
     await expect(page.getByTestId('address-form')).toBeHidden();
-    await expect(page.getByText('Склад №2')).toBeVisible();
+    await expect(page.getByText(label)).toBeVisible();
     await expect(page.getByText('125009, Москва, ул Тверская, 12, 7')).toBeVisible();
   });
 });

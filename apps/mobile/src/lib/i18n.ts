@@ -178,6 +178,9 @@ const resources = {
         empty: 'No saved addresses yet',
         noneSelected: 'No address selected for editing',
         autocompletePlaceholder: 'Start typing address…',
+        suggestUnavailable: 'Suggestions are unavailable right now. Fill in the fields below.',
+        suggestNone: 'Nothing found. Fill in the fields below.',
+        standardised: 'Standardised address',
         fields: {
           label: 'Label (e.g. Office)',
           city: 'City *',
@@ -596,6 +599,9 @@ const resources = {
         empty: 'Сохранённых адресов пока нет',
         noneSelected: 'Не выбран адрес для редактирования',
         autocompletePlaceholder: 'Начните вводить адрес…',
+        suggestUnavailable: 'Подсказки сейчас недоступны. Заполните поля ниже.',
+        suggestNone: 'Ничего не найдено. Заполните поля ниже.',
+        standardised: 'Адрес стандартизирован',
         fields: {
           label: 'Название (напр. «Офис»)',
           city: 'Город *',
@@ -1014,6 +1020,9 @@ const resources = {
         empty: 'Kayıtlı adres yok',
         noneSelected: 'Düzenlemek için adres seçilmedi',
         autocompletePlaceholder: 'Adresi yazmaya başlayın…',
+        suggestUnavailable: 'Öneriler şu anda kullanılamıyor. Aşağıdaki alanları doldurun.',
+        suggestNone: 'Sonuç bulunamadı. Aşağıdaki alanları doldurun.',
+        standardised: 'Standartlaştırılmış adres',
         fields: {
           label: 'Etiket (örn. Ofis)',
           city: 'Şehir *',
@@ -1432,6 +1441,9 @@ const resources = {
         empty: 'هنوز آدرسی ذخیره نشده',
         noneSelected: 'آدرسی برای ویرایش انتخاب نشده',
         autocompletePlaceholder: 'آدرس را وارد کنید…',
+        suggestUnavailable: 'پیشنهاد آدرس در حال حاضر در دسترس نیست. فیلدهای زیر را پر کنید.',
+        suggestNone: 'چیزی پیدا نشد. فیلدهای زیر را پر کنید.',
+        standardised: 'آدرس استانداردشده',
         fields: {
           label: 'عنوان (مثلاً دفتر)',
           city: 'شهر *',

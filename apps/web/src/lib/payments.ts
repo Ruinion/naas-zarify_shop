@@ -79,10 +79,15 @@ export function payErrorKey(error: unknown): string {
 
 // ─── Formatting ───
 
-/** Order money is charged in roubles: an exact RUB amount, whatever the display currency. */
+/**
+ * Order money is charged in roubles: an exact RUB amount, whatever the
+ * display currency. Whole roubles unless there are kopecks: the figure has to
+ * match the transfer, so it is never rounded away.
+ */
 export function formatRub(amount: number): string {
-  const [whole, dec] = amount.toFixed(2).split('.');
-  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${dec} ₽`;
+  const hasKopecks = Math.round(amount * 100) % 100 !== 0;
+  const [whole, dec] = amount.toFixed(hasKopecks ? 2 : 0).split('.');
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${dec ? `.${dec}` : ''} ₽`;
 }
 
 /** The web dictionary has no interpolation: `{name}` placeholders are filled here. */

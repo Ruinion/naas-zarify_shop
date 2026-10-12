@@ -69,9 +69,9 @@ gives the private key once. Both are GitHub `production` secrets since
 - Push notifications stay off (no backend sender); the first release ships
   without a `google-services.json`, so `expo-notifications` only registers
   local channels.
-- The app still asks Yandex Geosuggest directly for addresses; switching it
-  to `GET /addresses/suggest` removes the `EXPO_PUBLIC_YANDEX_SUGGEST_KEY`
-  build variable.
+- Address suggestions in the app go through `GET /addresses/suggest` since
+  2026-10-12 (same DaData answers as the storefront); no Yandex key is built
+  into the APK any more.
 
 ## Sources (checked 2026-10-12)
 

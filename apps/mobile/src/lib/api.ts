@@ -9,6 +9,7 @@ import type {
   NotificationItem, ChatMessage, ChatThread, ServerCartView, SortOption,
   PaymentMethodOption, CreatedPayment, PaymentView,
   SignupCountry, CompanyLookupResponse,
+  AddressSuggestResponse, AddressResolveResponse,
 } from '@/types';
 
 const api = axios.create({
@@ -328,6 +329,16 @@ export const addressApi = {
   },
   remove: async (id: string): Promise<void> => {
     await api.delete(`/addresses/${id}`);
+  },
+  /** Standardised suggestions for the address form (DaData, through the API). */
+  suggest: async (country: Country, q: string): Promise<AddressSuggestResponse> => {
+    const res = await api.get<AddressSuggestResponse>('/addresses/suggest', { params: { country, q } });
+    return res.data;
+  },
+  /** The chosen suggestion in full, with coordinates: `q` is its unrestricted value. */
+  resolve: async (country: Country, q: string): Promise<AddressResolveResponse> => {
+    const res = await api.get<AddressResolveResponse>('/addresses/resolve', { params: { country, q } });
+    return res.data;
   },
 };
 

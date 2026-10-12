@@ -13,7 +13,7 @@ const cny: CurrencyRate = { code: 'CNY', name: 'Yuan', rateToRub: 11, payable: t
 
 describe('formatInCurrency', () => {
   it('formats RUB amounts with the rouble symbol and thousands grouping', () => {
-    expect(formatInCurrency(1234.5, [rub], 'RUB')).toBe('1 234.50 ₽');
+    expect(formatInCurrency(1234.5, [rub], 'RUB')).toBe('1 235 ₽');
   });
 
   it('converts into the selected display currency', () => {
@@ -27,7 +27,7 @@ describe('formatInCurrency', () => {
   });
 
   it('falls back to RUB amount and symbol when the selected currency has no rate', () => {
-    expect(formatInCurrency(800, [rub, usd], 'TRY')).toBe('800.00 ₽');
+    expect(formatInCurrency(800, [rub, usd], 'TRY')).toBe('800 ₽');
   });
 
   it('renders an em dash for a non-finite amount', () => {

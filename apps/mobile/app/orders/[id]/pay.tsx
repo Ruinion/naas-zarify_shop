@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ordersApi, paymentsApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { getUserErrorMessage } from '@/lib/errors';
-import { formatPrice } from '@/lib/formatters';
+import { formatExactRub } from '@/lib/formatters';
 import { currentAppLanguage } from '@/lib/language';
 import {
   attemptOutcome, isPayable, payErrorKey, paymentResultState, payScreenPath, pollBudgetMs,
@@ -319,7 +319,7 @@ function PayFooter({
   const { t } = useTranslation();
   const price = usePrice();
   const displayCode = useCurrencyStore((s) => s.code);
-  const exact = isolateLTR(formatPrice(amountDue));
+  const exact = isolateLTR(formatExactRub(amountDue));
   const payLabel = t('payments.payAmount', { amount: exact });
 
   return (

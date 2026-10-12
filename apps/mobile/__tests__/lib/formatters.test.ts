@@ -1,5 +1,5 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { formatDate, formatPrice, formatTime, toAsciiDigits } from '@/lib/formatters';
+import { formatDate, formatExactRub, formatPrice, formatTime, toAsciiDigits } from '@/lib/formatters';
 
 const NOON_UTC = '2026-09-10T12:34:00.000Z';
 const PERSIAN_DIGITS = /[۰-۹٠-٩]/;
@@ -55,28 +55,35 @@ describe('formatTime', () => {
 });
 
 describe('formatPrice', () => {
-  it('groups thousands with spaces and pads to two decimals', () => {
-    expect(formatPrice(1234.5)).toBe('1 234.50 ₽');
+  it('shows roubles whole, rounded, with thousands grouped by spaces', () => {
+    expect(formatPrice(1234.5)).toBe('1 235 ₽');
+    expect(formatPrice(1234.4)).toBe('1 234 ₽');
   });
 
   it('groups millions correctly', () => {
-    expect(formatPrice(1000000)).toBe('1 000 000.00 ₽');
+    expect(formatPrice(1000000)).toBe('1 000 000 ₽');
   });
 
   it('does not group numbers under one thousand', () => {
-    expect(formatPrice(999.99)).toBe('999.99 ₽');
+    expect(formatPrice(999.49)).toBe('999 ₽');
   });
 
   it('formats zero', () => {
-    expect(formatPrice(0)).toBe('0.00 ₽');
+    expect(formatPrice(0)).toBe('0 ₽');
   });
 
-  it('rounds to two decimal places', () => {
-    expect(formatPrice(12.345)).toBe('12.35 ₽');
+  it('keeps two decimals when asked for them', () => {
+    expect(formatPrice(12.345, '₽', 2)).toBe('12.35 ₽');
   });
 
   it('formats negative amounts with grouping intact', () => {
-    expect(formatPrice(-1234.5)).toBe('-1 234.50 ₽');
+    expect(formatPrice(-1234.5)).toBe('-1 235 ₽');
+  });
+
+  it('keeps kopecks only on exact amounts that have them', () => {
+    expect(formatExactRub(1234.5)).toBe('1 234.50 ₽');
+    expect(formatExactRub(1234)).toBe('1 234 ₽');
+    expect(formatExactRub(NaN)).toBe('—');
   });
 
   it('renders an em dash for NaN', () => {

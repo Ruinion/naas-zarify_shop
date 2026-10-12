@@ -74,6 +74,8 @@ async function main() {
   });
   // Splash: expo-splash-screen draws it at `imageWidth` dp on the brand black.
   await onCanvas(emblem, { canvas: 1024, inner: 820, background: TRANSPARENT, out: path.join(ASSETS, 'splash-icon.png') });
+  // In-app brand mark (Home tab header), transparent, 3× of its 40 pt slot.
+  await onCanvas(emblem, { canvas: 240, inner: 240, background: TRANSPARENT, out: path.join(ASSETS, 'logo.png') });
   // RuStore card icon: 512×512, background filled to the edges (no transparency allowed there).
   await onCanvas(emblem, { canvas: 512, inner: 500, background: BRAND_BLACK, out: path.join(STORE, 'icon-512.png') });
 

@@ -16,7 +16,8 @@ import { formatPrice } from '@/lib/formatters';
  */
 export function formatInCurrency(rub: number, rates: CurrencyRate[], code: string): string {
   const rate = resolveRate(rates, code);
-  return formatPrice(convertFromRub(rub, rate.rateToRub), currencySymbol(rate.code));
+  // Roubles whole, converted currencies with two decimals (see formatPrice).
+  return formatPrice(convertFromRub(rub, rate.rateToRub), currencySymbol(rate.code), rate.code === 'RUB' ? 0 : 2);
 }
 
 /**

@@ -3,43 +3,47 @@ import {
   View, TextInput, Text, TouchableOpacity,
   StyleSheet, ActivityIndicator,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { fetchYandexSuggestions, parseYandexAddress, type SuggestResult, type ParsedAddress } from '@/lib/yandexSuggest';
+import {
+  fetchAddressSuggestions,
+  resolveSuggestion,
+  toFormFields,
+  type AddressFields,
+  type SuggestStatus,
+} from '@/lib/addressSuggest';
+import type { AddressSuggestion, Country } from '@/types';
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 3;
 // Keeps the in-flow dropdown from pushing the whole form off-screen.
 const MAX_VISIBLE_SUGGESTIONS = 5;
 
-// Yandex Suggest expects full locale tags, keyed by the app language.
-const SUGGEST_LANG: Record<string, string> = {
-  ru: 'ru_RU',
-  tr: 'tr_TR',
-  en: 'en_US',
-  // Yandex Suggest has no Persian locale; English results are the deliberate fallback.
-  fa: 'en_US',
-};
-
 interface Props {
-  onSelect: (addr: ParsedAddress) => void;
-  lang?: string;
+  /** Suggestions are limited to this country; a change clears the list. */
+  country: Country;
+  /** Called with the picked suggestion's fields, then once more if the lookup adds the point. */
+  onSelect: (fields: AddressFields) => void;
   placeholder?: string;
 }
 
-export function AddressAutocomplete({ onSelect, lang, placeholder }: Props) {
-  const { t, i18n } = useTranslation();
+/**
+ * "Find address" field over the API's standardised suggestions (DaData).
+ * Picking one fills the form; the fields below stay editable, and when
+ * suggestions are unavailable the hint says so and the buyer types by hand.
+ */
+export function AddressAutocomplete({ country, onSelect, placeholder }: Props) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SuggestResult[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<AddressSuggestion[]>([]);
+  const [status, setStatus] = useState<SuggestStatus>('idle');
   const [open, setOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Monotonic sequence number: only the response matching the latest request
   // may update state, so out-of-order network responses are ignored.
   const requestSeqRef = useRef(0);
   const isMountedRef = useRef(true);
-
-  const suggestLang = lang ?? SUGGEST_LANG[i18n.language] ?? SUGGEST_LANG.en;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -51,36 +55,54 @@ export function AddressAutocomplete({ onSelect, lang, placeholder }: Props) {
     };
   }, []);
 
+  // The list belongs to one country: switching it starts over.
+  useEffect(() => {
+    requestSeqRef.current += 1;
+    setResults([]);
+    setOpen(false);
+    setStatus('idle');
+  }, [country]);
+
   const handleChange = (text: string) => {
     setQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     // Any earlier in-flight fetch is now stale.
     requestSeqRef.current += 1;
-    if (text.length < MIN_QUERY_LENGTH) {
+    if (text.trim().length < MIN_QUERY_LENGTH) {
       setResults([]);
       setOpen(false);
-      setLoading(false);
+      setStatus('idle');
       return;
     }
     const seq = requestSeqRef.current;
+    setStatus('loading');
     debounceRef.current = setTimeout(async () => {
       if (!isMountedRef.current || seq !== requestSeqRef.current) return;
-      setLoading(true);
-      const data = await fetchYandexSuggestions(text, suggestLang);
+      const answer = await fetchAddressSuggestions(country, text);
       if (!isMountedRef.current || seq !== requestSeqRef.current) return;
-      setResults(data.slice(0, MAX_VISIBLE_SUGGESTIONS));
-      setOpen(data.length > 0);
-      setLoading(false);
+      setResults(answer.suggestions.slice(0, MAX_VISIBLE_SUGGESTIONS));
+      setOpen(answer.suggestions.length > 0);
+      setStatus(answer.status);
     }, DEBOUNCE_MS);
   };
 
-  const handleSelect = (r: SuggestResult) => {
-    const parsed = parseYandexAddress(r.address?.component ?? []);
-    onSelect(parsed);
-    setQuery(r.title.text);
+  const handleSelect = async (picked: AddressSuggestion) => {
+    requestSeqRef.current += 1;
+    setQuery(picked.value);
     setResults([]);
     setOpen(false);
+    setStatus('picked');
+    onSelect(toFormFields(picked));
+    const resolved = await resolveSuggestion(country, picked);
+    if (!isMountedRef.current || resolved === picked) return;
+    onSelect(toFormFields(resolved));
   };
+
+  const hint =
+    status === 'unavailable' ? t('addresses.suggestUnavailable')
+    : status === 'empty' ? t('addresses.suggestNone')
+    : status === 'picked' ? t('addresses.standardised')
+    : null;
 
   return (
     <View style={styles.wrap}>
@@ -93,28 +115,37 @@ export function AddressAutocomplete({ onSelect, lang, placeholder }: Props) {
           onChangeText={handleChange}
           autoCorrect={false}
           autoCapitalize="none"
+          accessibilityLabel={t('addresses.autocompletePlaceholder')}
         />
-        {loading && (
+        {status === 'loading' ? (
           <ActivityIndicator size="small" color={COLORS.primary} style={styles.spinner} />
-        )}
+        ) : null}
       </View>
 
-      {open && (
+      {open ? (
         <View style={styles.dropdown}>
           {results.map((item, index) => (
             <TouchableOpacity
-              key={`${item.title.text}-${index}`}
+              key={item.unrestrictedValue}
               style={[styles.item, index === results.length - 1 && styles.itemLast]}
               onPress={() => handleSelect(item)}
+              accessibilityRole="button"
             >
-              <Text style={styles.itemTitle}>{item.title.text}</Text>
-              {item.subtitle?.text ? (
-                <Text style={styles.itemSub}>{item.subtitle.text}</Text>
-              ) : null}
+              <Text style={styles.itemTitle}>{item.value}</Text>
+              <Text style={styles.itemSub} numberOfLines={1}>{item.unrestrictedValue}</Text>
             </TouchableOpacity>
           ))}
         </View>
-      )}
+      ) : null}
+
+      {hint ? (
+        <View style={styles.hintRow}>
+          {status === 'picked' ? (
+            <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
+          ) : null}
+          <Text style={[styles.hint, status === 'picked' && styles.hintOk]}>{hint}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -157,4 +188,7 @@ const styles = StyleSheet.create({
   itemLast: { borderBottomWidth: 0 },
   itemTitle: { fontSize: 14, color: COLORS.cream, fontFamily: FONTS.serifMedium },
   itemSub: { fontSize: 12, color: COLORS.creamDim, marginTop: 2, fontFamily: FONTS.serif },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 2 },
+  hint: { fontSize: 12, color: COLORS.creamDim, fontFamily: FONTS.serif, flexShrink: 1 },
+  hintOk: { color: COLORS.success },
 });

@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { cn } from '@zarify/ui';
-import { Country, type AddressSuggestion } from '@zarify/shared-types';
+import { Country, mergeResolvedAddress, type AddressSuggestion } from '@zarify/shared-types';
 import { addressApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useAddressSuggest } from '@/hooks/useAddressSuggest';
@@ -120,11 +120,12 @@ export function AddressForm({ onSave, onCancel, isSaving, initial }: Props) {
     setActiveIndex(-1);
     setQuery(s.value);
     applySuggestion(s);
-    // The list entry carries no coordinates; the one-address lookup does.
+    // The one-address lookup adds what the list entry lacked (usually the
+    // point); it never overrides what the buyer saw in the list.
     setIsResolving(true);
     try {
       const res = await addressApi.resolve(s.country, s.unrestrictedValue);
-      if (res.status === 'OK' && res.address) applySuggestion(res.address);
+      if (res.status === 'OK' && res.address) applySuggestion(mergeResolvedAddress(s, res.address));
     } catch {
       // The fields are already filled from the list entry; only the point is missing.
     } finally {

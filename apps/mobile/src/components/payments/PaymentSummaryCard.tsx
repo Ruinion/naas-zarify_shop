@@ -2,7 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { formatExactRub } from '@/lib/formatters';
 import { isPayable, payCtaKey } from '@/lib/payments';
 import { isolateLTR } from '@/lib/rtl';
 import type { OrderPaymentSummary } from '@/types';
@@ -16,7 +16,8 @@ interface Props {
 }
 
 /** Order money is charged in roubles, so this card shows exact RUB amounts. */
-const rub = (amount: number) => isolateLTR(formatPrice(amount));
+// Money owed or paid is exact: kopecks appear only when the amount has them.
+const rub = (amount: number) => isolateLTR(formatExactRub(amount));
 
 /**
  * The order's money at a glance: estimate or final price, the deposit, what
@@ -70,7 +71,7 @@ export function PaymentSummaryCard({ payment, estimatedTotal, onPay }: Props) {
           style={styles.cta}
           onPress={onPay}
           accessibilityRole="button"
-          accessibilityLabel={`${t(ctaKey)} ${formatPrice(payment.amountDue)}`}
+          accessibilityLabel={`${t(ctaKey)} ${formatExactRub(payment.amountDue)}`}
         >
           <Text style={styles.ctaText} numberOfLines={1}>
             {`${t(ctaKey)} · ${rub(payment.amountDue)}`}

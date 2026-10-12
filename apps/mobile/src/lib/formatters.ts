@@ -2,19 +2,36 @@ import { CONFIG } from './config';
 import { isolateLTR, isRTLLanguage } from './rtl';
 
 /**
- * Formats a price in the store currency (RUB), grouping thousands with spaces:
- * `12 500.00 ₽`. Non-finite input (undefined fields from an unexpected API
- * shape, NaN from arithmetic) renders as an em dash instead of "NaN".
+ * Formats a price in the store currency (RUB), grouping thousands with spaces.
+ * Roubles are shown whole, rounded to the nearest rouble (`12 500 ₽`);
+ * converted currencies keep two decimals (`156.25 $`) since the rate makes
+ * most amounts fractional. Non-finite input (undefined fields from an
+ * unexpected API shape, NaN from arithmetic) renders as an em dash instead of
+ * "NaN".
  *
  * In a right-to-left session the result is wrapped in a bidi isolate so the
  * digits, decimal point and currency symbol keep their order inside Persian
  * sentences ("−12%" and "+fee" prefixes are isolated by their callers).
  */
-export function formatPrice(amount: number, symbol: string = CONFIG.CURRENCY_SYMBOL): string {
+export function formatPrice(
+  amount: number,
+  symbol: string = CONFIG.CURRENCY_SYMBOL,
+  fractionDigits: number = symbol === CONFIG.CURRENCY_SYMBOL ? 0 : 2,
+): string {
   if (!Number.isFinite(amount)) return '—';
-  const [intPart, decPart = '00'] = amount.toFixed(2).split('.');
+  const [intPart, decPart] = amount.toFixed(fractionDigits).split('.');
   const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return isolateLTR(`${grouped}.${decPart} ${symbol}`);
+  return isolateLTR(`${grouped}${decPart ? `.${decPart}` : ''} ${symbol}`);
+}
+
+/**
+ * A rouble amount that has to be paid exactly (bank transfer, amount due):
+ * whole when it is whole, with kopecks when there are any. Never rounded.
+ */
+export function formatExactRub(amount: number): string {
+  if (!Number.isFinite(amount)) return '—';
+  const hasKopecks = Math.round(amount * 100) % 100 !== 0;
+  return formatPrice(amount, CONFIG.CURRENCY_SYMBOL, hasKopecks ? 2 : 0);
 }
 
 // Unicode locale extension pinning right-to-left languages to the Gregorian

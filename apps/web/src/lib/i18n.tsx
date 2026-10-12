@@ -2567,9 +2567,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       const cur =
         currencies.find((c) => c.code === currency) ?? currencies[0] ?? CURRENCIES[0];
       const converted = num * cur.rate;
-      const [whole, dec] = converted.toFixed(2).split('.');
+      // Roubles are shown whole (rounded, no kopecks); converted currencies
+      // keep two decimals since the rate makes most amounts fractional.
+      const [whole, dec] = converted.toFixed(cur.code === 'RUB' ? 0 : 2).split('.');
       const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-      const text = `${grouped}.${dec} ${cur.symbol}`;
+      const text = `${grouped}${dec ? `.${dec}` : ''} ${cur.symbol}`;
       // Right-to-left sessions: the bidi algorithm would move the currency
       // symbol to the other side of the amount inside Persian text, so the
       // whole price is isolated as one left-to-right run ("1 200.00 ₽").

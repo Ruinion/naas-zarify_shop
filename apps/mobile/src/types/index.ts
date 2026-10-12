@@ -84,6 +84,40 @@ export interface Address {
   zipCode?: string;
   label?: string;
   isPrimary?: boolean;
+  /** WGS-84 point of the gate/entrance; `null` in a request clears it. */
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/** How deep a standardised address goes. */
+export type AddressPrecision = 'house' | 'street' | 'city';
+
+/** One standardised address from GET /addresses/suggest (DaData through the API). */
+export interface AddressSuggestion {
+  /** Short form for the dropdown, e.g. "г Москва, ул Тверская, д 12". */
+  value: string;
+  /** Full form with ZIP and region; passed to `resolve` for the coordinates. */
+  unrestrictedValue: string;
+  country: Country;
+  city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
+  zipCode?: string;
+  latitude?: number;
+  longitude?: number;
+  precision: AddressPrecision;
+}
+
+/** UNAVAILABLE = no key, quota exhausted or DaData down: the form falls back to manual entry. */
+export interface AddressSuggestResponse {
+  status: 'OK' | 'UNAVAILABLE';
+  suggestions: AddressSuggestion[];
+}
+
+export interface AddressResolveResponse {
+  status: 'OK' | 'UNAVAILABLE';
+  address: AddressSuggestion | null;
 }
 
 export interface AuthTokens {
@@ -385,6 +419,8 @@ import type {
   PaymentStage as SharedPaymentStage,
   PaymentMethodOption as SharedPaymentMethodOption,
   CreatedPayment as SharedCreatedPayment,
+  AddressSuggestion as SharedAddressSuggestion,
+  AddressDto as SharedAddressDto,
 } from '@zarify/shared-types';
 
 // The tuple wrap stops the conditional from distributing over unions (which
@@ -405,6 +441,8 @@ type _G10 = Assert<Extends<SharedPaymentStage, PaymentStage>>;
 type _G11 = Assert<Extends<SharedPaymentMethodOption, PaymentMethodOption>>;
 type _G12 = Assert<Extends<SharedCreatedPayment, CreatedPayment>>;
 type _G13 = Assert<Extends<SharedOrderDetail['payment'], OrderPaymentSummary>>;
+type _G14 = Assert<Extends<SharedAddressSuggestion, AddressSuggestion>>;
+type _G15 = Assert<Extends<SharedAddressDto, Address>>;
 type _AllGuards =
-  | _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8 | _G9 | _G10 | _G11 | _G12 | _G13;
+  | _G1 | _G2 | _G3 | _G4 | _G5 | _G6 | _G7 | _G8 | _G9 | _G10 | _G11 | _G12 | _G13 | _G14 | _G15;
 export type ContractGuards = _AllGuards; // referenced so guards are not "unused"

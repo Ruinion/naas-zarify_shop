@@ -9,8 +9,9 @@ import type { NotificationItem } from '@zarify/shared-types';
 // ── helpers ────────────────────────────────────────────────────────────────
 
 function formatTotal(n: number): string {
-  const [int, dec] = n.toFixed(2).split('.');
-  return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '.' + dec;
+  // Order totals are roubles shown whole, like every price in the storefront.
+  const [int, dec] = n.toFixed(0).split('.');
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (dec ? '.' + dec : '');
 }
 
 const ORDER_STATUS_MAP: Record<string, string> = {

@@ -42,10 +42,14 @@ interface AddressFormState {
   apartment: string;
   zipCode: string;
   country: Country;
+  /** The point a standardised suggestion brought; null when none. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 const BLANK_FORM: AddressFormState = {
   label: '', city: '', street: '', building: '', apartment: '', zipCode: '', country: 'RU',
+  latitude: null, longitude: null,
 };
 
 function toCreateDto(form: AddressFormState): Omit<Address, 'id'> {
@@ -57,6 +61,8 @@ function toCreateDto(form: AddressFormState): Omit<Address, 'id'> {
     ...(form.apartment.trim() ? { apartment: form.apartment.trim() } : {}),
     ...(form.zipCode.trim() ? { zipCode: form.zipCode.trim() } : {}),
     ...(form.label.trim() ? { label: form.label.trim() } : {}),
+    latitude: form.latitude,
+    longitude: form.longitude,
   };
 }
 
@@ -185,7 +191,9 @@ export default function AddressScreen() {
               })}
             </View>
             <AddressAutocomplete
-              onSelect={(a) => setForm((f) => ({ ...f, city: a.city, street: a.street, zipCode: a.zipCode }))}
+              country={form.country}
+              // A suggestion never erases an office number the buyer already typed.
+              onSelect={(a) => setForm((f) => ({ ...f, ...a, apartment: a.apartment || f.apartment }))}
             />
             {TEXT_FIELDS.map(({ key, placeholderKey }) => (
               <TextInput

@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
-import { formatPrice } from '@/lib/formatters';
+import { formatExactRub } from '@/lib/formatters';
 import { bankTransferRows } from '@/lib/payments';
 import { isolateLTR } from '@/lib/rtl';
 import type { BankTransferInstructions } from '@/types';
@@ -38,7 +38,7 @@ export function BankTransferDetails({ instructions, onCopied, onCopyFailed }: Pr
 
       <CopyRow
         label={t('payments.bankAmount')}
-        display={isolateLTR(formatPrice(instructions.amount))}
+        display={isolateLTR(formatExactRub(instructions.amount))}
         onCopy={() => copy(instructions.amount.toFixed(2))}
         copyLabel={t('payments.copy')}
         emphasis

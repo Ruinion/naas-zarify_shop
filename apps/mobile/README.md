@@ -75,8 +75,9 @@ described step by step in `docs/plans/2026-10-12-rustore-release.md`:
 
 - `app.config.js` is the Expo config (there is no `app.json`); the workflow
   passes `APP_VERSION` and `ANDROID_VERSION_CODE`, and `EXPO_PUBLIC_API_URL`
-  / `EXPO_PUBLIC_YANDEX_SUGGEST_KEY` are inlined at bundle time. A release
-  build throws at startup without the API URL (by design).
+  is inlined at bundle time. A release build throws at startup without the
+  API URL (by design). Address suggestions come from the API
+  (`GET /addresses/suggest`, DaData), so the app needs no map or suggest key.
 - `plugins/withReleaseSigning.js` makes `expo prebuild` sign the release
   build type with the keystore named by `ANDROID_KEYSTORE_*`; a local
   `expo run:android` stays on the debug key. The upload key is in the team

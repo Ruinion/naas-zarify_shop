@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -15,11 +16,10 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { authApi, ordersApi, productsApi } from '@/lib/api';
+import { ordersApi, productsApi } from '@/lib/api';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { resolveAppLanguage } from '@/lib/language';
 import { queryKeys } from '@/lib/queryKeys';
-import { tracking } from '@/lib/rtl';
 import { normalizeSearchQuery } from '@/lib/search';
 import { useCartStore } from '@/store/cart';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
@@ -55,11 +55,10 @@ const TEXT_HIT_SLOP = { top: 16, bottom: 16, left: 16, right: 16 };
 // The prototype pairs EN with the GB flag; the sheets own the full list.
 const LANGUAGE_FLAGS: Record<string, string> = { en: '🇬🇧', ru: '🇷🇺', tr: '🇹🇷', fa: '🇮🇷' };
 
-/** First word of the buyer's name (or company) for the greeting; '' for guests. */
-function greetingName(fullName?: string | null, companyName?: string | null): string {
-  const source = (fullName ?? '').trim() || (companyName ?? '').trim();
-  return source.split(/\s+/)[0] ?? '';
-}
+// The round brand mark at the top start of the tab (no wordmark, no greeting),
+// the same in every language, like the storefront's Home tab.
+const BRAND_MARK = require('../../assets/logo.png');
+const BRAND_MARK_SIZE = 40;
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
@@ -85,7 +84,6 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: me } = useQuery({ queryKey: queryKeys.me(), queryFn: authApi.me, retry: false });
   const { data: orders, refetch: refetchOrders } = useQuery({
     queryKey: queryKeys.orders(),
     queryFn: ordersApi.list,
@@ -121,8 +119,6 @@ export default function HomeScreen() {
   // stay mounted across the skeleton → data swap or the field loses focus.
   const rows: Array<Product | null> = showSkeleton ? SKELETON_ROWS : products;
 
-  const name = greetingName(me?.fullName, me?.companyName);
-  const greeting = name ? t('homeQuick.greeting', { name }) : t('homeQuick.greetingGuest');
   const ordersCount = orders?.length ?? 0;
 
   const handleQuickAdd = (product: Product) => {
@@ -153,11 +149,14 @@ export default function HomeScreen() {
 
   const header = (
     <View>
-      {/* Greeting + selector pills + bell */}
+      {/* Brand mark + selector pills + bell */}
       <View style={styles.topRow}>
-        <Text style={styles.greeting} numberOfLines={1}>
-          {greeting}
-        </Text>
+        <Image
+          source={BRAND_MARK}
+          style={styles.brandMark}
+          accessibilityRole="image"
+          accessibilityLabel="Naas-Zarify"
+        />
         <View style={styles.topActions}>
           <SelectorPill
             flag={CURRENCY_FLAGS[currencyCode] ?? ''}
@@ -410,7 +409,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.surfaceDeep },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 40 },
 
-  // Greeting row
+  // Brand row
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -420,13 +419,12 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 4,
   },
-  greeting: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 20,
-    letterSpacing: tracking(-0.4),
-    fontFamily: FONTS.serifBold,
-    color: COLORS.cream,
+  brandMark: {
+    width: BRAND_MARK_SIZE,
+    height: BRAND_MARK_SIZE,
+    borderRadius: BRAND_MARK_SIZE / 2,
+    borderWidth: 1,
+    borderColor: COLORS.primaryTintBorder,
   },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 },
   bell: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

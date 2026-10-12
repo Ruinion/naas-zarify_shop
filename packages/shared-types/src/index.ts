@@ -288,6 +288,24 @@ export interface AddressResolveResponse {
   address: AddressSuggestion | null;
 }
 
+/**
+ * The one-address lookup (`resolve`) can know less than the list entry the
+ * buyer picked (no postal code, a coarser point), so the list entry stays
+ * authoritative and the lookup only fills what it lacked.
+ */
+export function mergeResolvedAddress<
+  T extends { zipCode?: string; apartment?: string; latitude?: number; longitude?: number },
+>(list: T, resolved: T): T {
+  const hasPoint = list.latitude !== undefined && list.longitude !== undefined;
+  const resolvedPoint = resolved.latitude !== undefined && resolved.longitude !== undefined;
+  return {
+    ...list,
+    ...(list.zipCode === undefined && resolved.zipCode !== undefined ? { zipCode: resolved.zipCode } : {}),
+    ...(list.apartment === undefined && resolved.apartment !== undefined ? { apartment: resolved.apartment } : {}),
+    ...(!hasPoint && resolvedPoint ? { latitude: resolved.latitude, longitude: resolved.longitude } : {}),
+  };
+}
+
 // ─── Product ───
 
 export interface ProductListItem {

@@ -69,9 +69,12 @@ Both storefront shells use the one form: the phone pages (`/profile/addresses`,
 
 ## Follow-ups
 
-- Mobile app: point `AddressAutocomplete` at `GET /addresses/suggest`
-  (same answer shape as the web hook) and drop
-  `EXPO_PUBLIC_YANDEX_SUGGEST_KEY`.
+- Mobile app: done the same day. `AddressAutocomplete` asks
+  `GET /addresses/suggest` / `resolve` (src/lib/addressSuggest.ts) and
+  `EXPO_PUBLIC_YANDEX_SUGGEST_KEY` is gone. The one-address lookup only
+  fills gaps (`mergeResolvedAddress` in shared-types): a live check showed it
+  can answer with less than the list entry (no postal code, street-level
+  point).
 - GitHub `production` environment: the `YANDEX_SUGGEST_KEY` variable is no
   longer read by any build and can be deleted.
 - A `comment` column on addresses for the driver (gate, opening hours): the
