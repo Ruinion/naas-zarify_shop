@@ -66,10 +66,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          log-accepted-android-sdk-licenses: false
+      # ubuntu-latest ships the Android SDK (ANDROID_HOME set, licenses
+      # accepted); Gradle fetches any missing platform or build-tools itself.
+      # android-actions/setup-android is not used: it runs `sdkmanager tools`,
+      # a package Google has removed, and fails.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Setup Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
