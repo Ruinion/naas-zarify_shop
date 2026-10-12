@@ -61,7 +61,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <main className="flex flex-1 flex-col pb-[var(--shell-bottom-inset)] md:pb-0">{children}</main>
+      {/* Phones: a flex column so tab screens can stretch and centre their
+          empty states. Desktop: a plain block — in a flex column a page that
+          centres itself with auto margins shrinks to its content width, which
+          squeezed the catalog (filters + grid) into the middle of the screen. */}
+      <main className="flex flex-1 flex-col pb-[var(--shell-bottom-inset)] md:block md:pb-0">{children}</main>
       {tabRoot ? <BottomTabBar /> : null}
     </>
   );

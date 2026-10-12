@@ -91,6 +91,12 @@ test.describe('desktop storefront', () => {
     // from `md` up.
     await expect(tabBar(page)).toBeHidden();
     await expect(page.getByTestId('product-card').first()).toBeVisible();
+    // The catalog page must span the viewport (filters at the start, grid
+    // beside them), not shrink to its content in the middle of the screen.
+    const main = page.locator('main').first();
+    const mainBox = await main.boundingBox();
+    const pageBox = await main.locator('> *').first().boundingBox();
+    expect(pageBox && mainBox && pageBox.width >= mainBox.width - 1).toBeTruthy();
   });
 
   test('cart page keeps its desktop layout', async ({ page }) => {
