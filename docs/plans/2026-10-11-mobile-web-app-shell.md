@@ -11,9 +11,12 @@
 > desktop projects, mock API, CI job "Storefront smoke"). Phase 6 followed: the
 > `fa` locale (522 keys, shell strings copied from the app, the rest translated in
 > house — worth a native review before launch), Vazirmatn, `dir="rtl"` from the
-> saved locale before paint, isolated prices. Still open: a pass on real iOS/Android
-> devices and the push to `b2b_shop` main (= production deploy). Decisions D1–D9
-> were applied with their defaults.
+> saved locale before paint, isolated prices. **Shipped to production** the same
+> evening (`b2b_shop` main a86818f, hotfix c5545d1 after the owner's phone
+> screenshots: catalog names are shown as the API serves them instead of being
+> machine-translated, and the Home greeting wraps). Still open: a fuller pass on
+> real iOS/Android devices and a native review of the Persian strings. Decisions
+> D1–D9 were applied with their defaults.
 
 Make the Naas‑Zarify storefront (`apps/web`, Next.js 15 + Tailwind) look and behave like the
 Expo mobile app (`apps/mobile`, SDK 56) when it is opened on a phone, while the desktop

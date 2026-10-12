@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ordersApi, type SortOption } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -26,21 +27,14 @@ const SEARCH_DEBOUNCE_MS = 400;
 const FEED_LIMIT = 20;
 const SKELETON_ROWS = Array.from({ length: 6 }, (_, i) => i);
 
-/** First word of the buyer's name (or company) for the greeting; '' for guests. */
-function greetingName(fullName?: string | null, companyName?: string | null): string {
-  const source = (fullName ?? '').trim() || (companyName ?? '').trim();
-  return source.split(/\s+/)[0] ?? '';
-}
-
 /**
- * The app's Home tab: greeting + currency/language pills + bell, a 50 px
- * search pill with the recent-searches overlay, three quick tiles and the
- * "Freshest arrivals" grid. Typing switches the grid to search results with
- * sort pills, exactly as in the app.
+ * The app's Home tab: the brand mark + currency/language pills + bell, a
+ * 50 px search pill with the recent-searches overlay, three quick tiles and
+ * the "Freshest arrivals" grid. Typing switches the grid to search results
+ * with sort pills, exactly as in the app.
  */
 export function HomeMobile() {
   const { t, locale, currency, currencies } = useI18n();
-  const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const favoritesCount = useFavoritesStore((s) => s.items.length);
   const { recent, addRecent, removeRecent, clearAll } = useSearchStore();
@@ -94,11 +88,6 @@ export function HomeMobile() {
   const { products, isLoading } = useProducts(feedQuery);
   const showSkeleton = isLoading && products.length === 0;
 
-  const name = greetingName(user?.fullName, user?.companyName);
-  const greeting = name
-    ? interpolate(t('shell.greeting'), { name })
-    : t('shell.greetingGuest');
-
   const handleSearchSubmit = () => {
     const normalized = normalizeSearchQuery(search);
     if (normalized) addRecent(normalized);
@@ -117,12 +106,13 @@ export function HomeMobile() {
 
   return (
     <div className="flex flex-1 flex-col">
-      {/* Greeting + selector pills + bell */}
+      {/* Brand mark (no wordmark — the same in every language) + selector pills + bell */}
       <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-[calc(env(safe-area-inset-top)+10px)]">
-        {/* "Добро пожаловать!" does not fit beside the pills on a 375 px
-            phone: the greeting may take two lines rather than truncate. */}
-        <h1 className="t-strong line-clamp-2 min-w-0 flex-1 text-lg leading-[22px] tracking-tight text-cream">
-          {greeting}
+        <h1 className="flex min-w-0 flex-1 items-center">
+          <span className="sr-only">Naas-Zarify</span>
+          <span aria-hidden className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-primary/30">
+            <Image src="/logo.png" alt="" fill sizes="40px" priority className="object-cover" />
+          </span>
         </h1>
         <div className="flex shrink-0 items-center gap-[7px]">
           {currentCurrency ? (
