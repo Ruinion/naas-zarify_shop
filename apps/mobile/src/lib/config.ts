@@ -33,6 +33,8 @@ export const CONFIG = {
   QUERY_STALE_TIME: 5 * 60 * 1000,
   /** Store currency — the backend prices everything in RUB. */
   CURRENCY_SYMBOL: '₽',
+  /** Published on the storefront; the RuStore listing points at the same page. */
+  PRIVACY_POLICY_URL: 'https://naas-zarify.shop/privacy',
 } as const;
 
 // Unified app-wide font: Inter, matching the storefront + admin panel.

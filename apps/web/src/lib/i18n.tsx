@@ -587,6 +587,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       orders: 'Orders',
       profile: 'Profile',
       rights: 'All rights reserved.',
+      privacy: 'Privacy policy',
     },
     notifications: {
       orderStatusTitle: 'Order status changed',
@@ -1167,6 +1168,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       orders: 'Заказы',
       profile: 'Профиль',
       rights: 'Все права защищены.',
+      privacy: 'Политика конфиденциальности',
     },
     notifications: {
       orderStatusTitle: 'Статус заказа изменён',
@@ -1747,6 +1749,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       orders: 'Siparişler',
       profile: 'Profil',
       rights: 'Tüm hakları saklıdır.',
+      privacy: 'Gizlilik politikası',
     },
     notifications: {
       orderStatusTitle: 'Sipariş durumu değişti',
@@ -2325,6 +2328,7 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       orders: 'سفارش‌ها',
       profile: 'پروفایل',
       rights: 'همه حقوق محفوظ است.',
+      privacy: 'سیاست حفظ حریم خصوصی',
     },
     notifications: {
       orderStatusTitle: 'وضعیت سفارش تغییر کرد',

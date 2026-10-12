@@ -67,31 +67,35 @@ resolved (npm keeps phantom nested trees): `npm explain <pkg>` and check
 - Language (en/ru/tr/fa; Farsi renders right-to-left after an app restart) follows the device locale, is user-switchable in
   Settings, and persists via AsyncStorage.
 
-## Production release checklist
+## Release builds (RuStore)
 
-Before shipping a store build:
+The store build is produced by `.github/workflows/mobile-release.yml`
+(manual run: version name, optional versionCode, publish target) and
+described step by step in `docs/plans/2026-10-12-rustore-release.md`:
 
-1. **API URL** — set `EXPO_PUBLIC_API_URL` to the production **HTTPS** endpoint
-   in the build environment. A release build throws at startup if it is missing
-   (by design), and cleartext `http://` is blocked by iOS ATS / Android 9+.
-2. **Address autocomplete** — set `EXPO_PUBLIC_YANDEX_SUGGEST_KEY` (a
-   referrer-restricted Yandex Suggest client key) in the build environment;
-   without it the address form still works, just without suggestions.
-3. **EAS project** — run `eas init` (writes `extra.eas.projectId` into
-   `app.json`) and add `eas.json` build profiles. Push-token registration is
-   skipped without a projectId.
-4. **Push-token binding endpoint** — the backend has no route to bind an Expo
+- `app.config.js` is the Expo config (there is no `app.json`); the workflow
+  passes `APP_VERSION` and `ANDROID_VERSION_CODE`, and `EXPO_PUBLIC_API_URL`
+  / `EXPO_PUBLIC_YANDEX_SUGGEST_KEY` are inlined at bundle time. A release
+  build throws at startup without the API URL (by design).
+- `plugins/withReleaseSigning.js` makes `expo prebuild` sign the release
+  build type with the keystore named by `ANDROID_KEYSTORE_*`; a local
+  `expo run:android` stays on the debug key. The upload key is in the team
+  vault and in the GitHub `production` secrets; never regenerate it.
+- Icons, splash and the notification glyph come from
+  `scripts/generate-icons.mjs` (source: `apps/web/public/logo.png`); the
+  512 px store icon is `store/icon-512.png`, listing texts are in
+  `store/rustore-listing.md`.
+- `scripts/rustore-publish.mjs` uploads an APK through the RuStore public
+  API (updates only; the first version is uploaded in the Console).
+
+Still open:
+
+1. **Push-token binding endpoint** — the backend has no route to bind an Expo
    push token to a user yet. `sendPushTokenToServer()` in
    `src/lib/notifications.ts` is a documented no-op; wire it up when the API
    ships the endpoint, and call it after login / unbind in `performLogout()`.
-5. **Android notification icon** — `expo-notifications` is configured with the
-   full-color app icon; Android renders that as a blank square in the status
-   bar. Add a monochrome white-on-transparent 96×96 PNG (e.g.
-   `assets/notification-icon.png`) and point the plugin config at it.
-6. **Build numbers** — bump `ios.buildNumber` / `android.versionCode` (or
-   enable EAS `autoIncrement`).
-7. **Reviews** — the product-review UI was removed because the backend has no
+2. **Reviews** — the product-review UI was removed because the backend has no
    reviews endpoints. Restore it only together with the API feature.
-8. **Typed routes** — `.expo/types/router.d.ts` regenerates while `expo start`
+3. **Typed routes** — `.expo/types/router.d.ts` regenerates while `expo start`
    runs; after adding route files, boot the dev server once or `tsc` will
    reject new hrefs.

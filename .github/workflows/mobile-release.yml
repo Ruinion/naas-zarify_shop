@@ -1,0 +1,149 @@
+name: Mobile release (Android, RuStore)
+
+# Builds the signed Android APK of apps/mobile against the production API
+# and keeps it as a run artifact; optionally uploads it to RuStore as a draft
+# or straight into moderation (updates only: the first version of the app is
+# uploaded by hand in the RuStore Console, see
+# docs/plans/2026-10-12-rustore-release.md).
+#
+# Secrets (GitHub environment `production`): ANDROID_KEYSTORE_BASE64,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
+# RUSTORE_KEY_ID, RUSTORE_PRIVATE_KEY. Variables: API_HOST, YANDEX_SUGGEST_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version shown to buyers (versionName), e.g. 1.0.0'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'Android versionCode; leave empty for run number + 100 (must grow with every RuStore upload)'
+        required: false
+        default: ''
+      publish:
+        description: 'After the build'
+        type: choice
+        options:
+          - artifact-only
+          - rustore-draft
+          - rustore-moderation
+        default: artifact-only
+      whats_new:
+        description: "What's new for the RuStore version (≤ 5000 characters)"
+        required: false
+        default: ''
+
+concurrency: mobile-release
+
+jobs:
+  android:
+    name: Signed APK
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+
+    env:
+      # Inlined into the JS bundle by `expo export:embed` during the Gradle build.
+      EXPO_PUBLIC_API_URL: https://${{ vars.API_HOST }}
+      EXPO_PUBLIC_YANDEX_SUGGEST_KEY: ${{ vars.YANDEX_SUGGEST_KEY }}
+      APP_VERSION: ${{ inputs.version_name }}
+      CI: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          log-accepted-android-sdk-licenses: false
+
+      - name: Setup Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared-types
+        run: npm run types:build
+
+      - name: Pick the version code
+        id: version
+        run: |
+          if [ -n "${{ inputs.version_code }}" ]; then
+            code="${{ inputs.version_code }}"
+          else
+            code=$(( ${{ github.run_number }} + 100 ))
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "versionName=${{ inputs.version_name }} versionCode=$code"
+
+      - name: Restore the signing key
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 is not set in the production environment" >&2
+            exit 1
+          fi
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.jks"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Generate the native Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+
+      - name: Build the signed release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Name and verify the APK
+        id: apk
+        run: |
+          src=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          out="naas-zarify-${{ inputs.version_name }}-${{ steps.version.outputs.code }}.apk"
+          cp "$src" "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          ls -l "$out"
+          # Prints the signer certificate: must be our upload key, never the debug key.
+          keytool -printcert -jarfile "$out" | head -20
+
+      - name: Keep the APK as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.path }}
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 30
+
+      - name: Upload to RuStore
+        if: inputs.publish != 'artifact-only'
+        run: |
+          node apps/mobile/scripts/rustore-publish.mjs \
+            --apk "${{ steps.apk.outputs.path }}" \
+            --publish-type MANUAL \
+            --whats-new "$WHATS_NEW" \
+            ${{ inputs.publish == 'rustore-moderation' && '--submit' || '' }}
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          WHATS_NEW: ${{ inputs.whats_new }}

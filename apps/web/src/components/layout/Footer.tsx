@@ -17,6 +17,7 @@ export function Footer() {
             <Link href="/catalog" className="hover:text-primary transition-colors">{t('footer.catalog')}</Link>
             <Link href="/orders" className="hover:text-primary transition-colors">{t('footer.orders')}</Link>
             <Link href="/profile" className="hover:text-primary transition-colors">{t('footer.profile')}</Link>
+            <Link href="/privacy" className="hover:text-primary transition-colors">{t('footer.privacy')}</Link>
           </nav>
           <p className="text-[10px] tracking-wider text-cream/15">&copy; {new Date().getFullYear()} Naas-Zarify. {t('footer.rights')}</p>
         </div>

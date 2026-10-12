@@ -11,12 +11,13 @@ import {
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
-import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { COLORS, CONFIG, FONTS, RADIUS } from '@/lib/config';
 import { directional, leading, mirrored, tracking } from '@/lib/rtl';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
 import { useFavoritesStore } from '@/store/favorites';
@@ -168,6 +169,16 @@ export default function ProfileScreen() {
             icon="chatbox-ellipses-outline"
             label={t('profileMenu.support')}
             onPress={() => router.push('/(tabs)/chat')}
+          />
+          {/* Store listings point at the same page; opened in the system browser sheet. */}
+          <MenuRow
+            icon="shield-checkmark-outline"
+            label={t('profileMenu.privacy')}
+            onPress={() => {
+              WebBrowser.openBrowserAsync(CONFIG.PRIVACY_POLICY_URL).catch(() => {
+                Alert.alert(t('common.errorTitle'), CONFIG.PRIVACY_POLICY_URL);
+              });
+            }}
           />
           <MenuRow
             icon="information-circle-outline"
