@@ -87,6 +87,13 @@ const cartView = () => ({
 const addresses = [
   { id: 'a1', country: 'RU', city: 'Москва', street: 'Тверская', building: '12', apartment: '4', zipCode: '125009', label: 'Склад' },
 ];
+// What GET /addresses/suggest answers (the shape of the API's DaData mapping).
+const addressSuggestions = [
+  { value: 'г Москва, ул Тверская, д 12', unrestrictedValue: '125009, г Москва, ул Тверская, д 12', country: 'RU', city: 'Москва', street: 'ул Тверская', building: '12', zipCode: '125009', precision: 'house' },
+  { value: 'г Москва, ул Тверская, д 12 стр 1', unrestrictedValue: '125009, г Москва, ул Тверская, д 12 стр 1', country: 'RU', city: 'Москва', street: 'ул Тверская', building: '12 стр 1', zipCode: '125009', precision: 'house' },
+  { value: 'г Москва, ул Тверская', unrestrictedValue: '125009, г Москва, ул Тверская', country: 'RU', city: 'Москва', street: 'ул Тверская', zipCode: '125009', precision: 'street' },
+];
+const matchesQuery = (s, q) => q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => s.unrestrictedValue.toLowerCase().includes(w));
 const tariffs = [
   { id: 't1', country: 'RU', deliveryType: 'TRUCK', ratePerKg: 120, ratePerM3: 9000, fixedFee: 1500 },
   { id: 't2', country: 'RU', deliveryType: 'AIR', ratePerKg: 480, ratePerM3: 30000, fixedFee: 2500 },
@@ -168,6 +175,22 @@ http.createServer(async (req, res) => {
   if (p === '/notifications') return send(res, 200, []);
   if (p === '/addresses' && req.method === 'GET') return send(res, 200, addresses);
   if (p === '/addresses' && req.method === 'POST') { const a = { id: `a${Date.now()}`, ...body }; addresses.push(a); return send(res, 201, a); }
+  if (p === '/addresses/suggest') return send(res, 200, { status: 'OK', suggestions: addressSuggestions.filter((s) => matchesQuery(s, url.searchParams.get('q') || '')) });
+  if (p === '/addresses/resolve') {
+    const found = addressSuggestions.find((s) => s.unrestrictedValue === url.searchParams.get('q'));
+    return send(res, 200, { status: 'OK', address: found ? { ...found, latitude: 55.7596, longitude: 37.6097 } : null });
+  }
+  if (p.startsWith('/addresses/') && req.method === 'PATCH') {
+    const i = addresses.findIndex((a) => a.id === p.slice('/addresses/'.length));
+    if (i < 0) return send(res, 404, { message: 'not found' });
+    addresses[i] = { ...addresses[i], ...body };
+    return send(res, 200, addresses[i]);
+  }
+  if (p.startsWith('/addresses/') && req.method === 'DELETE') {
+    const i = addresses.findIndex((a) => a.id === p.slice('/addresses/'.length));
+    if (i >= 0) addresses.splice(i, 1);
+    return send(res, 200, { deleted: true });
+  }
   if (p === '/delivery/tariffs') return send(res, 200, tariffs);
   if (p === '/delivery/calculate') { const tr = tariffs.find((x) => x.deliveryType === body.deliveryType) || tariffs[0]; const w = body.totalWeightKg * tr.ratePerKg; const v = body.totalVolumeM3 * tr.ratePerM3; return send(res, 200, { country: body.country, deliveryType: body.deliveryType, cost: Math.max(w, v) + tr.fixedFee, breakdown: { weightCost: w, volumeCost: v, appliedCost: w >= v ? 'weight' : 'volume', fixedFee: tr.fixedFee } }); }
   if (p === '/orders' && req.method === 'GET') return send(res, 200, orders);

@@ -79,6 +79,31 @@ test.describe('phone app shell', () => {
     await expect(page.locator('a[href="/profile/addresses"]')).toBeVisible();
     await expect(page.locator('a[href="/settings"]')).toBeVisible();
   });
+
+  test('a new address is standardised from a suggestion and saved', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/profile/addresses');
+    await page.getByTestId('address-add').click();
+
+    // Typing asks the API for suggestions; picking one fills the fields.
+    await page.getByTestId('address-search').fill('Тверская 12');
+    const suggestion = page.getByTestId('address-suggestion').first();
+    await expect(suggestion).toContainText('ул Тверская, д 12');
+    await suggestion.click();
+    await expect(page.getByTestId('address-city')).toHaveValue('Москва');
+    await expect(page.getByTestId('address-street')).toHaveValue('ул Тверская');
+    await expect(page.getByTestId('address-building')).toHaveValue('12');
+    await expect(page.getByTestId('address-zip')).toHaveValue('125009');
+
+    // The fields stay editable, e.g. for the office number.
+    await page.getByTestId('address-apartment').fill('7');
+    await page.getByTestId('address-label').fill('Склад №2');
+    await page.getByTestId('address-save').click();
+
+    await expect(page.getByTestId('address-form')).toBeHidden();
+    await expect(page.getByText('Склад №2')).toBeVisible();
+    await expect(page.getByText('125009, Москва, ул Тверская, 12, 7')).toBeVisible();
+  });
 });
 
 test.describe('desktop storefront', () => {

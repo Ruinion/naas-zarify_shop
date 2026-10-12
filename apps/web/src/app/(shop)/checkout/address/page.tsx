@@ -8,7 +8,7 @@ import { buildAddressPayload, formatAddressLine } from '@/lib/address';
 import { useAuthStore } from '@/store/auth';
 import { useCheckoutStore, useCheckoutHydrated } from '@/store/checkout';
 import { toast } from '@/store/toast';
-import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapForm';
+import { AddressForm, type SavedAddress } from '@/components/ui/AddressForm';
 import { CheckoutStep, RadioCard } from '@/components/checkout/CheckoutStep';
 import { PrimaryButton } from '@/components/shell/FormField';
 import { IonIcon } from '@/components/shell/IonIcon';
@@ -71,7 +71,7 @@ export default function CheckoutAddressPage() {
       {adding ? (
         <div className="px-4 pb-6 pt-2">
           <p className="t-strong pb-3 text-base text-cream">{t('shell.checkoutNewAddress')}</p>
-          <AddressMapForm onSave={handleSave} onCancel={() => setAdding(false)} isSaving={isSaving} />
+          <AddressForm onSave={handleSave} onCancel={() => setAdding(false)} isSaving={isSaving} />
         </div>
       ) : (
         <>

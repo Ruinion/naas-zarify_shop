@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Country } from '@prisma/client';
 
 export class CreateAddressDto {
@@ -41,4 +41,20 @@ export class CreateAddressDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
+
+  // The point of the gate/entrance: from the standardised suggestion or a pin
+  // on the map. Optional; `null` on PATCH clears it. Both or neither.
+  @ApiPropertyOptional({ example: 55.7596, nullable: true, description: 'WGS-84 latitude' })
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @ApiPropertyOptional({ example: 37.6097, nullable: true, description: 'WGS-84 longitude' })
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
 }

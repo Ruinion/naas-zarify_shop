@@ -6,7 +6,7 @@ import { addressApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/store/toast';
-import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapForm';
+import { AddressForm, type SavedAddress } from '@/components/ui/AddressForm';
 import { buildAddressPayload, formatAddressLine } from '@/lib/address';
 import { ConfirmSheet } from '@/components/shell/ConfirmSheet';
 import { EmptyState } from '@/components/shell/EmptyState';
@@ -15,7 +15,8 @@ import { StackHeader } from '@/components/shell/StackHeader';
 
 /**
  * The app's My Addresses screen: a list of saved addresses with edit /
- * delete, and the storefront's map form for adding or editing one.
+ * delete, and the address-first form (standardised suggestions, optional
+ * map point) for adding or editing one.
  */
 export default function AddressesPage() {
   const { t } = useI18n();
@@ -83,6 +84,7 @@ export default function AddressesPage() {
               type="button"
               onClick={() => setMode({ kind: 'new' })}
               aria-label={t('profile.add')}
+              data-testid="address-add"
               className="flex h-11 w-11 items-center justify-center text-primary"
             >
               <IonIcon name="add" size={26} />
@@ -104,11 +106,11 @@ export default function AddressesPage() {
           <p className="t-strong pb-3 pt-2 text-base text-cream">
             {mode.kind === 'edit' ? t('profile.editAddress') : t('profile.newAddress')}
           </p>
-          <AddressMapForm
+          <AddressForm
             onSave={handleSave}
             onCancel={() => setMode({ kind: 'list' })}
             isSaving={isSaving}
-            initialLabel={mode.kind === 'edit' ? mode.address.label ?? '' : ''}
+            initial={mode.kind === 'edit' ? mode.address : null}
           />
         </div>
       ) : isLoading ? (

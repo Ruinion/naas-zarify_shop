@@ -34,7 +34,8 @@ the database started fresh).
 Configuration that is not secret lives in the GitHub `production` environment
 variables: hosts, `S3_ENDPOINT` (`https://s3.ru-7.storage.selcloud.ru`),
 `S3_REGION` (`ru-7`), `S3_PUBLIC_URL`, bucket names, `OWNER_EMAIL`, optional
-`ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY`, `YANDEX_SUGGEST_KEY`.
+`ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY` (the web's address suggestions go
+through the API and DaData, so no Yandex Geosuggest key is needed there).
 
 ## Changing a secret
 

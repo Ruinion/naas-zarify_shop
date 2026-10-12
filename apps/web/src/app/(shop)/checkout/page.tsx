@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, MapPin, Pencil, Trash2, Truck, Train, Plane, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@zarify/ui';
-import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapForm';
+import { AddressForm, type SavedAddress } from '@/components/ui/AddressForm';
+import { buildAddressPayload } from '@/lib/address';
 import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
@@ -72,15 +73,7 @@ export default function CheckoutPage() {
   const handleAddAddress = async (newAddr: SavedAddress) => {
     setIsSavingAddress(true);
     try {
-      const { comment: _c, apartment, building, zipCode, label, ...required } = newAddr;
-      const addrPayload = {
-        ...required,
-        ...(label ? { label } : {}),
-        ...(building ? { building } : {}),
-        ...(apartment ? { apartment } : {}),
-        ...(zipCode ? { zipCode } : {}),
-      };
-      const addr = await addressApi.create(addrPayload);
+      const addr = await addressApi.create(buildAddressPayload(newAddr));
       setAddresses((prev) => [...prev, addr]);
       setSelectedAddress(addr.id);
       setShowNewAddress(false);
@@ -95,15 +88,7 @@ export default function CheckoutPage() {
     if (!editingAddress) return;
     setIsSavingAddress(true);
     try {
-      const { comment: _c, apartment, building, zipCode, label, ...required } = newAddr;
-      const payload = {
-        ...required,
-        ...(label ? { label } : {}),
-        ...(building ? { building } : {}),
-        ...(apartment ? { apartment } : {}),
-        ...(zipCode ? { zipCode } : {}),
-      };
-      const updated = await addressApi.update(editingAddress.id, payload);
+      const updated = await addressApi.update(editingAddress.id, buildAddressPayload(newAddr));
       setAddresses((prev) => prev.map((a) => (a.id === editingAddress.id ? updated : a)));
       setEditingAddress(null);
     } catch {
@@ -209,9 +194,8 @@ export default function CheckoutPage() {
                 >
                   {editingAddress?.id === addr.id ? (
                     <div className="p-4">
-                      <AddressMapForm
-                        initialLabel={addr.label ?? ''}
-                        initialComment={''}
+                      <AddressForm
+                        initial={addr}
                         onSave={handleEditSave}
                         onCancel={() => setEditingAddress(null)}
                         isSaving={isSavingAddress}
@@ -262,7 +246,7 @@ export default function CheckoutPage() {
 
               {showNewAddress ? (
                 <div className="rounded-lg border border-dashed border-primary/20 p-4">
-                  <AddressMapForm
+                  <AddressForm
                     onSave={handleAddAddress}
                     onCancel={() => setShowNewAddress(false)}
                     isSaving={isSavingAddress}

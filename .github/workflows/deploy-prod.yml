@@ -101,7 +101,6 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
             NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=${{ vars.YANDEX_MAPS_JS_KEY }}
-            NEXT_PUBLIC_YANDEX_SUGGEST_KEY=${{ vars.YANDEX_SUGGEST_KEY }}
           tags: ${{ env.REGISTRY }}/zarify-web:${{ env.SHA }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web

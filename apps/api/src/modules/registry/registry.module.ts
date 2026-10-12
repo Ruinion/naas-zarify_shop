@@ -8,7 +8,8 @@ import { ByMnsClient } from './providers/by-mns.client';
 @Module({
   controllers: [RegistryController],
   providers: [CompanyLookupService, DadataClient, ByMnsClient],
-  // Auth re-checks the tax number itself when a business account is created.
-  exports: [CompanyLookupService],
+  // Auth re-checks the tax number itself when a business account is created;
+  // the addresses module reuses the DaData client for address suggestions.
+  exports: [CompanyLookupService, DadataClient],
 })
 export class RegistryModule {}

@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { User, MapPin, LogOut, Pencil, Trash2, Plus } from 'lucide-react';
 import { Button } from '@zarify/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
-import { AddressMapForm, type SavedAddress } from '@/components/ui/AddressMapForm';
+import { AddressForm, type SavedAddress } from '@/components/ui/AddressForm';
 import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';
+import { buildAddressPayload } from '@/lib/address';
 import { useI18n } from '@/lib/i18n';
 import { ProfileMobile } from '@/components/profile/ProfileMobile';
 import { useShell } from '@/components/shell/ShellProvider';
@@ -17,17 +18,6 @@ export default function ProfilePage() {
   const { isMobile, ready } = useShell();
   if (!ready) return null;
   return isMobile ? <ProfileMobile /> : <ProfileDesktop />;
-}
-
-function buildPayload(addr: SavedAddress) {
-  const { comment: _c, apartment, building, zipCode, label, ...required } = addr;
-  return {
-    ...required,
-    ...(label     ? { label }     : {}),
-    ...(building  ? { building }  : {}),
-    ...(apartment ? { apartment } : {}),
-    ...(zipCode   ? { zipCode }   : {}),
-  };
 }
 
 const COUNTRY_LABEL: Record<string, string> = { RU: 'Россия', BY: 'Беларусь', TR: 'Türkiye' };
@@ -51,7 +41,7 @@ function ProfileDesktop() {
   const handleAdd = async (addr: SavedAddress) => {
     setIsSaving(true);
     try {
-      const created = await addressApi.create(buildPayload(addr));
+      const created = await addressApi.create(buildAddressPayload(addr));
       setAddresses((prev) => [...prev, created]);
       setShowNew(false);
     } catch {
@@ -65,7 +55,7 @@ function ProfileDesktop() {
     if (!editingAddress) return;
     setIsSaving(true);
     try {
-      const updated = await addressApi.update(editingAddress.id, buildPayload(addr));
+      const updated = await addressApi.update(editingAddress.id, buildAddressPayload(addr));
       setAddresses((prev) => prev.map((a) => (a.id === editingAddress.id ? updated : a)));
       setEditingAddress(null);
     } catch {
@@ -214,13 +204,13 @@ function ProfileDesktop() {
               </>
             )}
 
-            {/* Add new address — map form */}
+            {/* Add new address */}
             {showNew && (
               <div>
                 <p className="mb-4 text-sm font-semibold text-cream/70">
                   {t('profile.newAddress')}
                 </p>
-                <AddressMapForm
+                <AddressForm
                   onSave={handleAdd}
                   onCancel={() => setShowNew(false)}
                   isSaving={isSaving}
@@ -228,17 +218,17 @@ function ProfileDesktop() {
               </div>
             )}
 
-            {/* Edit existing address — map form */}
+            {/* Edit existing address */}
             {editingAddress && (
               <div>
                 <p className="mb-4 text-sm font-semibold text-cream/70">
                   {t('profile.editAddress')}
                 </p>
-                <AddressMapForm
+                <AddressForm
                   onSave={handleEditSave}
                   onCancel={() => setEditingAddress(null)}
                   isSaving={isSaving}
-                  initialLabel={editingAddress.label || ''}
+                  initial={editingAddress}
                 />
               </div>
             )}

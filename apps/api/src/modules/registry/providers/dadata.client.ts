@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { CompanyInfo, CompanyKind, CompanyStatus } from '@zarify/shared-types';
 import { REGISTRY_TIMEOUT_MS, RegistryUnavailableError } from '../registry.errors';
 
-const DADATA_URL = 'https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById';
+const DADATA_FIND_URL = 'https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById';
+const DADATA_SUGGEST_ADDRESS_URL = 'https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address';
 
 /** The parts of a DaData `party` suggestion we use (Russia). */
 export interface DadataRuParty {
@@ -38,11 +39,46 @@ export interface DadataByParty {
   };
 }
 
+/** The parts of a DaData address suggestion we use. Every field may be absent. */
+export interface DadataAddress {
+  value: string;
+  unrestricted_value: string;
+  data: {
+    postal_code?: string | null;
+    country?: string | null;
+    country_iso_code?: string | null;
+    region_with_type?: string | null;
+    area_with_type?: string | null;
+    city?: string | null;
+    city_with_type?: string | null;
+    settlement?: string | null;
+    settlement_with_type?: string | null;
+    street_with_type?: string | null;
+    house?: string | null;
+    block_type?: string | null;
+    block?: string | null;
+    flat?: string | null;
+    /** Strings in DaData's JSON; present on the one-address (count=1) lookup. */
+    geo_lat?: string | null;
+    geo_lon?: string | null;
+  };
+}
+
+export interface AddressSuggestOptions {
+  /** ISO 3166-1 alpha-2; the search is limited to that country. */
+  countryIsoCode: string;
+  /** 1–20. One (with the full address as the query) returns the coordinates. */
+  count: number;
+  language: 'ru' | 'en';
+}
+
 const STATUSES: readonly CompanyStatus[] = ['ACTIVE', 'LIQUIDATING', 'LIQUIDATED', 'BANKRUPT', 'REORGANIZING', 'SUSPENDED'];
 
 /**
- * DaData "find by id" API — Russian companies and ИП by ИНН/ОГРН, Belarusian by
- * УНП. Free plan: 10,000 requests a day. Key: DADATA_API_KEY (GitHub `production` secret).
+ * DaData suggestions API: Russian companies and ИП by ИНН/ОГРН, Belarusian by
+ * УНП, and postal addresses (Russia to the flat, Belarus/Kazakhstan to the
+ * house, other countries to the city). Free plan: 10,000 requests a day shared
+ * by every method here. Key: DADATA_API_KEY (GitHub `production` secret).
  */
 @Injectable()
 export class DadataClient {
@@ -53,7 +89,7 @@ export class DadataClient {
   }
 
   async findRussianParty(inn: string): Promise<CompanyInfo | null> {
-    const suggestions = await this.find<DadataRuParty>('party', { query: inn, count: 20 });
+    const suggestions = await this.post<DadataRuParty>(`${DADATA_FIND_URL}/party`, { query: inn, count: 20 });
     const own = suggestions.filter((s) => s.data.inn === inn);
     // Several records share one ИНН: branches (same ИНН, other КПП) and an ИП
     // that closed and opened again. Take the head office, the active one first.
@@ -63,18 +99,28 @@ export class DadataClient {
   }
 
   async findBelarusParty(unp: string): Promise<CompanyInfo | null> {
-    const suggestions = await this.find<DadataByParty>('party_by', { query: unp });
+    const suggestions = await this.post<DadataByParty>(`${DADATA_FIND_URL}/party_by`, { query: unp });
     const pick = suggestions.find((s) => s.data.unp === unp);
     return pick ? mapByParty(pick) : null;
   }
 
-  private async find<T>(method: 'party' | 'party_by', body: Record<string, unknown>): Promise<T[]> {
+  /** Address suggestions for a free-text query, standardised by DaData. */
+  async suggestAddress(query: string, opts: AddressSuggestOptions): Promise<DadataAddress[]> {
+    return this.post<DadataAddress>(DADATA_SUGGEST_ADDRESS_URL, {
+      query,
+      count: opts.count,
+      language: opts.language,
+      locations: [{ country_iso_code: opts.countryIsoCode }],
+    });
+  }
+
+  private async post<T>(url: string, body: Record<string, unknown>): Promise<T[]> {
     const key = this.config.get<string>('DADATA_API_KEY');
     if (!key) throw new RegistryUnavailableError('DADATA_API_KEY is not set');
 
     let res: Response;
     try {
-      res = await fetch(`${DADATA_URL}/${method}`, {
+      res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Token ${key}` },
         body: JSON.stringify(body),
@@ -83,6 +129,7 @@ export class DadataClient {
     } catch (err) {
       throw new RegistryUnavailableError(`DaData unreachable: ${(err as Error).message}`);
     }
+    const method = url.slice(url.lastIndexOf('/') + 1);
     // 401/403: bad key; 429: daily quota or rate limit — all "try manual entry".
     if (!res.ok) throw new RegistryUnavailableError(`DaData ${method} answered HTTP ${res.status}`);
 

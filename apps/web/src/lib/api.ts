@@ -2,6 +2,8 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { getContentLocale } from '@/lib/i18n';
 import type {
   AddressDto,
+  AddressResolveResponse,
+  AddressSuggestResponse,
   AuthTokens as SharedAuthTokens,
   CartView,
   CartViewItem,
@@ -373,6 +375,16 @@ export const addressApi = {
   },
   remove: async (id: string): Promise<void> => {
     await api.delete(`/addresses/${id}`);
+  },
+  /** Standardised suggestions for the address form (DaData, via the API). */
+  suggest: async (country: AddressDto['country'], q: string): Promise<AddressSuggestResponse> => {
+    const res = await api.get<AddressSuggestResponse>('/addresses/suggest', { params: { country, q } });
+    return res.data;
+  },
+  /** The chosen suggestion in full, with coordinates: `q` is its unrestricted value. */
+  resolve: async (country: AddressDto['country'], q: string): Promise<AddressResolveResponse> => {
+    const res = await api.get<AddressResolveResponse>('/addresses/resolve', { params: { country, q } });
+    return res.data;
   },
 };
 

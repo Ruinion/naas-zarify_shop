@@ -17,5 +17,7 @@ export function toAddressDto(a: Address): AddressDto {
     zipCode: a.zipCode ?? undefined,
     label: a.label ?? undefined,
     isPrimary: a.isPrimary,
+    latitude: a.latitude ?? undefined,
+    longitude: a.longitude ?? undefined,
   };
 }

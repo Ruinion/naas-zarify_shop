@@ -1,5 +1,5 @@
 import type { Address } from '@/lib/api';
-import type { SavedAddress } from '@/components/ui/AddressMapForm';
+import type { SavedAddress } from '@/components/ui/AddressForm';
 
 const COUNTRY_KEY: Record<string, string> = {
   RU: 'orders.countryRU',
@@ -7,15 +7,22 @@ const COUNTRY_KEY: Record<string, string> = {
   TR: 'orders.countryTR',
 };
 
-/** The create / update payload the API accepts from the map form's draft. */
+/**
+ * The create / update payload the API accepts from the form's draft. Text
+ * fields are always sent (an empty string clears one on edit); the point is
+ * `null` when the address has none.
+ */
 export function buildAddressPayload(addr: SavedAddress): Omit<Address, 'id'> {
-  const { comment: _comment, apartment, building, zipCode, label, ...required } = addr;
   return {
-    ...required,
-    ...(label ? { label } : {}),
-    ...(building ? { building } : {}),
-    ...(apartment ? { apartment } : {}),
-    ...(zipCode ? { zipCode } : {}),
+    country: addr.country,
+    city: addr.city.trim(),
+    street: addr.street.trim(),
+    building: addr.building.trim(),
+    apartment: addr.apartment.trim(),
+    zipCode: addr.zipCode.trim(),
+    label: addr.label.trim(),
+    latitude: addr.latitude,
+    longitude: addr.longitude,
   };
 }
 

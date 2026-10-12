@@ -11,7 +11,12 @@ const MAX_ADDRESSES = 10;
 export class AddressesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Fire-and-forget: geocode via Nominatim and write lat/lng to DB. */
+  /**
+   * Fire-and-forget fallback for addresses saved without a point (manual
+   * entry, Turkey): geocode via Nominatim and write lat/lng to DB. Addresses
+   * picked from a DaData suggestion or pinned on the map arrive with their
+   * coordinates and skip this.
+   */
   private geocodeAsync(addressId: string, parts: (string | null | undefined)[]): void {
     const query = parts.filter(Boolean).join(', ');
     if (!query) return;
@@ -96,10 +101,14 @@ export class AddressesService {
           zipCode: dto.zipCode,
           label: dto.label,
           isPrimary,
+          latitude: dto.latitude ?? null,
+          longitude: dto.longitude ?? null,
         },
       });
     });
-    this.geocodeAsync(created.id, [created.street, created.building, created.city, created.country]);
+    if (created.latitude === null || created.longitude === null) {
+      this.geocodeAsync(created.id, [created.street, created.building, created.city, created.country]);
+    }
     return toAddressDto(created);
   }
 
@@ -120,7 +129,9 @@ export class AddressesService {
         data: dto,
       });
     });
-    this.geocodeAsync(updated.id, [updated.street, updated.building, updated.city, updated.country]);
+    if (updated.latitude === null || updated.longitude === null) {
+      this.geocodeAsync(updated.id, [updated.street, updated.building, updated.city, updated.country]);
+    }
     return toAddressDto(updated);
   }
 

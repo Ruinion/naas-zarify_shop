@@ -250,6 +250,42 @@ export interface AddressDto {
   zipCode?: string;
   label?: string;
   isPrimary?: boolean;
+  /** WGS-84 point of the gate/entrance; `null` in a request clears it. */
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+// ─── Address suggestions (DaData, behind GET /addresses/suggest) ───
+
+/** How deep the standardised address goes. */
+export type AddressPrecision = 'house' | 'street' | 'city';
+
+export interface AddressSuggestion {
+  /** Short form for the dropdown, e.g. "г Москва, ул Тверская, д 12". */
+  value: string;
+  /** Full form with ZIP and region; pass it to `resolve` to get the coordinates. */
+  unrestrictedValue: string;
+  country: Country;
+  city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
+  zipCode?: string;
+  /** Filled by `resolve` (one-address lookup); usually absent in the list. */
+  latitude?: number;
+  longitude?: number;
+  precision: AddressPrecision;
+}
+
+/** UNAVAILABLE = no key, quota exhausted or DaData down: the form falls back to manual entry. */
+export interface AddressSuggestResponse {
+  status: 'OK' | 'UNAVAILABLE';
+  suggestions: AddressSuggestion[];
+}
+
+export interface AddressResolveResponse {
+  status: 'OK' | 'UNAVAILABLE';
+  address: AddressSuggestion | null;
 }
 
 // ─── Product ───
