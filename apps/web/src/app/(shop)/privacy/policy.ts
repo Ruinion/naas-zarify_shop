@@ -1,9 +1,6 @@
 /**
  * The privacy policy text. The Russian version governs; the English one is
  * a translation for buyers who read the UI in another language.
- *
- * Fields in square brackets are the operator's legal details and must be
- * filled in by the owner before the store listing goes to moderation.
  */
 export interface PolicySection {
   heading: string;
@@ -17,8 +14,10 @@ export interface PolicyText {
   sections: PolicySection[];
 }
 
-export const OPERATOR_PLACEHOLDER = '[НАИМЕНОВАНИЕ ОПЕРАТОРА, ОГРН/ОГРНИП, ИНН, ЮРИДИЧЕСКИЙ АДРЕС]';
-export const CONTACT_PLACEHOLDER = '[EMAIL ДЛЯ ОБРАЩЕНИЙ ПО ПЕРСОНАЛЬНЫМ ДАННЫМ]';
+/** The operator: the owner's sole proprietorship (ИП), identified by its tax and registration numbers. */
+const OPERATOR_RU = 'Индивидуальный предприниматель Ашрафи Ахмад Зариф (ИНН 772433267315, ОГРНИП 324330000040410)';
+const OPERATOR_EN = 'sole proprietor Ashrafi Ahmad Zarif (INN 772433267315, OGRNIP 324330000040410)';
+export const PRIVACY_CONTACT_EMAIL = 'zashrafi@bk.ru';
 
 const ru: PolicyText = {
   title: 'Политика конфиденциальности',
@@ -27,7 +26,7 @@ const ru: PolicyText = {
     {
       heading: '1. Общие положения',
       paragraphs: [
-        `Настоящая политика описывает, как ${OPERATOR_PLACEHOLDER} (далее — Оператор) обрабатывает персональные данные пользователей сайта naas-zarify.shop и мобильного приложения Naas-Zarify (далее — Сервис). Сервис предназначен для оптовых закупок представителями бизнеса: индивидуальными предпринимателями и организациями.`,
+        `Настоящая политика описывает, как ${OPERATOR_RU} (далее — Оператор) обрабатывает персональные данные пользователей сайта naas-zarify.shop и мобильного приложения Naas-Zarify (далее — Сервис). Сервис предназначен для оптовых закупок представителями бизнеса: индивидуальными предпринимателями и организациями.`,
         'Политика составлена в соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных». Используя Сервис, вы подтверждаете, что ознакомились с политикой; регистрируясь, вы даёте согласие на обработку данных в описанных ниже целях.',
       ],
     },
@@ -95,7 +94,7 @@ const ru: PolicyText = {
     {
       heading: '8. Контакты',
       paragraphs: [
-        `Запросы, связанные с персональными данными, направляйте на ${CONTACT_PLACEHOLDER}. Оператор отвечает в течение 10 рабочих дней.`,
+        `Запросы, связанные с персональными данными, направляйте на ${PRIVACY_CONTACT_EMAIL}. Оператор отвечает в течение 10 рабочих дней.`,
         'Оператор может изменять политику; новая редакция публикуется на этой странице с указанием даты.',
       ],
     },
@@ -109,7 +108,7 @@ const en: PolicyText = {
     {
       heading: '1. General',
       paragraphs: [
-        `This policy explains how ${OPERATOR_PLACEHOLDER} (the Operator) processes the personal data of users of the website naas-zarify.shop and the Naas-Zarify mobile app (the Service). The Service is for wholesale purchases by businesses: sole proprietors and companies.`,
+        `This policy explains how ${OPERATOR_EN} (the Operator) processes the personal data of users of the website naas-zarify.shop and the Naas-Zarify mobile app (the Service). The Service is for wholesale purchases by businesses: sole proprietors and companies.`,
         'The policy follows Federal Law No. 152-FZ of the Russian Federation “On personal data”. By using the Service you confirm that you have read this policy; by registering you consent to the processing described below. The Russian text governs in case of discrepancy.',
       ],
     },
@@ -175,7 +174,7 @@ const en: PolicyText = {
     {
       heading: '8. Contact',
       paragraphs: [
-        `Send personal-data requests to ${CONTACT_PLACEHOLDER}. The Operator answers within 10 business days.`,
+        `Send personal-data requests to ${PRIVACY_CONTACT_EMAIL}. The Operator answers within 10 business days.`,
         'The Operator may update this policy; the new version is published on this page with its date.',
       ],
     },

@@ -3,7 +3,7 @@
 Texts and answers for the app card in RuStore Console (limits from
 rustore.ru/help/developers/publishing-and-verifying-apps/app-publication,
 checked 2026-10-12). Paste them as they are or edit the wording; keep the
-limits. `[...]` = fill in before submitting.
+limits.
 
 ## Identity
 
@@ -16,7 +16,8 @@ limits. `[...]` = fill in before submitting.
 | Age rating | 0+ (business buyers; no restricted content) |
 | Icon 512×512 | `apps/mobile/store/icon-512.png` (background filled to the edges) |
 | Privacy policy | https://naas-zarify.shop/privacy |
-| Developer contacts | email `[support email]`, website https://naas-zarify.shop |
+| Developer (publisher) | ИП Ашрафи Ахмад Зариф, ИНН 772433267315, ОГРНИП 324330000040410 |
+| Developer contacts | email zashrafi@bk.ru, website https://naas-zarify.shop |
 | Minimum Android | from the APK manifest (Expo SDK 56: Android 7.0, API 24) |
 
 ## Short description (≤ 80 characters)
@@ -42,7 +43,7 @@ Naas-Zarify — оптовый магазин одежды, обуви и акс
 
 Покупателем может стать индивидуальный предприниматель или организация: при регистрации реквизиты подтягиваются из государственных реестров по ИНН (Россия) или УНП (Беларусь).
 
-Вопросы и помощь: `[support email]`, сайт https://naas-zarify.shop.
+Вопросы и помощь: zashrafi@bk.ru, сайт https://naas-zarify.shop.
 
 ### en
 
@@ -60,7 +61,7 @@ What the app does:
 
 Buyers are businesses: at sign-up the company details are pulled from the state registers by tax number (INN for Russia, UNP for Belarus).
 
-Help: `[support email]`, https://naas-zarify.shop.
+Help: zashrafi@bk.ru, https://naas-zarify.shop.
 
 ## What's new (first version)
 

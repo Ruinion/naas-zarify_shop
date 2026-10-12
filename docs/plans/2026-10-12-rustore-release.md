@@ -29,11 +29,10 @@ encrypted drive), never regenerate it, and reuse it for Google Play later
 ## RuStore API key
 
 The Console (Company → API RuStore) shows a table with the key's **ID** and
-gives the private key once. The private key the owner saved is the GitHub
-secret `RUSTORE_PRIVATE_KEY`; the **ID is still needed** as the secret
-`RUSTORE_KEY_ID` (`gh secret set RUSTORE_KEY_ID -e production -R nitratum-sys/b2b_shop`).
-The key must be allowed the methods "versions", "upload APK", "send to
-moderation" for `com.zarify.shop`.
+gives the private key once. Both are GitHub `production` secrets since
+2026-10-12: `RUSTORE_PRIVATE_KEY` (the key the owner saved) and
+`RUSTORE_KEY_ID` (2351033405). The key must be allowed the methods
+"versions", "upload APK", "send to moderation" for `com.zarify.shop`.
 
 ## Release flow
 
@@ -57,13 +56,11 @@ moderation" for `com.zarify.shop`.
 
 ## Before moderation (owner)
 
-- Fill the two placeholders in the privacy policy
-  (`apps/web/src/app/(shop)/privacy/policy.ts`: operator's legal name,
-  OGRN/INN, address; the contact email) and have a lawyer glance at it.
-- Decide the support email for the card and the policy.
-- Put `RUSTORE_KEY_ID` into the `production` environment.
-- Check the developer account is the company's (R1 in the 10-07 plan) and
-  that the API key belongs to it.
+- The policy names the operator (ИП Ашрафи Ахмад Зариф, ИНН 772433267315,
+  ОГРНИП 324330000040410) and the contact zashrafi@bk.ru; have a lawyer
+  glance at the text once.
+- Check the RuStore developer account is the ИП's (R1 in the 10-07 plan)
+  and that API key 2351033405 belongs to it.
 
 ## Not required by RuStore, but soon
 
