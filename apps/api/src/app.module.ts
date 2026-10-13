@@ -29,6 +29,7 @@ import { CurrencyModule } from './modules/currency/currency.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { UsersModule } from './modules/users/users.module';
 import { RegistryModule } from './modules/registry/registry.module';
+import { RatingsModule } from './modules/ratings/ratings.module';
 
 @Module({
   imports: [
@@ -102,6 +103,7 @@ import { RegistryModule } from './modules/registry/registry.module';
     DashboardModule,
     UsersModule,
     RegistryModule,
+    RatingsModule,
   ],
 })
 export class AppModule {}

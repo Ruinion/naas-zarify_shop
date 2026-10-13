@@ -5,9 +5,10 @@ import { CartModule } from '../cart/cart.module';
 import { DeliveryModule } from '../delivery/delivery.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { RatingsModule } from '../ratings/ratings.module';
 
 @Module({
-  imports: [CartModule, DeliveryModule, NotificationsModule, PaymentsModule],
+  imports: [CartModule, DeliveryModule, NotificationsModule, PaymentsModule, RatingsModule],
   controllers: [OrdersController],
   providers: [OrdersService],
 })

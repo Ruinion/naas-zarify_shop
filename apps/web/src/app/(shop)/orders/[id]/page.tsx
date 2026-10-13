@@ -10,6 +10,7 @@ import { ordersApi, type OrderDetail, type OrderItem } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { StageBadge } from '@/components/payments/StageBadge';
 import { PaymentSummaryCard } from '@/components/payments/PaymentSummaryCard';
+import { RateOrderCard } from '@/components/orders/RateOrderCard';
 import { StackHeader } from '@/components/shell/StackHeader';
 
 const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string; key: string }> = {
@@ -124,6 +125,13 @@ export default function OrderDetailPage() {
         {', '}
         {date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
       </p>
+
+      {/* Delivered: the buyer rates the products right under the status. */}
+      {order.canRate ? (
+        <div className="mt-6">
+          <RateOrderCard order={order} />
+        </div>
+      ) : null}
 
       {/* ── Delivery & Address card ── */}
       {(order.deliveryType || order.addressFull) && (

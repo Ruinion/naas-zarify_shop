@@ -27,6 +27,7 @@ import type {
   PaymentView,
   ProductDetail,
   ProductListItem,
+  ProductRatingResult,
   RegisterDto,
   SignupCountry,
   SubcategoryItem,
@@ -296,6 +297,11 @@ export const productsApi = {
   },
   get: async (id: string): Promise<ProductDetail> => {
     const res = await api.get<ProductDetail>(`/products/${id}`);
+    return res.data;
+  },
+  /** Rate a product 1–5 after an order with it was delivered; repeat to change the rating. */
+  rate: async (productId: string, value: number): Promise<ProductRatingResult> => {
+    const res = await api.put<ProductRatingResult>(`/products/${productId}/rating`, { value });
     return res.data;
   },
 };

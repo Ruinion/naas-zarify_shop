@@ -137,6 +137,7 @@ model User {
   cartItems     CartItem[]
   orders        Order[]
   notifications Notification[]
+  ratings       ProductRating[]
 
   // Chat — buyer side
   chatMessages ChatMessage[] @relation("SenderMessages")
@@ -287,6 +288,14 @@ model Product {
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
 
+  // Rating shown to buyers = (ratingBase × 10 + ratingSum) / (10 + ratingCount),
+  // see shared-types rating.ts. The baseline is drawn once per product (4.70–4.90)
+  // by the database default; the sum and count cover real buyer ratings only and
+  // move with product_ratings rows inside the same transaction.
+  ratingBase        Decimal        @default(dbgenerated("round(((4.7 + (random() * 0.2)))::numeric, 2)")) @map("rating_base") @db.Decimal(3, 2)
+  ratingSum         Int            @default(0) @map("rating_sum")
+  ratingCount       Int            @default(0) @map("rating_count")
+
   // Full-text search vector (managed via migration SQL)
   // searchVector Unsupported("tsvector")?
 
@@ -299,11 +308,33 @@ model Product {
   cartItems       CartItem[]
   orderItems      OrderItem[]
   warehouses      ProductWarehouse[]
+  ratings         ProductRating[]
 
   @@index([subSubcategoryId])
   @@index([sku])
   @@index([status])
   @@map("products")
+}
+
+/// A buyer's 1–5 rating of a product, given once an order with it was delivered.
+/// One per buyer per product; changing it updates the row and the product's sum.
+model ProductRating {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  userId    String   @map("user_id")
+  /// The delivered order that made the buyer eligible (audit); null if it was removed.
+  orderId   String?  @map("order_id")
+  value     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, userId])
+  @@index([userId])
+  @@map("product_ratings")
 }
 
 model ProductMedia {
@@ -532,6 +563,7 @@ model Order {
   address  Address?    @relation(fields: [addressId], references: [id])
   items    OrderItem[]
   payments Payment[]
+  ratings  ProductRating[]
 
   @@index([userId])
   @@index([status])

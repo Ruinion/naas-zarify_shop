@@ -19,6 +19,7 @@ import { CartService } from '../cart/cart.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentSettingsService } from '../payments/payment-settings.service';
+import { RatingsService } from '../ratings/ratings.service';
 import {
   computeDepositAmount,
   computeFinalTotal,
@@ -78,6 +79,7 @@ export class OrdersService {
     private readonly deliveryService: DeliveryService,
     private readonly notifications: NotificationsService,
     private readonly paymentSettings: PaymentSettingsService,
+    private readonly ratings: RatingsService,
   ) {}
 
   // ─── Create order from cart ───
@@ -287,7 +289,10 @@ export class OrdersService {
       throw new ForbiddenException('Access denied');
     }
 
-    return toOrderDetail(order);
+    // Ratings are the buyer's own: staff looking at someone's order see none.
+    if (order.userId !== userId) return toOrderDetail(order);
+    const myRatings = await this.ratings.myRatings(userId, order.items.map((i) => i.productId));
+    return toOrderDetail(order, { myRatings, canRate: order.status === OrderStatus.DELIVERED });
   }
 
   // ─── Update status (manager) ───

@@ -80,6 +80,35 @@ test.describe('phone app shell', () => {
     await expect(page.locator('a[href="/settings"]')).toBeVisible();
   });
 
+  test('cards and the product page show the rating', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('product-card').first().getByTestId('rating-chip')).toHaveText(/^\d[.,]\d$/);
+
+    // p2 has one real buyer rating: the page shows the score and the count.
+    await page.goto('/product/p2');
+    const rating = page.getByTestId('product-rating');
+    await expect(rating).toBeVisible();
+    await expect(rating).toContainText(/4[.,]9/);
+    await expect(rating).toContainText('1');
+  });
+
+  test('a delivered order lets the buyer rate each product once', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/orders/o3');
+    const card = page.getByTestId('rate-order-card');
+    await expect(card).toBeVisible();
+
+    // Four order lines, three products: two variants of one product share a rating.
+    const rows = card.getByTestId('rate-row');
+    await expect(rows).toHaveCount(3);
+    // The second product was rated before.
+    await expect(rows.nth(1).getByTestId('rate-star-5')).toHaveAttribute('aria-checked', 'true');
+
+    await rows.first().getByTestId('rate-star-4').click();
+    await expect(rows.first().getByTestId('rate-star-4')).toHaveAttribute('aria-checked', 'true');
+    await expect(rows.first().getByTestId('rate-note')).toContainText('4');
+  });
+
   test('a new address is standardised from a suggestion and saved', async ({ page }) => {
     await signIn(page);
     await page.goto('/profile/addresses');

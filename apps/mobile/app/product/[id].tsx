@@ -28,8 +28,10 @@ import { queryKeys } from '@/lib/queryKeys';
 import { directional, isolateLTR, leading, tracking } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
+import { formatRating, ratingCountLabel } from '@/lib/rating';
 import { ImageGallery } from '@/components/ImageGallery';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
+import { RatingStars } from '@/components/RatingStars';
 import { ProductDetailSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 
@@ -464,6 +466,21 @@ export default function ProductScreen() {
           <Text style={[styles.name, nameFont ? { fontFamily: nameFont } : null]}>
             {isolateContent(product.name, product.nameLang)}
           </Text>
+          {typeof product.rating === 'number' ? (
+            // The count is shown only when buyers have rated: the shop baseline
+            // is never presented as buyers' ratings.
+            <View
+              style={styles.ratingRow}
+              accessible
+              accessibilityLabel={t('rating.a11y', { value: formatRating(product.rating, language) })}
+            >
+              <RatingStars value={product.rating} size={16} />
+              <Text style={styles.ratingValue}>{formatRating(product.rating, language)}</Text>
+              {product.ratingCount ? (
+                <Text style={styles.ratingCount}>· {ratingCountLabel(t, language, product.ratingCount)}</Text>
+              ) : null}
+            </View>
+          ) : null}
           {hasDescription && (
             <Text style={[styles.description, descriptionFont ? { fontFamily: descriptionFont } : null]}>
               {isolateContent(product.description, product.descriptionLang)}
@@ -600,6 +617,9 @@ const styles = StyleSheet.create({
   // Name + description + product id
   nameBlock: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 8, gap: 10 },
   name: { fontSize: 22, lineHeight: leading(22, 28), fontFamily: FONTS.serifBold, color: COLORS.cream },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  ratingValue: { fontSize: 15, fontFamily: FONTS.serifBold, fontVariant: ['tabular-nums'], color: COLORS.cream },
+  ratingCount: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.creamDim },
   description: { fontSize: 15, lineHeight: leading(15, 24), fontFamily: FONTS.serif, color: COLORS.creamDim },
   idBlock: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   idCaption: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim, marginBottom: 3 },

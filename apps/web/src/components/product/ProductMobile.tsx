@@ -19,6 +19,7 @@ import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { toast } from '@/store/toast';
 import { CatalogText } from '@/components/i18n/CatalogText';
+import { RatingSummary } from '@/components/rating/RatingStars';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { HeaderAction, StackHeader } from '@/components/shell/StackHeader';
@@ -459,6 +460,9 @@ export function ProductMobile({ id }: ProductMobileProps) {
         <h1 className="t-strong text-[22px] leading-7 text-cream">
           <CatalogText text={product.name} textLang={product.nameLang} />
         </h1>
+        {typeof product.rating === 'number' ? (
+          <RatingSummary rating={product.rating} ratingCount={product.ratingCount} />
+        ) : null}
         {product.description?.trim() ? (
           <p className="t-body whitespace-pre-line text-[15px] leading-6 text-cream-dim">
             <CatalogText text={product.description} textLang={product.descriptionLang} />

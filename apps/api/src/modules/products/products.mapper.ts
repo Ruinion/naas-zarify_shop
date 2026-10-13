@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { productRating } from '@zarify/shared-types';
 import type {
   ContentLang,
   PriceTierItem,
@@ -102,6 +103,8 @@ export function toProductListItem(p: ProductListRow, lang: ContentLang): Product
     subSubcategoryName: breadcrumb(p.subSubcategory, lang),
     priceTiers: sortedTiers.map(toPriceTier),
     variantsCount: p._count.variants,
+    rating: productRating(Number(p.ratingBase), p.ratingSum, p.ratingCount),
+    ratingCount: p.ratingCount,
   };
 }
 

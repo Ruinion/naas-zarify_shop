@@ -69,7 +69,15 @@ function toBuyerInfo(u: OrderListRow['user']): OrderBuyerInfo {
   };
 }
 
-function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
+/** What only the order's buyer sees: their own ratings and whether they can rate now. */
+export interface OrderViewerContext {
+  /** The buyer's ratings by product id. */
+  myRatings?: ReadonlyMap<string, number>;
+  /** The viewer is the buyer and the order is delivered. */
+  canRate?: boolean;
+}
+
+function toOrderItemView(i: OrderListRow['items'][number], ctx?: OrderViewerContext): OrderItemView {
   const thumbnailUrl = i.variant?.thumbnailUrl ?? i.product.media[0]?.url ?? null;
   const weightKg = i.variant?.weightKgOverride != null
     ? Number(i.variant.weightKgOverride)
@@ -90,6 +98,7 @@ function toOrderItemView(i: OrderListRow['items'][number]): OrderItemView {
     total: Number(i.total),
     weightKg,
     volumeM3,
+    ...(ctx?.myRatings ? { myRating: ctx.myRatings.get(i.productId) ?? null } : {}),
   };
 }
 
@@ -110,7 +119,7 @@ export function toOrderListItem(o: OrderListRow): OrderListItem {
   };
 }
 
-export function toOrderDetail(o: OrderDetailRow): OrderDetail {
+export function toOrderDetail(o: OrderDetailRow, ctx?: OrderViewerContext): OrderDetail {
   return {
     ...toOrderListItem(o),
     subtotal: Number(o.subtotal),
@@ -119,7 +128,7 @@ export function toOrderDetail(o: OrderDetailRow): OrderDetail {
     deliveryType: o.deliveryType as DeliveryType,
     trackingNumber: o.trackingNumber,
     paidAt: o.paidAt ? o.paidAt.toISOString() : null,
-    items: o.items.map(toOrderItemView),
+    items: o.items.map((i) => toOrderItemView(i, ctx)),
     addressFull: o.address
       ? {
           city: o.address.city,
@@ -135,5 +144,6 @@ export function toOrderDetail(o: OrderDetailRow): OrderDetail {
     payment: toOrderPaymentSummary(o),
     // Written by OrdersService.create from the planner's output; JSON in the DB.
     deliveryBreakdown: (o.deliveryBreakdown as unknown as DeliveryBreakdown | null) ?? null,
+    canRate: ctx?.canRate ?? false,
   };
 }

@@ -10,8 +10,10 @@ import { toast } from '@/store/toast';
 import { useI18n } from '@/lib/i18n';
 import { interpolate } from '@/lib/format';
 import { minUnitPrice } from '@/lib/pricing';
+import { formatRating } from '@/lib/rating';
 import type { Product } from '@/lib/api';
 import { CatalogText } from '@/components/i18n/CatalogText';
+import { StarGlyph } from '@/components/rating/RatingStars';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { useShell } from '@/components/shell/ShellProvider';
 
@@ -35,7 +37,7 @@ interface ProductCardProps {
  * rows. One card for every breakpoint; desktop grids just show more columns.
  */
 export function ProductCard({ product, variant = 'home', priority = false }: ProductCardProps) {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, locale } = useI18n();
   const { isMobile } = useShell();
   const addItem = useCartStore((s) => s.addItem);
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
@@ -46,6 +48,8 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
   const minQty = Math.max(1, product.minOrderQty ?? 1);
   const imageUrl = product.thumbnailUrl ?? undefined;
   const category = product.subcategoryName ?? product.categoryName ?? '';
+  // Products saved on the device before ratings existed (favorites, cart) carry none: no chip.
+  const rating = typeof product.rating === 'number' ? formatRating(product.rating, locale) : null;
 
   const handleFavorite = () => {
     const added = toggleFavorite(product);
@@ -90,9 +94,22 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           href={`/product/${product.id}`}
           target={isMobile ? undefined : '_blank'}
           rel={isMobile ? undefined : 'noopener noreferrer'}
-          aria-label={product.name}
+          aria-label={rating ? `${product.name}, ${interpolate(t('rating.a11y'), { value: rating })}` : product.name}
           className="absolute inset-0 z-[1] rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         />
+
+        {rating ? (
+          // Bottom start corner (the heart and the cart button own the others);
+          // clicks pass through to the product link underneath.
+          <span
+            aria-hidden="true"
+            data-testid="rating-chip"
+            className="t-strong pointer-events-none absolute bottom-2 start-2 z-[2] flex h-6 items-center gap-1 rounded-full bg-surface-deep/[0.72] pe-2 ps-1.5 text-xs tabular-nums text-cream"
+          >
+            <StarGlyph size={13} className="text-primary-light" />
+            {rating}
+          </span>
+        ) : null}
 
         <button
           type="button"

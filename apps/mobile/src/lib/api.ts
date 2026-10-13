@@ -10,6 +10,7 @@ import type {
   PaymentMethodOption, CreatedPayment, PaymentView,
   SignupCountry, CompanyLookupResponse,
   AddressSuggestResponse, AddressResolveResponse,
+  ProductRatingResult,
 } from '@/types';
 
 const api = axios.create({
@@ -169,6 +170,8 @@ export function mapListItem(p: ProductListItemWire): Product {
     weightKg: null,
     volumeM3: null,
     priceTiers: p.priceTiers ?? [],
+    rating: typeof p.rating === 'number' ? p.rating : null,
+    ratingCount: p.ratingCount ?? 0,
   };
 }
 
@@ -261,6 +264,11 @@ export const productsApi = {
   get: async (id: string): Promise<Product> => {
     const res = await api.get<ProductDetailWire>(`/products/${id}`);
     return mapDetail(res.data);
+  },
+  /** Rate a product 1–5 after an order with it was delivered; repeat to change the rating. */
+  rate: async (productId: string, value: number): Promise<ProductRatingResult> => {
+    const res = await api.put<ProductRatingResult>(`/products/${productId}/rating`, { value });
+    return res.data;
   },
 };
 

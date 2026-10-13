@@ -4,6 +4,7 @@
 import type { SignupCountry, CompanySource, CompanyStatus } from './registration';
 
 export * from './registration';
+export * from './rating';
 
 // ─── Enums ───
 
@@ -338,6 +339,15 @@ export interface ProductListItem {
   priceTiers: PriceTierItem[];
   /** Number of variants for this product. 0 for simple products. */
   variantsCount: number;
+  /**
+   * Score shown to buyers, 1–5 with one decimal: the shop baseline blended
+   * with buyers' ratings (see rating.ts). Always sent by the API; optional
+   * because products cached on devices before ratings existed (favorites,
+   * cart) lack it.
+   */
+  rating?: number;
+  /** Real buyer ratings behind `rating`; 0 = the baseline alone. */
+  ratingCount?: number;
 }
 
 export interface ProductDetail extends ProductListItem {
@@ -611,6 +621,8 @@ export interface OrderDetail extends OrderListItem {
   payment: OrderPaymentSummary;
   /** How the delivery was priced (zone, shipments per warehouse); null on older orders. */
   deliveryBreakdown?: DeliveryBreakdown | null;
+  /** True when the viewer is the buyer and the order is delivered: its products can be rated. */
+  canRate?: boolean;
 }
 
 // ─── Payments ───
@@ -780,6 +792,11 @@ export interface OrderItemView {
   weightKg: number | null;
   /** Effective volume per unit (variant overrides product). Null if not set. */
   volumeM3: number | null;
+  /**
+   * The order owner's own rating of this line's product (from any of their
+   * orders), null until they rate it. Absent for staff viewers.
+   */
+  myRating?: number | null;
 }
 
 // ─── Delivery ───

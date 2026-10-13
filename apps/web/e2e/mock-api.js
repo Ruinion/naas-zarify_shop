@@ -42,6 +42,9 @@ const products = Array.from({ length: 30 }, (_, i) => ({
   subSubcategoryName: null,
   priceTiers: i % 2 === 0 ? [{ minQty: 50, price: 1100 + i * 130 }, { minQty: 200, price: 990 + i * 120 }] : [],
   variantsCount: 0,
+  // Score as the API blends it; ratingCount = real buyer ratings (0 = baseline only).
+  rating: [4.8, 4.9, 4.7, 4.6][i % 4],
+  ratingCount: i % 4 === 0 ? 0 : i,
   createdAt: new Date(Date.now() - i * 86400000).toISOString(),
 }));
 
@@ -102,7 +105,30 @@ const tariffs = [
 const orders = [
   { id: 'o1', orderNumber: 'ZF-2026-0001', status: 'NEW', paymentStatus: 'UNPAID', paymentStage: 'AWAITING_DEPOSIT', amountDue: 3250, total: 65000, createdAt: new Date().toISOString(), itemCount: 2 },
   { id: 'o2', orderNumber: 'ZF-2026-0002', status: 'SHIPPED', paymentStatus: 'PAID', paymentStage: 'PAID', amountDue: 0, total: 128000, createdAt: new Date(Date.now() - 5 * 86400000).toISOString(), itemCount: 4 },
+  { id: 'o3', orderNumber: 'ZF-2026-0003', status: 'DELIVERED', paymentStatus: 'PAID', paymentStage: 'PAID', amountDue: 0, total: 186400, createdAt: new Date(Date.now() - 12 * 86400000).toISOString(), itemCount: 3 },
 ];
+// The buyer's ratings (product id → 1–5), as PUT /products/:id/rating stores them.
+const myRatings = new Map([['p2', 5]]);
+const orderLine = (id, product, quantity, variantLabel) => ({
+  id, productId: product.id, variantId: null,
+  name: variantLabel ? `${product.name} — ${variantLabel}` : product.name,
+  sku: product.sku, variantLabel: variantLabel ?? null, thumbnailUrl: product.thumbnailUrl,
+  quantity, unitPrice: product.basePrice, total: product.basePrice * quantity,
+  weightKg: 0.4, volumeM3: 0.002, myRating: myRatings.get(product.id) ?? null,
+});
+const orderDetail = (o) => {
+  const items = o.status === 'DELIVERED'
+    ? [orderLine('i1', products[0], 50, 'Чёрный'), orderLine('i2', products[0], 30, 'Бежевый'), orderLine('i3', products[1], 100), orderLine('i4', products[2], 20)]
+    : [orderLine('i1', products[0], 50), orderLine('i3', products[1], 50)];
+  const subtotal = items.reduce((s, l) => s + l.total, 0);
+  return {
+    ...o, items, subtotal, deliveryCost: 4500, total: subtotal + 4500, country: 'RU', deliveryType: 'TRUCK',
+    trackingNumber: null, paidAt: null, addressFull: { ...addresses[0], latitude: null, longitude: null },
+    deliveryBreakdown: null, canRate: o.status === 'DELIVERED',
+    payment: { stage: o.paymentStage, currency: 'RUB', purpose: null, amountDue: o.amountDue, depositPercent: 5, depositAmount: 0,
+      finalDeliveryCost: null, priceAdjustment: null, adjustmentNote: null, finalTotal: null, confirmedAt: null, paidAmount: 0, payments: [] },
+  };
+};
 
 function send(res, status, body) {
   res.writeHead(status, {
@@ -143,6 +169,18 @@ http.createServer(async (req, res) => {
     return send(res, 200, { data: list.slice((page - 1) * pageSize, page * pageSize), meta: { total: list.length } });
   }
   if (p === '/products/filter-options') return send(res, 200, { attributes: [{ id: 'ch1', name: 'Material', nameRu: 'Материал', nameTr: null, sortOrder: 1, values: [{ id: 'v1', value: 'Viscose', valueRu: 'Вискоза', valueTr: null, sortOrder: 1 }, { id: 'v2', value: 'Cotton', valueRu: 'Хлопок', valueTr: null, sortOrder: 2 }] }], variants: [] });
+  // Before the product-detail route, which would take any /products/... path.
+  if (/^\/products\/[^/]+\/rating$/.test(p) && req.method === 'PUT') {
+    if (!auth) return send(res, 401, { message: 'unauthorized' });
+    const productId = p.split('/')[2];
+    const product = products.find((x) => x.id === productId);
+    if (!product) return send(res, 404, { message: 'Product not found' });
+    if (!Number.isInteger(body.value) || body.value < 1 || body.value > 5) return send(res, 400, { message: 'value must be 1–5' });
+    const isNew = !myRatings.has(productId);
+    myRatings.set(productId, body.value);
+    if (isNew) product.ratingCount += 1;
+    return send(res, 200, { productId, rating: product.rating, ratingCount: product.ratingCount, myRating: body.value });
+  }
   if (p.startsWith('/products/')) {
     const found = products.find((x) => x.id === p.slice('/products/'.length));
     return found ? send(res, 200, detail(found)) : send(res, 404, { message: 'not found' });
@@ -208,6 +246,10 @@ http.createServer(async (req, res) => {
   if (p === '/delivery/calculate') { const tr = tariffs.find((x) => x.deliveryType === body.deliveryType) || tariffs[0]; const w = body.totalWeightKg * tr.ratePerKg; const v = body.totalVolumeM3 * tr.ratePerM3; return send(res, 200, { country: body.country, deliveryType: body.deliveryType, cost: Math.max(w, v) + tr.fixedFee, breakdown: { weightCost: w, volumeCost: v, appliedCost: w >= v ? 'weight' : 'volume', fixedFee: tr.fixedFee } }); }
   if (p === '/orders' && req.method === 'GET') return send(res, 200, orders);
   if (p === '/orders' && req.method === 'POST') return send(res, 201, { ...orders[0], id: 'o1' });
+  if (/^\/orders\/o\d+$/.test(p) && req.method === 'GET') {
+    const found = orders.find((o) => o.id === p.slice('/orders/'.length));
+    return found ? send(res, 200, orderDetail(found)) : send(res, 404, { message: 'not found' });
+  }
   if (p === '/chat/threads') return send(res, 200, [{ partnerId: 'm1', partnerName: 'Менеджер Ольга', lastMessage: 'Здравствуйте!', lastMessageAt: new Date().toISOString(), unreadCount: 1 }]);
   if (p.startsWith('/chat/messages/')) return send(res, 200, [
     { id: 'msg1', senderId: 'm1', receiverId: 'u1', text: 'Здравствуйте! Чем могу помочь?', isRead: true, createdAt: new Date(Date.now() - 3600000).toISOString() },

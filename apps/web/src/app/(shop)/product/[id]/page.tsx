@@ -12,6 +12,7 @@ import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
 import { ProductStatus } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { ProductMobile } from '@/components/product/ProductMobile';
+import { RatingSummary } from '@/components/rating/RatingStars';
 import { useShell } from '@/components/shell/ShellProvider';
 
 /** The app's product screen on phones; the two-column page on desktop. */
@@ -258,6 +259,10 @@ function ProductDesktop({ id }: { id: string }) {
           <h1 className="font-display text-2xl font-medium text-cream leading-snug">
             {product.name}
           </h1>
+
+          {typeof product.rating === 'number' ? (
+            <RatingSummary rating={product.rating} ratingCount={product.ratingCount} />
+          ) : null}
 
           {product.categoryName && (
             <p className="text-xs text-cream/35 tracking-wide">{product.categoryName}</p>

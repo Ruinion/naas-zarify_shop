@@ -13,6 +13,7 @@ import { formatDate } from '@/lib/formatters';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { Skeleton } from '@/components/Skeleton';
 import { PaymentSummaryCard } from '@/components/payments/PaymentSummaryCard';
+import { RateItemsCard } from '@/components/RateItemsCard';
 import type { OrderStatus } from '@/types';
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
@@ -124,6 +125,9 @@ export default function OrderDetailScreen() {
           </View>
         ) : null}
       </View>
+
+      {/* Delivered: the buyer rates the products right under the status. */}
+      {order.canRate ? <RateItemsCard order={order} /> : null}
 
       <PaymentSummaryCard
         payment={order.payment}

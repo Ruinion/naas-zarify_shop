@@ -4,7 +4,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { contentFontFamily, isolateContent } from '@/lib/contentLang';
+import { resolveAppLanguage } from '@/lib/language';
 import { minUnitPrice } from '@/lib/pricing';
+import { formatRating } from '@/lib/rating';
 import { leading } from '@/lib/rtl';
 import { usePrice } from '@/lib/usePrice';
 import { useFavoritesStore } from '@/store/favorites';
@@ -53,7 +55,7 @@ export const ProductCard = memo(function ProductCard({
   onQuickAdd,
   variant = 'home',
 }: ProductCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const price = usePrice();
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
@@ -62,13 +64,16 @@ export const ProductCard = memo(function ProductCard({
   // glyphs for — an untranslated Russian row in a Persian session, or a
   // Persian row served to an English one.
   const nameFont = contentFontFamily(product.nameLang);
+  // Products cached before ratings existed (favorites, cart) carry none: no chip.
+  const rating =
+    typeof product.rating === 'number' ? formatRating(product.rating, resolveAppLanguage(i18n.language)) : null;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       accessibilityRole="button"
-      accessibilityLabel={product.name}
+      accessibilityLabel={rating ? `${product.name}, ${t('rating.a11y', { value: rating })}` : product.name}
     >
       <View style={styles.imageWrap}>
         <PlaceholderImage uri={product.images?.[0]} style={styles.image} />
@@ -86,6 +91,13 @@ export const ProductCard = memo(function ProductCard({
             color={isFavorite ? COLORS.primary : COLORS.cream}
           />
         </TouchableOpacity>
+        {rating ? (
+          // Bottom start corner: the heart and the cart button own the other two.
+          <View style={styles.ratingChip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="star" size={12} color={COLORS.primaryLight} />
+            <Text style={styles.ratingChipText}>{rating}</Text>
+          </View>
+        ) : null}
         <TouchableOpacity
           style={[styles.quickAdd, !product.inStock && styles.quickAddDisabled]}
           onPress={onQuickAdd}
@@ -160,6 +172,25 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   quickAddDisabled: { backgroundColor: COLORS.surfaceElevated, shadowOpacity: 0, elevation: 0 },
+  ratingChip: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    height: 24,
+    paddingStart: 6,
+    paddingEnd: 8,
+    borderRadius: RADIUS.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.overlay,
+  },
+  ratingChipText: {
+    fontSize: 12,
+    fontFamily: FONTS.serifSemiBold,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.cream,
+  },
   body: { paddingTop: 6, gap: 2 },
   from: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
   // Price and min-qty are two stacked single lines with fixed heights: a

@@ -7,6 +7,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { CartService } from '../cart/cart.service';
 import type { DeliveryService } from '../delivery/delivery.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import type { RatingsService } from '../ratings/ratings.service';
 
 describe('OrdersService — deposit, confirmation and status rules', () => {
   let db: FakePrisma;
@@ -45,6 +46,7 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       delivery as unknown as DeliveryService,
       notifications as unknown as NotificationsService,
       new PaymentSettingsService(db as unknown as PrismaService),
+      { myRatings: jest.fn().mockResolvedValue(new Map()) } as unknown as RatingsService,
     );
     buyerId = db.addUser().id;
     managerId = db.addUser({ role: 'MANAGER' }).id;

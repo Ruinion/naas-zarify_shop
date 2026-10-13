@@ -49,6 +49,10 @@ export interface ProductListItemWire {
   subSubcategoryName: string | null;
   priceTiers: PriceTier[];
   variantsCount: number;
+  /** Score shown to buyers, 1–5 with one decimal (shop baseline blended with buyer ratings). */
+  rating?: number;
+  /** Real buyer ratings behind `rating`. */
+  ratingCount?: number;
 }
 
 /** Wire shape of GET /products/:id (shared-types ProductDetail). */
@@ -242,6 +246,8 @@ export interface OrderItemView {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** The buyer's own rating of this line's product; null until rated. */
+  myRating?: number | null;
 }
 
 export interface OrderDetail extends OrderListItem {
@@ -253,7 +259,12 @@ export interface OrderDetail extends OrderListItem {
   paidAt: string | null;
   items: OrderItemView[];
   payment: OrderPaymentSummary;
+  /** The order is delivered and the viewer is its buyer: its products can be rated. */
+  canRate?: boolean;
 }
+
+// Product rating: the shared contract itself (formula, labels, PUT body/answer).
+export type { ProductRatingResult, RateableProduct } from '@zarify/shared-types';
 
 export interface CreateOrderDto {
   addressId: string;
@@ -392,6 +403,10 @@ export interface Product {
   weightKg: number | null;
   volumeM3: number | null;
   priceTiers: PriceTier[];
+  /** Score shown on cards and the product page; null/absent on products cached before ratings existed. */
+  rating?: number | null;
+  /** Real buyer ratings behind `rating`. */
+  ratingCount?: number;
 }
 
 export interface CartItem {
