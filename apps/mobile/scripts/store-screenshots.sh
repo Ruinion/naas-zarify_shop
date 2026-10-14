@@ -3,11 +3,12 @@
 # Run by .github/workflows/mobile-screenshots.yml inside
 # reactivecircus/android-emulator-runner, which has already booted the device.
 #
-#   API_URL=https://api.naas-zarify.shop store-screenshots.sh <apk> <out-dir>
+#   API_URL=https://api.naas-zarify.shop [PRODUCT_ID=<uuid>] store-screenshots.sh <apk> <out-dir>
 #
 # Guest screens only, opened by deep link (scheme `zarify`, app.config.js): the
 # Home tab asks for the buyer's orders and sends a guest to sign in, so it is
-# not shot. The content is the production catalog, in Russian.
+# not shot. The content is the production catalog, in Russian: PRODUCT_ID and
+# its category, or the newest product with a photo when it is unset or gone.
 set -euo pipefail
 
 APK="$1"
@@ -39,18 +40,23 @@ demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /
 demo enter
 demo clock -e hhmm 1200
 demo battery -e level 100 -e plugged false
+# `fully` drops the "!" the emulator's unvalidated network would show.
+demo network -e fully true
 demo network -e wifi show -e level 4
-demo network -e mobile show -e datatype none -e level 4
+demo network -e mobile hide
 demo notifications -e visible false
 
 # -g grants the runtime permissions up front: no notification prompt on top.
 adb install -r -g "$APK"
 
-# The newest product with a photo (one with volume tiers when there is one)
-# and its category; only the detail carries the category id.
-products=$(curl -fsS -H 'Accept-Language: ru' "$API_URL/products?pageSize=50&sortBy=createdAt&sortOrder=desc")
-product_id=$(jq -r '([.data[] | select(.thumbnailUrl != null and (.priceTiers | length) > 1)]
-  + [.data[] | select(.thumbnailUrl != null)] + .data)[0].id' <<< "$products")
+# The listing's product, else the newest one with a photo (one with volume
+# tiers when there is one); only the detail carries the category id.
+product_id="${PRODUCT_ID:-}"
+if [ -z "$product_id" ] || ! curl -fsS -o /dev/null "$API_URL/products/$product_id"; then
+  products=$(curl -fsS -H 'Accept-Language: ru' "$API_URL/products?pageSize=50&sortBy=createdAt&sortOrder=desc")
+  product_id=$(jq -r '([.data[] | select(.thumbnailUrl != null and (.priceTiers | length) > 1)]
+    + [.data[] | select(.thumbnailUrl != null)] + .data)[0].id' <<< "$products")
+fi
 category_id=$(curl -fsS -H 'Accept-Language: ru' "$API_URL/products/$product_id" | jq -r '.categoryId')
 echo "product $product_id, category $category_id"
 

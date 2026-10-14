@@ -13,6 +13,10 @@ on:
         description: 'Run id of the "Mobile release" run whose APK to shoot; empty = the latest successful one'
         required: false
         default: ''
+      product_id:
+        description: 'Product to show (its category is shown too); empty = the listing default below'
+        required: false
+        default: ''
   push:
     branches: ['ci/mobile-screenshots']
 
@@ -31,6 +35,9 @@ jobs:
     env:
       API_URL: https://api.naas-zarify.shop
       GH_TOKEN: ${{ github.token }}
+      # Listing default: the shop's own-brand tee NZ-TEE-002 (category Мужская);
+      # the script falls back to the newest product if it is gone.
+      PRODUCT_ID: ${{ inputs.product_id || '6464fd9c-2be8-4d83-87c2-d05eee1b0c4a' }}
 
     steps:
       - name: Checkout
