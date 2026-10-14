@@ -5,6 +5,7 @@ import type { SignupCountry, CompanySource, CompanyStatus } from './registration
 
 export * from './registration';
 export * from './rating';
+export * from './password';
 
 // ─── Enums ───
 

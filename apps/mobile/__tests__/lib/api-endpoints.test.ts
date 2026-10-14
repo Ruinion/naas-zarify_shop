@@ -1,9 +1,10 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { AxiosHeaders } from 'axios';
+import { AxiosError, AxiosHeaders } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import i18n from 'i18next';
 import api, {
   authApi,
+  changePasswordFailure,
   productsApi,
   categoriesApi,
   cartApi,
@@ -43,16 +44,21 @@ type Responder = (call: RecordedCall) => unknown;
 const originalAdapter = api.defaults.adapter;
 let calls: RecordedCall[] = [];
 
+function record(cfg: InternalAxiosRequestConfig): RecordedCall {
+  const call: RecordedCall = {
+    method: (cfg.method ?? 'get').toLowerCase(),
+    url: cfg.url ?? '',
+    data: typeof cfg.data === 'string' ? JSON.parse(cfg.data) : cfg.data,
+    params: cfg.params as unknown,
+    acceptLanguage: cfg.headers.get('Accept-Language') as string | undefined,
+  };
+  calls.push(call);
+  return call;
+}
+
 function installAdapter(respond: Responder = () => ({})): void {
   const adapter: AxiosAdapter = (cfg: InternalAxiosRequestConfig) => {
-    const call: RecordedCall = {
-      method: (cfg.method ?? 'get').toLowerCase(),
-      url: cfg.url ?? '',
-      data: typeof cfg.data === 'string' ? JSON.parse(cfg.data) : cfg.data,
-      params: cfg.params as unknown,
-      acceptLanguage: cfg.headers.get('Accept-Language') as string | undefined,
-    };
-    calls.push(call);
+    const call = record(cfg);
     return Promise.resolve({
       data: respond(call),
       status: 200,
@@ -60,6 +66,18 @@ function installAdapter(respond: Responder = () => ({})): void {
       headers: new AxiosHeaders(),
       config: cfg,
     });
+  };
+  api.defaults.adapter = adapter;
+}
+
+/** Answers every request with an HTTP error, rejected the way axios's own adapters do. */
+function rejectWith(status: number, data: unknown): void {
+  const adapter: AxiosAdapter = (cfg: InternalAxiosRequestConfig) => {
+    record(cfg);
+    const response = { data, status, statusText: 'Error', headers: new AxiosHeaders(), config: cfg };
+    return Promise.reject(
+      new AxiosError(`Request failed with status code ${status}`, AxiosError.ERR_BAD_REQUEST, cfg, null, response),
+    );
   };
   api.defaults.adapter = adapter;
 }
@@ -190,14 +208,43 @@ describe('authApi', () => {
     });
   });
 
-  it('changePassword posts both passwords', async () => {
-    await authApi.changePassword('oldpass', 'newpass123');
-
-    expect(calls[0]).toMatchObject({
-      method: 'post',
-      url: '/auth/change-password',
-      data: { oldPassword: 'oldpass', newPassword: 'newpass123' },
+  it('changePassword posts the current password, the new one and its confirmation', async () => {
+    await authApi.changePassword({
+      currentPassword: 'oldpass1',
+      newPassword: 'newpass123',
+      confirmPassword: 'newpass123',
     });
+
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/auth/change-password' });
+    // toEqual, not toMatchObject: the API's ValidationPipe answers 400 to any
+    // field outside ChangePasswordDto, so the body must be exactly these three.
+    expect(calls[0].data).toEqual({
+      currentPassword: 'oldpass1',
+      newPassword: 'newpass123',
+      confirmPassword: 'newpass123',
+    });
+  });
+
+  it('changePassword sends only the three fields even if handed more', async () => {
+    const dto = { currentPassword: 'oldpass1', newPassword: 'newpass123', confirmPassword: 'newpass123', oldPassword: 'x' };
+
+    await authApi.changePassword(dto);
+
+    expect(calls[0].data).not.toHaveProperty('oldPassword');
+  });
+
+  it('changePasswordFailure reads why the API refused the change', async () => {
+    rejectWith(400, { statusCode: 400, message: 'Current password is incorrect', error: 'Bad Request' });
+
+    const error = await authApi
+      .changePassword({ currentPassword: 'wrong', newPassword: 'newpass123', confirmPassword: 'newpass123' })
+      .catch((e: unknown) => e);
+
+    expect(changePasswordFailure(error)).toBe('currentWrong');
+  });
+
+  it('changePasswordFailure reads a failure without an API answer as unknown', () => {
+    expect(changePasswordFailure(new Error('Network Error'))).toBe('unknown');
   });
 
   it('me fetches the profile', async () => {

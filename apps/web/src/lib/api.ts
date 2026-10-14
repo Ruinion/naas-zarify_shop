@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { changePasswordProblem, type ChangePasswordDto, type PasswordChangeProblem } from '@zarify/shared-types';
 import { getContentLocale } from '@/lib/i18n';
 import type {
   AddressDto,
@@ -206,7 +207,18 @@ export const authApi = {
     const res = await api.get<UserProfile>('/profile');
     return res.data;
   },
+  /** On success the API ends every session of the user, this one included. */
+  changePassword: async ({ currentPassword, newPassword, confirmPassword }: ChangePasswordDto): Promise<void> => {
+    // Exactly these three: the API's ValidationPipe refuses any other field.
+    await api.post('/auth/change-password', { currentPassword, newPassword, confirmPassword });
+  },
 };
+
+/** Why POST /auth/change-password refused the change, read from its answer. */
+export function changePasswordFailure(err: unknown): PasswordChangeProblem {
+  if (!axios.isAxiosError(err)) return 'unknown';
+  return changePasswordProblem(err.response?.status, err.response?.data);
+}
 
 /** State company registers (business sign-up). */
 export const registryApi = {

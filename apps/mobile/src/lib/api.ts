@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { changePasswordProblem, type ChangePasswordDto, type PasswordChangeProblem } from '@zarify/shared-types';
 import { CONFIG } from './config';
 import { getAccessToken, getRefreshToken, setTokens } from './auth';
 import { currentAppLanguage } from './language';
@@ -222,8 +223,10 @@ export const authApi = {
   logout: async (refreshToken: string): Promise<void> => {
     await api.post('/auth/logout', { refreshToken });
   },
-  changePassword: async (oldPassword: string, newPassword: string): Promise<void> => {
-    await api.post('/auth/change-password', { oldPassword, newPassword });
+  /** On success the API ends every session of the user, this one included. */
+  changePassword: async ({ currentPassword, newPassword, confirmPassword }: ChangePasswordDto): Promise<void> => {
+    // Exactly these three: the API's ValidationPipe refuses any other field.
+    await api.post('/auth/change-password', { currentPassword, newPassword, confirmPassword });
   },
   me: async (): Promise<UserProfile> => {
     const res = await api.get<UserProfile>('/profile');
@@ -234,6 +237,12 @@ export const authApi = {
     return res.data;
   },
 };
+
+/** Why POST /auth/change-password refused the change, read from its answer. */
+export function changePasswordFailure(error: unknown): PasswordChangeProblem {
+  if (!axios.isAxiosError(error)) return 'unknown';
+  return changePasswordProblem(error.response?.status, error.response?.data);
+}
 
 // ─── Products / categories ───
 

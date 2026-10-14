@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
-import api from '@/lib/api';
+import { newPasswordProblem, PASSWORD_MIN_LENGTH, type PasswordChangeProblem } from '@zarify/shared-types';
+import { authApi, changePasswordFailure } from '@/lib/api';
 import { useI18n, LOCALES } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/store/toast';
@@ -14,7 +16,15 @@ import { FormField, PrimaryButton } from '@/components/shell/FormField';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
 
-const MIN_PASSWORD_LENGTH = 8;
+// What to tell the buyer for each reason a new password is refused, whether
+// the API refused it or the same check ran here first.
+const PASSWORD_PROBLEM_KEYS: Record<PasswordChangeProblem, string> = {
+  currentWrong: 'auth.currentPasswordWrong',
+  mismatch: 'auth.passwordMismatch',
+  tooShort: 'auth.passwordMin',
+  weak: 'auth.passwordWeak',
+  unknown: 'shell.error',
+};
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -65,30 +75,40 @@ function RadioRow({ active, onClick, children, leading }: RadioRowProps) {
 export default function SettingsPage() {
   const { t, locale, setLocale, currency, setCurrency, currencies } = useI18n();
   const [theme, setTheme] = useTheme();
+  const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const logout = useAuthStore((s) => s.logout);
   const [showPassword, setShowPassword] = useState(false);
-  const [oldPassword, setOldPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const { primary } = splitCurrencies(currencies);
 
   const updatePassword = async () => {
-    if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      toast.warning(t('auth.passwordTooShort') === 'auth.passwordTooShort' ? `${MIN_PASSWORD_LENGTH}+` : t('auth.passwordTooShort'));
+    const problem = newPasswordProblem(newPassword, confirmPassword);
+    if (problem) {
+      toast.warning(t(PASSWORD_PROBLEM_KEYS[problem]));
       return;
     }
     setBusy(true);
     try {
-      await api.post('/auth/change-password', { oldPassword, newPassword });
-      setOldPassword('');
-      setNewPassword('');
-      setShowPassword(false);
-      toast.success(t('shell.save'));
-    } catch {
-      toast.error(t('shell.error'));
-    } finally {
+      await authApi.changePassword({ currentPassword, newPassword, confirmPassword });
+    } catch (err) {
+      toast.error(t(PASSWORD_PROBLEM_KEYS[changePasswordFailure(err)]));
       setBusy(false);
+      return;
     }
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setBusy(false);
+    // The API has ended every session, this one included: sign out now and
+    // let the buyer sign back in with the new password.
+    logout();
+    toast.success(t('auth.passwordChanged'));
+    router.replace('/login');
   };
 
   const themeOptions: { value: Theme; label: string; icon: 'moon-outline' | 'sunny-outline' }[] = [
@@ -167,18 +187,32 @@ export default function SettingsPage() {
               <FormField
                 type="password"
                 autoComplete="current-password"
+                label={t('auth.currentPassword')}
                 placeholder="••••••••"
-                value={oldPassword}
-                onChange={(e) => setOldPassword(e.target.value)}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
               />
               <FormField
                 type="password"
                 autoComplete="new-password"
-                placeholder={`${MIN_PASSWORD_LENGTH}+`}
+                label={t('auth.newPassword')}
+                placeholder={`${PASSWORD_MIN_LENGTH}+`}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
-              <PrimaryButton type="submit" busy={busy} disabled={!oldPassword || !newPassword}>
+              <FormField
+                type="password"
+                autoComplete="new-password"
+                label={t('auth.confirmPassword')}
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+              <PrimaryButton
+                type="submit"
+                busy={busy}
+                disabled={!currentPassword || !newPassword || !confirmPassword}
+              >
                 {t('shell.save')}
               </PrimaryButton>
             </form>

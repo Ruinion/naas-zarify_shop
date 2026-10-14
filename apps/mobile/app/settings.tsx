@@ -8,10 +8,12 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
+import { newPasswordProblem, type PasswordChangeProblem } from '@zarify/shared-types';
 import { COLORS, FONTS, PERSIAN_FONT, RADIUS } from '@/lib/config';
 import { directional, isRTL, tracking } from '@/lib/rtl';
-import api from '@/lib/api';
+import { authApi, changePasswordFailure } from '@/lib/api';
 import i18n, { SUPPORTED_LANGUAGES, setAppLanguage } from '@/lib/i18n';
+import { performLogout } from '@/lib/session';
 import { LANGUAGE_META } from '@/components/SelectorSheets';
 
 // Inter has no Arabic glyphs, so outside Persian sessions the "فارسی" row is
@@ -27,28 +29,48 @@ const LANGUAGES = SUPPORTED_LANGUAGES.map((code) => ({
   labelStyle: code === 'fa' ? PERSIAN_NAME_STYLE : null,
 }));
 
-const MIN_PASSWORD_LENGTH = 8;
+// What to tell the buyer for each reason a new password is refused, whether
+// the API refused it or the same check ran here first.
+const PASSWORD_PROBLEM_KEYS: Record<PasswordChangeProblem, string> = {
+  currentWrong: 'settings.passwordIncorrect',
+  mismatch: 'auth.passwordMismatch',
+  tooShort: 'settings.passwordTooShort',
+  weak: 'settings.passwordWeak',
+  unknown: 'common.genericError',
+};
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [currentLang, setCurrentLang] = useState(i18n.language ?? 'en');
-  const [oldPassword, setOldPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPwForm, setShowPwForm] = useState(false);
 
+  const showPasswordProblem = (problem: PasswordChangeProblem) => {
+    const title = problem === 'tooShort' ? t('settings.passwordTooShortTitle') : t('common.errorTitle');
+    Alert.alert(title, t(PASSWORD_PROBLEM_KEYS[problem]));
+  };
+
   const changePassword = useMutation({
-    mutationFn: () => api.post('/auth/change-password', { oldPassword, newPassword }),
-    onSuccess: () => {
-      setOldPassword(''); setNewPassword(''); setShowPwForm(false);
+    mutationFn: () => authApi.changePassword({ currentPassword, newPassword, confirmPassword }),
+    onSuccess: async () => {
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setShowPwForm(false);
+      // The API has ended every session, this one included: sign out now and
+      // let the buyer sign back in with the new password. Nothing left to revoke.
+      // A local cleanup failure must not turn the change into an error alert;
+      // the session left behind ends at its next refresh, which the API refuses.
+      await performLogout({ revoke: false }).catch(() => undefined);
       Alert.alert(t('common.done'), t('settings.passwordChanged'));
     },
-    onError: () => Alert.alert(t('common.errorTitle'), t('settings.passwordIncorrect')),
+    onError: (error) => showPasswordProblem(changePasswordFailure(error)),
   });
 
   const handleUpdatePassword = () => {
-    if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      Alert.alert(t('settings.passwordTooShortTitle'), t('settings.passwordTooShort'));
+    const problem = newPasswordProblem(newPassword, confirmPassword);
+    if (problem) {
+      showPasswordProblem(problem);
       return;
     }
     changePassword.mutate();
@@ -112,8 +134,8 @@ export default function SettingsScreen() {
               placeholder={t('settings.currentPassword')}
               placeholderTextColor={COLORS.textMuted}
               secureTextEntry
-              value={oldPassword}
-              onChangeText={setOldPassword}
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
             />
             <TextInput
               style={styles.input}
@@ -122,6 +144,14 @@ export default function SettingsScreen() {
               secureTextEntry
               value={newPassword}
               onChangeText={setNewPassword}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder={t('auth.confirmPassword')}
+              placeholderTextColor={COLORS.textMuted}
+              secureTextEntry
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
             />
             <TouchableOpacity
               style={[styles.saveBtn, changePassword.isPending && styles.btnDisabled]}

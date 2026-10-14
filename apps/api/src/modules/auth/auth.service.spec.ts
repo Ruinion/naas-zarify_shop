@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException, ConflictException, UnauthorizedException, HttpException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import type { CompanyInfo } from '@zarify/shared-types';
+import { changePasswordProblem, type CompanyInfo } from '@zarify/shared-types';
 import { AuthService } from './auth.service';
 import { AccountType, type RegisterDto } from './dto/register.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -339,6 +339,61 @@ describe('AuthService', () => {
   describe('logout', () => {
     it('should revoke all tokens when no refresh token provided', async () => {
       await service.logout('user-1');
+      expect(redis.deleteAllRefreshTokens).toHaveBeenCalledWith('user-1');
+    });
+  });
+
+  // The web shop and the app tell these refusals apart by their message
+  // (changePasswordProblem in shared-types), so the wording is contract.
+  describe('changePassword', () => {
+    async function refusalOf(promise: Promise<unknown>): Promise<{ status: number; body: unknown }> {
+      try {
+        await promise;
+      } catch (err) {
+        if (err instanceof HttpException) return { status: err.getStatus(), body: err.getResponse() };
+        throw err;
+      }
+      throw new Error('expected the promise to reject');
+    }
+
+    it('refuses a wrong current password in words the clients recognise', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+
+      const { status, body } = await refusalOf(
+        service.changePassword('user-1', {
+          currentPassword: 'Wrong1234',
+          newPassword: 'NewPass456',
+          confirmPassword: 'NewPass456',
+        }),
+      );
+
+      expect(changePasswordProblem(status, body)).toBe('currentWrong');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a confirmation that differs in words the clients recognise', async () => {
+      const { status, body } = await refusalOf(
+        service.changePassword('user-1', {
+          currentPassword: 'Test1234',
+          newPassword: 'NewPass456',
+          confirmPassword: 'NewPass457',
+        }),
+      );
+
+      expect(changePasswordProblem(status, body)).toBe('mismatch');
+    });
+
+    it('saves the new password and ends every session', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+
+      await service.changePassword('user-1', {
+        currentPassword: 'Test1234',
+        newPassword: 'NewPass456',
+        confirmPassword: 'NewPass456',
+      });
+
+      const saved = prisma.user.update.mock.calls[0][0].data.password as string;
+      expect(await bcrypt.compare('NewPass456', saved)).toBe(true);
       expect(redis.deleteAllRefreshTokens).toHaveBeenCalledWith('user-1');
     });
   });
