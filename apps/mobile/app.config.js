@@ -38,6 +38,15 @@ module.exports = {
       },
       package: 'com.zarify.shop',
       versionCode,
+      // Expo's Android template declares these, but the app draws no overlays
+      // and keeps no files outside its sandbox; RuStore moderation asks to
+      // justify every "sensitive" permission, so they are dropped from the
+      // manifest. mobile-release.yml fails the build if they come back.
+      blockedPermissions: [
+        'android.permission.SYSTEM_ALERT_WINDOW',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+      ],
     },
     plugins: [
       'expo-router',

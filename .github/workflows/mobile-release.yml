@@ -138,6 +138,14 @@ jobs:
             echo "APK is not signed by the Naas-Zarify upload key" >&2
             exit 1
           }
+          # Permissions the app does not use and RuStore would ask to justify
+          # (blocked in app.config.js); print the rest for the listing.
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          "$aapt2" dump permissions "$out" | tee /tmp/permissions.txt
+          if grep -E 'SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE' /tmp/permissions.txt; then
+            echo "APK declares a blocked permission (see app.config.js blockedPermissions)" >&2
+            exit 1
+          fi
 
       - name: Keep the APK as a run artifact
         uses: actions/upload-artifact@v4
