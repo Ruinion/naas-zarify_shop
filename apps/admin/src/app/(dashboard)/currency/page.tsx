@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  App, Button, Card, Skeleton, Space, Table, Tag, Tooltip, Typography,
+  Alert, App, Button, Card, Skeleton, Space, Table, Tag, Tooltip, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { GlobalOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { EditOutlined, GlobalOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAdminI18n, type Locale } from '@/lib/i18n';
+import { apiErrorMessage } from '@/lib/payments';
+import ManualRateModal from './ManualRateModal';
 
 const { Text } = Typography;
 
@@ -17,13 +19,22 @@ interface CbrRate {
   rateToRub: number;
   rateToCny: number;
   payable: boolean;
+  /** Set by the owner by hand; `cbrRateToRub` keeps the Central Bank's own figure. */
+  manual?: boolean;
+  cbrRateToRub?: number;
 }
 
 interface CbrResponse {
   date: string | null;
   updatedAt: string;
   source: string;
+  manualCount?: number;
   rates: CbrRate[];
+}
+
+interface RefreshResult {
+  date: string | null;
+  manualCleared: number;
 }
 
 // First table: home currency + currencies a buyer can pay with — fixed order.
@@ -74,14 +85,20 @@ function FlagIcon({ code }: { code: string }) {
   );
 }
 
+/**
+ * Exchange rates (owner). The Central Bank's rates load daily; the owner may
+ * set any currency's rate by hand, and "Update from the Central Bank" (after a
+ * confirmation) replaces every rate, manual ones included, with today's.
+ */
 export default function CurrencyPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const { t, locale } = useAdminI18n();
   const bcp47 = LOCALE_BCP47[locale] ?? 'ru-RU';
 
   const [data, setData] = useState<CbrResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [editing, setEditing] = useState<CbrRate | null>(null);
 
   // Locale-aware helpers.
   const fmtRate = (v: number) =>
@@ -122,17 +139,42 @@ export default function CurrencyPage() {
     fetchRates();
   }, []);
 
-  const handleRefresh = async () => {
+  const refreshAll = async () => {
     setRefreshing(true);
     try {
-      await apiPost('/currency/refresh');
-      message.success(t('currency.refreshSuccess'));
+      const result = await apiPost<RefreshResult>('/currency/refresh');
+      message.success(
+        result.manualCleared > 0
+          ? `${t('currency.refreshSuccess')}. ${t('currency.manualReplaced')}: ${result.manualCleared}`
+          : t('currency.refreshSuccess'),
+      );
       await fetchRates();
-    } catch {
-      message.error(t('currency.refreshError'));
+    } catch (err) {
+      message.error(apiErrorMessage(err, t('currency.refreshError')));
     } finally {
       setRefreshing(false);
     }
+  };
+
+  // Every rate changes for every buyer at once: ask first.
+  const confirmRefresh = () => {
+    const manualCount = data?.manualCount ?? 0;
+    modal.confirm({
+      title: t('currency.confirmTitle'),
+      content: (
+        <div>
+          <p style={{ marginBottom: manualCount > 0 ? 8 : 0 }}>{t('currency.confirmBody')}</p>
+          {manualCount > 0 && (
+            <p style={{ marginBottom: 0, fontWeight: 500 }}>
+              {t('currency.confirmManual')}: {manualCount}
+            </p>
+          )}
+        </div>
+      ),
+      okText: t('currency.confirmOk'),
+      cancelText: t('common.cancel'),
+      onOk: refreshAll,
+    });
   };
 
   // Primary group (fixed order) and the decorative group (alphabetical).
@@ -187,12 +229,21 @@ export default function CurrencyPage() {
     {
       title: t('currency.colRateRub'),
       dataIndex: 'rateToRub',
-      width: 180,
+      width: 220,
       align: 'right',
-      render: (v: number) => (
-        <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
-          {fmtRate(v)}
-        </Text>
+      render: (v: number, r) => (
+        <Space size={8} align="center">
+          {r.manual && (
+            <Tooltip
+              title={r.cbrRateToRub !== undefined ? `${t('currency.cbrRate')}: ${fmtRate(r.cbrRateToRub)} ₽` : undefined}
+            >
+              <Tag color="orange" style={{ marginInlineEnd: 0 }}>{t('currency.manualTag')}</Tag>
+            </Tooltip>
+          )}
+          <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
+            {fmtRate(v)}
+          </Text>
+        </Space>
       ),
     },
     {
@@ -204,6 +255,23 @@ export default function CurrencyPage() {
         <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
           {fmtRate(v)}
         </Text>
+      ),
+    },
+    {
+      key: 'edit',
+      width: 56,
+      align: 'center',
+      // The rouble is the base currency: always 1.
+      render: (_v, r) => r.code === 'RUB' ? null : (
+        <Tooltip title={t('currency.editRate')}>
+          <Button
+            type="text"
+            size="small"
+            icon={<EditOutlined />}
+            aria-label={`${t('currency.editRate')} ${r.code}`}
+            onClick={() => setEditing(r)}
+          />
+        </Tooltip>
       ),
     },
   ];
@@ -255,13 +323,29 @@ export default function CurrencyPage() {
           <Button
             icon={<ReloadOutlined />}
             loading={refreshing}
-            onClick={handleRefresh}
+            onClick={confirmRefresh}
             type="primary"
           >
             {t('currency.refresh')}
           </Button>
         </Tooltip>
       </div>
+
+      {(data?.manualCount ?? 0) > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`${t('currency.manualNoticeLabel')}: ${data?.manualCount}. ${t('currency.manualNotice')}`}
+        />
+      )}
+
+      <ManualRateModal<CbrResponse>
+        rate={editing}
+        onClose={() => setEditing(null)}
+        onSaved={setData}
+        formatRate={fmtRate}
+      />
 
       {loading ? (
         <Card style={{ borderRadius: 12, border: '1px solid var(--border-light)' }}>

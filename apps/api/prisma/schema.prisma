@@ -832,6 +832,19 @@ model CurrencyRate {
   @@map("currency_rates")
 }
 
+/// A rate the owner set by hand: roubles per ONE unit of `code`. It replaces
+/// the Central Bank's quote for that currency everywhere (GET /currency/cbr and
+/// the stored pairs) and survives the daily sync; "Update from the Central
+/// Bank" in the admin panel deletes every row.
+model CurrencyRateOverride {
+  code        String   @id // ISO 4217 letter code as the Central Bank lists it (USD, EUR…)
+  rateToRub   Decimal  @db.Decimal(12, 6) @map("rate_to_rub")
+  updatedById String?  @map("updated_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("currency_rate_overrides")
+}
+
 // ─── Translation provenance ───
 
 /// Sidecar for the nullable translation columns on the catalog tables. It
