@@ -22,6 +22,11 @@ on:
         type: choice
         options: [none, dry-run, apply, photos]
         default: none
+      translate_characteristics:
+        description: Machine-fill missing en/tr/fa names of characteristics and their values
+        type: choice
+        options: [none, dry-run, apply]
+        default: none
 
 concurrency:
   group: deploy-production
@@ -120,6 +125,49 @@ jobs:
           cache-from: type=gha,scope=admin
           cache-to: type=gha,mode=max,scope=admin
 
+      # LibreTranslate with the language models baked in (deploy/translator).
+      # The cache keeps the model layer, so a deploy that does not touch the
+      # Dockerfile re-tags the same image and the server pulls nothing new.
+      - name: Build & push translator
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/translator
+          push: true
+          provenance: false
+          sbom: false
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: ${{ env.REGISTRY }}/zarify-translator:${{ env.SHA }}
+          cache-from: type=gha,scope=translator
+          cache-to: type=gha,mode=max,scope=translator
+
+      # With no network (nothing may be downloaded at start) and the server's
+      # limits from deploy/prod/compose.yml: a translator that cannot answer
+      # ru→en/tr/fa stops the deploy here.
+      - name: Smoke-test translator
+        run: |
+          image="$REGISTRY/zarify-translator:$SHA"
+          docker run -d --name translator-smoke --network none --memory 1536m --cpus 1 "$image" >/dev/null
+          trap 'docker rm -f translator-smoke >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' translator-smoke)" = healthy ] && break
+            sleep 5
+          done
+          docker exec -i translator-smoke ./venv/bin/python - <<'PY'
+          import json, sys, urllib.request
+          failed = False
+          for target in ("en", "tr", "fa"):
+              body = json.dumps({"q": ["Черный", "Гвозди строительные"], "source": "ru",
+                                 "target": target, "format": "text"}).encode()
+              req = urllib.request.Request("http://127.0.0.1:5000/translate", body,
+                                           {"Content-Type": "application/json"})
+              out = json.load(urllib.request.urlopen(req, timeout=120))["translatedText"]
+              print(target, out)
+              if len(out) != 2 or any(not t.strip() or t == s for t, s in zip(out, ["Черный", "Гвозди строительные"])):
+                  failed = True
+          sys.exit(1 if failed else 0)
+          PY
+          docker stats --no-stream --format 'translator memory after the test: {{.MemUsage}}' translator-smoke
+
   deploy:
     name: Deploy on the server
     needs: images
@@ -158,6 +206,12 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           OWNER_INITIAL_PASSWORD: ${{ secrets.OWNER_INITIAL_PASSWORD }}
           DADATA_API_KEY: ${{ secrets.DADATA_API_KEY }}
+          # Empty unless a cloud translator is wanted: deploy.sh then uses the
+          # server's own translator container.
+          TRANSLATE_PROVIDER: ${{ vars.TRANSLATE_PROVIDER }}
+          YANDEX_FOLDER_ID: ${{ vars.YANDEX_FOLDER_ID }}
+          TRANSLATE_API_KEY: ${{ secrets.TRANSLATE_API_KEY }}
           # Empty on the automatic (workflow_run) deploys: no import.
           CATALOG_IMPORT: ${{ inputs.catalog_import || 'none' }}
+          TRANSLATE_CHARACTERISTICS: ${{ inputs.translate_characteristics || 'none' }}
         run: bash deploy/prod/deploy.sh "$SHA"

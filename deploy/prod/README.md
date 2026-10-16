@@ -2,7 +2,8 @@
 
 Everything runs on one cloud server (`zarify-prod`, Selectel account 709287,
 project **NAAS ZARIFY SHOP**, pool **ru-7**, zone ru-7a) with docker compose:
-Caddy (HTTPS from Let's Encrypt), api, web, admin, PostgreSQL 16 and Redis 7.
+Caddy (HTTPS from Let's Encrypt), api, web, admin, PostgreSQL 16, Redis 7 and
+the translator (self-hosted LibreTranslate).
 Media lives in Selectel S3; the database is dumped to a private bucket every
 night. Moved from Yandex Cloud on 2026-10-11 (that account became unavailable;
 the database started fresh).
@@ -11,7 +12,7 @@ the database started fresh).
 |-------|-------|
 | Hostnames | `naas-zarify.shop` (shop; `www.` redirects to it) · `api.naas-zarify.shop` · `admin.naas-zarify.shop`. DNS: REG.RU free servers (`ns1/ns2.reg.ru`), four A records → `91.105.197.213`. Set by the `SHOP_HOST` / `API_HOST` / `ADMIN_HOST` environment variables; changing them needs a deploy, which rebuilds web/admin with the new API URL. |
 | Server | `SL1.2-4096` (2 vCPU / 4 GB), boot volume `zarify-prod-boot` 40 GB `universal2` (survives server deletion), network `zarify-net` 10.20.0.0/24 behind router `zarify-router`, floating IP `91.105.197.213`, security group `zarify-web` (80/tcp, 443/tcp, 443/udp in). |
-| Images | GitHub Container Registry `ghcr.io/nitratum-sys/zarify-{api,web,admin}:<commit>` and `…/mirror/*`, pushed and pulled with each job's own `GITHUB_TOKEN` |
+| Images | GitHub Container Registry `ghcr.io/nitratum-sys/zarify-{api,web,admin,translator}:<commit>` and `…/mirror/*`, pushed and pulled with each job's own `GITHUB_TOKEN` |
 | Secrets | GitHub environment `production` → secrets (the environment only deploys from `main`); the deploy job renders them into `.env`. Owner's copy of record: `C:\Users\qwe\.zarify\selectel\app-secrets.env` on the owner's PC |
 | Media | bucket `zarify-prod-media` (public read, vHosted). The S3 API host does not serve anonymous reads: public links use the bucket's public domain, the `S3_PUBLIC_URL` variable (`https://<id>.selstorage.ru`) |
 | Dumps | bucket `zarify-prod-backups` (private, vHosted); `backup.sh` deletes dumps older than 30 days |
@@ -35,13 +36,15 @@ Configuration that is not secret lives in the GitHub `production` environment
 variables: hosts, `S3_ENDPOINT` (`https://s3.ru-7.storage.selcloud.ru`),
 `S3_REGION` (`ru-7`), `S3_PUBLIC_URL`, bucket names, `OWNER_EMAIL`, optional
 `ADMIN_ALLOW_CIDRS`, `YANDEX_MAPS_JS_KEY` (the web's address suggestions go
-through the API and DaData, so no Yandex Geosuggest key is needed there).
+through the API and DaData, so no Yandex Geosuggest key is needed there),
+optional `TRANSLATE_PROVIDER` / `YANDEX_FOLDER_ID` (see Machine translation).
 
 ## Changing a secret
 
 Secrets: `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
 `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `BACKUP_S3_ACCESS_KEY`,
-`BACKUP_S3_SECRET_KEY`, `OWNER_INITIAL_PASSWORD`, `DADATA_API_KEY`. Update the
+`BACKUP_S3_SECRET_KEY`, `OWNER_INITIAL_PASSWORD`, `DADATA_API_KEY`, optional
+`TRANSLATE_API_KEY`. Update the
 owner's copy, then `gh secret set <NAME> --env production -R nitratum-sys/b2b_shop`
 (the value on stdin) and re-run the deploy. `POSTGRES_PASSWORD` is only read
 when the database volume is first created — changing it later also needs
@@ -73,6 +76,30 @@ is a full release) with **catalog_import**:
   edit. Use this after uploading photos.
 
 It runs after the pre-migration dump, in one transaction.
+
+## Machine translation
+
+The admin's «Перевести с RU» buttons and its bulk translation call the
+`translator` container: LibreTranslate built from `deploy/translator` with the
+ru/en/tr/fa models inside the image (nothing is downloaded on the server). It
+is internal only, capped at 1.5 GB and one vCPU, and the shop does not need it
+to run. It has no direct ru→tr/fa models, so it goes through English: good
+enough for short names, check Persian and Turkish by eye. The `images` job
+starts each new build offline and translates a sample before anything deploys;
+the step log shows its memory use.
+
+To use a cloud translator instead, set the variable `TRANSLATE_PROVIDER`
+(`yandex` with variable `YANDEX_FOLDER_ID`, or `google`) and the secret
+`TRANSLATE_API_KEY`, then re-run the deploy. The container keeps running but
+is no longer called.
+
+Characteristics keep their translations on their own rows, so the bulk
+translation does not reach them. *Run workflow* with
+**translate_characteristics** fills them: `dry-run` lists every empty
+English/Turkish/Persian name (and English names that are only a copy of the
+Russian, which the API stores when a manager saves with English empty);
+`apply` translates those. It never touches a name someone wrote and is safe to
+re-run.
 
 ## On the server
 

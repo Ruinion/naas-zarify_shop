@@ -71,7 +71,7 @@ async function main() {
   const status = translations.providerStatus();
   if (!status.configured && !options.dryRun) {
     console.error(
-      'No translation provider configured. Set TRANSLATE_PROVIDER and TRANSLATE_API_KEY,\n' +
+      'No translation provider configured. Set TRANSLATE_PROVIDER (with TRANSLATE_API_KEY or LIBRETRANSLATE_URL),\n' +
         'or pass --dry-run to see what would be translated.',
     );
     await app.close();

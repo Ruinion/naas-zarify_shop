@@ -16,6 +16,9 @@
 #   OWNER_EMAIL        creates the first owner once (password: secret OWNER_INITIAL_PASSWORD)
 #   ADMIN_ALLOW_CIDRS  space-separated CIDRs allowed to open the admin panel
 #   CATALOG_IMPORT     none (default) | dry-run | apply | photos — load apps/api/prisma/catalog
+#   TRANSLATE_PROVIDER libretranslate (default: the server's own translator container) | yandex | google
+#   TRANSLATE_API_KEY / YANDEX_FOLDER_ID  credentials for yandex or google
+#   TRANSLATE_CHARACTERISTICS  none (default) | dry-run | apply — machine-fill characteristic names
 #
 # Secrets arrive only in this job's environment and are written to files that
 # only the runner user can read; they are never echoed.
@@ -53,6 +56,8 @@ cat > .env.next <<EOF
 # Rendered by deploy.sh at $(date -u +%FT%TZ). Do not edit: re-run the deploy.
 REGISTRY=$REGISTRY
 IMAGE_TAG=$TAG
+# Not rewritten by a rollback (see compose.yml): the translator stays on this release.
+TRANSLATOR_TAG=$TAG
 API_HOST=$API_HOST
 SHOP_HOST=$SHOP_HOST
 WWW_HOST=www.$SHOP_HOST
@@ -77,6 +82,10 @@ JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 DADATA_API_KEY=${DADATA_API_KEY:-}
+TRANSLATE_PROVIDER=${TRANSLATE_PROVIDER:-libretranslate}
+TRANSLATE_API_KEY=${TRANSLATE_API_KEY:-}
+YANDEX_FOLDER_ID=${YANDEX_FOLDER_ID:-}
+LIBRETRANSLATE_URL=http://translator:5000
 EOF
 # rclone reads its S3 remote "backup" from these variables. backup.sh sources
 # the file with bash, so every value is written shell-escaped (%q).
@@ -105,7 +114,7 @@ umask 022
 echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin >/dev/null
 trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 log "pulling images for $TAG"
-docker compose pull --quiet caddy api web admin postgres redis
+docker compose pull --quiet caddy api web admin postgres redis translator
 
 # ─── 4. Database: start it, dump it, migrate, first owner ───
 # --wait: a first start (initdb) or a recreated container is not ready for
@@ -127,6 +136,14 @@ case "${CATALOG_IMPORT:-none}" in
   apply) log "importing the catalog sheet"; docker compose run --rm catalog ;;
   photos) log "attaching catalog photos"; docker compose run --rm catalog --photos-only ;;
   *) echo "deploy: CATALOG_IMPORT must be none, dry-run, apply or photos" >&2; exit 2 ;;
+esac
+# Starts the translator first (depends_on, healthy); only fills empty or
+# copied-from-Russian names, never one a person wrote.
+case "${TRANSLATE_CHARACTERISTICS:-none}" in
+  none) ;;
+  dry-run) log "characteristic translations: dry run"; docker compose run --rm translate-characteristics --dry-run ;;
+  apply) log "translating characteristics"; docker compose run --rm translate-characteristics ;;
+  *) echo "deploy: TRANSLATE_CHARACTERISTICS must be none, dry-run or apply" >&2; exit 2 ;;
 esac
 
 # ─── 5. Everything else ───
@@ -150,6 +167,12 @@ healthy() {
 if healthy; then
   log "healthy: https://$API_HOST, https://$SHOP_HOST, https://$ADMIN_HOST"
   echo "$TAG" > .last-healthy-tag
+  # Informational only: the shop works without the translator.
+  if docker compose exec -T api wget -q -T 5 -O /dev/null http://translator:5000/health 2>/dev/null; then
+    log "translator: up"
+  else
+    log "translator: NOT answering yet (models load for up to 2 minutes); the admin's translate buttons fail until it does"
+  fi
   # Keep only the images that run; a rollback pulls again inside its own job.
   docker image prune -af >/dev/null || true
   disk_report

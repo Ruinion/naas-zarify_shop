@@ -70,6 +70,20 @@ services:
     image: ${REGISTRY}/zarify-admin:${IMAGE_TAG}
     restart: unless-stopped
 
+  # Self-hosted machine translation (deploy/translator): LibreTranslate with
+  # ru/en/tr/fa baked into the image. Internal only — no published port and
+  # not behind Caddy — so it runs without API keys; the API calls it at
+  # LIBRETRANSLATE_URL. The shop does not depend on it: if it is down, the
+  # admin's translate buttons say so and managers type translations by hand.
+  # Capped so a long batch can neither starve the shop of memory nor pin both
+  # vCPUs. The healthcheck comes from the image. Its own tag: a rollback
+  # rewrites only IMAGE_TAG, and releases before the translator have no image.
+  translator:
+    image: ${REGISTRY}/zarify-translator:${TRANSLATOR_TAG}
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.0
+
   postgres:
     image: ${REGISTRY}/mirror/postgres:16-alpine
     restart: unless-stopped
@@ -134,6 +148,20 @@ services:
     entrypoint: ["node", "dist/cli/import-catalog.js"]
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # Machine-fills missing en/tr/fa names of characteristics and their values
+  # from the Russian ones. Arguments append: `… run --rm translate-characteristics --dry-run`.
+  translate-characteristics:
+    image: *api-image
+    profiles: ["ops"]
+    env_file: .env
+    environment: *api-env
+    entrypoint: ["node", "dist/cli/translate-characteristics.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      translator:
         condition: service_healthy
 
 volumes:

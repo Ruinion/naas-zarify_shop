@@ -33,6 +33,9 @@ services:
       PAYMENTS_TEST_SIGNING_SECRET: ${PAYMENTS_TEST_SIGNING_SECRET:-dev-test-checkout-signing-secret-change-me}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3000}
       PAYMENT_RETURN_URL_PREFIXES: ${PAYMENT_RETURN_URL_PREFIXES:-zarify://,exp://,http://localhost:3002/,http://127.0.0.1:3002/}
+      # Machine translation: the `translator` service below (profile dev).
+      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-libretranslate}
+      LIBRETRANSLATE_URL: http://translator:5000
     depends_on:
       postgres:
         condition: service_healthy
@@ -152,6 +155,21 @@ services:
       ADMINER_DESIGN: dracula
     depends_on:
       - postgres
+    networks:
+      - zarify-net
+    profiles:
+      - dev
+
+  # ─── Machine translation (LibreTranslate, same image as production) ───
+  # First build downloads ~1 GB of models; the first request after a start
+  # loads them (a few seconds). Host port 5005: 5000 is often taken.
+  translator:
+    build:
+      context: ./deploy/translator
+    container_name: zarify-translator
+    restart: unless-stopped
+    ports:
+      - "${TRANSLATOR_PORT:-5005}:5000"
     networks:
       - zarify-net
     profiles:
