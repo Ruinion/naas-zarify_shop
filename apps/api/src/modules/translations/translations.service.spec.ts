@@ -15,10 +15,12 @@ describe('TranslationsService', () => {
     findUnique: jest.Mock;
     findMany: jest.Mock;
     update: jest.Mock;
+    updateMany: jest.Mock;
     count: jest.Mock;
   };
   let audit: {
     findMany: jest.Mock;
+    findUnique: jest.Mock;
     upsert: jest.Mock;
     deleteMany: jest.Mock;
     count: jest.Mock;
@@ -51,10 +53,12 @@ describe('TranslationsService', () => {
       findUnique: jest.fn().mockResolvedValue(row()),
       findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue(row()),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       count: jest.fn().mockResolvedValue(0),
     };
     audit = {
       findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
@@ -233,14 +237,26 @@ describe('TranslationsService', () => {
   });
 
   describe('batch', () => {
-    test('never overwrites a translation a person wrote', async () => {
-      audit.findMany.mockResolvedValue([{ entityId: 'human-reviewed' }]);
+    /** The `where` / `data` of the nth conditional product write. */
+    const writeArgs = (n = 0) =>
+      product.updateMany.mock.calls[n][0] as {
+        where: Record<string, unknown>;
+        data: Record<string, unknown>;
+      };
+
+    test('never touches a language a person wrote or imported', async () => {
+      audit.findMany.mockResolvedValue([{ entityId: 'human-reviewed' }, { entityId: 'imported' }]);
 
       await service.batch({ entity: 'product', targetLang: 'fa', dryRun: true });
 
+      expect(audit.findMany.mock.calls[0][0].where).toEqual({
+        entity: 'product',
+        lang: 'fa',
+        origin: { in: ['HUMAN', 'IMPORT'] },
+      });
       expect(product.findMany.mock.calls[0][0].where).toEqual({
         nameFa: null,
-        id: { notIn: ['human-reviewed'] },
+        id: { notIn: ['human-reviewed', 'imported'] },
       });
     });
 
@@ -250,6 +266,25 @@ describe('TranslationsService', () => {
       expect(product.findMany.mock.calls[0][0].where).toMatchObject({ nameTr: null });
     });
 
+    test('pages in id order after a cursor, so rows left empty are not fetched again', async () => {
+      product.findMany.mockResolvedValue([row({ id: 'p6' }), row({ id: 'p9' })]);
+
+      const result = await service.batch({
+        entity: 'product',
+        targetLang: 'fa',
+        limit: 2,
+        dryRun: true,
+        afterId: 'p5',
+      });
+
+      expect(product.findMany.mock.calls[0][0]).toMatchObject({
+        where: { nameFa: null, id: { gt: 'p5' } },
+        orderBy: { id: 'asc' },
+        take: 2,
+      });
+      expect(result.lastId).toBe('p9');
+    });
+
     test('a dry run calls no provider and writes nothing', async () => {
       product.findMany.mockResolvedValue([row(), row({ id: 'p2' })]);
 
@@ -257,18 +292,45 @@ describe('TranslationsService', () => {
 
       expect(result).toMatchObject({ candidates: 2, translated: 0, dryRun: true });
       expect(translate).not.toHaveBeenCalled();
-      expect(product.update).not.toHaveBeenCalled();
+      expect(product.updateMany).not.toHaveBeenCalled();
     });
 
     test('translates a whole page per field, not per row', async () => {
-      product.findMany.mockResolvedValue([row(), row({ id: 'p2', name: 'Ведро' })]);
-      translate.mockResolvedValue(['میخ', 'سطل']);
+      product.findMany.mockResolvedValue([
+        row({ description: 'Оцинкованные' }),
+        row({ id: 'p2', name: 'Ведро', description: 'Пластиковое' }),
+      ]);
+      translate.mockImplementation(async (texts: string[]) => texts.map(() => 'میخ'));
 
       await service.batch({ entity: 'product', targetLang: 'fa' });
 
       // name and description are two fields → two calls for two rows.
       expect(translate).toHaveBeenCalledTimes(2);
       expect(translate.mock.calls[0][0]).toEqual(['Гвозди строительные', 'Ведро']);
+      expect(translate.mock.calls[1][0]).toEqual(['Оцинкованные', 'Пластиковое']);
+    });
+
+    test('does not send a field with no Russian text', async () => {
+      product.findMany.mockResolvedValue([row({ description: '  ' })]);
+      translate.mockResolvedValue(['میخ']);
+
+      const result = await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(translate).toHaveBeenCalledTimes(1);
+      expect(writeArgs().data).toEqual({ nameFa: 'میخ' });
+      expect(result.cells).toEqual({ written: 1, rejected: 0, changedMeanwhile: 0 });
+    });
+
+    test('does not fill a field that already has a translation', async () => {
+      product.findMany.mockResolvedValue([
+        row({ description: 'Оцинкованные', descriptionFa: 'گالوانیزه' }),
+      ]);
+      translate.mockResolvedValue(['میخ']);
+
+      await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(translate).toHaveBeenCalledTimes(1);
+      expect(writeArgs().data).toEqual({ nameFa: 'میخ' });
     });
 
     test('marks what it wrote as MACHINE and unreviewed', async () => {
@@ -290,7 +352,134 @@ describe('TranslationsService', () => {
       const result = await service.batch({ entity: 'product', targetLang: 'fa' });
 
       expect(result.translated).toBe(0);
-      expect(product.update).not.toHaveBeenCalled();
+      expect(result.rejected).toEqual({ blank: 1 });
+      expect(product.updateMany).not.toHaveBeenCalled();
+    });
+
+    test('leaves a cell empty when the machine output is not a translation', async () => {
+      product.findMany.mockResolvedValue([row(), row({ id: 'p2', name: 'Размер' })]);
+      translate.mockResolvedValue(['Nails', 'Boyut Boyutu']);
+
+      const result = await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(product.updateMany).not.toHaveBeenCalled();
+      expect(audit.upsert).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        translated: 0,
+        cells: { written: 0, rejected: 2, changedMeanwhile: 0 },
+        rejected: { 'not-persian': 1, 'doubled-word': 1 },
+      });
+    });
+
+    test("rejects Turkish that is only the row's English passed through", async () => {
+      product.findMany.mockResolvedValue([
+        row({ nameEn: 'Construction nails' }),
+        row({ id: 'p2', name: 'Ведро', nameEn: 'Bucket' }),
+      ]);
+      translate.mockResolvedValue(['construction nails', 'Kova']);
+
+      const result = await service.batch({ entity: 'product', targetLang: 'tr' });
+
+      expect(product.updateMany).toHaveBeenCalledTimes(1);
+      expect(writeArgs().where).toMatchObject({ id: 'p2' });
+      expect(writeArgs().data).toEqual({ nameTr: 'Kova' });
+      expect(result.rejected).toEqual({ 'english-echo': 1 });
+    });
+
+    test('writes the accepted field of a row and leaves the rejected one empty', async () => {
+      product.findMany.mockResolvedValue([row({ description: 'Оцинкованные' })]);
+      translate.mockResolvedValueOnce(['میخ']).mockResolvedValueOnce(['Galvanised']);
+
+      const result = await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(writeArgs().data).toEqual({ nameFa: 'میخ' });
+      expect(result).toMatchObject({
+        translated: 1,
+        cells: { written: 1, rejected: 1, changedMeanwhile: 0 },
+      });
+    });
+
+    test('never overwrites a column someone filled while it ran', async () => {
+      product.findMany.mockResolvedValue([row()]);
+      translate.mockResolvedValue(['میخ']);
+      product.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      // The write is conditional on every column it fills still being empty.
+      expect(writeArgs().where).toEqual({ id: 'p1', nameFa: null });
+      expect(audit.upsert).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        translated: 0,
+        cells: { written: 0, rejected: 0, changedMeanwhile: 1 },
+      });
+    });
+
+    test('leaves a row alone when a person took the language over while it ran', async () => {
+      product.findMany.mockResolvedValue([row()]);
+      translate.mockResolvedValue(['میخ']);
+      audit.findUnique.mockResolvedValue({ origin: 'HUMAN', sourceHash: 'h', reviewedAt: new Date() });
+
+      const result = await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(product.updateMany).not.toHaveBeenCalled();
+      expect(audit.upsert).not.toHaveBeenCalled();
+      expect(result.cells).toEqual({ written: 0, rejected: 0, changedMeanwhile: 1 });
+    });
+
+    test('a fill over an earlier partial one is unreviewed again and keeps its source hash', async () => {
+      // An approval covered the text that was there, not the text written now;
+      // and a source that moved since the earlier fill must still read as stale.
+      product.findMany.mockResolvedValue([row({ descriptionFa: 'گالوانیزه' })]);
+      translate.mockResolvedValue(['میخ']);
+      audit.findUnique.mockResolvedValue({
+        origin: 'MACHINE',
+        sourceHash: 'earlier',
+        reviewedAt: new Date(),
+      });
+
+      await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      expect(audit.upsert.mock.calls[0][0].update).toEqual({
+        origin: 'MACHINE',
+        reviewedAt: null,
+        reviewedBy: null,
+      });
+    });
+
+    test('splits a field across provider calls so no call carries too much text', async () => {
+      // The self-hosted translator answers one text after another on one CPU;
+      // a page of long descriptions in one call would outrun its timeout.
+      const long = (n: number) => `${'Описание '.repeat(n)}`.trim();
+      product.findMany.mockResolvedValue([
+        row({ id: 'p1', description: long(100) }),
+        row({ id: 'p2', description: long(100) }),
+        row({ id: 'p3', description: long(100) }),
+      ]);
+      translate.mockImplementation(async (texts: string[]) => texts.map(() => 'توضیحات'));
+
+      await service.batch({ entity: 'product', targetLang: 'fa' });
+
+      const descriptionCalls = translate.mock.calls.filter(([texts]) =>
+        (texts as string[]).every((t) => t.startsWith('Описание')),
+      );
+      expect(descriptionCalls.map(([texts]) => (texts as string[]).length)).toEqual([2, 1]);
+    });
+
+    test('logs every cell the provider answered for, with the verdict', async () => {
+      product.findMany.mockResolvedValue([row(), row({ id: 'p2', name: 'Размер' })]);
+      translate.mockResolvedValue(['میخ ساختمانی', 'Size']);
+      const lines: string[] = [];
+
+      await service.batch(
+        { entity: 'product', targetLang: 'fa' },
+        { log: (line) => lines.push(line) },
+      );
+
+      expect(lines).toEqual([
+        expect.stringMatching(/p1 name: ok .*Гвозди строительные.*میخ ساختمانی/),
+        expect.stringMatching(/p2 name: not-persian .*Размер.*Size/),
+      ]);
     });
 
     test('propagates an unconfigured provider instead of writing the source', async () => {
@@ -302,7 +491,7 @@ describe('TranslationsService', () => {
       await expect(service.batch({ entity: 'product', targetLang: 'fa' })).rejects.toThrow(
         ServiceUnavailableException,
       );
-      expect(product.update).not.toHaveBeenCalled();
+      expect(product.updateMany).not.toHaveBeenCalled();
     });
   });
 

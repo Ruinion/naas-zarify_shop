@@ -19,6 +19,7 @@
 #   TRANSLATE_PROVIDER libretranslate (default: the server's own translator container) | yandex | google
 #   TRANSLATE_API_KEY / YANDEX_FOLDER_ID  credentials for yandex or google
 #   TRANSLATE_CHARACTERISTICS  none (default) | dry-run | apply — machine-fill characteristic names
+#   TRANSLATE_CATALOG  none (default) | dry-run | apply — machine-fill category and product names
 #
 # Secrets arrive only in this job's environment and are written to files that
 # only the runner user can read; they are never echoed.
@@ -137,14 +138,24 @@ case "${CATALOG_IMPORT:-none}" in
   photos) log "attaching catalog photos"; docker compose run --rm catalog --photos-only ;;
   *) echo "deploy: CATALOG_IMPORT must be none, dry-run, apply or photos" >&2; exit 2 ;;
 esac
-# Starts the translator first (depends_on, healthy); only fills empty or
-# copied-from-Russian names, never one a person wrote.
-case "${TRANSLATE_CHARACTERISTICS:-none}" in
-  none) ;;
-  dry-run) log "characteristic translations: dry run"; docker compose run --rm translate-characteristics --dry-run ;;
-  apply) log "translating characteristics"; docker compose run --rm translate-characteristics ;;
-  *) echo "deploy: TRANSLATE_CHARACTERISTICS must be none, dry-run or apply" >&2; exit 2 ;;
-esac
+# Machine translation jobs (workflow inputs translate_*). Each starts the
+# translator first (depends_on, healthy), fills only empty names, never one a
+# person wrote, and leaves output that is plainly not a translation empty.
+# They only add text, so a failure is a warning, not a reason to hold the release.
+translation_job() { # <compose service> <none|dry-run|apply> <variable name>
+  local service="$1" mode="$2" variable="$3" status=0
+  case "$mode" in
+    none) return 0 ;;
+    dry-run) log "$service: dry run"; docker compose run --rm "$service" --dry-run || status=$? ;;
+    apply) log "$service: applying"; docker compose run --rm "$service" || status=$? ;;
+    *) echo "deploy: $variable must be none, dry-run or apply" >&2; exit 2 ;;
+  esac
+  if [ "$status" -ne 0 ]; then
+    echo "::warning::$service failed (exit $status); the release goes on. Re-run the workflow to finish."
+  fi
+}
+translation_job translate-characteristics "${TRANSLATE_CHARACTERISTICS:-none}" TRANSLATE_CHARACTERISTICS
+translation_job translate-catalog "${TRANSLATE_CATALOG:-none}" TRANSLATE_CATALOG
 
 # ─── 5. Everything else ───
 log "starting $TAG"

@@ -93,13 +93,29 @@ To use a cloud translator instead, set the variable `TRANSLATE_PROVIDER`
 `TRANSLATE_API_KEY`, then re-run the deploy. The container keeps running but
 is no longer called.
 
-Characteristics keep their translations on their own rows, so the bulk
-translation does not reach them. *Run workflow* with
-**translate_characteristics** fills them: `dry-run` lists every empty
-English/Turkish/Persian name (and English names that are only a copy of the
-Russian, which the API stores when a manager saves with English empty);
-`apply` translates those. It never touches a name someone wrote and is safe to
-re-run.
+Two *Run workflow* inputs fill the gaps in bulk; both are safe to re-run:
+
+- **translate_catalog** — category, subcategory, sub-subcategory and product
+  names, plus the descriptions of products whose name is still untranslated.
+  `dry-run` counts the rows with no English/Turkish/Persian name; `apply`
+  translates them, logging every cell with its verdict and ending with
+  written vs left-empty counts per language. It fills only empty columns, and
+  never a language a person typed into the admin panel or imported from a
+  spreadsheet.
+- **translate_characteristics** — characteristics keep their translations on
+  their own rows, so the catalog pass does not reach them. `dry-run` lists
+  every empty English/Turkish/Persian name (and English names that are only a
+  copy of the Russian, which the API stores when a manager saves with English
+  empty); `apply` translates those. It never touches a name someone wrote.
+
+Neither writes output that is plainly not a translation — blank, the Russian
+handed back, still Cyrillic, a doubled word ("Boyut Boyutu"), Persian without
+Persian script, or Turkish identical to the English
+(`apps/api/src/common/i18n/translation-quality.ts`). Those cells stay empty
+for a person: the admin's Translations page counts what is still missing.
+They only add text, so a failure (translator down, a call over its timeout)
+shows as a warning on the run and the release still goes out; re-run to
+finish.
 
 ## On the server
 

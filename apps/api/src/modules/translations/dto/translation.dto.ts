@@ -109,6 +109,15 @@ export class BatchTranslateDto {
   @Type(() => Boolean)
   @IsBoolean()
   dryRun?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Continue after this row id — the previous call's `lastId`. Rows the provider could not translate stay untranslated, so walking a table needs it.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  afterId?: string;
 }
 
 export class ExportQueryDto {

@@ -4,6 +4,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { blankToNull } from '../../common/i18n/blank';
 import { columnFor } from '../../common/i18n/pick';
+import {
+  translationRejection,
+  type TranslationRejection,
+} from '../../common/i18n/translation-quality';
 import { TranslationProvider } from './providers/translation.provider';
 import {
   TARGET_LANGS,
@@ -37,6 +41,30 @@ export interface TranslationsView {
   /** The Russian source, shown read-only above each target field. */
   source: { name: string; description?: string | null; keywords?: string[] };
   translations: Record<TargetLang, LanguageView>;
+}
+
+export interface BatchOptions {
+  /** Receives one line per cell the provider answered for. */
+  log?: (line: string) => void;
+}
+
+export interface BatchResult {
+  entity: TranslatableEntity;
+  lang: TargetLang;
+  /** Rows on this page whose name is untranslated in `lang`. */
+  candidates: number;
+  /** Rows that got at least one column written. */
+  translated: number;
+  dryRun: boolean;
+  /**
+   * Columns (row × field): written; left empty because the machine output was
+   * rejected; left alone because someone filled them while the provider ran.
+   */
+  cells: { written: number; rejected: number; changedMeanwhile: number };
+  /** Rejected cells by reason. */
+  rejected: Partial<Record<TranslationRejection, number>>;
+  /** Id of the page's last row — the next page's `afterId`; null for an empty page. */
+  lastId: string | null;
 }
 
 type TextRow = Record<string, unknown>;
@@ -202,84 +230,75 @@ export class TranslationsService {
   /**
    * Fills in missing translations for one entity type and language.
    *
-   * Only rows with no translation at all are touched, and a row whose audit
-   * says HUMAN is never overwritten even if the source has since changed —
-   * a machine pass must not silently undo a person's work. Refreshing a stale
-   * human translation is a decision, and it is made in the review queue.
+   * Candidates are rows whose name has no translation in that language. A
+   * language a person wrote (HUMAN) or imported (IMPORT) is never touched,
+   * even if the source has since changed — a machine pass must not silently
+   * undo a person's work; refreshing it is a decision made in the review
+   * queue. Within a candidate only empty columns are filled, and only with
+   * output that passes `translationRejection`: anything else stays NULL for a
+   * person. Each write is conditional on its columns still being empty, so an
+   * edit made while the provider was answering is never overwritten.
+   *
+   * Rows come in id order. Rows left empty stay candidates, so a caller that
+   * walks the whole table passes the previous page's `lastId` as `afterId`.
    */
-  async batch(dto: BatchTranslateDto): Promise<{
-    entity: TranslatableEntity;
-    lang: TargetLang;
-    candidates: number;
-    translated: number;
-    dryRun: boolean;
-  }> {
-    const { entity, targetLang, limit = 50, dryRun = false } = dto;
-    const shape = ENTITY_SHAPES[entity];
+  async batch(dto: BatchTranslateDto, options: BatchOptions = {}): Promise<BatchResult> {
+    const { entity, targetLang, limit = 50, dryRun = false, afterId } = dto;
     const nameColumn = columnFor('name', targetLang);
 
-    const human = await this.prisma.translationAudit.findMany({
-      where: { entity, lang: targetLang, origin: 'HUMAN' },
+    const people = await this.prisma.translationAudit.findMany({
+      where: { entity, lang: targetLang, origin: { in: ['HUMAN', 'IMPORT'] } },
       select: { entityId: true },
     });
+    const idFilter = {
+      ...(people.length > 0 && { notIn: people.map((p) => p.entityId) }),
+      ...(afterId !== undefined && { gt: afterId }),
+    };
 
     const rows = (await this.delegate(this.prisma, entity).findMany({
       where: {
         [nameColumn]: null,
-        ...(human.length > 0 && { id: { notIn: human.map((h) => h.entityId) } }),
+        ...(Object.keys(idFilter).length > 0 && { id: idFilter }),
       },
+      orderBy: { id: 'asc' },
       take: limit,
     })) as TextRow[];
 
-    if (dryRun || rows.length === 0) {
-      return {
-        entity,
-        lang: targetLang,
-        candidates: rows.length,
-        translated: 0,
-        dryRun,
-      };
-    }
+    const result: BatchResult = {
+      entity,
+      lang: targetLang,
+      candidates: rows.length,
+      translated: 0,
+      dryRun,
+      cells: { written: 0, rejected: 0, changedMeanwhile: 0 },
+      rejected: {},
+      lastId: rows.length > 0 ? (rows[rows.length - 1].id as string) : null,
+    };
+    if (dryRun || rows.length === 0) return result;
 
-    // One provider call per field across the whole page, not per row: 50 rows
-    // is 1–3 requests instead of 150.
-    const translatedByField = new Map<string, string[]>();
-    for (const field of shape.textFields) {
-      const sources = rows.map((r) => (r[field] as string | null) ?? '');
-      translatedByField.set(field, await this.provider.translate(sources, targetLang));
+    const { fills, rejections } = await this.machineFills(entity, targetLang, rows, options.log);
+    for (const reason of rejections) {
+      result.cells.rejected += 1;
+      result.rejected[reason] = (result.rejected[reason] ?? 0) + 1;
     }
-
-    let translated = 0;
-    for (const [i, row] of rows.entries()) {
-      const data: Record<string, unknown> = {};
-      for (const field of shape.textFields) {
-        const value = blankToNull(translatedByField.get(field)?.[i]);
-        if (value) data[columnFor(field, targetLang)] = value;
+    for (const row of rows) {
+      const data = fills.get(row.id as string);
+      if (!data) continue;
+      const cells = Object.keys(data).length;
+      if (await this.writeMachineFill(entity, targetLang, row, data)) {
+        result.translated += 1;
+        result.cells.written += cells;
+      } else {
+        result.cells.changedMeanwhile += cells;
+        options.log?.(`  ${entity}/${targetLang} ${row.id as string}: a person got there first, left alone`);
       }
-      if (Object.keys(data).length === 0) continue;
-
-      await this.prisma.$transaction(async (tx) => {
-        await this.delegate(tx, entity).update({ where: { id: row.id as string }, data });
-        await tx.translationAudit.upsert({
-          where: {
-            entity_entityId_lang: { entity, entityId: row.id as string, lang: targetLang },
-          },
-          create: {
-            entity,
-            entityId: row.id as string,
-            lang: targetLang,
-            origin: 'MACHINE',
-            sourceHash: this.hashSource(entity, row),
-            reviewedAt: null,
-          },
-          update: { origin: 'MACHINE', sourceHash: this.hashSource(entity, row) },
-        });
-      });
-      translated += 1;
     }
 
-    this.logger.log(`Machine-translated ${translated} ${entity} row(s) into ${targetLang}`);
-    return { entity, lang: targetLang, candidates: rows.length, translated, dryRun };
+    this.logger.log(
+      `Machine-translated ${result.translated} ${entity} row(s) into ${targetLang}` +
+        ` (${result.cells.rejected} cell(s) left empty)`,
+    );
+    return result;
   }
 
   // ─── Reporting ───
@@ -487,6 +506,98 @@ export class TranslationsService {
   // ─── Internals ───
 
   /**
+   * Machine output for the empty fields of a page: the columns to write per
+   * row, and why each left-out cell was rejected. Texts of a field go to the
+   * provider together — 50 names are one request, not 50 — up to
+   * MAX_CHARS_PER_CALL, so a page of long descriptions cannot outrun the
+   * self-hosted translator's timeout. A field with no Russian text is not sent
+   * and not counted.
+   */
+  private async machineFills(
+    entity: TranslatableEntity,
+    lang: TargetLang,
+    rows: TextRow[],
+    log?: (line: string) => void,
+  ): Promise<{ fills: Map<string, Record<string, string>>; rejections: TranslationRejection[] }> {
+    const fills = new Map<string, Record<string, string>>();
+    const rejections: TranslationRejection[] = [];
+
+    for (const field of ENTITY_SHAPES[entity].textFields) {
+      const column = columnFor(field, lang);
+      const todo = rows.flatMap((row) => {
+        const source = blankToNull(row[field] as string | null);
+        const empty = blankToNull(row[column] as string | null) === null;
+        return source !== null && empty ? [{ id: row.id as string, row, source }] : [];
+      });
+      if (todo.length === 0) continue;
+
+      const translated: string[] = [];
+      for (const chunk of chunkByLength(todo, (t) => t.source.length, MAX_CHARS_PER_CALL)) {
+        translated.push(...(await this.provider.translate(chunk.map((t) => t.source), lang)));
+      }
+      for (const [i, { id, row, source }] of todo.entries()) {
+        const text = (translated[i] ?? '').trim();
+        // Turkish is compared with the row's English: the pivot passed through.
+        const english = blankToNull(row[columnFor(field, 'en')] as string | null);
+        const rejection = translationRejection(lang, text, source, english);
+        log?.(`  ${entity}/${lang} ${id} ${field}: ${rejection ?? 'ok'} "${clip(source)}" → "${clip(text)}"`);
+        if (rejection) {
+          rejections.push(rejection);
+          continue;
+        }
+        fills.set(id, { ...fills.get(id), [column]: text });
+      }
+    }
+    return { fills, rejections };
+  }
+
+  /**
+   * Writes one row's machine fill and marks the language MACHINE, unreviewed.
+   * False, and nothing written, when someone got there after the page was
+   * read: a person took the language over, or filled one of the columns.
+   *
+   * Over an earlier partial fill (a description written, the name rejected)
+   * the audit loses its review — an approval covered the text that was there,
+   * not this — and keeps its source hash, so a source that moved since still
+   * reads as stale for the text written then.
+   */
+  private async writeMachineFill(
+    entity: TranslatableEntity,
+    lang: TargetLang,
+    row: TextRow,
+    data: Record<string, string>,
+  ): Promise<boolean> {
+    const id = row.id as string;
+    const where = { entity_entityId_lang: { entity, entityId: id, lang } };
+    const stillEmpty = Object.fromEntries(Object.keys(data).map((column) => [column, null]));
+
+    return this.prisma.$transaction(async (tx) => {
+      const audit = await tx.translationAudit.findUnique({ where });
+      if (audit && audit.origin !== 'MACHINE') return false;
+
+      const { count } = await this.delegate(tx, entity).updateMany({
+        where: { id, ...stillEmpty },
+        data,
+      });
+      if (count === 0) return false;
+
+      await tx.translationAudit.upsert({
+        where,
+        create: {
+          entity,
+          entityId: id,
+          lang,
+          origin: 'MACHINE',
+          sourceHash: this.hashSource(entity, row),
+          reviewedAt: null,
+        },
+        update: { origin: 'MACHINE', reviewedAt: null, reviewedBy: null },
+      });
+      return true;
+    });
+  }
+
+  /**
    * sha1 of the Russian source fields. Changing any of them invalidates every
    * translation of the row, which is what turns "the source moved" from silent
    * rot into a banner and a queue entry.
@@ -562,7 +673,44 @@ export class TranslationsService {
 /** The slice of a Prisma delegate this service uses. */
 interface DynamicDelegate {
   findUnique(args: { where: { id: string } }): Promise<unknown>;
-  findMany(args: { where?: unknown; take?: number }): Promise<unknown[]>;
+  findMany(args: { where?: unknown; orderBy?: unknown; take?: number }): Promise<unknown[]>;
   update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<unknown>;
+  updateMany(args: {
+    where: Record<string, unknown>;
+    data: Record<string, unknown>;
+  }): Promise<{ count: number }>;
   count(): Promise<number>;
+}
+
+/**
+ * Russian characters per provider call. The self-hosted translator works one
+ * text after another on one CPU, twice over (through English), within a 120 s
+ * timeout; this keeps a call of long descriptions well inside it.
+ */
+const MAX_CHARS_PER_CALL = 2000;
+
+/** Consecutive groups whose total size stays within `max`; an item over it goes alone. */
+function chunkByLength<T>(items: T[], size: (item: T) => number, max: number): T[][] {
+  const chunks: T[][] = [];
+  let current: T[] = [];
+  let total = 0;
+  for (const item of items) {
+    if (current.length > 0 && total + size(item) > max) {
+      chunks.push(current);
+      current = [];
+      total = 0;
+    }
+    current.push(item);
+    total += size(item);
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+const LOG_CLIP = 80;
+
+/** A source or translation shortened for a log line: descriptions run long. */
+function clip(text: string): string {
+  const flat = text.replace(/\s+/g, ' ');
+  return flat.length > LOG_CLIP ? `${flat.slice(0, LOG_CLIP - 1)}…` : flat;
 }

@@ -90,6 +90,8 @@ export interface BatchResult {
   candidates: number;
   translated: number;
   dryRun: boolean;
+  /** Last row of this page: pass it as `afterId` to get the next one. */
+  lastId: string | null;
 }
 
 export interface ExportResult {
@@ -142,9 +144,31 @@ export function machineTranslate(text: string, targetLang: TargetLang) {
 export function batchTranslate(
   entity: TranslatableEntity,
   targetLang: TargetLang,
-  options: { limit?: number; dryRun?: boolean } = {},
+  options: { limit?: number; dryRun?: boolean; afterId?: string } = {},
 ) {
   return apiPost<BatchResult>('/translations/batch', { entity, targetLang, ...options });
+}
+
+/**
+ * Every page of one entity type and language, summed. Rows the provider could
+ * not translate stay untranslated, so each page continues after the previous
+ * one instead of starting over — otherwise those rows would fill every page.
+ */
+export async function batchTranslateAll(
+  entity: TranslatableEntity,
+  targetLang: TargetLang,
+  options: { limit: number; dryRun?: boolean },
+): Promise<{ candidates: number; translated: number }> {
+  let candidates = 0;
+  let translated = 0;
+  let afterId: string | undefined;
+  for (;;) {
+    const page = await batchTranslate(entity, targetLang, { ...options, afterId });
+    candidates += page.candidates;
+    translated += page.translated;
+    if (page.lastId === null || page.candidates < options.limit) return { candidates, translated };
+    afterId = page.lastId;
+  }
 }
 
 export function fetchExport(

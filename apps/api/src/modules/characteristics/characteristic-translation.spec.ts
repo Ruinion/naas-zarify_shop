@@ -1,7 +1,6 @@
 import type { TargetLang } from '../translations/dto/translation.dto';
 import {
   fillCharacteristicTranslations,
-  isUsableTranslation,
   planRowFills,
   type CharacteristicKind,
   type CharacteristicTranslationStore,
@@ -80,37 +79,6 @@ describe('planRowFills', () => {
 
   it('leaves a row without Russian alone', () => {
     expect(planRowFills(row({ id: 'a', en: 'Color', ru: '  ' }))).toEqual([]);
-  });
-});
-
-describe('isUsableTranslation', () => {
-  it('accepts real translations', () => {
-    expect(isUsableTranslation('en', 'Black', 'Черный', null)).toBe(true);
-    expect(isUsableTranslation('tr', 'Siyah', 'Черный', 'Black')).toBe(true);
-    expect(isUsableTranslation('fa', 'سیاه', 'Черный', 'Black')).toBe(true);
-  });
-
-  it('rejects blank, echoed and still-Cyrillic answers', () => {
-    expect(isUsableTranslation('en', '  ', 'Черный', null)).toBe(false);
-    expect(isUsableTranslation('tr', 'Черный', 'Черный', null)).toBe(false);
-    expect(isUsableTranslation('en', 'Black Черный', 'Черный', null)).toBe(false);
-  });
-
-  it('rejects a doubled word, the stutter the self-hosted translator produces', () => {
-    expect(isUsableTranslation('tr', 'Boyut Boyutu', 'Размер', 'Size')).toBe(false);
-    expect(isUsableTranslation('tr', 'siyah siyah siyah', 'черный', 'black')).toBe(false);
-    expect(isUsableTranslation('fa', 'رنگ رنگی', 'Цвет', 'Colour')).toBe(false);
-    expect(isUsableTranslation('en', 'Material: stainless steel', 'Материал: нержавеющая сталь', null)).toBe(true);
-    expect(isUsableTranslation('fa', 'ماده: فولاد ضد زنگ', 'Материал: нержавеющая сталь', null)).toBe(true);
-  });
-
-  it('rejects Persian without Persian script', () => {
-    expect(isUsableTranslation('fa', 'Black', 'Черный', null)).toBe(false);
-  });
-
-  it('rejects Turkish that is just the English passed through', () => {
-    expect(isUsableTranslation('tr', 'black', 'Черный', 'Black')).toBe(false);
-    expect(isUsableTranslation('tr', 'Black', 'Черный', null)).toBe(true);
   });
 });
 

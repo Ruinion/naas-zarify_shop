@@ -37,7 +37,7 @@ RUN npx prisma generate
 # mapped sources and emits dist/apps/api/src/main.js — which `node dist/main`
 # cannot find. The tests below turn that into a build failure instead of a
 # container that dies on start (or a catalog import that dies mid-deploy).
-RUN npx nest build --path tsconfig.docker.json && test -f dist/main.js && test -f dist/cli/import-catalog.js && test -f dist/cli/translate-characteristics.js
+RUN npx nest build --path tsconfig.docker.json && test -f dist/main.js && test -f dist/cli/import-catalog.js && test -f dist/cli/translate-characteristics.js && test -f dist/cli/translate-catalog.js
 # Guarantee the workspace-local node_modules exists so the runner COPY below
 # never fails when everything happened to hoist to the root.
 RUN mkdir -p node_modules

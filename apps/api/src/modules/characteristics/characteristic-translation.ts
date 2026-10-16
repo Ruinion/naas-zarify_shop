@@ -1,4 +1,5 @@
 import { blankToNull } from '../../common/i18n/blank';
+import { isUsableTranslation } from '../../common/i18n/translation-quality';
 import type { TargetLang } from '../translations/dto/translation.dto';
 
 /**
@@ -14,12 +15,8 @@ import type { TargetLang } from '../translations/dto/translation.dto';
  *     (the fallback the API stores when a manager saves with English empty).
  *   - Every write is conditional on the column still holding what was read,
  *     so an edit made while the job runs is never overwritten.
- *   - A translation that is plainly not one is not written: blank, still
- *     Cyrillic, a word doubled, Persian without Persian script, or Turkish
- *     identical to the English. These are how the self-hosted translator
- *     fails — it goes through English, sometimes passes the English word on
- *     ("Черный" → tr "Black") and stutters on single words ("Размер" → tr
- *     "Boyut Boyutu"). Such a name stays empty for a person to fill.
+ *   - A translation that is plainly not one (common/i18n/translation-quality)
+ *     is not written; such a name stays empty for a person to fill.
  */
 
 export type CharacteristicKind = 'characteristic' | 'value';
@@ -79,7 +76,6 @@ export interface FillOptions {
 const LANGS: readonly TargetLang[] = ['en', 'tr', 'fa'];
 const DEFAULT_BATCH_SIZE = 50;
 const CYRILLIC = /[Ѐ-ӿ]/;
-const PERSIAN_SCRIPT = /[؀-ۿ]/;
 
 export function planRowFills(row: TranslatableRow): PlannedFill[] {
   const source = blankToNull(row.ru);
@@ -99,30 +95,6 @@ export function planRowFills(row: TranslatableRow): PlannedFill[] {
     current: row[lang],
     english: enIsCopy ? null : en,
   }));
-}
-
-/** Same word twice in a row, give or take a suffix: "Boyut Boyutu", "siyah siyah", "رنگ رنگی". */
-function hasDoubledWord(text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, ''));
-  return words.some((word, i) => {
-    const next = words[i + 1];
-    if (next === undefined) return false;
-    const n = Math.min(word.length, next.length);
-    return n >= 3 && word.slice(0, n) === next.slice(0, n);
-  });
-}
-
-export function isUsableTranslation(
-  lang: TargetLang,
-  translated: string | undefined,
-  source: string,
-  english: string | null,
-): translated is string {
-  const text = (translated ?? '').trim();
-  if (text === '' || text === source || CYRILLIC.test(text) || hasDoubledWord(text)) return false;
-  if (lang === 'fa') return PERSIAN_SCRIPT.test(text);
-  if (lang === 'tr' && english !== null) return text.toLowerCase() !== english.trim().toLowerCase();
-  return true;
 }
 
 async function fillKind(

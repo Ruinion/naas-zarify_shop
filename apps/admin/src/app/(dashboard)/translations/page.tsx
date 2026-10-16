@@ -12,7 +12,7 @@ import {
   TARGET_LANGS,
   TRANSLATABLE_ENTITIES,
   approveTranslation,
-  batchTranslate,
+  batchTranslateAll,
   fetchQueue,
   fetchReport,
   isProviderUnavailable,
@@ -185,15 +185,16 @@ export default function TranslationsPage() {
   };
 
   /**
-   * Machine-fills one entity type and language. The dry run comes first so the
-   * manager sees how many rows are about to change before anything is written.
+   * Machine-fills one entity type and language, every page of it. The dry run
+   * comes first so the manager sees how many rows are about to change before
+   * anything is written; rows whose machine output is rejected stay empty.
    */
   const handleBatch = async () => {
     if (!entityFilter || !langFilter) return;
 
     setBatching(true);
     try {
-      const preview = await batchTranslate(entityFilter, langFilter, {
+      const preview = await batchTranslateAll(entityFilter, langFilter, {
         dryRun: true,
         limit: BATCH_LIMIT,
       });
@@ -210,7 +211,9 @@ export default function TranslationsPage() {
         cancelText: t('common.cancel'),
         onOk: async () => {
           try {
-            const result = await batchTranslate(entityFilter, langFilter, { limit: BATCH_LIMIT });
+            const result = await batchTranslateAll(entityFilter, langFilter, {
+              limit: BATCH_LIMIT,
+            });
             message.success(`${t('translations.batchDone')} ${result.translated}`);
             await Promise.all([loadReport(), loadQueue()]);
           } catch (error) {

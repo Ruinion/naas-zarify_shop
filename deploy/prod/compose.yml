@@ -164,6 +164,21 @@ services:
       translator:
         condition: service_healthy
 
+  # Machine-fills missing en/tr/fa names (and product descriptions) of
+  # categories, subcategories, sub-subcategories and products from the Russian
+  # ones. Arguments append: `… run --rm translate-catalog --dry-run`.
+  translate-catalog:
+    image: *api-image
+    profiles: ["ops"]
+    env_file: .env
+    environment: *api-env
+    entrypoint: ["node", "dist/cli/translate-catalog.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      translator:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:

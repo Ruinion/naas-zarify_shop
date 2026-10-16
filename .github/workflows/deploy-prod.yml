@@ -27,6 +27,11 @@ on:
         type: choice
         options: [none, dry-run, apply]
         default: none
+      translate_catalog:
+        description: Machine-fill missing en/tr/fa names of categories and products
+        type: choice
+        options: [none, dry-run, apply]
+        default: none
 
 concurrency:
   group: deploy-production
@@ -214,4 +219,5 @@ jobs:
           # Empty on the automatic (workflow_run) deploys: no import.
           CATALOG_IMPORT: ${{ inputs.catalog_import || 'none' }}
           TRANSLATE_CHARACTERISTICS: ${{ inputs.translate_characteristics || 'none' }}
+          TRANSLATE_CATALOG: ${{ inputs.translate_catalog || 'none' }}
         run: bash deploy/prod/deploy.sh "$SHA"
