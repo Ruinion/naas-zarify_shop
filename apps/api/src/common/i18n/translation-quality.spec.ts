@@ -71,6 +71,26 @@ describe('translationRejection', () => {
     expect(translationRejection('tr', 'Çocuklar', 'Детям', 'Children')).toBeNull();
   });
 
+  it('holds running text only to the whole-text rules', () => {
+    // A description shares words like "modern" or "metal" with its English and
+    // carries "LED" or "USB" in Persian; only a name is short enough for that
+    // to mean the English was carried over.
+    expect(
+      translationRejection(
+        'tr',
+        'Modern tasarımlı metal raf',
+        'Современная металлическая полка',
+        'Modern metal shelf',
+        'text',
+      ),
+    ).toBeNull();
+    expect(translationRejection('fa', 'لامپ LED برای خانه', 'Светодиодная лампа', null, 'text')).toBeNull();
+    expect(
+      translationRejection('tr', 'Modern metal shelf', 'Современная полка', 'Modern metal shelf', 'text'),
+    ).toBe('english-echo');
+    expect(translationRejection('fa', 'Black', 'Черный', null, 'text')).toBe('not-persian');
+  });
+
   it('cannot tell an English echo without the English', () => {
     expect(translationRejection('tr', 'Black', 'Черный', null)).toBeNull();
   });

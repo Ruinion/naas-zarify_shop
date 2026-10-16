@@ -63,15 +63,25 @@ function hasDoubledWord(text: string): boolean {
 }
 
 /**
+ * A short name, or running text such as a description. Running text shares
+ * words like "modern" or "metal" with its English and carries "LED" or "USB"
+ * into Persian, so the word-level rules (Latin in Persian, a word of the
+ * English in Turkish) hold only for names.
+ */
+export type TextKind = 'name' | 'text';
+
+/**
  * Why `translated` is not a usable `lang` translation of `source`, or null
  * when it is. `english` is the row's English text, when there is one: a
- * Turkish answer equal to it is the pivot passed through.
+ * Turkish answer equal to it, or for a name sharing a word with it, is the
+ * pivot passed through.
  */
 export function translationRejection(
   lang: TargetLang,
   translated: string | null | undefined,
   source: string,
   english: string | null,
+  kind: TextKind = 'name',
 ): TranslationRejection | null {
   const text = (translated ?? '').trim();
   if (text === '') return 'blank';
@@ -79,8 +89,14 @@ export function translationRejection(
   if (CYRILLIC.test(text)) return 'cyrillic';
   if (hasDoubledWord(text)) return 'doubled-word';
   if (lang === 'fa' && !PERSIAN_SCRIPT.test(text)) return 'not-persian';
-  if (lang === 'fa' && LATIN.test(text)) return 'latin-in-persian';
-  if (lang === 'tr' && english !== null && echoesEnglish(text, english)) return 'english-echo';
+  if (lang === 'fa' && kind === 'name' && LATIN.test(text)) return 'latin-in-persian';
+  if (lang === 'tr' && english !== null) {
+    const echo =
+      kind === 'name'
+        ? echoesEnglish(text, english)
+        : text.toLowerCase() === english.trim().toLowerCase();
+    if (echo) return 'english-echo';
+  }
   return null;
 }
 
@@ -89,6 +105,7 @@ export function isUsableTranslation(
   translated: string | null | undefined,
   source: string,
   english: string | null,
+  kind: TextKind = 'name',
 ): translated is string {
-  return translationRejection(lang, translated, source, english) === null;
+  return translationRejection(lang, translated, source, english, kind) === null;
 }

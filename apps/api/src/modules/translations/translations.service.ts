@@ -6,6 +6,7 @@ import { blankToNull } from '../../common/i18n/blank';
 import { columnFor } from '../../common/i18n/pick';
 import {
   translationRejection,
+  type TextKind,
   type TranslationRejection,
 } from '../../common/i18n/translation-quality';
 import { TranslationProvider } from './providers/translation.provider';
@@ -349,7 +350,7 @@ export class TranslationsService {
 
         result.checked += 1;
         const english = blankToNull(row[columnFor(field, 'en')] as string | null);
-        const rejection = translationRejection(lang, text, source, english);
+        const rejection = translationRejection(lang, text, source, english, kindOf(field));
         if (!rejection) continue;
         if (!dryRun && !(await this.clearMachineCell(entity, lang, id, column, row[column]))) continue;
 
@@ -600,7 +601,7 @@ export class TranslationsService {
         const text = (translated[i] ?? '').trim();
         // Turkish is compared with the row's English: the pivot passed through.
         const english = blankToNull(row[columnFor(field, 'en')] as string | null);
-        const rejection = translationRejection(lang, text, source, english);
+        const rejection = translationRejection(lang, text, source, english, kindOf(field));
         log?.(`  ${entity}/${lang} ${id} ${field}: ${rejection ?? 'ok'} "${clip(source)}" → "${clip(text)}"`);
         if (rejection) {
           rejections.push(rejection);
@@ -707,10 +708,14 @@ export class TranslationsService {
     expected: unknown,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const audit = await tx.translationAudit.findUnique({
-        where: { entity_entityId_lang: { entity, entityId: id, lang } },
+      // An UPDATE rather than a read: it matches only while the language is
+      // still machine-written and unreviewed, and locks the audit row until
+      // this commits, so an approval cannot land between check and clear.
+      const { count: stillMachine } = await tx.translationAudit.updateMany({
+        where: { entity, entityId: id, lang, origin: 'MACHINE', reviewedAt: null },
+        data: { updatedAt: new Date() },
       });
-      if (!audit || audit.origin !== 'MACHINE' || audit.reviewedAt !== null) return false;
+      if (stillMachine === 0) return false;
 
       const { count } = await this.delegate(tx, entity).updateMany({
         where: { id, [column]: expected },
@@ -798,6 +803,11 @@ function chunkByLength<T>(items: T[], size: (item: T) => number, max: number): T
   }
   if (current.length > 0) chunks.push(current);
   return chunks;
+}
+
+/** Names get the word-level checks; descriptions are running text. */
+function kindOf(field: string): TextKind {
+  return field === 'name' ? 'name' : 'text';
 }
 
 const LOG_CLIP = 80;

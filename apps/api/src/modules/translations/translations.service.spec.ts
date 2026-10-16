@@ -21,6 +21,7 @@ describe('TranslationsService', () => {
   let audit: {
     findMany: jest.Mock;
     findUnique: jest.Mock;
+    updateMany: jest.Mock;
     upsert: jest.Mock;
     deleteMany: jest.Mock;
     count: jest.Mock;
@@ -59,6 +60,7 @@ describe('TranslationsService', () => {
     audit = {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       upsert: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
@@ -500,7 +502,6 @@ describe('TranslationsService', () => {
 
     beforeEach(() => {
       audit.findMany.mockResolvedValue([{ entityId: 'p1' }]);
-      audit.findUnique.mockResolvedValue({ origin: 'MACHINE', reviewedAt: null });
       product.findUnique.mockResolvedValue(row());
     });
 
@@ -566,13 +567,40 @@ describe('TranslationsService', () => {
     });
 
     test('leaves a language someone reviewed or took over after it was read', async () => {
+      // The guard is an UPDATE of the audit row: it matches only while the
+      // language is still machine-written and unreviewed, and holds the row
+      // until the clear commits, so an approval cannot land in between.
       product.findMany.mockResolvedValue([row({ nameFa: JUNK })]);
-      audit.findUnique.mockResolvedValue({ origin: 'MACHINE', reviewedAt: new Date() });
+      audit.updateMany.mockResolvedValue({ count: 0 });
 
       const result = await service.recheck('product', 'fa');
 
+      expect(audit.updateMany.mock.calls[0][0].where).toEqual({
+        entity: 'product',
+        entityId: 'p1',
+        lang: 'fa',
+        origin: 'MACHINE',
+        reviewedAt: null,
+      });
       expect(product.updateMany).not.toHaveBeenCalled();
       expect(result.cleared).toBe(0);
+    });
+
+    test('holds a description only to the whole-text rules', async () => {
+      product.findMany.mockResolvedValue([
+        row({
+          name: 'Полка',
+          nameEn: 'Shelf',
+          nameTr: 'Raf',
+          description: 'Современная металлическая полка',
+          descriptionEn: 'Modern metal shelf',
+          descriptionTr: 'Modern tasarımlı metal raf',
+        }),
+      ]);
+
+      const result = await service.recheck('product', 'tr');
+
+      expect(result).toMatchObject({ checked: 2, cleared: 0 });
     });
 
     test("checks Turkish against the row's English", async () => {
