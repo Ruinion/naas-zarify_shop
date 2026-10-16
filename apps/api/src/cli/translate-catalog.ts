@@ -11,6 +11,11 @@
  * English runs before Turkish, so a Turkish answer that is only the row's new
  * English passed through is caught. Safe to re-run.
  *
+ * Before filling, each entity and language is re-checked
+ * (TranslationsService.recheck): machine output nobody has reviewed that
+ * fails the checks as they are now is cleared, so a rule added after a fill
+ * also reaches what that fill wrote.
+ *
  *   node dist/cli/translate-catalog.js [--dry-run] [--lang en|tr|fa] [--entity <name>] [--page <1-200>]
  *   npx ts-node src/cli/translate-catalog.ts --dry-run   (from apps/api)
  *
@@ -44,6 +49,9 @@ interface Options {
 }
 
 interface Tally {
+  /** Machine cells cleared by the re-check, and why. */
+  cleared: number;
+  clearedReasons: Partial<Record<TranslationRejection, number>>;
   candidates: number;
   rows: number;
   written: number;
@@ -53,6 +61,8 @@ interface Tally {
 }
 
 const EMPTY_TALLY: Tally = {
+  cleared: 0,
+  clearedReasons: {},
   candidates: 0,
   rows: 0,
   written: 0,
@@ -110,6 +120,7 @@ function addReasons(
 
 function addPage(tally: Tally, page: BatchResult): Tally {
   return {
+    ...tally,
     candidates: tally.candidates + page.candidates,
     rows: tally.rows + page.translated,
     written: tally.written + page.cells.written,
@@ -121,6 +132,8 @@ function addPage(tally: Tally, page: BatchResult): Tally {
 
 function addTally(a: Tally, b: Tally): Tally {
   return {
+    cleared: a.cleared + b.cleared,
+    clearedReasons: addReasons(a.clearedReasons, b.clearedReasons),
     candidates: a.candidates + b.candidates,
     rows: a.rows + b.rows,
     written: a.written + b.written,
@@ -130,14 +143,21 @@ function addTally(a: Tally, b: Tally): Tally {
   };
 }
 
-function summary(label: string, t: Tally, dryRun: boolean): string {
-  if (dryRun) return `${label}: ${t.candidates} row(s) with no translated name`;
-  const reasons = Object.entries(t.reasons)
+function listReasons(reasons: Tally['reasons']): string {
+  const list = Object.entries(reasons)
     .map(([reason, n]) => `${reason} ${n}`)
     .join(', ');
+  return list ? ` (${list})` : '';
+}
+
+function summary(label: string, t: Tally, dryRun: boolean): string {
+  const cleared = `${t.cleared} machine cell(s)${listReasons(t.clearedReasons)}`;
+  if (dryRun) {
+    return `${label}: would clear ${cleared}; ${t.candidates} row(s) with no translated name`;
+  }
   return (
-    `${label}: ${t.candidates} row(s); written ${t.written} cell(s) in ${t.rows} row(s)` +
-    `, left empty ${t.rejected}${reasons ? ` (${reasons})` : ''}` +
+    `${label}: cleared ${cleared}; ${t.candidates} row(s); written ${t.written} cell(s)` +
+    ` in ${t.rows} row(s), left empty ${t.rejected}${listReasons(t.reasons)}` +
     `, a person got there first ${t.changedMeanwhile}`
   );
 }
@@ -182,7 +202,12 @@ async function main(): Promise<void> {
   try {
     for (const entity of options.entities) {
       for (const lang of options.langs) {
-        const tally = await translateAll(translations, entity, lang, options);
+        const recheck = await translations.recheck(entity, lang, {
+          dryRun: options.dryRun,
+          log: (line) => console.log(line),
+        });
+        const fill = await translateAll(translations, entity, lang, options);
+        const tally = { ...fill, cleared: recheck.cleared, clearedReasons: recheck.rejected };
         console.log(summary(`${entity}/${lang}`, tally, options.dryRun));
         totals.set(lang, addTally(totals.get(lang) ?? EMPTY_TALLY, tally));
       }

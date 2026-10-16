@@ -5,11 +5,13 @@ import type { ContentLang } from './lang';
  * leave the column empty for a person instead of writing it.
  *
  * These are how the self-hosted translator fails: it has no direct ru→tr/fa
- * models and goes through English, so it sometimes passes the English word on
- * ("Черный" → tr "Black"), stutters on single words ("Размер" → tr "Boyut
- * Boyutu"), or hands back the source. A false rejection only leaves a gap a
- * person fills; a false acceptance puts nonsense in front of buyers, so the
- * rules lean towards rejecting.
+ * models and goes through English, so it sometimes passes the English on,
+ * whole or in part ("Черный" → tr "Black", "Блузки и рубашки" → tr "Blouse ve
+ * gömlekler"), stutters on single words ("Размер" → tr "Boyut Boyutu"), hands
+ * back the source, or makes Persian up around English words ("Худи и
+ * кардиганы" → fa "download the game Hoody and Cardigans"). A false
+ * rejection only leaves a gap a person fills; a false acceptance puts
+ * nonsense in front of buyers, so the rules lean towards rejecting.
  */
 
 /** Russian is the source and is never a target. */
@@ -21,10 +23,28 @@ export type TranslationRejection =
   | 'cyrillic'
   | 'doubled-word'
   | 'not-persian'
+  | 'latin-in-persian'
   | 'english-echo';
 
 const CYRILLIC = /[Ѐ-ӿ]/;
 const PERSIAN_SCRIPT = /[؀-ۿ]/;
+const LATIN = /[A-Za-z]/;
+/** Shorter words ("ve", "for") are shared by chance; a 4+ letter one is the English carried over. */
+const ECHO_WORD_LENGTH = 4;
+
+function longWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length >= ECHO_WORD_LENGTH);
+}
+
+/** The English, whole or a word of it: "Black", "Blouse ve gömlekler". */
+function echoesEnglish(text: string, english: string): boolean {
+  if (text.toLowerCase() === english.trim().toLowerCase()) return true;
+  const englishWords = new Set(longWords(english));
+  return longWords(text).some((w) => englishWords.has(w));
+}
 
 /**
  * Same word twice in a row, give or take a suffix: "Boyut Boyutu", "siyah
@@ -59,9 +79,8 @@ export function translationRejection(
   if (CYRILLIC.test(text)) return 'cyrillic';
   if (hasDoubledWord(text)) return 'doubled-word';
   if (lang === 'fa' && !PERSIAN_SCRIPT.test(text)) return 'not-persian';
-  if (lang === 'tr' && english !== null && text.toLowerCase() === english.trim().toLowerCase()) {
-    return 'english-echo';
-  }
+  if (lang === 'fa' && LATIN.test(text)) return 'latin-in-persian';
+  if (lang === 'tr' && english !== null && echoesEnglish(text, english)) return 'english-echo';
   return null;
 }
 

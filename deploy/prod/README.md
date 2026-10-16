@@ -101,7 +101,10 @@ Two *Run workflow* inputs fill the gaps in bulk; both are safe to re-run:
   translates them, logging every cell with its verdict and ending with
   written vs left-empty counts per language. It fills only empty columns, and
   never a language a person typed into the admin panel or imported from a
-  spreadsheet.
+  spreadsheet. Each run first re-checks machine text nobody has approved yet
+  and clears what fails the checks as they are now, so a rule added later
+  also reaches earlier output; approving a translation in the admin's review
+  queue takes it out of that re-check.
 - **translate_characteristics** — characteristics keep their translations on
   their own rows, so the catalog pass does not reach them. `dry-run` lists
   every empty English/Turkish/Persian name (and English names that are only a
@@ -110,7 +113,8 @@ Two *Run workflow* inputs fill the gaps in bulk; both are safe to re-run:
 
 Neither writes output that is plainly not a translation — blank, the Russian
 handed back, still Cyrillic, a doubled word ("Boyut Boyutu"), Persian without
-Persian script, or Turkish identical to the English
+Persian script or with Latin words in it, or Turkish that repeats the English
+or a word of it ("Blouse ve gömlekler")
 (`apps/api/src/common/i18n/translation-quality.ts`). Those cells stay empty
 for a person: the admin's Translations page counts what is still missing.
 They only add text, so a failure (translator down, a call over its timeout)

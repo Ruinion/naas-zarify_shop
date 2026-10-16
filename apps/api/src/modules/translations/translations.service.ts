@@ -67,6 +67,17 @@ export interface BatchResult {
   lastId: string | null;
 }
 
+export interface RecheckResult {
+  entity: TranslatableEntity;
+  lang: TargetLang;
+  dryRun: boolean;
+  /** Machine-written, unreviewed cells looked at. */
+  checked: number;
+  /** Of those, cells emptied because they fail the checks now (a dry run: would be). */
+  cleared: number;
+  rejected: Partial<Record<TranslationRejection, number>>;
+}
+
 type TextRow = Record<string, unknown>;
 
 @Injectable()
@@ -298,6 +309,56 @@ export class TranslationsService {
       `Machine-translated ${result.translated} ${entity} row(s) into ${targetLang}` +
         ` (${result.cells.rejected} cell(s) left empty)`,
     );
+    return result;
+  }
+
+  /**
+   * Runs `translationRejection` again over machine output nobody has reviewed
+   * and clears the cells that fail it, so a rule added after a fill reaches
+   * text already in the catalog. Only MACHINE languages with no review are
+   * read. Each clear is conditional on the cell still holding the text that
+   * was checked and on the language still being machine-written and
+   * unreviewed; a language left with no text loses its audit row, as when a
+   * manager clears it. A dry run counts what it would clear.
+   */
+  async recheck(
+    entity: TranslatableEntity,
+    lang: TargetLang,
+    options: { dryRun?: boolean; log?: (line: string) => void } = {},
+  ): Promise<RecheckResult> {
+    const { dryRun = false, log } = options;
+    const result: RecheckResult = { entity, lang, dryRun, checked: 0, cleared: 0, rejected: {} };
+
+    const audits = await this.prisma.translationAudit.findMany({
+      where: { entity, lang, origin: 'MACHINE', reviewedAt: null },
+      select: { entityId: true },
+    });
+    if (audits.length === 0) return result;
+
+    const rows = (await this.delegate(this.prisma, entity).findMany({
+      where: { id: { in: audits.map((a) => a.entityId) } },
+    })) as TextRow[];
+
+    for (const row of rows) {
+      const id = row.id as string;
+      for (const field of ENTITY_SHAPES[entity].textFields) {
+        const column = columnFor(field, lang);
+        const text = blankToNull(row[column] as string | null);
+        const source = blankToNull(row[field] as string | null);
+        if (text === null || source === null) continue;
+
+        result.checked += 1;
+        const english = blankToNull(row[columnFor(field, 'en')] as string | null);
+        const rejection = translationRejection(lang, text, source, english);
+        if (!rejection) continue;
+        if (!dryRun && !(await this.clearMachineCell(entity, lang, id, column, row[column]))) continue;
+
+        const verb = dryRun ? 'would clear' : 'cleared';
+        log?.(`  ${entity}/${lang} ${id} ${field}: ${verb}, ${rejection} "${clip(source)}" → "${clip(text)}"`);
+        result.cleared += 1;
+        result.rejected[rejection] = (result.rejected[rejection] ?? 0) + 1;
+      }
+    }
     return result;
   }
 
@@ -631,6 +692,38 @@ export class TranslationsService {
       }
     }
     return data;
+  }
+
+  /**
+   * Empties one machine-written cell. False, and nothing changed, when the
+   * language was reviewed or taken over by a person, or the cell no longer
+   * holds `expected`, since it was read.
+   */
+  private async clearMachineCell(
+    entity: TranslatableEntity,
+    lang: TargetLang,
+    id: string,
+    column: string,
+    expected: unknown,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const audit = await tx.translationAudit.findUnique({
+        where: { entity_entityId_lang: { entity, entityId: id, lang } },
+      });
+      if (!audit || audit.origin !== 'MACHINE' || audit.reviewedAt !== null) return false;
+
+      const { count } = await this.delegate(tx, entity).updateMany({
+        where: { id, [column]: expected },
+        data: { [column]: null },
+      });
+      if (count === 0) return false;
+
+      const after = (await this.delegate(tx, entity).findUnique({ where: { id } })) as TextRow;
+      if (!this.hasAnyTranslation(entity, after, lang)) {
+        await tx.translationAudit.deleteMany({ where: { entity, entityId: id, lang } });
+      }
+      return true;
+    });
   }
 
   /** True when the row holds any non-empty translation in this language. */

@@ -495,6 +495,116 @@ describe('TranslationsService', () => {
     });
   });
 
+  describe('recheck', () => {
+    const JUNK = 'دانلود بازی Res'; // "download the game Res" — Latin inside Persian
+
+    beforeEach(() => {
+      audit.findMany.mockResolvedValue([{ entityId: 'p1' }]);
+      audit.findUnique.mockResolvedValue({ origin: 'MACHINE', reviewedAt: null });
+      product.findUnique.mockResolvedValue(row());
+    });
+
+    test('reads only machine output nobody has reviewed', async () => {
+      await service.recheck('product', 'fa');
+
+      expect(audit.findMany.mock.calls[0][0].where).toEqual({
+        entity: 'product',
+        lang: 'fa',
+        origin: 'MACHINE',
+        reviewedAt: null,
+      });
+      expect(product.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['p1'] } });
+    });
+
+    test('clears a cell that fails the checks now, on condition it still holds that text', async () => {
+      product.findMany.mockResolvedValue([row({ nameFa: JUNK })]);
+
+      const result = await service.recheck('product', 'fa');
+
+      expect(product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'p1', nameFa: JUNK },
+        data: { nameFa: null },
+      });
+      expect(result).toMatchObject({
+        checked: 1,
+        cleared: 1,
+        rejected: { 'latin-in-persian': 1 },
+      });
+    });
+
+    test('drops the audit once the language has no text left', async () => {
+      product.findMany.mockResolvedValue([row({ nameFa: JUNK })]);
+
+      await service.recheck('product', 'fa');
+
+      expect(audit.deleteMany).toHaveBeenCalledWith({
+        where: { entity: 'product', entityId: 'p1', lang: 'fa' },
+      });
+    });
+
+    test('keeps the audit while another field of the language has text', async () => {
+      product.findMany.mockResolvedValue([
+        row({ nameFa: JUNK, description: 'Оцинкованные', descriptionFa: 'گالوانیزه' }),
+      ]);
+      product.findUnique.mockResolvedValue(
+        row({ description: 'Оцинкованные', descriptionFa: 'گالوانیزه' }),
+      );
+
+      const result = await service.recheck('product', 'fa');
+
+      expect(result).toMatchObject({ checked: 2, cleared: 1 });
+      expect(audit.deleteMany).not.toHaveBeenCalled();
+    });
+
+    test('leaves text that passes alone', async () => {
+      product.findMany.mockResolvedValue([row({ nameFa: 'میخ' })]);
+
+      const result = await service.recheck('product', 'fa');
+
+      expect(product.updateMany).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ checked: 1, cleared: 0 });
+    });
+
+    test('leaves a language someone reviewed or took over after it was read', async () => {
+      product.findMany.mockResolvedValue([row({ nameFa: JUNK })]);
+      audit.findUnique.mockResolvedValue({ origin: 'MACHINE', reviewedAt: new Date() });
+
+      const result = await service.recheck('product', 'fa');
+
+      expect(product.updateMany).not.toHaveBeenCalled();
+      expect(result.cleared).toBe(0);
+    });
+
+    test("checks Turkish against the row's English", async () => {
+      product.findMany.mockResolvedValue([
+        row({ name: 'Блузки и рубашки', nameEn: 'Blouse and shirts', nameTr: 'Blouse ve gömlekler' }),
+      ]);
+
+      const result = await service.recheck('product', 'tr');
+
+      expect(result.rejected).toEqual({ 'english-echo': 1 });
+    });
+
+    test('a dry run counts what it would clear and writes nothing', async () => {
+      product.findMany.mockResolvedValue([row({ nameFa: JUNK })]);
+
+      const result = await service.recheck('product', 'fa', { dryRun: true });
+
+      expect(product.updateMany).not.toHaveBeenCalled();
+      expect(audit.deleteMany).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ checked: 1, cleared: 1, dryRun: true });
+    });
+
+    test('does nothing when no machine output is waiting for review', async () => {
+      audit.findMany.mockResolvedValue([]);
+
+      const result = await service.recheck('product', 'fa');
+
+      expect(product.findMany).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ checked: 0, cleared: 0 });
+    });
+  });
+
   describe('export / import round trip', () => {
     test('exports untouched rows too, which are the ones worth paying for', async () => {
       product.findMany.mockResolvedValue([row(), row({ id: 'p2', name: 'Ведро' })]);

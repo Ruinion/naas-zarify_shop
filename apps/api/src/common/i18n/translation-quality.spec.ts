@@ -43,9 +43,32 @@ describe('translationRejection', () => {
     expect(translationRejection('fa', 'Black', 'Черный', null)).toBe('not-persian');
   });
 
+  it('rejects Persian with Latin words left in — untranslated or made up', () => {
+    // All from the first production run: "download the game Hoody and Cardigans".
+    expect(translationRejection('fa', 'دانلود بازی Hoody and Cardigans', 'Худи и кардиганы', null)).toBe(
+      'latin-in-persian',
+    );
+    expect(translationRejection('fa', 'پیراهن های Flannel', 'Фланелевые рубашки', null)).toBe(
+      'latin-in-persian',
+    );
+    expect(translationRejection('fa', 'اسباب بازی ها', 'Игрушки', 'Toys')).toBeNull();
+  });
+
   it('rejects Turkish that is just the English passed through', () => {
     expect(translationRejection('tr', 'black', 'Черный', 'Black')).toBe('english-echo');
     expect(translationRejection('tr', 'Black', 'Черный', ' Black ')).toBe('english-echo');
+  });
+
+  it('rejects Turkish that carries a word of the English over', () => {
+    // Half-translated: "Blouse ve gömlekler", "Barefoots ve sandals".
+    expect(
+      translationRejection('tr', 'Blouse ve gömlekler', 'Блузки и рубашки', 'Blouse and shirts'),
+    ).toBe('english-echo');
+    expect(translationRejection('tr', 'Down ceketler', 'Пуховики', 'Down jackets')).toBe(
+      'english-echo',
+    );
+    expect(translationRejection('tr', 'Ev için', 'Для дома', 'For home')).toBeNull();
+    expect(translationRejection('tr', 'Çocuklar', 'Детям', 'Children')).toBeNull();
   });
 
   it('cannot tell an English echo without the English', () => {
