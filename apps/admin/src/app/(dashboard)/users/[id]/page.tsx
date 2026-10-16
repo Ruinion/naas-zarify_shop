@@ -7,12 +7,16 @@ import {
 } from 'antd';
 import {
   ArrowLeftOutlined, ArrowRightOutlined, EnvironmentOutlined,
-  KeyOutlined, LockOutlined, StarFilled, UnlockOutlined,
+  KeyOutlined, LockOutlined, MessageOutlined, StarFilled, UnlockOutlined,
 } from '@ant-design/icons';
-import { REGISTRATION_COUNTRIES, type AdminUserDetail, type AdminUserCartItem, type OrderListItem } from '@zarify/shared-types';
+import {
+  REGISTRATION_COUNTRIES,
+  type AdminUserDetail, type AdminUserCartItem, type Country, type OrderListItem,
+} from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
+import { CountryTag, scopeCovers, useMyScope } from '@/lib/regions';
 
 const STATUS_COLOR: Record<string, string> = {
   NEW: 'blue', CONFIRMED: 'geekblue', PAID: 'green', PROCESSING: 'orange',
@@ -42,12 +46,15 @@ export default function UserDetailPage() {
   const [cart, setCart] = useState<AdminUserCartItem[]>([]);
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [coordEdits, setCoordEdits] = useState<Record<string, { lat: string; lng: string; saving: boolean }>>({});
+  const scope = useMyScope();
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
+    setUnavailable(false);
     Promise.all([
       apiGet<AdminUserDetail>(`/users/${id}/detail`),
       apiGet<AdminUserCartItem[]>(`/users/${id}/cart`),
@@ -56,8 +63,21 @@ export default function UserDetailPage() {
       setDetail(d);
       setCart(c);
       setOrders(o);
+    }).catch(() => {
+      // Unknown, or (for a manager) a buyer outside their countries.
+      setUnavailable(true);
     }).finally(() => setLoading(false));
   }, [id]);
+
+  // A conversation follows the buyer's region (sign-up country, else primary address).
+  const region = detail
+    ? (detail.country ?? detail.addresses.find((a) => a.isPrimary)?.country ?? null) as Country | null
+    : null;
+  const inMyRegion = detail?.role === 'BUYER' && scopeCovers(scope, region);
+  const canChat = inMyRegion;
+  // Changing the account (block, password, pins) takes the buyer's region; a
+  // manager may see a buyer of another country only through an order to theirs.
+  const canChange = scope.isOwner || inMyRegion;
 
   const displayName = detail
     ? (detail.accountType === 'COMPANY'
@@ -321,9 +341,11 @@ export default function UserDetailPage() {
                       ) : (
                         <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>нет координат</span>
                       )}
-                      <Button type="link" size="small" style={{ padding: 0, fontSize: 11 }} onClick={() => initCoordEdit(a)}>
-                        изменить
-                      </Button>
+                      {canChange && (
+                        <Button type="link" size="small" style={{ padding: 0, fontSize: 11 }} onClick={() => initCoordEdit(a)}>
+                          изменить
+                        </Button>
+                      )}
                       <a
                         href="#"
                         onClick={(e) => { e.preventDefault(); openMap(a); }}
@@ -560,27 +582,47 @@ export default function UserDetailPage() {
               <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>{detail.email}</span>
             )}
 
+            <CountryTag country={region} />
+
             {/* Action buttons — pushed to the right */}
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexShrink: 0 }}>
-              <Tooltip title={t('users.resetPassword')}>
+              {canChat && (
                 <Button
-                  icon={<KeyOutlined />}
+                  icon={<MessageOutlined />}
                   size="small"
-                  loading={actionLoading}
-                  onClick={handleResetPassword}
+                  type="primary"
+                  onClick={() => router.push(`/chat?buyer=${encodeURIComponent(detail.id)}`)}
                 >
-                  {t('users.resetPassword')}
+                  {t('chat.write')}
                 </Button>
-              </Tooltip>
-              <Button
-                icon={detail.isBlocked ? <UnlockOutlined /> : <LockOutlined />}
-                size="small"
-                danger={!detail.isBlocked}
-                loading={actionLoading}
-                onClick={handleBlock}
-              >
-                {detail.isBlocked ? t('users.unblock') : t('users.block')}
-              </Button>
+              )}
+              {canChange ? (
+                <>
+                  <Tooltip title={t('users.resetPassword')}>
+                    <Button
+                      icon={<KeyOutlined />}
+                      size="small"
+                      loading={actionLoading}
+                      onClick={handleResetPassword}
+                    >
+                      {t('users.resetPassword')}
+                    </Button>
+                  </Tooltip>
+                  <Button
+                    icon={detail.isBlocked ? <UnlockOutlined /> : <LockOutlined />}
+                    size="small"
+                    danger={!detail.isBlocked}
+                    loading={actionLoading}
+                    onClick={handleBlock}
+                  >
+                    {detail.isBlocked ? t('users.unblock') : t('users.block')}
+                  </Button>
+                </>
+              ) : (
+                <span style={{ fontSize: 12, alignSelf: 'center', color: 'var(--text-tertiary)' }}>
+                  {t('regions.otherRegionBuyer')}
+                </span>
+              )}
             </div>
           </>
         )}
@@ -592,6 +634,12 @@ export default function UserDetailPage() {
           <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 80 }}>
             <Spin size="large" />
           </div>
+        )
+        : unavailable || !detail
+        ? (
+          <Card size="small" style={{ border: '1px solid var(--border-light)' }}>
+            <Empty description={t('regions.userUnavailable')} style={{ padding: '40px 0' }} />
+          </Card>
         )
         : (
           <Card

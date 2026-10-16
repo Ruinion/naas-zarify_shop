@@ -267,8 +267,12 @@ export class PaymentLedgerService {
         metadata,
       });
 
+      // The managers of the order's country and every owner (as StaffScopeService.staffIdsFor).
       const managers = await this.prisma.user.findMany({
-        where: { role: { in: [Role.MANAGER, Role.OWNER] } },
+        where: {
+          isBlocked: false,
+          OR: [{ role: Role.OWNER }, { role: Role.MANAGER, managedCountries: { has: order.country } }],
+        },
         select: { id: true },
       });
       await Promise.all(

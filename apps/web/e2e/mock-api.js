@@ -250,10 +250,11 @@ http.createServer(async (req, res) => {
     const found = orders.find((o) => o.id === p.slice('/orders/'.length));
     return found ? send(res, 200, orderDetail(found)) : send(res, 404, { message: 'not found' });
   }
-  if (p === '/chat/threads') return send(res, 200, [{ partnerId: 'm1', partnerName: 'Менеджер Ольга', lastMessage: 'Здравствуйте!', lastMessageAt: new Date().toISOString(), unreadCount: 1 }]);
+  // A buyer has one conversation with the shop ('support'), listed even before the first message.
+  if (p === '/chat/threads') return send(res, 200, [{ partnerId: 'support', partnerName: 'Naas Zarify', lastMessage: 'Здравствуйте!', lastMessageAt: new Date().toISOString(), unreadCount: 1 }]);
   if (p.startsWith('/chat/messages/')) return send(res, 200, [
-    { id: 'msg1', senderId: 'm1', receiverId: 'u1', text: 'Здравствуйте! Чем могу помочь?', isRead: true, createdAt: new Date(Date.now() - 3600000).toISOString() },
-    { id: 'msg2', senderId: 'u1', receiverId: 'm1', text: 'Добрый день, интересует партия платьев.', isRead: true, createdAt: new Date(Date.now() - 3500000).toISOString() },
+    { id: 'msg1', senderId: 'm1', receiverId: 'u1', buyerId: 'u1', fromStaff: true, senderName: 'Менеджер Ольга', text: 'Здравствуйте! Чем могу помочь?', isRead: true, createdAt: new Date(Date.now() - 3600000).toISOString() },
+    { id: 'msg2', senderId: 'u1', receiverId: null, buyerId: 'u1', fromStaff: false, senderName: null, text: 'Добрый день, интересует партия платьев.', isRead: true, createdAt: new Date(Date.now() - 3500000).toISOString() },
   ]);
   return send(res, 200, {});
 }).listen(PORT, '127.0.0.1', () => console.log(`mock api on http://127.0.0.1:${PORT}`));

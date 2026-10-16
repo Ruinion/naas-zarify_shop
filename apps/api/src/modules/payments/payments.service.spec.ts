@@ -16,6 +16,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { JwtUser } from '../auth/decorators/current-user.decorator';
 import type { RedisService } from '../redis/redis.service';
+import { StaffScopeService } from '../access/staff-scope.service';
 
 const RETURN_URL = 'zarify://orders/x/pay';
 
@@ -66,11 +67,13 @@ describe('PaymentsService', () => {
       ledger,
       config as unknown as ConfigService,
       redis as unknown as RedisService,
+      new StaffScopeService(db as unknown as PrismaService),
     );
 
     const buyerRow = db.addUser();
     buyer = { sub: buyerRow.id, email: buyerRow.email, role: 'BUYER' };
-    const managerRow = db.addUser({ role: 'MANAGER' });
+    // A manager of every country; the regional rules have their own tests below.
+    const managerRow = db.addUser({ role: 'MANAGER', managedCountries: ['RU', 'BY', 'TR'], isBlocked: false });
     manager = { sub: managerRow.id, email: managerRow.email, role: 'MANAGER' };
     db.addMethod({ code: 'test', provider: 'TEST', sortOrder: 90 });
     db.addMethod({
@@ -417,6 +420,50 @@ describe('PaymentsService', () => {
 
     test('an unknown attempt is reported as not found', async () => {
       await expect(service.cancelAttempt('nope', manager)).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('regional managers', () => {
+    const managerOf = (countries: string[], extra: Record<string, unknown> = {}): JwtUser => {
+      const row = db.addUser({ role: 'MANAGER', managedCountries: countries, isBlocked: false, ...extra });
+      return { sub: row.id, email: row.email, role: 'MANAGER' };
+    };
+
+    test('a manager of another country cannot mark a transfer received', async () => {
+      const order = db.addOrder({ userId: buyer.sub, country: 'RU' });
+      const created = await service.createAttempt(order.id, buyer, { methodCode: 'bank_transfer' });
+
+      await expect(
+        service.markReceived(created.payment.id, managerOf(['BY']), { reference: 'x' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(db.findPayment(created.payment.id).status).toBe('PENDING');
+    });
+
+    test('a manager of another country cannot record money by hand', async () => {
+      const order = db.addOrder({ userId: buyer.sub, country: 'TR' });
+
+      await expect(
+        service.recordManualPayment(order.id, managerOf(['RU']), { amount: '100', reference: 'x' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(db.findOrder(order.id).paidAmount.toFixed(2)).toBe('0.00');
+    });
+
+    test('a blocked manager loses their countries', async () => {
+      const order = db.addOrder({ userId: buyer.sub, country: 'RU' });
+      const created = await service.createAttempt(order.id, buyer, { methodCode: 'bank_transfer' });
+
+      await expect(
+        service.cancelAttempt(created.payment.id, managerOf(['RU'], { isBlocked: true })),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    test('the manager of the order country may act on it', async () => {
+      const order = db.addOrder({ userId: buyer.sub, country: 'BY' });
+      const created = await service.createAttempt(order.id, buyer, { methodCode: 'bank_transfer' });
+
+      await service.cancelAttempt(created.payment.id, managerOf(['BY']));
+
+      expect(db.findPayment(created.payment.id).status).toBe('CANCELED');
     });
   });
 });

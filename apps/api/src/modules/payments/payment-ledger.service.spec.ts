@@ -178,6 +178,24 @@ describe('PaymentLedgerService', () => {
       );
     });
 
+    test("tells the order country's managers and the owners, not other regions or blocked staff", async () => {
+      const owner = db.addUser({ role: 'OWNER' }).id;
+      const managerRu = db.addUser({ role: 'MANAGER', managedCountries: ['RU'] }).id;
+      const managerBy = db.addUser({ role: 'MANAGER', managedCountries: ['BY'] }).id;
+      const blockedRu = db.addUser({ role: 'MANAGER', managedCountries: ['RU'], isBlocked: true }).id;
+      const order = db.addOrder({ userId: buyerId, country: 'RU' });
+      const payment = await pendingPayment(order.id, '500.00');
+
+      await ledger.applyProviderStatus(payment.id, succeeded('500.00'));
+
+      const told = notifications.create.mock.calls.map(([id]) => id);
+      expect(told).toEqual(expect.arrayContaining([buyerId, owner, managerRu]));
+      expect(told).not.toContain(managerBy);
+      expect(told).not.toContain(blockedRu);
+      // The default manager of this spec has no countries yet.
+      expect(told).not.toContain(managerId);
+    });
+
     test('settling one attempt voids our other pending attempts for the same stage', async () => {
       const order = db.addOrder({ userId: buyerId });
       const invoice = await db.payment.create({

@@ -166,6 +166,44 @@ export interface UserProfile {
   legalName: string | null;
   language: Language;
   currency: Currency;
+  /**
+   * Staff only: the countries whose orders, buyers and chats this account
+   * sees. Owners see every country and get all three; absent for buyers.
+   */
+  managedCountries?: Country[];
+}
+
+/** A staff account as the owner's "Managers" page lists it. */
+export interface StaffMember {
+  id: string;
+  email: string;
+  role: Role;
+  fullName: string | null;
+  phone: string | null;
+  /** Countries the manager works with; empty = sees no orders, buyers or chats. */
+  managedCountries: Country[];
+  isBlocked: boolean;
+  createdAt: string;
+}
+
+/** Body of POST /users/staff (owner): a new manager account. */
+export interface CreateStaffDto {
+  email: string;
+  fullName?: string;
+  phone?: string;
+  countries: Country[];
+}
+
+/** Answer of POST /users/staff: the account and its one-time password. */
+export interface CreatedStaffMember {
+  member: StaffMember;
+  /** Shown once; the manager changes it after signing in. */
+  temporaryPassword: string;
+}
+
+/** Body of PATCH /users/:id/countries (owner). */
+export interface UpdateStaffCountriesDto {
+  countries: Country[];
 }
 
 export interface AdminUserListItem {
@@ -181,6 +219,8 @@ export interface AdminUserListItem {
   createdAt: string;
   ordersCount: number;
   ordersTotal: number;
+  /** The buyer's region (sign-up country, else primary address country); null = unassigned. */
+  region?: Country | null;
 }
 
 export interface AdminUserAddressItem {
@@ -975,21 +1015,41 @@ export interface ChatMessageDto {
   text: string;
 }
 
+/**
+ * Chats are regional: each buyer has ONE conversation with the shop, read and
+ * answered by every manager whose countries include the buyer's region (and by
+ * the owner). A buyer sees it as a single thread with this partner id; the
+ * buyer's own messages have no single receiver.
+ */
+export const SUPPORT_THREAD_ID = 'support';
+
 export interface ChatMessageView {
   id: string;
   senderId: string;
-  receiverId: string;
+  /** The buyer for staff messages; null for a buyer's message to the shop. */
+  receiverId: string | null;
+  /** The buyer whose conversation this message belongs to. */
+  buyerId?: string;
+  /** Sent by a manager or the owner (shown on the shop's side). */
+  fromStaff?: boolean;
+  /** Display name of the sender (staff see which manager answered). */
+  senderName?: string | null;
   text: string;
   isRead: boolean;
   createdAt: string;
 }
 
 export interface ChatThread {
-  /** Conversation partner's user ID (the OTHER party — not the requester). */
+  /**
+   * Staff: the buyer's user id. Buyer: SUPPORT_THREAD_ID — their one
+   * conversation with the shop, listed even before the first message.
+   */
   partnerId: string;
-  /** Display name of the partner: fullName ?? companyName ?? email ?? 'Unknown'. */
+  /** Staff: the buyer's fullName ?? companyName ?? email. Buyer: the shop's name. */
   partnerName: string;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;
+  /** Staff view: the buyer's region; null = unassigned (owner only). */
+  country?: Country | null;
 }

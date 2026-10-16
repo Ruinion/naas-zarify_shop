@@ -6,20 +6,24 @@ import {
 } from 'antd';
 import type { MenuProps } from 'antd';
 import { CloseOutlined, MoreOutlined, LockOutlined, UnlockOutlined, KeyOutlined, SearchOutlined } from '@ant-design/icons';
-import type { AdminUserListItem } from '@zarify/shared-types';
+import type { AdminUserListItem, Country } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
+import { ALL_COUNTRIES, COUNTRY_FLAG, CountryTag, ScopeNotice, scopeCovers, useMyScope } from '@/lib/regions';
+import StaffTab from './StaffTab';
 
 interface BuyerFilters {
   type: 'ALL' | 'INDIVIDUAL' | 'COMPANY';
+  /** 'ALL', a country, or 'NONE' (buyers with no region: the owner's alone). */
+  region: 'ALL' | 'NONE' | Country;
   name: string;
   inn: string;
   phone: string;
   email: string;
 }
 
-const EMPTY_FILTERS: BuyerFilters = { type: 'ALL', name: '', inn: '', phone: '', email: '' };
+const EMPTY_FILTERS: BuyerFilters = { type: 'ALL', region: 'ALL', name: '', inn: '', phone: '', email: '' };
 
 function getDisplayName(u: AdminUserListItem): string {
   return (u.accountType === 'COMPANY'
@@ -30,6 +34,7 @@ function getDisplayName(u: AdminUserListItem): string {
 export default function UsersPage() {
   const { message, modal } = App.useApp();
   const { t } = useAdminI18n();
+  const scope = useMyScope();
 
   const [buyers, setBuyers] = useState<AdminUserListItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -52,6 +57,8 @@ export default function UsersPage() {
   const filteredBuyers = useMemo(() => {
     return buyers.filter((u) => {
       if (filters.type !== 'ALL' && u.accountType !== filters.type) return false;
+      if (filters.region === 'NONE' && u.region) return false;
+      if (filters.region !== 'ALL' && filters.region !== 'NONE' && u.region !== filters.region) return false;
       if (filters.name && !getDisplayName(u).includes(filters.name.toLowerCase())) return false;
       if (filters.inn && !(u.inn ?? '').toLowerCase().includes(filters.inn.toLowerCase())) return false;
       if (filters.phone && !(u.phone ?? '').toLowerCase().includes(filters.phone.toLowerCase())) return false;
@@ -60,7 +67,8 @@ export default function UsersPage() {
     });
   }, [buyers, filters]);
 
-  const isFiltered = filters.type !== 'ALL' || filters.name || filters.inn || filters.phone || filters.email;
+  const isFiltered = filters.type !== 'ALL' || filters.region !== 'ALL'
+    || filters.name || filters.inn || filters.phone || filters.email;
 
   const setFilter = <K extends keyof BuyerFilters>(key: K, value: BuyerFilters[K]) =>
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -126,6 +134,15 @@ export default function UsersPage() {
             : (u.fullName || '—')}
         </span>
       ),
+    },
+    {
+      title: t('regions.colRegion'),
+      dataIndex: 'region',
+      key: 'region',
+      width: 130,
+      sorter: (a: AdminUserListItem, b: AdminUserListItem) =>
+        (a.region ?? '').localeCompare(b.region ?? ''),
+      render: (region: Country | null | undefined) => <CountryTag country={region} />,
     },
     {
       title: t('users.colInn'),
@@ -203,6 +220,8 @@ export default function UsersPage() {
       key: 'actions',
       width: 48,
       render: (_: unknown, u: AdminUserListItem) => {
+        // A buyer of another country (seen through an order) is changed by their own country's managers.
+        if (!scopeCovers(scope, u.region)) return null;
         const items: MenuProps['items'] = [
           {
             key: 'reset',
@@ -243,6 +262,23 @@ export default function UsersPage() {
           { value: 'COMPANY', label: t('users.company') },
         ]}
       />
+      {(scope.isOwner || scope.countries.length > 1) && (
+        <Select
+          size="small"
+          value={filters.region}
+          onChange={(v) => setFilter('region', v)}
+          style={{ width: 150 }}
+          aria-label={t('regions.colRegion')}
+          options={[
+            { value: 'ALL', label: t('regions.allRegions') },
+            ...(scope.isOwner ? ALL_COUNTRIES : scope.countries).map((c) => ({
+              value: c,
+              label: `${COUNTRY_FLAG[c]} ${t(`regions.countries.${c}`)}`,
+            })),
+            ...(scope.isOwner ? [{ value: 'NONE', label: t('regions.unassigned') }] : []),
+          ]}
+        />
+      )}
       <Input
         size="small"
         placeholder={t('users.colName')}
@@ -312,15 +348,10 @@ export default function UsersPage() {
         </>
       ),
     },
-    {
-      key: 'managers',
-      label: t('users.tabs.managers'),
-      children: (
-        <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-tertiary)' }}>
-          Coming soon
-        </div>
-      ),
-    },
+    // The team and their countries: the owner's to manage.
+    ...(scope.isOwner
+      ? [{ key: 'managers', label: t('users.tabs.managers'), children: <StaffTab /> }]
+      : []),
   ];
 
   return (
@@ -330,6 +361,8 @@ export default function UsersPage() {
           {t('users.title')}
         </h2>
       </div>
+
+      <ScopeNotice />
 
       <Card
         size="small"

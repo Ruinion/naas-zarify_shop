@@ -20,6 +20,8 @@ import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentSettingsService } from '../payments/payment-settings.service';
 import { RatingsService } from '../ratings/ratings.service';
+import { StaffScopeService } from '../access/staff-scope.service';
+import type { JwtUser } from '../auth/decorators/current-user.decorator';
 import {
   computeDepositAmount,
   computeFinalTotal,
@@ -80,7 +82,19 @@ export class OrdersService {
     private readonly notifications: NotificationsService,
     private readonly paymentSettings: PaymentSettingsService,
     private readonly ratings: RatingsService,
+    private readonly scope: StaffScopeService,
   ) {}
+
+  /**
+   * Staff only reach orders delivered to their countries (the owner reaches
+   * all). Another region's order answers 404, like a missing one.
+   */
+  async assertStaffAccess(actor: JwtUser, orderId: string): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { country: true } });
+    if (!order || !this.scope.covers(await this.scope.scopeOf(actor), order.country)) {
+      throw new NotFoundException('Order not found');
+    }
+  }
 
   // ─── Create order from cart ───
 
@@ -219,17 +233,13 @@ export class OrdersService {
       },
     });
 
-    // Notify manager(s). Fan out concurrently rather than awaiting each in series:
-    // with M managers the sequential loop added M round-trips after every order.
-    // Per-notification side effects (push delivery) are preserved — only the
-    // round-trips are parallelised.
-    const managers = await this.prisma.user.findMany({
-      where: { role: { in: [Role.MANAGER, Role.OWNER] } },
-      select: { id: true },
-    });
+    // Notify the managers of the order's country and the owner. Fan out
+    // concurrently rather than awaiting each in series: with M managers the
+    // sequential loop added M round-trips after every order.
+    const staffIds = await this.scope.staffIdsFor(order.country);
     await Promise.all(
-      managers.map((mgr) =>
-        this.notifications.create(mgr.id, {
+      staffIds.map((staffId) =>
+        this.notifications.create(staffId, {
           title: 'Новый заказ',
           body: `Получен заказ ${orderNumber} на сумму ${total.toFixed(2)} ${currency}`,
           type: 'new_order',
@@ -248,8 +258,11 @@ export class OrdersService {
     role: string,
     query: QueryOrdersDto = {},
   ): Promise<ApiResponse<OrderListItem[]>> {
-    // Fail-closed: only staff see everyone's orders.
-    const where = isStaff(role) ? {} : { userId };
+    // Fail-closed: buyers see their own orders, staff the orders of their
+    // countries (the owner all of them).
+    const where: Prisma.OrderWhereInput = isStaff(role)
+      ? this.scope.orderWhere(await this.scope.scopeOf({ sub: userId, role }))
+      : { userId };
 
     // Paginate only when the caller opts in; otherwise return the full list so
     // the admin's full-dataset filtering/aggregations keep working unchanged.
@@ -287,6 +300,10 @@ export class OrdersService {
     if (!order) throw new NotFoundException('Order not found');
     if (!isStaff(role) && order.userId !== userId) {
       throw new ForbiddenException('Access denied');
+    }
+    // Another region's order is invisible to a manager, like a missing one.
+    if (isStaff(role) && !this.scope.covers(await this.scope.scopeOf({ sub: userId, role }), order.country)) {
+      throw new NotFoundException('Order not found');
     }
 
     // Ratings are the buyer's own: staff looking at someone's order see none.

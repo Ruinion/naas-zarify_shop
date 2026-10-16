@@ -342,7 +342,7 @@ const resources = {
         noThreadTitle: 'No conversation yet',
         noThreadText: 'A manager will reach out after your first order',
         sendFailed: 'Message not delivered. Please try again.',
-        emptyTitle: 'No chats yet',
+        emptyTitle: 'No messages yet',
         emptyHint: 'Message support here — a manager answers within business hours',
       },
       b2b: {
@@ -779,7 +779,7 @@ const resources = {
         noThreadTitle: 'Диалогов пока нет',
         noThreadText: 'Менеджер свяжется с вами после первого заказа',
         sendFailed: 'Сообщение не доставлено. Попробуйте ещё раз.',
-        emptyTitle: 'Сейчас чатов нет',
+        emptyTitle: 'Сообщений пока нет',
         emptyHint: 'Напишите в поддержку здесь — менеджер ответит в рабочее время',
       },
       b2b: {
@@ -1216,7 +1216,7 @@ const resources = {
         noThreadTitle: 'Henüz konuşma yok',
         noThreadText: 'İlk siparişinizden sonra bir yönetici sizinle iletişime geçecek',
         sendFailed: 'Mesaj iletilemedi. Lütfen tekrar deneyin.',
-        emptyTitle: 'Henüz sohbet yok',
+        emptyTitle: 'Henüz mesaj yok',
         emptyHint: 'Desteğe buradan yazın — yönetici mesai saatlerinde yanıtlar',
       },
       b2b: {
@@ -1653,7 +1653,7 @@ const resources = {
         noThreadTitle: 'هنوز گفت‌وگویی نیست',
         noThreadText: 'پس از اولین سفارش، کارشناس با شما تماس می‌گیرد',
         sendFailed: 'پیام ارسال نشد. لطفاً دوباره تلاش کنید.',
-        emptyTitle: 'فعلاً گفت‌وگویی نیست',
+        emptyTitle: 'هنوز پیامی نیست',
         emptyHint: 'همین‌جا به پشتیبانی پیام دهید — کارشناس در ساعات کاری پاسخ می‌دهد',
       },
       b2b: {

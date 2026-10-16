@@ -8,6 +8,15 @@ import type { CartService } from '../cart/cart.service';
 import type { DeliveryService } from '../delivery/delivery.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { RatingsService } from '../ratings/ratings.service';
+import { StaffScopeService } from '../access/staff-scope.service';
+
+/** The owner's view: every country. Regional rules have their own spec. */
+const allAccess = {
+  scopeOf: jest.fn().mockResolvedValue({ kind: 'all' }),
+  covers: () => true,
+  orderWhere: () => ({}),
+  staffIdsFor: jest.fn().mockResolvedValue([]),
+};
 
 describe('OrdersService — deposit, confirmation and status rules', () => {
   let db: FakePrisma;
@@ -47,6 +56,7 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       notifications as unknown as NotificationsService,
       new PaymentSettingsService(db as unknown as PrismaService),
       { myRatings: jest.fn().mockResolvedValue(new Map()) } as unknown as RatingsService,
+      allAccess as unknown as StaffScopeService,
     );
     buyerId = db.addUser().id;
     managerId = db.addUser({ role: 'MANAGER' }).id;
@@ -309,5 +319,50 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
         expect.objectContaining({ status: 'SHIPPED', trackingNumber: 'TR-1' }),
       );
     });
+  });
+});
+
+describe('OrdersService — regional managers', () => {
+  let db: FakePrisma;
+  let service: OrdersService;
+  let notifications: { create: jest.Mock };
+
+  const staff = (role: 'MANAGER' | 'OWNER', countries: string[] = []) => {
+    const row = db.addUser({ role, managedCountries: countries, isBlocked: false });
+    return { sub: row.id, email: row.email, role };
+  };
+
+  beforeEach(() => {
+    db = new FakePrisma();
+    notifications = { create: jest.fn().mockResolvedValue(undefined) };
+    service = new OrdersService(
+      db as unknown as PrismaService,
+      {} as CartService,
+      {} as DeliveryService,
+      notifications as unknown as NotificationsService,
+      new PaymentSettingsService(db as unknown as PrismaService),
+      { myRatings: jest.fn().mockResolvedValue(new Map()) } as unknown as RatingsService,
+      new StaffScopeService(db as unknown as PrismaService),
+    );
+  });
+
+  test("a manager may act on their country's orders only", async () => {
+    const ru = db.addOrder({ country: 'RU' });
+    const by = db.addOrder({ country: 'BY' });
+    const managerRu = staff('MANAGER', ['RU']);
+
+    await expect(service.assertStaffAccess(managerRu, ru.id)).resolves.toBeUndefined();
+    await expect(service.assertStaffAccess(managerRu, by.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  test('a manager without countries sees no order, the owner every one', async () => {
+    const tr = db.addOrder({ country: 'TR' });
+
+    await expect(service.assertStaffAccess(staff('MANAGER'), tr.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.assertStaffAccess(staff('OWNER'), tr.id)).resolves.toBeUndefined();
+  });
+
+  test('an unknown order is not found either way', async () => {
+    await expect(service.assertStaffAccess(staff('OWNER'), 'nope')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

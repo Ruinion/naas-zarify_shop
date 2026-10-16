@@ -331,15 +331,24 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+/** Mirrors shared-types ChatMessageView: one message of the buyer's conversation with the shop. */
 export interface ChatMessage {
   id: string;
   senderId: string;
-  receiverId: string;
+  /** The buyer for staff messages; null for the buyer's own messages to the shop. */
+  receiverId: string | null;
+  /** The buyer whose conversation this is. */
+  buyerId?: string;
+  /** Written by a manager or the owner. */
+  fromStaff?: boolean;
+  /** The manager's name on staff messages, when they have one. */
+  senderName?: string | null;
   text: string;
   isRead: boolean;
   createdAt: string;
 }
 
+/** A buyer's one conversation with the shop; `partnerId` is 'support'. */
 export interface ChatThread {
   partnerId: string;
   partnerName: string;

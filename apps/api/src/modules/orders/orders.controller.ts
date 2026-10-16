@@ -46,6 +46,7 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: ConfirmOrderDto,
   ) {
+    await this.ordersService.assertStaffAccess(user, id);
     return this.ordersService.confirm(id, user.sub, dto);
   }
 
@@ -55,9 +56,11 @@ export class OrdersController {
     summary: 'Move an order through fulfilment (manager). CONFIRMED and payment statuses have their own endpoints',
   })
   async updateStatus(
+    @CurrentUser() user: JwtUser,
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
+    await this.ordersService.assertStaffAccess(user, id);
     return this.ordersService.updateStatus(id, dto);
   }
 }

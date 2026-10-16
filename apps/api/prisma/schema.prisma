@@ -124,6 +124,9 @@ model User {
 
   // Admin management
   isBlocked Boolean @default(false) @map("is_blocked")
+  // MANAGER only: the countries whose orders, buyers and chats the manager
+  // sees (set by the owner). Empty = nothing. Owners see every country.
+  managedCountries Country[] @default([]) @map("managed_countries")
 
   // Consent audit (Sprint 5)
   consentPersonalData Boolean   @default(false) @map("consent_personal_data")
@@ -141,6 +144,8 @@ model User {
 
   // Chat — buyer side
   chatMessages ChatMessage[] @relation("SenderMessages")
+  // Chat — the buyer's own regional conversation with the shop
+  conversation ChatMessage[] @relation("BuyerConversation")
 
   @@map("users")
 }
@@ -774,17 +779,24 @@ model DeliveryRate {
 
 // ─── Chat ───
 
+/// One message of a buyer's regional conversation with the shop. Every message
+/// belongs to exactly one buyer (`buyerId`); staff messages are addressed to
+/// that buyer, a buyer's message has no single receiver (any manager of the
+/// buyer's region may answer). `isRead`: read by the other side.
 model ChatMessage {
   id         String   @id @default(uuid())
   senderId   String   @map("sender_id")
-  receiverId String   @map("receiver_id")
+  receiverId String?  @map("receiver_id")
+  buyerId    String   @map("buyer_id")
   text       String   @db.Text
   isRead     Boolean  @default(false) @map("is_read")
   createdAt  DateTime @default(now()) @map("created_at")
 
   sender User @relation("SenderMessages", fields: [senderId], references: [id])
+  buyer  User @relation("BuyerConversation", fields: [buyerId], references: [id], onDelete: Cascade)
 
   @@index([senderId, receiverId])
+  @@index([buyerId, createdAt])
   @@index([createdAt])
   @@map("chat_messages")
 }

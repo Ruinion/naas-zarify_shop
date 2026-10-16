@@ -1,13 +1,17 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import type {
   AdminUserListItem,
   AdminUserDetail,
   AdminUserCartItem,
+  Country,
   OrderListItem,
 } from '@zarify/shared-types';
 import { OrderStatus, PaymentStatus } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { StaffScopeService, regionOf } from '../access/staff-scope.service';
+import { CHAT_SESSIONS, type ChatSessions } from '../chat/chat-sessions';
 import { derivePaymentState } from '../payments/payment-state';
 import type { JwtUser } from '../auth/decorators/current-user.decorator';
 import { SetBlockedDto } from './dto/users.dto';
@@ -41,30 +45,75 @@ const ADMIN_USER_SELECT = {
   inn: true,
   isBlocked: true,
   createdAt: true,
-  orders: { select: { total: true } },
+  country: true,
+  addresses: { where: { isPrimary: true }, select: { country: true }, take: 1 },
 } as const;
 
+/**
+ * Buyers as the admin panel sees them. Managers work with the buyers of their
+ * countries (StaffScopeService); anyone else is "not found" to them, so a
+ * guessed id reveals nothing. The owner sees everyone.
+ */
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly scope: StaffScopeService,
+    @Inject(CHAT_SESSIONS) private readonly sessions: ChatSessions,
   ) {}
 
-  /** The target user, if the actor may manage them (404 before 403). */
+  /**
+   * The target user, if the actor may change their account: 403 for the wrong
+   * role, 404 when the manager cannot see them, 403 when they see the buyer
+   * only through an order (changing an account takes the buyer's region).
+   */
   private async managedUser(actor: JwtUser, userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
     if (!mayManage(actor, user)) {
       throw new ForbiddenException('You cannot manage this account');
     }
+    await this.assertCanChange(actor, user);
     return user;
   }
 
-  async findBuyers(): Promise<AdminUserListItem[]> {
+  private async assertCanChange(actor: JwtUser, user: { id: string; role: string }): Promise<void> {
+    if (actor.role === Role.OWNER) return;
+    if (!(await this.canOpen(actor, user))) throw new NotFoundException('User not found');
+    const scope = await this.scope.scopeOf(actor);
+    if (!(await this.scope.coversBuyerRegion(scope, user.id))) {
+      throw new ForbiddenException("Only the managers of the buyer's country can change this account");
+    }
+  }
+
+  /** 404 unless the actor may open this user. */
+  private async visibleUser(actor: JwtUser, userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    if (!user || !(await this.canOpen(actor, user))) throw new NotFoundException('User not found');
+  }
+
+  /** The owner opens anyone; a manager the buyers of their countries, never other staff. */
+  private async canOpen(actor: JwtUser, user: { id: string; role: string }): Promise<boolean> {
+    if (actor.role === Role.OWNER) return true;
+    if (user.role !== Role.BUYER) return false;
+    return this.scope.canSeeBuyer(await this.scope.scopeOf(actor), user.id);
+  }
+
+  async findBuyers(actor: JwtUser): Promise<AdminUserListItem[]> {
+    const scope = await this.scope.scopeOf(actor);
     const rows = await this.prisma.user.findMany({
-      where: { role: 'BUYER' },
-      select: ADMIN_USER_SELECT,
+      where: this.scope.buyerWhere(scope),
+      select: {
+        ...ADMIN_USER_SELECT,
+        // A manager's totals count the orders of their countries only.
+        orders: { where: this.scope.orderWhere(scope), select: { total: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -81,6 +130,7 @@ export class UsersService {
       createdAt: u.createdAt.toISOString(),
       ordersCount: u.orders.length,
       ordersTotal: u.orders.reduce((sum, o) => sum + Number(o.total), 0),
+      region: regionOf(u) as Country | null,
     }));
   }
 
@@ -96,12 +146,18 @@ export class UsersService {
       data: { isBlocked: dto.isBlocked },
       select: { id: true, isBlocked: true },
     });
-    // A blocked user's open sessions end now, not when their tokens expire.
-    if (dto.isBlocked) await this.redis.deleteAllRefreshTokens(userId);
+    // A blocked user's open sessions end now, not when their tokens expire:
+    // refresh tokens and live chat sockets alike.
+    if (dto.isBlocked) {
+      await this.redis.deleteAllRefreshTokens(userId);
+      this.sessions.endSessions(userId);
+    }
+    this.logger.log(`${actor.role} ${actor.sub} ${dto.isBlocked ? 'blocked' : 'unblocked'} user ${userId}`);
     return updated;
   }
 
-  async getUserDetail(userId: string): Promise<AdminUserDetail> {
+  async getUserDetail(actor: JwtUser, userId: string): Promise<AdminUserDetail> {
+    await this.visibleUser(actor, userId);
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -182,9 +238,8 @@ export class UsersService {
     };
   }
 
-  async getUserCart(userId: string): Promise<AdminUserCartItem[]> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+  async getUserCart(actor: JwtUser, userId: string): Promise<AdminUserCartItem[]> {
+    await this.visibleUser(actor, userId);
 
     const items = await this.prisma.cartItem.findMany({
       where: { userId },
@@ -216,12 +271,13 @@ export class UsersService {
     });
   }
 
-  async getUserOrders(userId: string): Promise<OrderListItem[]> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+  /** The buyer's orders; a manager sees those delivered to their countries. */
+  async getUserOrders(actor: JwtUser, userId: string): Promise<OrderListItem[]> {
+    await this.visibleUser(actor, userId);
+    const scope = await this.scope.scopeOf(actor);
 
     const orders = await this.prisma.order.findMany({
-      where: { userId },
+      where: { userId, ...this.scope.orderWhere(scope) },
       select: {
         id: true,
         orderNumber: true,
@@ -254,12 +310,19 @@ export class UsersService {
   }
 
   async setAddressCoordinates(
+    actor: JwtUser,
     addressId: string,
     latitude: number | null,
     longitude: number | null,
   ): Promise<void> {
-    const address = await this.prisma.address.findUnique({ where: { id: addressId } });
-    if (!address) throw new NotFoundException('Address not found');
+    const address = await this.prisma.address.findUnique({
+      where: { id: addressId },
+      select: { user: { select: { id: true, role: true } } },
+    });
+    if (!address || !(await this.canOpen(actor, address.user))) {
+      throw new NotFoundException('Address not found');
+    }
+    await this.assertCanChange(actor, address.user);
     await this.prisma.address.update({
       where: { id: addressId },
       data: { latitude, longitude },
@@ -281,6 +344,8 @@ export class UsersService {
     });
     // Whoever held the old password must not keep a live session.
     await this.redis.deleteAllRefreshTokens(userId);
+    this.sessions.endSessions(userId);
+    this.logger.log(`${actor.role} ${actor.sub} reset the password of user ${userId}`);
 
     // In production wire this to an email service; for now return the temp
     // password so the admin can relay it manually.

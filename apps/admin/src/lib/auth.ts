@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Country } from '@zarify/shared-types';
 import { api } from './api';
 
 interface User {
@@ -6,6 +7,8 @@ interface User {
   email: string;
   role: 'BUYER' | 'MANAGER' | 'OWNER';
   fullName: string | null;
+  /** The countries this staff member works with (the owner: all). */
+  managedCountries?: Country[];
 }
 
 interface AuthState {

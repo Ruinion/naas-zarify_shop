@@ -6,9 +6,11 @@ import {
   Space, Typography,
 } from 'antd';
 import {
-  BellOutlined, CheckOutlined, LogoutOutlined, UserOutlined,
+  BellOutlined, CheckOutlined, KeyOutlined, LogoutOutlined, UserOutlined,
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import ChangePasswordModal from './ChangePasswordModal';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import type { NotificationItem } from '@zarify/shared-types';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
@@ -41,7 +43,16 @@ function getNotifTitle(item: Notification, t: (k: string) => string): string {
     return isPayment ? t('notifications.paymentStatusTitle') : t('notifications.orderStatusTitle');
   }
   if (item.type === 'new_order') return t('notifications.newOrderTitle');
+  if (item.type === 'new_message') return t('notifications.newMessageTitle');
   return item.title;
+}
+
+/** A buyer's chat message opens that buyer's conversation. */
+function chatLink(item: Notification): string | null {
+  const buyerId = (item.metadata as Record<string, unknown> | null)?.buyerId;
+  return item.type === 'new_message' && typeof buyerId === 'string'
+    ? `/chat?buyer=${encodeURIComponent(buyerId)}`
+    : null;
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -106,6 +117,8 @@ export default function Header() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const router = useRouter();
 
   const fetchNotifications = async () => {
     try {
@@ -173,10 +186,17 @@ export default function Header() {
           style={{ maxHeight: 400, overflowY: 'auto' }}
           renderItem={(item) => (
             <List.Item
-              onClick={() => !item.isRead && markAsRead(item.id)}
+              onClick={() => {
+                if (!item.isRead) markAsRead(item.id);
+                const link = chatLink(item);
+                if (link) {
+                  setPopoverOpen(false);
+                  router.push(link);
+                }
+              }}
               style={{
                 padding: '8px 4px',
-                cursor: item.isRead ? 'default' : 'pointer',
+                cursor: item.isRead && !chatLink(item) ? 'default' : 'pointer',
                 background: item.isRead ? undefined : 'rgba(212, 175, 55, 0.08)',
                 borderRadius: 4,
               }}
@@ -224,6 +244,12 @@ export default function Header() {
         disabled: true,
       },
       { type: 'divider' as const },
+      {
+        key: 'password',
+        icon: <KeyOutlined />,
+        label: t('password.title'),
+        onClick: () => setPasswordOpen(true),
+      },
       {
         key: 'logout',
         icon: <LogoutOutlined />,
@@ -280,6 +306,7 @@ export default function Header() {
           </Space>
         </Dropdown>
       </Space>
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </AntHeader>
   );
 }

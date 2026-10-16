@@ -65,8 +65,9 @@ export default function ChatScreen() {
     refetch: refetchThreads,
   } = useQuery({ queryKey: queryKeys.chatThreads(), queryFn: chatApi.threads });
 
-  // Buyers cannot start a thread — the first message always comes from a
-  // manager, so the only conversation (if any) is threads[0].
+  // The buyer has one conversation with the shop, listed even before the first
+  // message (partnerId 'support'), so they can write first. Every manager of
+  // the buyer's region sees it and any of them answers.
   const partner = threads?.[0] ?? null;
   const partnerId = partner?.partnerId ?? null;
 
@@ -77,7 +78,7 @@ export default function ChatScreen() {
   });
 
   // Seed local state from history. GET /chat/messages/:partnerId already marks
-  // incoming messages read server-side (chat.service.ts getMessages).
+  // the shop's messages read server-side (chat.service.ts history).
   useEffect(() => {
     if (history) setMessages(history);
   }, [history]);
@@ -100,14 +101,15 @@ export default function ChatScreen() {
     const handleNewMessage = (msg: ChatMessage) => {
       const currentPartner = partnerIdRef.current;
       if (!currentPartner) {
-        // First-ever message: a thread now exists on the server.
+        // The thread list has not arrived yet: fetch it (and then the history).
         void refetchThreads();
         return;
       }
-      if (msg.senderId !== currentPartner && msg.receiverId !== meId) return;
+      // Only this buyer's conversation reaches their socket; stay defensive.
+      if (msg.buyerId ? msg.buyerId !== meId : msg.senderId !== meId && msg.receiverId !== meId) return;
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-      if (msg.senderId === currentPartner) {
-        // We are looking at the conversation — mark it read and notify sender.
+      if (msg.senderId !== meId) {
+        // We are looking at the conversation — mark it read and tell the shop.
         boundSocket?.emit('mark_read', { partnerId: currentPartner });
       }
     };
@@ -163,7 +165,9 @@ export default function ChatScreen() {
     const optimistic: ChatMessage = {
       id: tempId,
       senderId: meId,
-      receiverId: partnerId,
+      receiverId: null,
+      buyerId: meId,
+      fromStaff: false,
       text: trimmed,
       isRead: false,
       createdAt: new Date().toISOString(),
@@ -174,13 +178,13 @@ export default function ChatScreen() {
     try {
       const socket = await getSocket();
       // The gateway returns the persisted message as the emit acknowledgement
-      // (chat.gateway.ts handleMessage `return message`) — the sender gets no
-      // separate 'new_message' event, so reconcile the optimistic bubble here.
+      // (or `{ error }`) — this socket gets no separate 'new_message' event,
+      // so reconcile the optimistic bubble here.
       socket
         .timeout(SEND_TIMEOUT_MS)
         .emit(
           'send_message',
-          { receiverId: partnerId, text: trimmed },
+          { partnerId, text: trimmed },
           (err: Error | null, response?: ChatMessage) => {
             if (err || !response?.id) {
               rollbackSend(tempId, trimmed);
@@ -225,10 +229,10 @@ export default function ChatScreen() {
         </View>
       );
     }
-    if (!hasThread) {
+    if (!hasThread || messages.length === 0) {
       // Prototype empty state: two overlapping speech bubbles over a soft disc,
-      // then a bold title and a muted one-line hint. The composer below stays on
-      // screen; it unlocks the moment a manager opens the thread.
+      // then a bold title and a muted one-line hint inviting the buyer to
+      // write first; the composer below is ready.
       return (
         <View style={styles.emptyWrap}>
           <View
@@ -271,6 +275,9 @@ export default function ChatScreen() {
           const isMine = item.senderId === meId;
           return (
             <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
+              {!isMine && item.senderName ? (
+                <Text style={styles.bubbleSender} numberOfLines={1}>{item.senderName}</Text>
+              ) : null}
               <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>{item.text}</Text>
               <Text style={[styles.bubbleTime, isMine && styles.bubbleTimeMine]}>
                 {/* Latin digits in every language, isolated beside Persian text. */}
@@ -426,6 +433,7 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: RADIUS.bubble, gap: 4 },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.primaryDark, borderBottomRightRadius: 4 },
   bubbleOther: { alignSelf: 'flex-start', backgroundColor: COLORS.surfaceElevated, borderBottomLeftRadius: 4 },
+  bubbleSender: { fontSize: 11, fontFamily: FONTS.serifBold, color: COLORS.primary },
   bubbleText: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream },
   bubbleTextMine: { color: COLORS.ink },
   bubbleTime: { fontSize: 11, fontFamily: FONTS.serif, color: COLORS.creamDim, alignSelf: 'flex-end' },

@@ -24,11 +24,11 @@ function formatTime(iso: string): string {
 }
 
 /**
- * The app's Chat tab: the buyer's one conversation with a manager over the
- * `/chat` socket namespace. Buyers cannot start a thread — the first message
- * always comes from a manager — so until then the empty state shows and the
- * composer stays locked. Sends are optimistic and reconciled with the
- * gateway's acknowledgement.
+ * The app's Chat tab: the buyer's one conversation with the shop over the
+ * `/chat` socket namespace. The API always lists it (even before the first
+ * message), so the buyer can write first; every manager of the buyer's region
+ * sees it and any of them answers. Sends are optimistic and reconciled with
+ * the gateway's acknowledgement.
  */
 export function ChatMobile() {
   const { t } = useI18n();
@@ -38,6 +38,7 @@ export function ChatMobile() {
   const [threadsError, setThreadsError] = useState(false);
   const [threadsAttempt, setThreadsAttempt] = useState(0);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
+  const [historyReady, setHistoryReady] = useState(false);
   const [text, setText] = useState('');
   const [connected, setConnected] = useState(false);
   const listEndRef = useRef<HTMLDivElement>(null);
@@ -74,6 +75,7 @@ export function ChatMobile() {
   useEffect(() => {
     if (!partnerId) return;
     let active = true;
+    setHistoryReady(false);
     chatApi
       .messages(partnerId)
       .then((history) => {
@@ -81,6 +83,9 @@ export function ChatMobile() {
       })
       .catch(() => {
         if (active) toast.error(t('shell.error'));
+      })
+      .finally(() => {
+        if (active) setHistoryReady(true);
       });
     return () => {
       active = false;
@@ -100,13 +105,14 @@ export function ChatMobile() {
     const onNewMessage = (msg: ChatMessageView) => {
       const current = partnerIdRef.current;
       if (!current) {
-        // First-ever message: a thread now exists on the server.
+        // The thread list has not arrived yet: reload it with the history.
         setThreadsAttempt((n) => n + 1);
         return;
       }
-      if (msg.senderId !== current && msg.receiverId !== meId) return;
+      // Only this buyer's conversation reaches their socket; stay defensive.
+      if (msg.buyerId ? msg.buyerId !== meId : msg.senderId !== meId && msg.receiverId !== meId) return;
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-      if (msg.senderId === current) socket.emit('mark_read', { partnerId: current });
+      if (msg.senderId !== meId) socket.emit('mark_read', { partnerId: current });
     };
     setConnected(socket.connected);
     socket.on('connect', onConnect);
@@ -140,7 +146,9 @@ export function ChatMobile() {
     const optimistic: ChatMessageView = {
       id: tempId,
       senderId: meId,
-      receiverId: partnerId,
+      receiverId: null,
+      buyerId: meId,
+      fromStaff: false,
       text: trimmed,
       isRead: false,
       createdAt: new Date().toISOString(),
@@ -154,11 +162,11 @@ export function ChatMobile() {
       toast.error(t('shell.chatSendFailed'));
     };
 
-    // The gateway returns the persisted message as the acknowledgement; the
-    // sender gets no separate 'new_message' event.
+    // The gateway returns the persisted message as the acknowledgement (or
+    // `{ error }`); this socket gets no separate 'new_message' event.
     getSocket()
       .timeout(SEND_TIMEOUT_MS)
-      .emit('send_message', { receiverId: partnerId, text: trimmed }, (err: Error | null, response?: ChatMessageView) => {
+      .emit('send_message', { partnerId, text: trimmed }, (err: Error | null, response?: ChatMessageView) => {
         if (err || !response?.id) {
           rollback();
           return;
@@ -210,10 +218,16 @@ export function ChatMobile() {
         </div>
       );
     }
-    if (!hasThread) {
+    if (hasThread && !historyReady) {
+      return (
+        <div className="flex flex-1 items-center justify-center py-20">
+          <span className="h-7 w-7 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        </div>
+      );
+    }
+    if (messages.length === 0) {
       // Two overlapping speech bubbles over a soft disc, then a bold title and
-      // a muted hint; the composer stays on screen and unlocks the moment a
-      // manager opens the thread.
+      // a muted hint inviting the buyer to write first.
       return (
         <div className="flex flex-1 flex-col items-center justify-center px-8 py-10 text-center">
           <div aria-hidden className="relative h-[150px] w-[180px]">
@@ -240,6 +254,9 @@ export function ChatMobile() {
                   : 'self-start rounded-ss-md bg-surface-elevated text-cream',
               )}
             >
+              {!mine && m.senderName ? (
+                <p className="t-strong mb-0.5 text-[11px] text-primary">{m.senderName}</p>
+              ) : null}
               <p className="t-body whitespace-pre-wrap break-words text-[15px] leading-5">{m.text}</p>
               <p className={cn('mt-0.5 text-end text-[11px] tabular-nums', mine ? 'text-ink/60' : 'text-cream-dim')}>
                 {formatTime(m.createdAt)}

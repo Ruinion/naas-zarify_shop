@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AccessModule } from '../access/access.module';
 import { PaymentsService } from './payments.service';
 import { PaymentLedgerService } from './payment-ledger.service';
 import { PaymentSettingsService } from './payment-settings.service';
@@ -25,7 +26,7 @@ import { TestCheckoutController } from './controllers/test-checkout.controller';
  * docs/plans/2026-10-06-multi-provider-payments.md
  */
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, AccessModule],
   controllers: [
     OrderPaymentsController,
     PaymentsAdminController,

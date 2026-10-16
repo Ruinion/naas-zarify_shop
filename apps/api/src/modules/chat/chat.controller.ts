@@ -10,19 +10,21 @@ export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
   @Get('threads')
-  @ApiOperation({ summary: 'List chat threads with unread counts' })
+  @ApiOperation({
+    summary: 'Conversations: a buyer has one with the shop; staff see the buyers of their countries',
+  })
   async getThreads(@CurrentUser() user: JwtUser) {
-    return this.chatService.getThreads(user.sub, user.role);
+    return this.chatService.threads(user);
   }
 
   @Get('messages/:partnerId')
-  @ApiOperation({ summary: 'Get message history with a user' })
+  @ApiOperation({ summary: "A conversation's messages (staff: the buyer's id; a buyer: any id, e.g. 'support')" })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getMessages(
     @CurrentUser() user: JwtUser,
     @Param('partnerId') partnerId: string,
     @Query('limit') limit?: number,
   ) {
-    return this.chatService.getMessages(user.sub, partnerId, limit ?? 50);
+    return this.chatService.history(user, partnerId, limit);
   }
 }

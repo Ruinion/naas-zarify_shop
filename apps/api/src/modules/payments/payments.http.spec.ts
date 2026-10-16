@@ -113,7 +113,8 @@ describe('Payments HTTP API', () => {
     buyerId = db.addUser().id;
     buyer = JSON.stringify({ sub: buyerId, email: 'b@x', role: 'BUYER' });
     otherBuyer = JSON.stringify({ sub: db.addUser().id, email: 'o@x', role: 'BUYER' });
-    manager = JSON.stringify({ sub: db.addUser({ role: 'MANAGER' }).id, email: 'm@x', role: 'MANAGER' });
+    const managerRow = db.addUser({ role: 'MANAGER', managedCountries: ['RU', 'BY', 'TR'], isBlocked: false });
+    manager = JSON.stringify({ sub: managerRow.id, email: 'm@x', role: 'MANAGER' });
     owner = JSON.stringify({ sub: db.addUser({ role: 'OWNER' }).id, email: 'w@x', role: 'OWNER' });
     db.addMethod({ code: 'test', provider: 'TEST', sortOrder: 90 });
     db.addMethod({

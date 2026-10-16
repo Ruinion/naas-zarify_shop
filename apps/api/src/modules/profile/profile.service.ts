@@ -24,6 +24,7 @@ const PROFILE_SELECT = {
   legalName: true,
   language: true,
   currency: true,
+  managedCountries: true,
 } as const;
 
 /** Company columns the state register owns once it has confirmed the company. */

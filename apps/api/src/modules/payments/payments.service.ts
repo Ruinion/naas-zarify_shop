@@ -47,6 +47,7 @@ import { voidStaleAttempts } from './stale-attempts';
 import { paymentPurposeText, toMethodOption, toPaymentView } from './payments.mapper';
 import { PaymentProviderRegistry } from './providers/provider-registry';
 import type { CreatePaymentInput, PaymentProviderAdapter } from './providers/payment-provider';
+import { StaffScopeService } from '../access/staff-scope.service';
 
 export interface CreateAttemptInput {
   methodCode: string;
@@ -76,6 +77,7 @@ export class PaymentsService {
     private readonly ledger: PaymentLedgerService,
     private readonly config: ConfigService,
     private readonly redis: RedisService,
+    private readonly scope: StaffScopeService,
   ) {}
 
   // ─── Buyer ───
@@ -180,6 +182,7 @@ export class PaymentsService {
     manager: JwtUser,
     input: ManualPaymentInput,
   ): Promise<OrderDetail> {
+    await this.loadOrderFor(orderId, manager);
     await this.ledger.recordManualPayment(orderId, manager.sub, input);
     return this.orderDetail(orderId);
   }
@@ -190,7 +193,7 @@ export class PaymentsService {
     input: MarkReceivedInput,
   ): Promise<OrderDetail> {
     const paidAt = receivedDate(input.receivedAt);
-    const payment = await this.pendingBankTransfer(paymentId);
+    const payment = await this.pendingBankTransfer(paymentId, manager);
     const applied = await this.ledger.applyProviderStatus(
       payment.id,
       {
@@ -206,7 +209,7 @@ export class PaymentsService {
   }
 
   async cancelAttempt(paymentId: string, manager: JwtUser): Promise<OrderDetail> {
-    const payment = await this.pendingBankTransfer(paymentId);
+    const payment = await this.pendingBankTransfer(paymentId, manager);
     await this.ledger.applyProviderStatus(
       payment.id,
       {
@@ -224,9 +227,10 @@ export class PaymentsService {
   // ─── Internals ───
 
   /**
-   * The order, if the caller may see it: staff see every order, anyone else
-   * only their own (404 otherwise). Fail-closed — a future role is treated as a
-   * buyer until someone decides otherwise.
+   * The order, if the caller may see it: staff the orders of their countries
+   * (the owner every order), anyone else only their own (404 otherwise).
+   * Fail-closed — a future role is treated as a buyer until someone decides
+   * otherwise.
    */
   private async loadOrderFor(
     orderId: string,
@@ -234,7 +238,12 @@ export class PaymentsService {
   ): Promise<{ order: Order; accountType: AccountType }> {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     const isStaff = user.role === Role.MANAGER || user.role === Role.OWNER;
-    if (!order || (!isStaff && order.userId !== user.sub)) {
+    const visible =
+      order !== null &&
+      (isStaff
+        ? this.scope.covers(await this.scope.scopeOf(user), order.country)
+        : order.userId === user.sub);
+    if (!order || !visible) {
       throw new NotFoundException('Order not found');
     }
     const owner = await this.prisma.user.findUnique({
@@ -396,9 +405,14 @@ export class PaymentsService {
     };
   }
 
-  private async pendingBankTransfer(paymentId: string): Promise<Payment> {
+  /**
+   * A pending bank transfer the manager may settle by hand. Another region's
+   * payment is "not found" before anything about its state is said.
+   */
+  private async pendingBankTransfer(paymentId: string, manager: JwtUser): Promise<Payment> {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment) throw new NotFoundException('Payment not found');
+    await this.loadOrderFor(payment.orderId, manager);
     if (payment.provider !== PaymentProvider.BANK_TRANSFER) {
       throw new ConflictException('Only bank transfers are confirmed by hand');
     }

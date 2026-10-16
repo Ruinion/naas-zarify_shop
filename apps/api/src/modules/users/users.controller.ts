@@ -2,39 +2,68 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { UsersService } from './users.service';
-import { SetBlockedDto } from './dto/users.dto';
+import { StaffService } from './staff.service';
+import { CreateStaffDto, SetBlockedDto, SetCoordinatesDto, UpdateStaffCountriesDto } from './dto/users.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser, JwtUser } from '../auth/decorators/current-user.decorator';
 
+/**
+ * Buyers for staff (a manager sees the buyers of their countries) and the
+ * owner's team. Method-level @Roles overrides the class-level one.
+ */
 @ApiTags('users')
 @ApiBearerAuth()
 @Controller('users')
 @Roles(Role.MANAGER, Role.OWNER)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly staffService: StaffService,
+  ) {}
 
   @Get('buyers')
-  @ApiOperation({ summary: 'List all buyers (manager+)' })
-  findBuyers() {
-    return this.usersService.findBuyers();
+  @ApiOperation({ summary: 'Buyers of the caller’s countries (owner: all)' })
+  findBuyers(@CurrentUser() user: JwtUser) {
+    return this.usersService.findBuyers(user);
+  }
+
+  @Get('staff')
+  @Roles(Role.OWNER)
+  @ApiOperation({ summary: 'Managers and owners with their countries (owner)' })
+  listStaff() {
+    return this.staffService.list();
+  }
+
+  @Post('staff')
+  @Roles(Role.OWNER)
+  @ApiOperation({ summary: 'Add a manager; answers with a one-time password (owner)' })
+  createStaff(@CurrentUser() user: JwtUser, @Body() dto: CreateStaffDto) {
+    return this.staffService.create(user.sub, dto);
+  }
+
+  @Patch(':id/countries')
+  @Roles(Role.OWNER)
+  @ApiOperation({ summary: 'Set the countries a manager works with (owner)' })
+  setCountries(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() dto: UpdateStaffCountriesDto) {
+    return this.staffService.setCountries(user.sub, id, dto);
   }
 
   @Get(':id/detail')
-  @ApiOperation({ summary: 'Full user profile + addresses (manager+)' })
-  getUserDetail(@Param('id') id: string) {
-    return this.usersService.getUserDetail(id);
+  @ApiOperation({ summary: 'Full user profile + addresses (manager: own countries)' })
+  getUserDetail(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.usersService.getUserDetail(user, id);
   }
 
   @Get(':id/cart')
-  @ApiOperation({ summary: "User's current cart items (manager+)" })
-  getUserCart(@Param('id') id: string) {
-    return this.usersService.getUserCart(id);
+  @ApiOperation({ summary: "User's current cart items (manager: own countries)" })
+  getUserCart(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.usersService.getUserCart(user, id);
   }
 
   @Get(':id/orders')
-  @ApiOperation({ summary: "User's order history (manager+)" })
-  getUserOrders(@Param('id') id: string) {
-    return this.usersService.getUserOrders(id);
+  @ApiOperation({ summary: "User's order history (manager: orders of own countries)" })
+  getUserOrders(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.usersService.getUserOrders(user, id);
   }
 
   @Patch(':id/block')
@@ -50,11 +79,12 @@ export class UsersController {
   }
 
   @Patch('addresses/:addressId/coordinates')
-  @ApiOperation({ summary: 'Set lat/lng on an address (manager+)' })
+  @ApiOperation({ summary: "Set lat/lng on an address (manager: the buyer's country)" })
   setAddressCoordinates(
+    @CurrentUser() user: JwtUser,
     @Param('addressId') addressId: string,
-    @Body() body: { latitude: number | null; longitude: number | null },
+    @Body() body: SetCoordinatesDto,
   ) {
-    return this.usersService.setAddressCoordinates(addressId, body.latitude, body.longitude);
+    return this.usersService.setAddressCoordinates(user, addressId, body.latitude, body.longitude);
   }
 }

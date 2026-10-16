@@ -31,6 +31,7 @@ function valueMatches(actual: any, expected: any): boolean {
   if (expected instanceof Decimal) return actual instanceof Decimal && actual.eq(expected);
   if (expected !== null && typeof expected === 'object' && !(expected instanceof Date)) {
     if ('in' in expected) return expected.in.includes(actual);
+    if ('has' in expected) return Array.isArray(actual) && actual.includes(expected.has);
     if ('not' in expected) return actual !== expected.not;
     if ('gt' in expected) return actual !== null && actual > expected.gt;
     if ('lt' in expected) return actual !== null && actual < expected.lt;
@@ -205,6 +206,10 @@ export class FakePrisma {
       phone: null,
       inn: null,
       kpp: null,
+      country: null,
+      // Database defaults: not blocked, no countries (a manager sees nothing until given some).
+      isBlocked: false,
+      managedCountries: [],
       ...overrides,
     };
     this.users = [...this.users, row];

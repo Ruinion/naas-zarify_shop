@@ -12,6 +12,7 @@ import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { apiGet, apiPatch } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { PAYMENT_STAGES, STAGE_COLORS, apiErrorMessage, formatRubExact } from '@/lib/payments';
+import { ScopeNotice } from '@/lib/regions';
 
 type AdminOrderListItem = OrderListItem & { buyer: NonNullable<OrderListItem['buyer']> };
 
@@ -457,6 +458,8 @@ export default function OrdersPage() {
       <div className="page-header">
         <h1>{t('orders.title')}</h1>
       </div>
+
+      <ScopeNotice />
 
       {/* ── Filter card ── */}
       <Card size="small" style={{ marginBottom: 16 }}>

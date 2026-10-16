@@ -9,6 +9,7 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { useAdminI18n } from '@/lib/i18n';
+import { COUNTRY_FLAG } from '@/lib/regions';
 
 const { Sider } = Layout;
 const { Text } = Typography;
@@ -100,6 +101,13 @@ export default function Sidebar() {
         <Text ellipsis style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
           {user?.fullName || user?.email}
         </Text>
+        {user?.role === 'MANAGER' && (
+          <Text style={{ fontSize: 12, color: 'var(--text-tertiary)', display: 'block' }}>
+            {user.managedCountries?.length
+              ? user.managedCountries.map((c) => `${COUNTRY_FLAG[c]} ${c}`).join('  ')
+              : t('regions.noCountriesShort')}
+          </Text>
+        )}
       </div>
     </Sider>
   );
