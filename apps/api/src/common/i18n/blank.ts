@@ -10,3 +10,15 @@ export function blankToNull(value: string | null | undefined): string | null {
   const trimmed = (value ?? '').trim();
   return trimmed === '' ? null : trimmed;
 }
+
+/**
+ * The English column is the NOT NULL base value, but managers type Russian
+ * first and often leave English empty (or machine translation is down). A
+ * blank English value falls back to the Russian one; null when both are blank.
+ */
+export function englishOrRu(
+  en: string | null | undefined,
+  ru: string | null | undefined,
+): string | null {
+  return blankToNull(en) ?? blankToNull(ru);
+}

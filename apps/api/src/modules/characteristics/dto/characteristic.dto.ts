@@ -1,12 +1,12 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { CharacteristicType } from '@prisma/client';
 
 export class CreateCharacteristicDto {
-  @ApiProperty({ example: 'Color' })
+  @ApiPropertyOptional({ example: 'Color', description: 'Blank = falls back to nameRu' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  name?: string;
 
   @ApiPropertyOptional({ example: 'Цвет' })
   @IsOptional()
@@ -47,10 +47,10 @@ export class CreateCharacteristicDto {
 export class UpdateCharacteristicDto extends PartialType(CreateCharacteristicDto) {}
 
 export class CreateCharacteristicValueDto {
-  @ApiProperty({ example: 'Red' })
+  @ApiPropertyOptional({ example: 'Red', description: 'Blank = falls back to valueRu' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  value: string;
+  value?: string;
 
   @ApiPropertyOptional({ example: 'Красный' })
   @IsOptional()

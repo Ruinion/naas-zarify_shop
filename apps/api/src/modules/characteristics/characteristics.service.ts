@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CharacteristicType as SharedCharacteristicType, type CharacteristicItem } from '@zarify/shared-types';
 import { CharacteristicType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { blankToNull } from '../../common/i18n/blank';
+import { blankToNull, englishOrRu } from '../../common/i18n/blank';
 import {
   CreateCharacteristicDto,
   CreateCharacteristicValueDto,
@@ -73,9 +73,11 @@ export class CharacteristicsService {
   }
 
   async create(dto: CreateCharacteristicDto): Promise<CharacteristicItem> {
+    const name = englishOrRu(dto.name, dto.nameRu);
+    if (name === null) throw new BadRequestException('name or nameRu is required');
     const item = await this.prisma.characteristic.create({
       data: {
-        name: dto.name,
+        name,
         nameRu: dto.nameRu ?? null,
         nameTr: dto.nameTr ?? null,
         nameFa: blankToNull(dto.nameFa),
@@ -89,11 +91,13 @@ export class CharacteristicsService {
   }
 
   async update(id: string, dto: UpdateCharacteristicDto): Promise<CharacteristicItem> {
-    await this.findOne(id);
+    const current = await this.findOne(id);
     const item = await this.prisma.characteristic.update({
       where: { id },
       data: {
-        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.name !== undefined && {
+          name: englishOrRu(dto.name, dto.nameRu ?? current.nameRu) ?? current.name,
+        }),
         ...(dto.nameRu !== undefined && { nameRu: dto.nameRu }),
         ...(dto.nameTr !== undefined && { nameTr: dto.nameTr }),
         ...(dto.nameFa !== undefined && { nameFa: blankToNull(dto.nameFa) }),
@@ -117,10 +121,12 @@ export class CharacteristicsService {
     dto: CreateCharacteristicValueDto,
   ): Promise<CharacteristicItem> {
     await this.findOne(characteristicId);
+    const value = englishOrRu(dto.value, dto.valueRu);
+    if (value === null) throw new BadRequestException('value or valueRu is required');
     await this.prisma.characteristicValue.create({
       data: {
         characteristicId,
-        value: dto.value,
+        value,
         valueRu: dto.valueRu ?? null,
         valueTr: dto.valueTr ?? null,
         valueFa: blankToNull(dto.valueFa),
@@ -143,7 +149,9 @@ export class CharacteristicsService {
     await this.prisma.characteristicValue.update({
       where: { id: valueId },
       data: {
-        ...(dto.value !== undefined && { value: dto.value }),
+        ...(dto.value !== undefined && {
+          value: englishOrRu(dto.value, dto.valueRu ?? existing.valueRu) ?? existing.value,
+        }),
         ...(dto.valueRu !== undefined && { valueRu: dto.valueRu }),
         ...(dto.valueTr !== undefined && { valueTr: dto.valueTr }),
         ...(dto.valueFa !== undefined && { valueFa: blankToNull(dto.valueFa) }),
