@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Alert, App, Button, Card, Space, Table, Tag, Tooltip } from 'antd';
 import { CheckOutlined, DollarOutlined, EditOutlined } from '@ant-design/icons';
 import type { OrderDetail, PaymentView } from '@zarify/shared-types';
+import { apiErrorMessage } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import {
   ATTEMPT_STATUS_COLORS,
   STAGE_COLORS,
-  apiErrorMessage,
   formatRubExact,
   paymentsAdminApi,
 } from '@/lib/payments';

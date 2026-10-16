@@ -5,6 +5,7 @@ import {
   Alert, App, Button, Card, Input, Progress, Select, Space, Table, Tag, Tooltip, Typography,
 } from 'antd';
 import { CheckOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { TranslationsTransfer } from '@/components/i18n/TranslationsTransfer';
 import {
@@ -99,8 +100,8 @@ export default function TranslationsPage() {
       const report = await fetchReport();
       setProvider(report.provider);
       setCoverage(report.rows);
-    } catch {
-      message.error(t('translations.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.loadError')));
     } finally {
       setCoverageLoading(false);
     }
@@ -112,8 +113,8 @@ export default function TranslationsPage() {
       const res = await fetchQueue({ entity: entityFilter, lang: langFilter, limit: QUEUE_LIMIT });
       setItems(res.items);
       setDrafts({});
-    } catch {
-      message.error(t('translations.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.loadError')));
     } finally {
       setQueueLoading(false);
     }
@@ -157,8 +158,8 @@ export default function TranslationsPage() {
         return rest;
       });
       message.success(t('translations.saved'));
-    } catch {
-      message.error(t('translations.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.saveError')));
     } finally {
       setBusyRow(null);
     }
@@ -176,8 +177,8 @@ export default function TranslationsPage() {
         stale: language.stale,
       });
       message.success(t('translations.approved'));
-    } catch {
-      message.error(t('translations.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.saveError')));
     } finally {
       setBusyRow(null);
     }

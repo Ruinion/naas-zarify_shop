@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { DeliveryZoneDto } from '@zarify/shared-types';
-import { apiDelete, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { DESTINATIONS, countryLabel, fill, type DeliveryData } from './shared';
 
@@ -39,8 +39,7 @@ export default function ZonesTab({ data, onChanged }: Props) {
       setEditing(null);
       onChanged();
     } catch (err) {
-      const text = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      message.error(typeof text === 'string' ? text : t('delivery.saveFailed'));
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -51,8 +50,8 @@ export default function ZonesTab({ data, onChanged }: Props) {
       await apiDelete(`/delivery/zones/${zone.id}`);
       message.success(t('delivery.deleted'));
       onChanged();
-    } catch {
-      message.error(t('delivery.saveFailed'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     }
   };
 

@@ -9,7 +9,7 @@ import {
   EditOutlined, KeyOutlined, LockOutlined, MoreOutlined, PlusOutlined, UnlockOutlined,
 } from '@ant-design/icons';
 import type { Country, CreatedStaffMember, StaffMember } from '@zarify/shared-types';
-import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { ALL_COUNTRIES, COUNTRY_FLAG, CountryTag } from '@/lib/regions';
 import { formatPhone } from '@/lib/formatPhone';
@@ -21,12 +21,6 @@ interface NewManagerForm {
   fullName?: string;
   phone?: string;
   countries: Country[];
-}
-
-/** The API's own message when it has one (e.g. "This email is already registered"). */
-function apiMessage(err: unknown): string | null {
-  const data = (err as { response?: { data?: { message?: unknown } } })?.response?.data;
-  return typeof data?.message === 'string' ? data.message : null;
 }
 
 /**
@@ -48,8 +42,8 @@ export default function StaffTab() {
     setLoading(true);
     try {
       setStaff(await apiGet<StaffMember[]>('/users/staff'));
-    } catch {
-      message.error(t('users.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('users.loadError')));
     } finally {
       setLoading(false);
     }
@@ -92,7 +86,7 @@ export default function StaffTab() {
         ),
       });
     } catch (err) {
-      message.error(apiMessage(err) ?? t('users.actionError'));
+      message.error(labelledApiError(err, t('users.actionError')));
     } finally {
       setSaving(false);
     }
@@ -106,7 +100,7 @@ export default function StaffTab() {
       setEditing(null);
       message.success(t('staff.countriesSaved'));
     } catch (err) {
-      message.error(apiMessage(err) ?? t('users.actionError'));
+      message.error(labelledApiError(err, t('users.actionError')));
     } finally {
       setSaving(false);
     }
@@ -122,8 +116,8 @@ export default function StaffTab() {
           await apiPatch(`/users/${member.id}/block`, { isBlocked: next });
           replace({ ...member, isBlocked: next });
           message.success(t('users.actionSuccess'));
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         }
       },
     });
@@ -136,8 +130,8 @@ export default function StaffTab() {
         try {
           const result = await apiPost<{ message: string }>(`/users/${member.id}/reset-password`, {});
           Modal.success({ title: t('users.tempPasswordMsg'), content: result.message });
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         }
       },
     });

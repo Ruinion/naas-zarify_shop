@@ -8,7 +8,7 @@ import {
   CaretDownFilled, CaretRightFilled, DeleteOutlined, EditOutlined, PlusOutlined,
 } from '@ant-design/icons';
 import { CharacteristicType, type CharacteristicItem, type CharacteristicValueItem } from '@zarify/shared-types';
-import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n, pickCharName, pickValueName } from '@/lib/i18n';
 import { TranslateInput } from '@/components/TranslateInput';
 
@@ -200,8 +200,8 @@ export default function CharacteristicsPage() {
     try {
       const data = await apiGet<CharacteristicItem[]>('/characteristics');
       setItems(data);
-    } catch {
-      message.error(t('characteristics.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('characteristics.loadError')));
     } finally {
       setLoading(false);
     }
@@ -242,8 +242,8 @@ export default function CharacteristicsPage() {
       }
       setCharModal(false);
       load();
-    } catch {
-      message.error(t('characteristics.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('characteristics.saveError')));
     } finally {
       setCharSaving(false);
     }
@@ -254,8 +254,8 @@ export default function CharacteristicsPage() {
       await apiDelete(`/characteristics/${id}`);
       message.success(t('characteristics.deleted'));
       load();
-    } catch {
-      message.error(t('characteristics.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('characteristics.deleteError')));
     }
   }
 
@@ -293,8 +293,8 @@ export default function CharacteristicsPage() {
       }
       setValueModal(false);
       load();
-    } catch {
-      message.error(t('characteristics.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('characteristics.saveError')));
     } finally {
       setValueSaving(false);
     }
@@ -305,8 +305,8 @@ export default function CharacteristicsPage() {
       await apiDelete(`/characteristics/${parentId}/values/${valueId}`);
       message.success(t('characteristics.valueDeleted'));
       load();
-    } catch {
-      message.error(t('characteristics.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('characteristics.deleteError')));
     }
   }
 

@@ -7,7 +7,7 @@ import {
 import type { MenuProps } from 'antd';
 import { CloseOutlined, MoreOutlined, LockOutlined, UnlockOutlined, KeyOutlined, SearchOutlined } from '@ant-design/icons';
 import type { AdminUserListItem, Country } from '@zarify/shared-types';
-import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
 import { ALL_COUNTRIES, COUNTRY_FLAG, CountryTag, ScopeNotice, scopeCovers, useMyScope } from '@/lib/regions';
@@ -45,8 +45,8 @@ export default function UsersPage() {
     try {
       const data = await apiGet<AdminUserListItem[]>('/users/buyers');
       setBuyers(data);
-    } catch {
-      message.error(t('users.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('users.loadError')));
     } finally {
       setLoading(false);
     }
@@ -85,8 +85,8 @@ export default function UsersPage() {
           setBuyers((prev) =>
             prev.map((u) => u.id === user.id ? { ...u, isBlocked: !isBlocked } : u),
           );
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         }
       },
     });
@@ -102,8 +102,8 @@ export default function UsersPage() {
             title: t('users.tempPasswordMsg'),
             content: result.message,
           });
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         }
       },
     });

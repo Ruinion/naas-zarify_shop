@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { App, Checkbox, Form, Input, InputNumber, Modal, Select } from 'antd';
 import type { OrderDetail, PaymentPurpose } from '@zarify/shared-types';
+import { apiErrorMessage } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import {
-  apiErrorMessage,
   dateToIso,
   formatRubExact,
   paymentsAdminApi,

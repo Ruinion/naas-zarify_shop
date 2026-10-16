@@ -11,7 +11,7 @@ import type {
   ProductVariantAxisItem,
   ProductVariantItem,
 } from '@zarify/shared-types';
-import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 
 const { Text } = Typography;
@@ -80,8 +80,8 @@ export default function VariantsBlock({ productId, allChars }: VariantsBlockProp
         initMap[axis.characteristicId] = axis.values.map((v) => v.id);
       }
       setSelectedValueIds(initMap);
-    } catch {
-      message.error(t('variants.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('variants.loadError')));
     } finally {
       setLoading(false);
     }
@@ -149,8 +149,8 @@ export default function VariantsBlock({ productId, allChars }: VariantsBlockProp
       await apiDelete(`/products/${productId}/variants/${variantId}`);
       setVariants((prev) => prev.filter((v) => v.id !== variantId));
       message.success(t('variants.deleted'));
-    } catch {
-      message.error(t('variants.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('variants.deleteError')));
     }
   }
 

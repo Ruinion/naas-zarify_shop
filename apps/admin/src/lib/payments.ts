@@ -1,4 +1,3 @@
-import { isAxiosError } from 'axios';
 import type {
   ConfirmOrderDto,
   OrderDetail,
@@ -40,20 +39,6 @@ export type NewPaymentMethod = PaymentMethodChanges & {
   provider: PaymentMethodAdmin['provider'];
   name: string;
 };
-
-/**
- * The API's own words for a failed request (Nest sends `message` as a string
- * or, for validation, a list), else the fallback. Axios's "Request failed with
- * status code 400" tells a manager nothing.
- */
-export function apiErrorMessage(error: unknown, fallback: string): string {
-  if (isAxiosError(error)) {
-    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
-    if (Array.isArray(message) && message.length > 0) return message.join('; ');
-    if (typeof message === 'string' && message.trim() !== '') return message;
-  }
-  return fallback;
-}
 
 // ─── Presentation ───
 

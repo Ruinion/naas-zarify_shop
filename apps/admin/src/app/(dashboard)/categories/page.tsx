@@ -10,7 +10,7 @@ import {
   FolderOutlined, PlusOutlined,
 } from '@ant-design/icons';
 import type { CategoryItem, SubcategoryItem, SubSubcategoryItem } from '@zarify/shared-types';
-import { apiDelete, apiGet, apiPatch, apiPatchUpload, apiPost, apiUpload } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPatchUpload, apiPost, apiUpload, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { TranslationsButton } from '@/components/i18n/TranslationsButton';
 import type { TranslatableEntity } from '@/components/i18n/translations-api';
@@ -234,8 +234,8 @@ export default function CategoriesPage() {
     try {
       const data = await apiGet<Cat[]>('/categories');
       setCategories(data);
-    } catch {
-      message.error(t('categories.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('categories.loadError')));
     } finally {
       setLoading(false);
     }
@@ -314,8 +314,8 @@ export default function CategoriesPage() {
       }
       closeModal();
       fetchCategories();
-    } catch {
-      message.error(t('categories.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('categories.saveError')));
     } finally {
       setSaving(false);
     }
@@ -332,8 +332,8 @@ export default function CategoriesPage() {
       await apiDelete(url);
       message.success(ok);
       fetchCategories();
-    } catch {
-      message.error(t('categories.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('categories.deleteError')));
     }
   };
 

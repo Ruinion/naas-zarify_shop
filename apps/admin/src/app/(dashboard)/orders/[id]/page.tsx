@@ -14,9 +14,9 @@ import {
 } from '@ant-design/icons';
 import { MapPin, Truck } from 'lucide-react';
 import type { OrderDetail, OrderItemView } from '@zarify/shared-types';
-import { apiGet, apiPatch } from '@/lib/api';
+import { apiGet, apiPatch, apiErrorMessage, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import { STAGE_COLORS, apiErrorMessage } from '@/lib/payments';
+import { STAGE_COLORS } from '@/lib/payments';
 import { PaymentsPanel } from '@/components/payments/PaymentsPanel';
 
 function openOrderMap(addr: NonNullable<OrderDetail['addressFull']>, addressText: string) {
@@ -97,7 +97,7 @@ export default function OrderDetailPage() {
   useEffect(() => {
     apiGet<OrderDetail>(`/orders/${id}`)
       .then(setOrder)
-      .catch(() => message.error(t('orders.loadError')))
+      .catch((err) => message.error(labelledApiError(err, t('orders.loadError'))))
       .finally(() => setLoading(false));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 

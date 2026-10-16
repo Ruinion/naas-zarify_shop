@@ -7,7 +7,7 @@ import {
 import { PlusOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { io, Socket } from 'socket.io-client';
 import type { AdminUserListItem, ChatMessageView, ChatThread } from '@zarify/shared-types';
-import { apiGet } from '@/lib/api';
+import { apiGet, labelledApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAdminI18n } from '@/lib/i18n';
 import { CountryTag, ScopeNotice, scopeCovers, useMyScope } from '@/lib/regions';
@@ -107,8 +107,8 @@ export default function ChatPage() {
       const data = await apiGet<ChatMessageView[]>(`/chat/messages/${encodeURIComponent(thread.partnerId)}`);
       setMessages(data);
       setThreads((prev) => prev.map((x) => (x.partnerId === thread.partnerId ? { ...x, unreadCount: 0 } : x)));
-    } catch {
-      message.error(t('chat.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('chat.loadError')));
     }
   }, [message, t]);
 
@@ -145,8 +145,8 @@ export default function ChatPage() {
         const buyer = (await loadBuyers()).find((b) => b.id === buyerId);
         if (buyer) openThread(draftThread(buyer));
         else message.warning(t('chat.buyerUnavailable'));
-      } catch {
-        message.error(t('chat.loadError'));
+      } catch (err) {
+        message.error(labelledApiError(err, t('chat.loadError')));
       }
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,7 +154,7 @@ export default function ChatPage() {
   const startNewChat = async () => {
     setPicking(true);
     if (buyers.length === 0) {
-      try { await loadBuyers(); } catch { message.error(t('users.loadError')); }
+      try { await loadBuyers(); } catch (err) { message.error(labelledApiError(err, t('users.loadError'))); }
     }
   };
 

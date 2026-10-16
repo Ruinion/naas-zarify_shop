@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Divider, Drawer, Form, Input, InputNumber, Select, Space, Switch } from 'antd';
 import type { PaymentMethodAdmin } from '@zarify/shared-types';
+import { apiErrorMessage } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import {
-  apiErrorMessage,
   paymentsAdminApi,
   type PaymentMethodChanges,
 } from '@/lib/payments';

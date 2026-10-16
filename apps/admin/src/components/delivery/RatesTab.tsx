@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Col, Empty, Form, InputNumber, Modal, Popconfirm, Row, Segmented, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import type { DeliveryRateDto, DeliveryType, DeliveryZoneDto } from '@zarify/shared-types';
-import { apiDelete, apiPut } from '@/lib/api';
+import { apiDelete, apiPut, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import {
   DELIVERY_TYPES, countryLabel, csvToRates, downloadText, fill, ratesToCsv,
@@ -76,8 +76,8 @@ export default function RatesTab({ data, onChanged }: Props) {
       message.success(t('delivery.saved'));
       setEditing(null);
       onChanged();
-    } catch {
-      message.error(t('delivery.saveFailed'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -90,8 +90,8 @@ export default function RatesTab({ data, onChanged }: Props) {
       message.success(t('delivery.deleted'));
       setEditing(null);
       onChanged();
-    } catch {
-      message.error(t('delivery.saveFailed'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     }
   };
 
@@ -103,7 +103,7 @@ export default function RatesTab({ data, onChanged }: Props) {
       onChanged();
     } catch (err) {
       const row = (err as { row?: number })?.row;
-      message.error(row ? fill(t('delivery.importBadRow'), { n: row }) : t('delivery.importFailed'));
+      message.error(row ? fill(t('delivery.importBadRow'), { n: row }) : labelledApiError(err, t('delivery.importFailed')));
     }
   };
 

@@ -6,7 +6,7 @@ import {
   Space, Switch, Table, Upload,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
-import { apiGet, apiDelete, api } from '@/lib/api';
+import { apiGet, apiDelete, api, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 
 interface Banner {
@@ -33,8 +33,8 @@ export default function BannersPage() {
     try {
       const data = await apiGet<Banner[]>('/banners/all');
       setBanners(data);
-    } catch {
-      message.error(t('banners.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('banners.loadError')));
     } finally {
       setLoading(false);
     }
@@ -81,8 +81,8 @@ export default function BannersPage() {
       form.resetFields();
       setImageFile(null);
       fetchBanners();
-    } catch {
-      message.error(t('banners.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('banners.saveError')));
     } finally {
       setSaving(false);
     }
@@ -93,8 +93,8 @@ export default function BannersPage() {
       await apiDelete(`/banners/${id}`);
       message.success(t('banners.deleted'));
       fetchBanners();
-    } catch {
-      message.error(t('banners.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('banners.deleteError')));
     }
   };
 

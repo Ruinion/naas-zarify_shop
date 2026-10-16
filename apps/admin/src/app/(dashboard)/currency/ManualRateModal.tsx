@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { App, Button, InputNumber, Modal, Space, Typography } from 'antd';
-import { apiDelete, apiPut } from '@/lib/api';
+import { apiDelete, apiPut, apiErrorMessage } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import { apiErrorMessage } from '@/lib/payments';
 
 const { Text, Paragraph } = Typography;
 

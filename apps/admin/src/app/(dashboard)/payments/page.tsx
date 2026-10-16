@@ -6,8 +6,9 @@ import type { ColumnsType } from 'antd/es/table';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { PaymentMethodAdmin } from '@zarify/shared-types';
 import { useAuth } from '@/lib/auth';
+import { apiErrorMessage } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import { apiErrorMessage, paymentsAdminApi } from '@/lib/payments';
+import { paymentsAdminApi } from '@/lib/payments';
 import { PaymentMethodDrawer } from '@/components/payments/PaymentMethodDrawer';
 
 const { Text } = Typography;

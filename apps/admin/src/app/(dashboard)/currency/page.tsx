@@ -6,9 +6,8 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { EditOutlined, GlobalOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiPost, apiErrorMessage, labelledApiError } from '@/lib/api';
 import { useAdminI18n, type Locale } from '@/lib/i18n';
-import { apiErrorMessage } from '@/lib/payments';
 import ManualRateModal from './ManualRateModal';
 
 const { Text } = Typography;
@@ -128,8 +127,8 @@ export default function CurrencyPage() {
     try {
       const res = await apiGet<CbrResponse>('/currency/cbr');
       setData(res);
-    } catch {
-      message.error(t('currency.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('currency.loadError')));
     } finally {
       setLoading(false);
     }

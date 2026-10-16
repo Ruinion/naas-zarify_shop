@@ -13,7 +13,7 @@ import {
   REGISTRATION_COUNTRIES,
   type AdminUserDetail, type AdminUserCartItem, type Country, type OrderListItem,
 } from '@zarify/shared-types';
-import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
 import { CountryTag, scopeCovers, useMyScope } from '@/lib/regions';
@@ -97,8 +97,8 @@ export default function UserDetailPage() {
           await apiPatch(`/users/${id}/block`, { isBlocked: !isBlocked });
           setDetail((prev) => prev ? { ...prev, isBlocked: !isBlocked } : prev);
           message.success(t('users.actionSuccess'));
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         } finally {
           setActionLoading(false);
         }
@@ -114,8 +114,8 @@ export default function UserDetailPage() {
         try {
           const result = await apiPost<{ message: string }>(`/users/${id}/reset-password`, {});
           Modal.success({ title: t('users.tempPasswordMsg'), content: result.message });
-        } catch {
-          message.error(t('users.actionError'));
+        } catch (err) {
+          message.error(labelledApiError(err, t('users.actionError')));
         } finally {
           setActionLoading(false);
         }
@@ -149,8 +149,8 @@ export default function UserDetailPage() {
         ...prev,
         [a.id]: { lat: parseFloat(lat).toFixed(6), lng: parseFloat(lon).toFixed(6), saving: false },
       }));
-    } catch {
-      message.error('Ошибка геокодирования');
+    } catch (err) {
+      message.error(labelledApiError(err, 'Ошибка геокодирования'));
     }
   };
 
@@ -171,8 +171,8 @@ export default function UserDetailPage() {
         : prev);
       setCoordEdits((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
       message.success('Координаты сохранены');
-    } catch {
-      message.error('Ошибка сохранения');
+    } catch (err) {
+      message.error(labelledApiError(err, 'Ошибка сохранения'));
     } finally {
       setCoordEdits((prev) => prev[a.id] ? { ...prev, [a.id]: { ...prev[a.id], saving: false } } : prev);
     }

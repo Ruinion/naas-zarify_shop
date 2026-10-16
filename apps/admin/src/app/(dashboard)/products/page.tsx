@@ -11,7 +11,7 @@ import {
 } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 import type { ProductVariantItem } from '@zarify/shared-types';
-import { apiGet, apiDelete } from '@/lib/api';
+import { apiGet, apiDelete, labelledApiError } from '@/lib/api';
 import { colors } from '@/theme';
 import { useAdminI18n } from '@/lib/i18n';
 
@@ -82,8 +82,8 @@ export default function ProductsPage() {
       const res = await apiGet<ProductsResponse>('/products', params);
       setProducts(res.data);
       setTotal(res.meta.total);
-    } catch {
-      message.error('Ошибка загрузки');
+    } catch (err) {
+      message.error(labelledApiError(err, 'Ошибка загрузки'));
     } finally {
       setLoading(false);
     }

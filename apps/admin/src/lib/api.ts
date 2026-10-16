@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -102,4 +102,43 @@ export async function apiPatchUpload<T>(url: string, formData: FormData): Promis
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return data;
+}
+
+// ─── Error text for toasts ───
+
+/** What Nest said: `message` is a string or, for validation, a list. */
+function apiErrorDetail(error: unknown): string | undefined {
+  if (!isAxiosError(error)) return undefined;
+  const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+  if (Array.isArray(message) && message.length > 0) return message.join('; ');
+  if (typeof message === 'string' && message.trim() !== '') return message;
+  return undefined;
+}
+
+/**
+ * The API's own words for a failed request, else the fallback. Axios's
+ * "Request failed with status code 400" tells a manager nothing.
+ */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return apiErrorDetail(error) ?? fallback;
+}
+
+/**
+ * "<what failed>: <why>", e.g. "Ошибка сохранения: name should not be empty".
+ * The label leads because API messages are English; without one, the HTTP
+ * status (a proxy's 413 has no JSON body) or the network failure ("Network
+ * Error", a timeout) still says more than the label alone.
+ */
+export function labelledApiError(error: unknown, label: string): string {
+  const reason = apiErrorDetail(error) ?? failureReason(error);
+  return reason ? `${label}: ${reason}` : label;
+}
+
+function failureReason(error: unknown): string | undefined {
+  if (isAxiosError(error)) {
+    return error.response ? `HTTP ${error.response.status}` : error.message || undefined;
+  }
+  // A bug after the request (or a failed `fetch`) is still worth naming; form
+  // validation rejects with a plain object and gets no suffix.
+  return error instanceof Error && error.message ? error.message : undefined;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Drawer, Empty, Input, Space, Spin, Tabs, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, TranslationOutlined } from '@ant-design/icons';
+import { labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import {
   TARGET_LANGS,
@@ -189,8 +190,8 @@ export function TranslationsDrawer({
       onChange(await saveTranslations(entity, id, buildPatch()));
       setEdits({});
       message.success(t('translations.saved'));
-    } catch {
-      message.error(t('translations.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.saveError')));
     } finally {
       setSaving(false);
     }
@@ -201,8 +202,8 @@ export function TranslationsDrawer({
     try {
       onChange(await approveTranslation(entity, id, lang));
       message.success(t('translations.approved'));
-    } catch {
-      message.error(t('translations.saveError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.saveError')));
     } finally {
       setApproving(null);
     }

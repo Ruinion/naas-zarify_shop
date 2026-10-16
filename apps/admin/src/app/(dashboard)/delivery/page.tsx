@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Spin, Tabs } from 'antd';
 import type { DeliveryRateDto, DeliveryZoneDto, WarehouseDto } from '@zarify/shared-types';
-import { apiGet } from '@/lib/api';
+import { apiGet, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import RatesTab from '@/components/delivery/RatesTab';
 import ZonesTab from '@/components/delivery/ZonesTab';
@@ -29,8 +29,8 @@ export default function DeliveryPage() {
         apiGet<DeliveryRateDto[]>('/delivery/rates'),
       ]);
       setData({ warehouses, zones, rates });
-    } catch {
-      message.error(t('delivery.loadFailed'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('delivery.loadFailed')));
     }
   }, [message, t]);
 

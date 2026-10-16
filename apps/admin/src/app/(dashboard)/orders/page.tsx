@@ -9,9 +9,9 @@ import {
 import { CloseOutlined, MoreOutlined, RightOutlined } from '@ant-design/icons';
 import type { OrderDetail, OrderListItem, OrderItemView, PaymentStage } from '@zarify/shared-types';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
-import { apiGet, apiPatch } from '@/lib/api';
+import { apiGet, apiPatch, apiErrorMessage, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import { PAYMENT_STAGES, STAGE_COLORS, apiErrorMessage, formatRubExact } from '@/lib/payments';
+import { PAYMENT_STAGES, STAGE_COLORS, formatRubExact } from '@/lib/payments';
 import { ScopeNotice } from '@/lib/regions';
 
 type AdminOrderListItem = OrderListItem & { buyer: NonNullable<OrderListItem['buyer']> };
@@ -184,8 +184,8 @@ export default function OrdersPage() {
       // below operate over the complete dataset exactly as before.
       const res = await apiGet<{ data: AdminOrderListItem[] }>('/orders');
       setOrders(res.data);
-    } catch {
-      message.error(t('orders.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('orders.loadError')));
     } finally {
       setLoading(false);
     }
@@ -221,8 +221,8 @@ export default function OrdersPage() {
     try {
       const detail = await apiGet<OrderDetail>(`/orders/${record.id}`);
       setDetailsCache((prev) => ({ ...prev, [record.id]: detail }));
-    } catch {
-      message.error(t('orders.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('orders.loadError')));
     } finally {
       setLoadingDetails((prev) => ({ ...prev, [record.id]: false }));
     }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tag } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { WarehouseDto } from '@zarify/shared-types';
-import { apiDelete, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import type { DeliveryData } from './shared';
 
@@ -42,8 +42,7 @@ export default function WarehousesTab({ data, onChanged }: Props) {
       setEditing(null);
       onChanged();
     } catch (err) {
-      const text = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      message.error(typeof text === 'string' ? text : t('delivery.saveFailed'));
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -54,8 +53,8 @@ export default function WarehousesTab({ data, onChanged }: Props) {
       await apiDelete(`/warehouses/${w.id}`);
       message.success(t('delivery.deleted'));
       onChanged();
-    } catch {
-      message.error(t('delivery.saveFailed'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('delivery.saveFailed')));
     }
   };
 

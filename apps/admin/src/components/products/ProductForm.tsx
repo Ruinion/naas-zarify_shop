@@ -7,7 +7,7 @@ import {
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, UploadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
-import { apiGet, apiPost, apiPatch, apiDelete, api } from '@/lib/api';
+import { apiGet, apiPost, apiPatch, apiDelete, api, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import type { CharacteristicItem, WarehouseDto } from '@zarify/shared-types';
 import { TranslationsButton } from '@/components/i18n/TranslationsButton';
@@ -151,7 +151,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
           }
         }
       })
-      .catch(() => message.error(t('products.loadError')))
+      .catch((err) => message.error(labelledApiError(err, t('products.loadError'))))
       .finally(() => setLoading(false));
   }, [productId, categories]);
 
@@ -262,8 +262,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
       setMedia((prev) => [...prev, ...data]);
       message.success(t('products.photoUploaded'));
       options.onSuccess?.(data);
-    } catch {
-      message.error(t('products.uploadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('products.uploadError')));
       options.onError?.();
     }
   };
@@ -273,8 +273,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
       await apiDelete(`/products/${productId}/media/${mediaId}`);
       setMedia((prev) => prev.filter((m) => m.id !== mediaId));
       message.success(t('products.fileDeleted'));
-    } catch {
-      message.error(t('products.deleteError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('products.deleteError')));
     }
   };
 

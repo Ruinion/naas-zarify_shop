@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { App, Button, Space, Tooltip, Upload } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import { labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { parseCsv, toCsv, type ParsedCsv } from './csv';
 import {
@@ -122,8 +123,8 @@ export function TranslationsTransfer({ entity, lang, onImported }: TranslationsT
         toCsv(buildColumns(data.fields), rows),
       );
       message.success(`${t('translations.exportDone')} ${data.rows.length}`);
-    } catch {
-      message.error(t('translations.loadError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.loadError')));
     } finally {
       setExporting(false);
     }
@@ -160,8 +161,8 @@ export function TranslationsTransfer({ entity, lang, onImported }: TranslationsT
         message.success(`${t('translations.importDone')} ${result.applied}`);
       }
       onImported();
-    } catch {
-      message.error(t('translations.importError'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('translations.importError')));
     } finally {
       setImporting(false);
     }
