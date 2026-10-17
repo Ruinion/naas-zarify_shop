@@ -1,5 +1,5 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { formatInCurrency } from '@/lib/usePrice';
+import { formatInCurrency, formatMoney } from '@/lib/usePrice';
 import type { CurrencyRate } from '@/store/currency';
 
 // usePrice() is a thin zustand subscription around formatInCurrency(); the
@@ -32,5 +32,33 @@ describe('formatInCurrency', () => {
 
   it('renders an em dash for a non-finite amount', () => {
     expect(formatInCurrency(Number.NaN, [rub, usd], 'USD')).toBe('—');
+  });
+});
+
+// Catalog prices are yuan: a product entered at 100 is 100 ¥, not 100 ₽.
+describe('formatMoney from yuan', () => {
+  it('shows a yuan price as itself when the buyer browses in yuan', () => {
+    expect(formatMoney(100, 'CNY', [rub, cny], 'CNY')).toBe('100.00 ¥');
+  });
+
+  it('converts a yuan price into roubles at the yuan rate', () => {
+    expect(formatMoney(100, 'CNY', [rub, cny], 'RUB')).toBe('1 100 ₽');
+  });
+
+  it('converts a yuan price into any other display currency through the rouble', () => {
+    // 100 ¥ × 11 = 1100 ₽ = 13.75 $
+    expect(formatMoney(100, 'CNY', [rub, usd, cny], 'USD')).toBe('13.75 $');
+  });
+
+  it('stays in yuan while the yuan rate is not loaded', () => {
+    expect(formatMoney(100, 'CNY', [rub], 'RUB')).toBe('100.00 ¥');
+  });
+
+  it('stays in yuan when the display currency has no rate', () => {
+    expect(formatMoney(100, 'CNY', [rub, cny], 'TRY')).toBe('100.00 ¥');
+  });
+
+  it('formats rouble amounts exactly as formatInCurrency does', () => {
+    expect(formatMoney(1100, 'RUB', [rub, cny], 'CNY')).toBe(formatInCurrency(1100, [rub, cny], 'CNY'));
   });
 });

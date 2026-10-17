@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
 import { OrdersService } from './orders.service';
 import { PaymentSettingsService } from '../payments/payment-settings.service';
@@ -8,6 +13,7 @@ import type { CartService } from '../cart/cart.service';
 import type { DeliveryService } from '../delivery/delivery.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { RatingsService } from '../ratings/ratings.service';
+import type { CurrencyService } from '../currency/currency.service';
 import { StaffScopeService } from '../access/staff-scope.service';
 
 /** The owner's view: every country. Regional rules have their own spec. */
@@ -24,24 +30,27 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
   let cart: { getCart: jest.Mock };
   let delivery: { priceForOrder: jest.Mock };
   let notifications: { create: jest.Mock };
+  let currency: { rateToRub: jest.Mock };
   let buyerId: string;
   let managerId: string;
+
+  /** A cart line as CartService.getCart returns it: prices in yuan. */
+  const cartLine = (overrides: Record<string, unknown> = {}) => ({
+    product: { id: 'p1', name: 'Футболка', sku: 'TS-1', minOrderQty: 1 },
+    variant: null,
+    variantLabel: null,
+    quantity: 100,
+    unitPrice: 95,
+    total: 9500,
+    ...overrides,
+  });
 
   beforeEach(() => {
     db = new FakePrisma();
     db.settings = { id: 1, depositPercent: new Decimal(5) };
     cart = {
       getCart: jest.fn().mockResolvedValue({
-        items: [
-          {
-            product: { id: 'p1', name: 'Футболка', sku: 'TS-1' },
-            variant: null,
-            variantLabel: null,
-            quantity: 100,
-            unitPrice: 95,
-            total: 9500,
-          },
-        ],
+        items: [cartLine()],
         subtotal: 9500,
         totalWeight: 20,
         totalVolume: 0.5,
@@ -49,6 +58,9 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
     };
     delivery = { priceForOrder: jest.fn().mockResolvedValue({ cost: 500, breakdown: null }) };
     notifications = { create: jest.fn().mockResolvedValue(undefined) };
+    // One rouble per yuan keeps the deposit arithmetic below readable; the
+    // conversion itself has its own tests.
+    currency = { rateToRub: jest.fn().mockResolvedValue(1) };
     service = new OrdersService(
       db as unknown as PrismaService,
       cart as unknown as CartService,
@@ -57,6 +69,7 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       new PaymentSettingsService(db as unknown as PrismaService),
       { myRatings: jest.fn().mockResolvedValue(new Map()) } as unknown as RatingsService,
       allAccess as unknown as StaffScopeService,
+      currency as unknown as CurrencyService,
     );
     buyerId = db.addUser().id;
     managerId = db.addUser({ role: 'MANAGER' }).id;
@@ -114,6 +127,111 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       await expect(
         service.create(buyerId, { addressId: address.id, country: 'TR', deliveryType: 'TRUCK' }),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('create — yuan catalog, rouble order', () => {
+    beforeEach(() => {
+      currency.rateToRub.mockResolvedValue(11.0763);
+      cart.getCart.mockResolvedValue({
+        items: [
+          cartLine({ quantity: 12, unitPrice: 100, total: 1200 }),
+          cartLine({
+            product: { id: 'p2', name: 'Худи', sku: 'HD-1', minOrderQty: 6 },
+            variant: { id: 'v1', sku: 'HD-1-RED', minOrderQty: 6 },
+            variantLabel: 'Цвет: Красный',
+            quantity: 6,
+            unitPrice: 39.2,
+            total: 235.2,
+          }),
+        ],
+        subtotal: 1435.2,
+        totalWeight: 5,
+        totalVolume: 0.1,
+      });
+    });
+
+    test('converts every line to roubles at the shop rate and stores that rate', async () => {
+      const address = db.addAddress({ userId: buyerId });
+
+      const order = await service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' });
+
+      expect(currency.rateToRub).toHaveBeenCalledWith('CNY');
+      const lines = db.orderItems.filter((line) => line.orderId === order.id);
+      // 100 ¥ × 11.0763 = 1107.63 ₽; 39.20 ¥ × 11.0763 = 434.19 ₽
+      expect(lines.map((l) => [l.unitPrice.toFixed(2), l.total.toFixed(2)])).toEqual([
+        ['1107.63', '13291.56'],
+        ['434.19', '2605.14'],
+      ]);
+      const row = db.findOrder(order.id);
+      expect(row.subtotal.toFixed(2)).toBe('15896.70');
+      expect(row.total.toFixed(2)).toBe('16396.70'); // + 500 ₽ delivery
+      expect(row.depositAmount.toFixed(2)).toBe('819.84'); // 5 %
+      expect(row.currency).toBe('RUB');
+      expect(row.catalogRate.toString()).toBe('11.0763');
+    });
+
+    test('tells the buyer the rouble amounts', async () => {
+      const address = db.addAddress({ userId: buyerId });
+
+      await service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' });
+
+      expect(notifications.create).toHaveBeenCalledWith(
+        buyerId,
+        expect.objectContaining({
+          body: expect.stringContaining('16396.70 RUB'),
+          metadata: expect.objectContaining({ total: 16396.7, depositAmount: 819.84, currency: 'RUB' }),
+        }),
+      );
+    });
+
+    test('places no order while the shop has no yuan rate', async () => {
+      currency.rateToRub.mockRejectedValue(new ServiceUnavailableException('no rate'));
+      const address = db.addAddress({ userId: buyerId });
+
+      await expect(
+        service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(db.orders).toEqual([]);
+      expect(db.clearedCarts).toEqual([]);
+    });
+
+    test('refuses a line that is not a whole number of lots, naming the product', async () => {
+      cart.getCart.mockResolvedValue({
+        items: [cartLine({ product: { id: 'p1', name: 'Футболка', sku: 'TS-1', minOrderQty: 12 }, quantity: 13 })],
+        subtotal: 1235,
+        totalWeight: 1,
+        totalVolume: 0.01,
+      });
+      const address = db.addAddress({ userId: buyerId });
+
+      const attempt = service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' });
+
+      await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' }),
+      ).rejects.toThrow(/TS-1.*multiple of 12/);
+      expect(db.orders).toEqual([]);
+    });
+
+    test("checks a variant line against the variant's own lot", async () => {
+      cart.getCart.mockResolvedValue({
+        items: [
+          cartLine({
+            product: { id: 'p2', name: 'Худи', sku: 'HD-1', minOrderQty: 12 },
+            variant: { id: 'v1', sku: 'HD-1-RED', minOrderQty: 5 },
+            quantity: 10,
+          }),
+        ],
+        subtotal: 950,
+        totalWeight: 1,
+        totalVolume: 0.01,
+      });
+      const address = db.addAddress({ userId: buyerId });
+
+      await expect(
+        service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' }),
+      ).resolves.toBeDefined();
     });
   });
 
@@ -343,6 +461,7 @@ describe('OrdersService — regional managers', () => {
       new PaymentSettingsService(db as unknown as PrismaService),
       { myRatings: jest.fn().mockResolvedValue(new Map()) } as unknown as RatingsService,
       new StaffScopeService(db as unknown as PrismaService),
+      {} as CurrencyService,
     );
   });
 

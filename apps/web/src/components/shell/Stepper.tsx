@@ -2,16 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@zarify/ui';
+import { lotSize, maxLotQuantity, roundToLot, stepLot } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { IonIcon } from './IonIcon';
-
-/** Mirrors the cart store's ceiling so a typed quantity never exceeds it. */
-export const MAX_QUANTITY = 9999;
-
-export function clampQuantity(raw: number, min: number): number {
-  if (!Number.isFinite(raw)) return min;
-  return Math.min(MAX_QUANTITY, Math.max(min, Math.floor(raw)));
-}
 
 /** Persian / Arabic keyboards emit their own digits; normalise before parsing. */
 export function toAsciiDigits(value: string): string {
@@ -21,8 +14,11 @@ export function toAsciiDigits(value: string): string {
 
 interface StepperProps {
   value: number;
-  /** The B2B minimum: a line never drops below it. */
-  min: number;
+  /**
+   * The B2B lot (minimum order quantity): the line is always a whole number of
+   * lots — − and + move one lot, a typed number rounds to the nearest lot.
+   */
+  lot: number;
   /** When the line is already in the cart, hitting the minimum removes it. */
   inCart?: boolean;
   onChange: (next: number) => void;
@@ -39,7 +35,7 @@ interface StepperProps {
  */
 export function Stepper({
   value,
-  min,
+  lot: rawLot,
   inCart = false,
   onChange,
   onRemove,
@@ -47,6 +43,7 @@ export function Stepper({
   className,
 }: StepperProps) {
   const { t } = useI18n();
+  const lot = lotSize(rawLot);
   const [text, setText] = useState(String(value));
 
   // Keep the typed text in sync when the value changes from outside
@@ -55,14 +52,14 @@ export function Stepper({
     setText(String(value));
   }, [value]);
 
-  const atMinimum = value <= min;
+  const atMinimum = value <= lot;
   const showTrash = inCart && atMinimum;
   const canDecrement = inCart || !atMinimum;
-  const canIncrement = value < MAX_QUANTITY;
+  const canIncrement = value < maxLotQuantity(lot);
 
   const commitTyped = () => {
     const parsed = Number.parseInt(text, 10);
-    const next = clampQuantity(parsed, min);
+    const next = roundToLot(parsed, lot);
     setText(String(next));
     if (next !== value) onChange(next);
   };
@@ -72,7 +69,7 @@ export function Stepper({
       onRemove?.();
       return;
     }
-    if (canDecrement) onChange(clampQuantity(value - 1, min));
+    if (canDecrement) onChange(stepLot(value, lot, -1));
   };
 
   const footer = size === 'footer';
@@ -120,7 +117,7 @@ export function Stepper({
       />
       <button
         type="button"
-        onClick={() => canIncrement && onChange(clampQuantity(value + 1, min))}
+        onClick={() => canIncrement && onChange(stepLot(value, lot, 1))}
         disabled={!canIncrement}
         aria-label={t('shell.increase')}
         className={buttonClass}

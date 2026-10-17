@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
-import { ProductStatus } from '@zarify/shared-types';
+import { ProductStatus, ceilToLot, roundToLot } from '@zarify/shared-types';
 import { cartApi, productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -23,7 +23,7 @@ import { RatingSummary } from '@/components/rating/RatingStars';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { HeaderAction, StackHeader } from '@/components/shell/StackHeader';
-import { Stepper, clampQuantity } from '@/components/shell/Stepper';
+import { Stepper } from '@/components/shell/Stepper';
 import { StickyFooter } from '@/components/shell/StickyFooter';
 
 interface ProductMobileProps {
@@ -117,7 +117,7 @@ function Gallery({ images, alt }: { images: string[]; alt: string }) {
  * steppers; the CTA adds every chosen line.
  */
 export function ProductMobile({ id }: ProductMobileProps) {
-  const { t, formatPrice, locale } = useI18n();
+  const { t, formatCatalogPrice, locale } = useI18n();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const removeItem = useCartStore((s) => s.removeItem);
@@ -225,7 +225,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
   }, 0);
 
   const setQuantity = (next: number) => {
-    const clamped = clampQuantity(next, minQty);
+    const clamped = roundToLot(next, minQty);
     if (cartItem) {
       void updateQuantity(product.id, clamped, null);
     } else {
@@ -303,7 +303,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
             {totalVariantQty > 0 ? ` (${totalVariantQty})` : ''}
           </span>
           {totalVariantQty > 0 ? (
-            <span className="t-price text-base leading-5 text-ink">{formatPrice(totalVariantSubtotal)}</span>
+            <span className="t-price text-base leading-5 text-ink">{formatCatalogPrice(totalVariantSubtotal)}</span>
           ) : null}
         </button>
       );
@@ -325,15 +325,15 @@ export function ProductMobile({ id }: ProductMobileProps) {
       <button
         type="button"
         onClick={handleAddToCart}
-        aria-label={`${t('shell.productAddToCart')}, ${formatPrice(total)}`}
+        aria-label={`${t('shell.productAddToCart')}, ${formatCatalogPrice(total)}`}
         data-testid="add-to-cart"
         className="flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink active:opacity-85"
       >
         {/* Stacked: label / total / "qty × unit", so an 8-digit amount never truncates. */}
         <span className="t-strong text-[15px] leading-[18px]">{t('shell.productAddToCart')}</span>
-        <span className="t-price text-base leading-5 text-ink">{formatPrice(total)}</span>
+        <span className="t-price text-base leading-5 text-ink">{formatCatalogPrice(total)}</span>
         <span className="t-label text-[11px] leading-[14px] opacity-70">
-          {interpolate(t('shell.productPerUnitLine'), { qty: quantity, price: formatPrice(unitPrice) })}
+          {interpolate(t('shell.productPerUnitLine'), { qty: quantity, price: formatCatalogPrice(unitPrice) })}
         </span>
       </button>
     );
@@ -363,7 +363,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
           line carries the B2B minimum and the stock state. */}
       <div className="px-4 pt-4">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="t-price text-[30px] leading-9 tracking-tight">{formatPrice(unitPrice)}</span>
+          <span className="t-price text-[30px] leading-9 tracking-tight">{formatCatalogPrice(unitPrice)}</span>
           <span className="t-label text-base text-cream-dim">{t('shell.perUnit')}</span>
           {discounted && discountPct > 0 ? (
             <span className="t-title self-center rounded-full bg-primary/20 px-2 py-0.5 text-xs text-primary-light">
@@ -389,7 +389,8 @@ export function ProductMobile({ id }: ProductMobileProps) {
                 <button
                   key={`${tier.minQty}-${tier.price}`}
                   type="button"
-                  onClick={() => !hasVariants && setQuantity(tier.minQty)}
+                  // A tier from 50 with a lot of 12 starts paying off at 60.
+                  onClick={() => !hasVariants && setQuantity(ceilToLot(tier.minQty, minQty))}
                   aria-pressed={active}
                   className={cn(
                     't-label min-h-11 rounded-xl border-[1.5px] px-3 py-2.5 text-[13px] tabular-nums transition-colors',
@@ -398,7 +399,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
                       : 'border-border bg-surface text-cream',
                   )}
                 >
-                  {interpolate(t('shell.tierChip'), { units: units(tier.minQty), price: formatPrice(tier.price) })}
+                  {interpolate(t('shell.tierChip'), { units: units(tier.minQty), price: formatCatalogPrice(tier.price) })}
                 </button>
               );
             })}
@@ -418,7 +419,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
                 <li key={v.id} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="t-label truncate text-sm text-cream">{variantLabel(v)}</p>
-                    <p className="t-price text-[13px]">{formatPrice(v.price)}</p>
+                    <p className="t-price text-[13px]">{formatCatalogPrice(v.price)}</p>
                   </div>
                   {!available ? (
                     <span className="t-body text-xs text-cream-dim">{t('shell.outOfStock')}</span>
@@ -435,7 +436,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
                     <Stepper
                       size="row"
                       value={qty}
-                      min={vMin}
+                      lot={vMin}
                       inCart
                       onChange={(next) => setVariantQty((prev) => ({ ...prev, [v.id]: next }))}
                       onRemove={() => setVariantQty((prev) => ({ ...prev, [v.id]: 0 }))}
@@ -480,7 +481,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
           {inStock && !hasVariants ? (
             <Stepper
               value={quantity}
-              min={minQty}
+              lot={minQty}
               inCart={Boolean(cartItem)}
               onChange={setQuantity}
               onRemove={handleRemove}

@@ -340,6 +340,11 @@ export default function OrderDetailPage() {
                   <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                     {formatRub(order.subtotal)}
                   </div>
+                  {order.catalogRate ? (
+                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                      {t('orders.catalogRate').replace('{rate}', String(order.catalogRate))}
+                    </div>
+                  ) : null}
                 </div>
                 <div style={{ padding: '10px 16px' }}>
                   <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 2 }}>

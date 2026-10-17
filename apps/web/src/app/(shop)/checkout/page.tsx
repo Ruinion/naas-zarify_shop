@@ -14,13 +14,14 @@ import type { DeliveryType } from '@zarify/shared-types';
 import { addressApi, ordersApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
+import { roundMoney } from '@/lib/pricing';
 import { optionFor, transitDays, useDeliveryQuote } from '@/lib/useDeliveryQuote';
 import { useShell } from '@/components/shell/ShellProvider';
 
 export default function CheckoutPage() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, formatCatalogPrice } = useI18n();
   const router = useRouter();
-  const { items, total, clearCart, totalWeight, totalVolume, hasSynced } = useCartStore();
+  const { items, total, settlement, clearCart, totalWeight, totalVolume, hasSynced } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isAuthReady = useAuthStore((s) => s.isReady);
   const { isMobile, ready: shellReady } = useShell();
@@ -76,7 +77,11 @@ export default function CheckoutPage() {
     { type: 'AIR',     icon: Plane, label: t('checkout.deliveryAir') },
   ] as const;
   const deliveryFee = selectedOption?.available ? selectedOption.cost ?? 0 : 0;
-  const grandTotal = cartTotal + deliveryFee;
+  // The cart is priced in yuan, delivery and the order in roubles: the goods
+  // enter the total as the server's rouble settlement, the amount the order
+  // will charge. Without it (no rate yet) there is no total to promise.
+  const goodsRub = settlement?.subtotal ?? null;
+  const grandTotal = goodsRub === null ? null : roundMoney(goodsRub + deliveryFee);
   const noOptions = quote.status === 'done' && !quote.quote.options.some((o) => o.available);
 
   const handleAddAddress = async (newAddr: SavedAddress) => {
@@ -340,7 +345,9 @@ export default function CheckoutPage() {
           <div className="mt-4 space-y-2 border-t border-primary/5 pt-4 text-sm">
             <div className="flex justify-between">
               <span className="text-cream/40">{t('checkout.subtotal')}</span>
-              <span className="font-semibold text-cream">{formatPrice(cartTotal)}</span>
+              <span className="font-semibold text-cream">
+                {goodsRub !== null ? formatPrice(goodsRub) : formatCatalogPrice(cartTotal)}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-cream/40">{t('checkout.delivery')}</span>
@@ -349,7 +356,9 @@ export default function CheckoutPage() {
           </div>
           <div className="mt-4 flex justify-between border-t border-primary/10 pt-4">
             <span className="text-base font-bold text-cream">{t('checkout.total')}</span>
-            <span className="font-display text-xl font-medium text-primary">{formatPrice(grandTotal)}</span>
+            <span className="font-display text-xl font-medium text-primary">
+              {grandTotal !== null ? formatPrice(grandTotal) : '…'}
+            </span>
           </div>
           <Button className="mt-6 w-full" size="lg" disabled={isSubmitting || !selectedAddress || !selectedOption?.available} onClick={handleSubmit}>
             {isSubmitting ? t('checkout.placing') : t('checkout.placeOrder')}

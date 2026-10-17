@@ -91,10 +91,10 @@ describe('cart store', () => {
       expect(useCartStore.getState().items[0].quantity).toBe(10);
     });
 
-    it('floors fractional quantities to whole units', () => {
+    it('rounds fractional quantities to the nearest whole unit', () => {
       useCartStore.getState().addItem(p1, 3.9);
 
-      expect(useCartStore.getState().items[0].quantity).toBe(3);
+      expect(useCartStore.getState().items[0].quantity).toBe(4);
     });
 
     it('creates a separate entry for a different product', () => {
@@ -198,6 +198,54 @@ describe('cart store', () => {
       useCartStore.getState().updateQuantity('missing', 5);
 
       expect(useCartStore.getState().items[0].quantity).toBe(1);
+    });
+  });
+
+  // A line is a whole number of lots of the minimum order quantity: the API
+  // refuses 13 of a lot of 12, so the store never holds such a line.
+  describe('whole lots', () => {
+    const dozen = makeProduct({ id: 'p12', name: 'Dozen pack', minOrderQty: 12 });
+
+    it('rounds an added quantity to the nearest lot', () => {
+      useCartStore.getState().addItem(dozen, 13);
+      useCartStore.getState().addItem(bulk, 15);
+
+      expect(useCartStore.getState().items.map((i) => i.quantity)).toEqual([12, 20]);
+    });
+
+    it('adding to a line keeps it in whole lots', () => {
+      useCartStore.getState().addItem(dozen, 24);
+      useCartStore.getState().addItem(dozen, 12);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(36);
+    });
+
+    it('a changed quantity rounds to the nearest lot', () => {
+      useCartStore.getState().addItem(dozen);
+      const { id } = useCartStore.getState().items[0];
+
+      useCartStore.getState().updateQuantity(id, 30);
+      expect(useCartStore.getState().items[0].quantity).toBe(36);
+
+      useCartStore.getState().updateQuantity(id, 25);
+      expect(useCartStore.getState().items[0].quantity).toBe(24);
+    });
+
+    it('the ceiling is the largest whole number of lots under it', () => {
+      useCartStore.getState().addItem(dozen, 9999);
+
+      expect(useCartStore.getState().items[0].quantity).toBe(9996);
+    });
+
+    it('a cart saved before lots were enforced is rounded to whole lots on load', () => {
+      const migrate = useCartStore.persist.getOptions().migrate!;
+
+      const migrated = migrate(
+        { items: [{ id: 'old', product: dozen, quantity: 13 }, { id: 'ok', product: bulk, quantity: 40 }] },
+        1,
+      ) as { items: Array<{ quantity: number }> };
+
+      expect(migrated.items.map((i) => i.quantity)).toEqual([12, 40]);
     });
   });
 

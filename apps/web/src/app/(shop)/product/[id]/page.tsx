@@ -9,7 +9,7 @@ import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
-import { ProductStatus } from '@zarify/shared-types';
+import { ProductStatus, ceilToLot, roundToLot, stepLot } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { ProductMobile } from '@/components/product/ProductMobile';
 import { RatingSummary } from '@/components/rating/RatingStars';
@@ -24,7 +24,7 @@ export default function ProductDetailPage() {
 }
 
 function ProductDesktop({ id }: { id: string }) {
-  const { t, formatPrice, locale } = useI18n();
+  const { t, formatCatalogPrice, locale } = useI18n();
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const syncCart = useCartStore((s) => s.syncWithServer);
@@ -350,7 +350,8 @@ function ProductDesktop({ id }: { id: string }) {
                           ) : (
                             <div className="flex items-center gap-1">
                               <button
-                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty - 1 < variantMin ? 0 : currentQty - 1 }))}
+                                // One lot down; below one lot the variant leaves the selection.
+                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty <= variantMin ? 0 : stepLot(currentQty, variantMin, -1) }))}
                                 className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
                               >
                                 <Minus className="h-3 w-3" />
@@ -369,16 +370,16 @@ function ProductDesktop({ id }: { id: string }) {
                                 onBlur={(e) => {
                                   if (!variant) return;
                                   const raw = parseInt(e.target.value || '0', 10);
-                                  if (isNaN(raw) || raw <= 0) {
-                                    setVariantQty((prev) => ({ ...prev, [variant.id]: 0 }));
-                                  } else if (raw < variantMin) {
-                                    setVariantQty((prev) => ({ ...prev, [variant.id]: variantMin }));
-                                  }
+                                  // Whole lots only: a typed number rounds to the nearest lot.
+                                  setVariantQty((prev) => ({
+                                    ...prev,
+                                    [variant.id]: isNaN(raw) || raw <= 0 ? 0 : roundToLot(raw, variantMin),
+                                  }));
                                 }}
                                 className="w-8 rounded border border-primary/15 bg-surface px-1 py-0.5 text-center text-sm tabular-nums text-cream outline-none focus:border-primary/50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               />
                               <button
-                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty + 1 }))}
+                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: stepLot(currentQty, variantMin, 1) }))}
                                 className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
                               >
                                 <Plus className="h-3 w-3" />
@@ -399,7 +400,8 @@ function ProductDesktop({ id }: { id: string }) {
       {/* ── DISCOUNT BLOCK ───────────────────────────────────────────── */}
       {product.priceTiers && product.priceTiers.length > 0 && (() => {
         const currentTierIndex = hasVariants ? variantActiveTierIndex : activeTierIndex;
-        const handleTierClick = hasVariants ? undefined : (qty: number) => setQuantity(qty);
+        // A tier from 50 with a lot of 12 starts paying off at 60.
+        const handleTierClick = hasVariants ? undefined : (qty: number) => setQuantity(ceilToLot(qty, minQty));
         return (
           <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
             <div>
@@ -417,7 +419,7 @@ function ProductDesktop({ id }: { id: string }) {
                       : 'bg-surface-elevated text-cream/60'
                   }`}
                 >
-                  {minQty}+ {t('product.units')}: {formatPrice(product.basePrice)}
+                  {minQty}+ {t('product.units')}: {formatCatalogPrice(product.basePrice)}
                 </button>
                 {product.priceTiers.map((tier, i) => (
                   <button
@@ -431,7 +433,7 @@ function ProductDesktop({ id }: { id: string }) {
                         : 'bg-surface-elevated text-cream/60'
                     }`}
                   >
-                    {tier.minQty}+ {t('product.units')}: {formatPrice(tier.price)}
+                    {tier.minQty}+ {t('product.units')}: {formatCatalogPrice(tier.price)}
                   </button>
                 ))}
               </div>
@@ -469,13 +471,13 @@ function ProductDesktop({ id }: { id: string }) {
                     <td className="py-2.5 tabular-nums text-cream/30">{idx + 1}</td>
                     <td className="py-2.5 text-cream/70">{line.label}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums text-cream/50">
-                      {formatPrice(line.unitPrice)}
+                      {formatCatalogPrice(line.unitPrice)}
                     </td>
                     <td className="py-2.5 pr-3 text-right tabular-nums text-cream">
                       {line.qty} {t('product.units')}
                     </td>
                     <td className="py-2.5 text-right tabular-nums font-medium text-primary">
-                      {formatPrice(line.total)}
+                      {formatCatalogPrice(line.total)}
                     </td>
                   </tr>
                 ))}
@@ -491,7 +493,7 @@ function ProductDesktop({ id }: { id: string }) {
                   </td>
                   <td className="pt-4 text-right">
                     <span className="text-base font-bold tabular-nums text-primary">
-                      {formatPrice(totalVariantSubtotal)}
+                      {formatCatalogPrice(totalVariantSubtotal)}
                     </span>
                   </td>
                 </tr>
@@ -514,15 +516,15 @@ function ProductDesktop({ id }: { id: string }) {
                 <td className="py-2.5 tabular-nums text-cream/30">1</td>
                 <td className="py-2.5 text-cream/70">{product.name}</td>
                 <td className="py-2.5 pr-3 text-right tabular-nums text-cream/50">
-                  {formatPrice(effectivePrice)}
+                  {formatCatalogPrice(effectivePrice)}
                 </td>
                 <td className="py-2.5 pr-3 text-right">
                   <div className="flex justify-end">
-                    <QuantityInput value={quantity} min={minQty} onChange={setQuantity} />
+                    <QuantityInput value={quantity} lot={minQty} onChange={setQuantity} />
                   </div>
                 </td>
                 <td className="py-2.5 text-right tabular-nums font-medium text-primary">
-                  {formatPrice(subtotal)}
+                  {formatCatalogPrice(subtotal)}
                 </td>
               </tr>
             </tbody>
@@ -537,7 +539,7 @@ function ProductDesktop({ id }: { id: string }) {
                 </td>
                 <td className="pt-4 text-right">
                   <span className="text-base font-bold tabular-nums text-primary">
-                    {formatPrice(subtotal)}
+                    {formatCatalogPrice(subtotal)}
                   </span>
                 </td>
               </tr>

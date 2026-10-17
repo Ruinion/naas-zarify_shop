@@ -25,7 +25,7 @@ interface AuthState {
 /** Empty the local mirror of the signed-in buyer's server cart, so it isn't
  *  left on screen (or merged into the next account) after they leave. */
 function resetCart() {
-  useCartStore.setState({ items: [], totalWeight: 0, totalVolume: 0, hasSynced: false });
+  useCartStore.setState({ items: [], settlement: null, totalWeight: 0, totalVolume: 0, hasSynced: false });
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({

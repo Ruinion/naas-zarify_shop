@@ -26,7 +26,8 @@ import { toAsciiDigits } from '@/lib/formatters';
 import { resolveAppLanguage } from '@/lib/language';
 import { queryKeys } from '@/lib/queryKeys';
 import { directional, isolateLTR, leading, tracking } from '@/lib/rtl';
-import { usePrice } from '@/lib/usePrice';
+import { maxLotQuantity, roundToLot, ceilToLot, stepLot } from '@zarify/shared-types';
+import { useCatalogPrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { formatRating, ratingCountLabel } from '@/lib/rating';
 import { ImageGallery } from '@/components/ImageGallery';
@@ -40,9 +41,6 @@ import { useToast } from '@/components/Toast';
 const HEADER_HEIGHT = 44;
 // Breathing room between the measured sticky footer and the toast pill.
 const TOAST_FOOTER_GAP = 8;
-// Mirrors the cart store's ceiling so the draft quantity never exceeds what
-// the store would accept once the line is added.
-const MAX_QUANTITY = 9999;
 // Prototype footer stepper: 48pt-wide buttons in a 52pt-tall soft box.
 const STEPPER_BUTTON_WIDTH = 48;
 const STEPPER_HEIGHT = 52;
@@ -50,14 +48,10 @@ const CTA_HEIGHT = 52;
 const THUMB_SIZE = 72;
 const HEADER_BUTTON_SIZE = 44;
 
-function clampQuantity(raw: number, min: number): number {
-  if (!Number.isFinite(raw)) return min;
-  return Math.min(MAX_QUANTITY, Math.max(min, Math.floor(raw)));
-}
-
 interface FooterStepperProps {
   value: number;
-  min: number;
+  /** The B2B lot (minimum order quantity): the value is always whole lots. */
+  lot: number;
   /** When the line is already in the cart, hitting the minimum removes it. */
   inCart: boolean;
   onDecrement: () => void;
@@ -66,11 +60,12 @@ interface FooterStepperProps {
 }
 
 /**
- * Prototype footer stepper: [−][ qty ][+] in one soft box. The middle is a
- * number-pad input so a buyer can type "500" instead of tapping fifty times;
- * the decrement turns into a trash icon once a cart line sits at its minimum.
+ * Prototype footer stepper: [−][ qty ][+] in one soft box; − and + move one
+ * lot. The middle is a number-pad input so a buyer can type "500" instead of
+ * tapping; it rounds to the nearest lot. The decrement turns into a trash icon
+ * once a cart line sits at its minimum.
  */
-function FooterStepper({ value, min, inCart, onDecrement, onIncrement, onCommit }: FooterStepperProps) {
+function FooterStepper({ value, lot, inCart, onDecrement, onIncrement, onCommit }: FooterStepperProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(String(value));
 
@@ -80,14 +75,14 @@ function FooterStepper({ value, min, inCart, onDecrement, onIncrement, onCommit 
     setText(String(value));
   }, [value]);
 
-  const atMinimum = value <= min;
+  const atMinimum = value <= lot;
   const showTrash = inCart && atMinimum;
   const canDecrement = inCart || !atMinimum;
-  const canIncrement = value < MAX_QUANTITY;
+  const canIncrement = value < maxLotQuantity(lot);
 
   const commitTypedValue = () => {
     const parsed = Number.parseInt(text, 10);
-    const next = clampQuantity(parsed, min);
+    const next = roundToLot(parsed, lot);
     setText(String(next));
     if (next !== value) onCommit(next);
   };
@@ -143,7 +138,8 @@ export default function ProductScreen() {
   const language = resolveAppLanguage(i18n.language);
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const price = usePrice();
+  // Every price on this screen is a catalog price (yuan).
+  const price = useCatalogPrice();
   const addItem = useCartStore((s) => s.addItem);
   const removeItem = useCartStore((s) => s.removeItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -270,7 +266,7 @@ export default function ProductScreen() {
   const descriptionFont = contentFontFamily(product.descriptionLang);
 
   const setQuantity = (next: number) => {
-    const clamped = clampQuantity(next, minQty);
+    const clamped = roundToLot(next, minQty);
     if (cartItem) {
       updateQuantity(cartItem.id, clamped);
     } else {
@@ -285,10 +281,10 @@ export default function ProductScreen() {
       setDraftQty(minQty);
       return;
     }
-    setQuantity(quantity - 1);
+    setQuantity(stepLot(quantity, minQty, -1));
   };
 
-  const handleIncrement = () => setQuantity(quantity + 1);
+  const handleIncrement = () => setQuantity(stepLot(quantity, minQty, 1));
 
   const handleAddToCart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -430,7 +426,8 @@ export default function ProductScreen() {
                   <TouchableOpacity
                     key={`${tier.minQty}-${tier.price}`}
                     style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setQuantity(tier.minQty)}
+                    // A tier from 50 with a lot of 12 starts paying off at 60.
+                    onPress={() => setQuantity(ceilToLot(tier.minQty, minQty))}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
@@ -504,7 +501,7 @@ export default function ProductScreen() {
           {inStock && (
             <FooterStepper
               value={quantity}
-              min={minQty}
+              lot={minQty}
               inCart={!!cartItem}
               onDecrement={handleDecrement}
               onIncrement={handleIncrement}

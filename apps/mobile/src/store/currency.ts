@@ -3,8 +3,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Display currency. Prices are stored and charged in RUB; the app converts
- * for display only, with CBR rates fetched from the API (`/currency/cbr`).
+ * Display currency. Catalog prices are yuan and orders are charged in RUB;
+ * the app converts either for display only (usePrice / useCatalogPrice), with
+ * CBR rates fetched from the API (`/currency/cbr`).
  * Mirrors the web storefront's CurrencySelector: the buyer can pay in
  * RUB / USD / CNY / TRY; every other currency is reference-only.
  */

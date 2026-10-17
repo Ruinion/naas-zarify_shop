@@ -20,13 +20,14 @@ import { StickyFooter } from '@/components/shell/StickyFooter';
 type CartLine = ReturnType<typeof useCartStore.getState>['items'][number];
 
 function CartRow({ item }: { item: CartLine }) {
-  const { t, formatPrice } = useI18n();
+  // Cart lines are catalog prices (yuan) until the order converts them.
+  const { t, formatCatalogPrice } = useI18n();
   const removeItem = useCartStore((s) => s.removeItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === item.productId));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
   const { product, quantity } = item;
-  const minQty = Math.max(1, product.minOrderQty ?? 1);
+  const lot = item.lot ?? product.minOrderQty;
   // Variant lines carry their own unit price; simple lines follow the tiers.
   const priced = item.unitPrice !== undefined && item.variantId
     ? { basePrice: item.unitPrice, priceTiers: [] }
@@ -57,7 +58,7 @@ function CartRow({ item }: { item: CartLine }) {
 
       <div className="min-w-0 flex-1">
         {/* Line total leads: the number a buyer scans first when comparing lines. */}
-        <p className="t-price truncate text-xl">{formatPrice(lineTotal(priced, quantity))}</p>
+        <p className="t-price truncate text-xl">{formatCatalogPrice(lineTotal(priced, quantity))}</p>
         <p className="t-body mt-0.5 line-clamp-2 text-[15px] leading-5 text-cream">
           <CatalogText text={product.name} textLang={product.nameLang} />
           {item.variantLabel ? <span className="text-cream-dim"> · {item.variantLabel}</span> : null}
@@ -65,7 +66,7 @@ function CartRow({ item }: { item: CartLine }) {
         <div className="mt-[3px] flex flex-wrap items-center gap-1.5">
           <span className="t-body truncate text-[13px] tabular-nums text-cream-dim">
             {interpolate(t('shell.unitLine'), {
-              price: formatPrice(unitPrice),
+              price: formatCatalogPrice(unitPrice),
               perUnit: t('shell.perUnit'),
               units: interpolate(t('shell.units'), { count: quantity }),
             })}
@@ -94,7 +95,7 @@ function CartRow({ item }: { item: CartLine }) {
           <Stepper
             size="row"
             value={quantity}
-            min={minQty}
+            lot={lot}
             inCart
             onChange={(next) => void updateQuantity(item.productId, next, item.variantId)}
             onRemove={() => void removeItem(item.productId, item.variantId)}
@@ -111,7 +112,7 @@ function CartRow({ item }: { item: CartLine }) {
  * total + Checkout bar above the tab bar.
  */
 export function CartMobile() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatCatalogPrice } = useI18n();
   const router = useRouter();
   const items = useCartStore((s) => s.items);
   const total = useCartStore((s) => s.total);
@@ -145,7 +146,7 @@ export function CartMobile() {
         <StickyFooter>
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 shrink">
-              <p className="t-price truncate text-xl">{formatPrice(total())}</p>
+              <p className="t-price truncate text-xl">{formatCatalogPrice(total())}</p>
               <p className="t-body mt-0.5 truncate text-[13px] tabular-nums text-cream-dim">
                 {interpolate(t('shell.itemsLine'), { items: items.length, units: unitsTotal })}
               </p>

@@ -6,6 +6,7 @@ import type { SignupCountry, CompanySource, CompanyStatus } from './registration
 export * from './registration';
 export * from './rating';
 export * from './password';
+export * from './order-qty';
 
 // ─── Enums ───
 
@@ -85,10 +86,24 @@ export const SOURCE_LANG: ContentLang = 'ru';
 export const CONTENT_LANGS: readonly ContentLang[] = ['ru', 'en', 'tr', 'fa'];
 
 export enum Currency {
+  CNY = 'CNY',
   RUB = 'RUB',
   USD = 'USD',
   TRY = 'TRY',
 }
+
+// Two kinds of money, and a client must know which one it is converting:
+// - catalog prices — a product's base price, its volume tiers, a variant's own
+//   price and every cart line built from them — are entered in yuan;
+// - orders are charged in roubles. Placing an order converts each cart line at
+//   the shop's effective yuan rate (the owner's manual rate, else the Central
+//   Bank's), and from then on everything — order totals, delivery, deposits,
+//   payments — is roubles.
+
+/** Currency of catalog prices and cart lines. */
+export const CATALOG_CURRENCY = Currency.CNY;
+/** Currency of orders, delivery quotes, deposits and payments. */
+export const SETTLEMENT_CURRENCY = Currency.RUB;
 
 // ─── API Response Wrappers ───
 
@@ -364,7 +379,9 @@ export interface ProductListItem {
    */
   nameLang?: ContentLang;
   sku: string;
+  /** Per unit, in CATALOG_CURRENCY (yuan) — like the tiers and variant prices. */
   basePrice: number;
+  /** The lot the product sells in: a cart line is a whole number of these. */
   minOrderQty: number;
   thumbnailUrl: string | null;
   // Legacy integer — always 0 in the current schema. Kept on the wire for
@@ -572,9 +589,28 @@ export interface CartItemDto {
   quantity: number;
 }
 
+/**
+ * What the cart would cost as an order placed now: each line converted to
+ * roubles at `rate` (to the kopeck per unit, then × quantity), exactly as
+ * order creation does it.
+ */
+export interface CartSettlement {
+  /** SETTLEMENT_CURRENCY. */
+  currency: Currency;
+  /** Roubles per one unit of CATALOG_CURRENCY. */
+  rate: number;
+  subtotal: number;
+}
+
 export interface CartView {
+  /** Line prices and `subtotal` are in CATALOG_CURRENCY (yuan). */
   items: CartViewItem[];
   subtotal: number;
+  /**
+   * The same cart in roubles, as an order placed now would charge it. Null
+   * while the shop has no yuan rate; absent from APIs that predate it.
+   */
+  settlement?: CartSettlement | null;
   /** Sum of `weightKg * quantity` across items, kept on the view so the
    *  checkout flow can compute delivery without a second product fetch. */
   totalWeight: number;
@@ -592,7 +628,7 @@ export interface CartViewItem {
   /** Pretty label like "Red / S" derived from variant values; null for simple products. */
   variantLabel?: string | null;
   quantity: number;
-  /** Effective per-unit price after volume-tier discounts. */
+  /** Effective per-unit price after volume-tier discounts, in yuan. */
   unitPrice: number;
   total: number;
 }
@@ -662,6 +698,11 @@ export interface OrderDetail extends OrderListItem {
   payment: OrderPaymentSummary;
   /** How the delivery was priced (zone, shipments per warehouse); null on older orders. */
   deliveryBreakdown?: DeliveryBreakdown | null;
+  /**
+   * Roubles per yuan the catalog prices were converted at when the order was
+   * placed. Null on orders from before catalog prices were in yuan.
+   */
+  catalogRate?: number | null;
   /** True when the viewer is the buyer and the order is delivered: its products can be rated. */
   canRate?: boolean;
 }

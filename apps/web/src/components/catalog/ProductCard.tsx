@@ -37,7 +37,7 @@ interface ProductCardProps {
  * rows. One card for every breakpoint; desktop grids just show more columns.
  */
 export function ProductCard({ product, variant = 'home', priority = false }: ProductCardProps) {
-  const { t, formatPrice, locale } = useI18n();
+  const { t, formatCatalogPrice, locale } = useI18n();
   const { isMobile } = useShell();
   const addItem = useCartStore((s) => s.addItem);
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
@@ -148,7 +148,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           {hasTiers ? (
             <span className="t-body text-xs text-cream-dim">{t('shell.from')} </span>
           ) : null}
-          {formatPrice(minUnitPrice(product))}
+          {formatCatalogPrice(minUnitPrice(product))}
         </p>
         <p className="t-body h-3.5 truncate text-[11px] leading-[14px] text-cream-dim">
           {interpolate(t('shell.fromUnits'), {

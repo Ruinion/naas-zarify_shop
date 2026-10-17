@@ -15,14 +15,13 @@ import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { contentFontFamily, isolateContent } from '@/lib/contentLang';
 import { isRTL, isolateLTR, leading, tracking } from '@/lib/rtl';
-import { usePrice } from '@/lib/usePrice';
+import { maxLotQuantity, stepLot } from '@zarify/shared-types';
+import { useCatalogPrice } from '@/lib/usePrice';
 import { isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { useToast } from '@/components/Toast';
 import type { CartItem, Product } from '@/types';
 
-// Mirrors the cart store's hard ceiling so the stepper can't request more.
-const MAX_QUANTITY = 9999;
 // Sticky footer: 12pt padding + 54pt CTA + 12pt padding + 1pt hairline. The
 // toast is lifted by this much so it never covers the checkout button.
 const FOOTER_HEIGHT = 79;
@@ -46,7 +45,8 @@ function discountPercent(product: Product, quantity: number): number {
 export default function CartScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const price = usePrice();
+  // Cart lines are catalog prices (yuan) until the order converts them.
+  const price = useCatalogPrice();
   const items = useCartStore((s) => s.items);
   const removeItem = useCartStore((s) => s.removeItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -63,12 +63,13 @@ export default function CartScreen() {
       removeItem(item.id);
       return;
     }
-    updateQuantity(item.id, item.quantity - 1);
+    // One lot at a time: a line is always whole lots of the minimum.
+    updateQuantity(item.id, stepLot(item.quantity, item.product.minOrderQty, -1));
   };
 
   const handleIncrement = (item: CartItem) => {
-    if (item.quantity >= MAX_QUANTITY) return;
-    updateQuantity(item.id, item.quantity + 1);
+    if (item.quantity >= maxLotQuantity(item.product.minOrderQty)) return;
+    updateQuantity(item.id, stepLot(item.quantity, item.product.minOrderQty, 1));
   };
 
   const handleToggleFavorite = (product: Product, wasFavorite: boolean) => {
@@ -165,11 +166,11 @@ interface CartRowProps {
 
 function CartRow({ item, onRemove, onDecrement, onIncrement, onToggleFavorite }: CartRowProps) {
   const { t } = useTranslation();
-  const price = usePrice();
+  const price = useCatalogPrice();
   const { product, quantity } = item;
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
   const atMin = quantity <= minQuantity(product);
-  const atMax = quantity >= MAX_QUANTITY;
+  const atMax = quantity >= maxLotQuantity(product.minOrderQty);
   const pct = discountPercent(product, quantity);
   const nameFont = contentFontFamily(product.nameLang);
 

@@ -14,6 +14,7 @@ type Where = Record<string, any>;
 const MONEY_FIELDS = new Set([
   'amount', 'paidAmount', 'depositAmount', 'depositPercent', 'finalTotal', 'total',
   'subtotal', 'deliveryCost', 'finalDeliveryCost', 'priceAdjustment', 'minAmount', 'maxAmount',
+  'unitPrice', 'catalogRate',
 ]);
 
 let sequence = 0;
@@ -49,6 +50,8 @@ function matches(row: Row, where: Where = {}): boolean {
 
 export class FakePrisma {
   orders: Row[] = [];
+  /** Order lines as order creation wrote them (`orderId` added). */
+  orderItems: Row[] = [];
   payments: Row[] = [];
   methods: Row[] = [];
   events: Row[] = [];
@@ -68,8 +71,14 @@ export class FakePrisma {
 
   order = {
     create: async ({ data, include }: { data: Row; include?: unknown }) => {
-      const { items: _items, ...scalars } = data;
-      return this.withRelations(this.addOrder(scalars), include);
+      const { items, ...scalars } = data;
+      const order = this.addOrder(scalars);
+      const lines = ((items as { create?: Row[] } | undefined)?.create ?? []).map((line) => ({
+        orderId: order.id,
+        ...normalize(line),
+      }));
+      this.orderItems = [...this.orderItems, ...lines];
+      return this.withRelations(order, include);
     },
     count: async ({ where }: { where?: Where } = {}) =>
       this.orders.filter((o) => !where?.createdAt || o.createdAt >= where.createdAt.gte).length,

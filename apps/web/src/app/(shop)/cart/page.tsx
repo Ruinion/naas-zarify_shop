@@ -30,7 +30,8 @@ export default function CartPage() {
 }
 
 function CartDesktop() {
-  const { t, formatPrice } = useI18n();
+  // Cart lines are catalog prices (yuan) until the order converts them.
+  const { t, formatCatalogPrice } = useI18n();
   const { items, updateQuantity, removeItem, total } = useCartStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [sortState, setSortState] = useState<Record<string, { key: SortKey; dir: SortDir }>>({});
@@ -197,17 +198,17 @@ function CartDesktop() {
                               <div className="flex justify-center">
                                 <QuantityInput
                                   value={item.quantity}
-                                  min={item.product.minOrderQty ?? 1}
+                                  lot={item.lot ?? item.product.minOrderQty}
                                   onChange={(qty) => updateQuantity(item.productId, qty, item.variantId)}
                                 />
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right text-sm text-cream/60">
-                              {formatPrice(unitPrice)}
+                              {formatCatalogPrice(unitPrice)}
                             </td>
                             <td className="px-4 py-3 text-right">
                               <span className="font-display text-sm font-medium text-primary">
-                                {formatPrice(unitPrice * item.quantity)}
+                                {formatCatalogPrice(unitPrice * item.quantity)}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right">
@@ -234,7 +235,7 @@ function CartDesktop() {
                         <td />
                         <td className="px-4 py-2.5 text-right">
                           <span className="font-display text-sm font-semibold text-primary">
-                            {formatPrice(productSubtotal)}
+                            {formatCatalogPrice(productSubtotal)}
                           </span>
                         </td>
                         <td />
@@ -254,7 +255,7 @@ function CartDesktop() {
             <span className="text-sm text-cream/50">
               {totalQuantity} {t('cart.items')}
             </span>
-            <span className="font-display text-xl font-medium text-primary">{formatPrice(cartTotal)}</span>
+            <span className="font-display text-xl font-medium text-primary">{formatCatalogPrice(cartTotal)}</span>
           </div>
           {isAuthenticated ? (
             <Link href="/checkout">

@@ -187,9 +187,10 @@ export function UserDrawer({ userId, onClose }: Props) {
       key: 'unitPrice',
       width: 110,
       align: 'right' as const,
+      // Cart lines are catalog prices: yuan until an order converts them.
       render: (p: number) => (
         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-          {p.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {p.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ¥
         </span>
       ),
     },
@@ -201,7 +202,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       align: 'right' as const,
       render: (v: number) => (
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
-          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ¥
         </span>
       ),
     },
@@ -228,7 +229,7 @@ export function UserDrawer({ userId, onClose }: Props) {
             {t('users.drawer.cartTotal')}:
           </span>
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-            {cartTotal.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {cartTotal.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ¥
           </span>
         </div>
       </>
@@ -277,7 +278,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       align: 'right' as const,
       render: (v: number) => (
         <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>
-          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽
         </span>
       ),
     },

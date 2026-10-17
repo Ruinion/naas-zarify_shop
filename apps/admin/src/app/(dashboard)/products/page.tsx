@@ -128,6 +128,7 @@ export default function ProductsPage() {
     fetchProducts();
   };
 
+  // Catalog prices are entered in yuan (the product form's CNY column).
   const fmt = (n: number) => {
     const [intPart, decPart = '00'] = n.toFixed(2).split('.');
     return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${decPart}`;
@@ -137,7 +138,7 @@ export default function ProductsPage() {
     const prices = [Number(p.basePrice), ...p.priceTiers.map((t) => Number(t.price))];
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    return { min: `${fmt(min)} ₽`, max: min === max ? null : `${fmt(max)} ₽` };
+    return { min: `${fmt(min)} ¥`, max: min === max ? null : `${fmt(max)} ¥` };
   };
 
   // Must match the expandColumnWidth prop on the Table below
@@ -152,10 +153,10 @@ export default function ProductsPage() {
     const priceCell = variant.hasPriceOverride ? (
       <div>
         <div style={{ color: 'var(--price-color)', fontWeight: 300, lineHeight: 1.4 }}>
-          {fmt(variant.price)} ₽
+          {fmt(variant.price)} ¥
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 300, lineHeight: 1.4 }}>
-          от {fmt(Number(product.basePrice))} ₽
+          от {fmt(Number(product.basePrice))} ¥
         </div>
       </div>
     ) : <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>—</span>;

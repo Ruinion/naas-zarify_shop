@@ -16,12 +16,16 @@ import { RedisService } from '../redis/redis.service';
 // Cross-rates between non-RUB currencies (CNY ↔ USD ↔ TRY) are derived via RUB.
 const CBR_URL = 'https://www.cbr.ru/scripts/XML_daily.asp';
 const CBR_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
-// Currencies a buyer can actually pay with. RUB belongs here: it is the base
-// currency every price is stored and charged in, and both the admin and the web
+const CBR_TIMEOUT_MS = 15_000; // a hung bank must not hang a checkout waiting on its rate
+// Currencies a buyer can actually pay with. RUB belongs here: it is the
+// currency every order is charged in, and both the admin and the web
 // storefront already list it first in their hard-coded primary group. Leaving it
 // out only misled the mobile sheet, which groups by this flag alone and filed
 // the rouble under "for information only".
 const PAYABLE_CODES = ['RUB', 'USD', 'CNY', 'TRY'];
+// Rates keep the column's precision (Decimal(12,6)) on the way out, so a
+// client converting with GET /currency/cbr gets the figure orders use.
+const RATE_DECIMALS = 6;
 const EXCLUDED_CODES = ['XDR']; // hide non-country units (IMF SDR / СДР) from the UI
 const REFRESH_LOCK_KEY = 'lock:cbr-daily-refresh'; // distributed lock for the daily cron
 const REFRESH_LOCK_TTL_S = 600; // 10 min — covers clock skew across instances
@@ -156,6 +160,39 @@ export class CurrencyService implements OnModuleInit {
     return rate;
   }
 
+  // ─── The rate money is converted at ───
+
+  /**
+   * Roubles per one unit of `code` as the shop converts today: the owner's
+   * manual rate, else the Central Bank's — the very figure GET /currency/cbr
+   * gives the clients. Orders convert their yuan catalog prices with it.
+   *
+   * Reads the cached feed whatever its age (the daily sync and the clients'
+   * own GET /currency/cbr keep it fresh) so a checkout never waits on the
+   * bank; only an empty cache asks it. Without the feed it falls back to the
+   * stored pair, and without that answers 503 — never a guessed rate.
+   */
+  async rateToRub(code: string): Promise<number> {
+    if (code === Currency.RUB) return 1;
+
+    const manual = (await this.readOverrides()).get(code);
+    if (manual) return +manual.toFixed(RATE_DECIMALS);
+
+    const snapshot = (await this.readSnapshot()) ?? (await this.getSnapshot().catch(() => null));
+    const fromBank = snapshot ? this.findRateToRub(snapshot.rows, code) : null;
+    if (fromBank) return +fromBank.toFixed(RATE_DECIMALS);
+
+    const pair = (ENUM_CODES as string[]).includes(code)
+      ? await this.prisma.currencyRate.findUnique({
+          where: { from_to: { from: code as Currency, to: Currency.RUB } },
+        })
+      : null;
+    if (pair) return Number(pair.rate);
+
+    this.logger.error(`No ${code} rate: the Central Bank feed is unavailable and nothing is stored`);
+    throw new ServiceUnavailableException(`There is no ${code} exchange rate yet. Try again later.`);
+  }
+
   // ─── CBR snapshot (full decorative list for the admin table) ───
 
   /**
@@ -241,7 +278,7 @@ export class CurrencyService implements OnModuleInit {
     const code = (raw ?? '').trim().toUpperCase();
     if (!CURRENCY_CODE.test(code)) throw new BadRequestException('A currency code is three letters, e.g. USD');
     if (code === 'RUB') {
-      throw new BadRequestException('The rouble is the base currency: its rate is always 1');
+      throw new BadRequestException('Orders are charged in roubles: the rouble rate is always 1');
     }
     return code;
   }
@@ -273,7 +310,7 @@ export class CurrencyService implements OnModuleInit {
       return {
         code: row.code,
         name: row.name,
-        rateToRub: +rateToRub.toFixed(4),
+        rateToRub: +rateToRub.toFixed(RATE_DECIMALS),
         rateToCny: +(rateToRub / cnyToRub).toFixed(4),
         payable: PAYABLE_CODES.includes(row.code),
         manual,
@@ -397,6 +434,7 @@ export class CurrencyService implements OnModuleInit {
   private async fetchCbr(): Promise<CbrSnapshot> {
     const res = await fetch(CBR_URL, {
       headers: { 'User-Agent': 'ZarifyShop/1.0 (+currency-sync)' },
+      signal: AbortSignal.timeout(CBR_TIMEOUT_MS),
     });
     if (!res.ok) {
       throw new Error(`CBR responded with HTTP ${res.status}`);

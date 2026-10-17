@@ -9,13 +9,16 @@ import {
 import { Currency, OrderStatus, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
+  CATALOG_CURRENCY,
   SOURCE_LANG,
   type ApiResponse,
   type OrderDetail,
   type OrderListItem,
 } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CartService } from '../cart/cart.service';
+import { CartService, assertWholeLots } from '../cart/cart.service';
+import { settleCart } from '../cart/settlement';
+import { CurrencyService } from '../currency/currency.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentSettingsService } from '../payments/payment-settings.service';
@@ -83,6 +86,7 @@ export class OrdersService {
     private readonly paymentSettings: PaymentSettingsService,
     private readonly ratings: RatingsService,
     private readonly scope: StaffScopeService,
+    private readonly currency: CurrencyService,
   ) {}
 
   /**
@@ -123,6 +127,21 @@ export class OrdersService {
     if (cart.items.length === 0) {
       throw new BadRequestException('Cart is empty');
     }
+    // Lines saved before lots were enforced may sit between lots; the buyer
+    // fixes the quantity in the cart rather than getting an order of 13 of 12.
+    for (const item of cart.items) {
+      assertWholeLots(
+        item.quantity,
+        item.variant?.minOrderQty ?? item.product.minOrderQty,
+        `The quantity of ${item.variant?.sku ?? item.product.sku} (${item.product.name})`,
+      );
+    }
+
+    // The cart is priced in yuan; the order is charged in roubles. Every line
+    // converts at today's rate, which the order keeps (`catalogRate`) so its
+    // figures stay explainable after the rate moves. No rate → 503, no order.
+    const catalogRate = await this.currency.rateToRub(CATALOG_CURRENCY);
+    const settled = settleCart(cart.items, catalogRate);
 
     // Price delivery the way the checkout quote did: one shipment per
     // warehouse to the address's zone. Throws when the transport cannot reach
@@ -133,10 +152,9 @@ export class OrdersService {
       dto.deliveryType,
     );
 
-    const subtotal = cart.subtotal;
-    // Sum with Decimal to avoid float drift; Prisma stores it in the Decimal
-    // column and `.toFixed(2)` below yields the same string as before.
-    const total = new Decimal(subtotal).add(delivery.cost);
+    const subtotal = settled.subtotal;
+    // Sum with Decimal to avoid float drift.
+    const total = subtotal.add(delivery.cost);
 
     // Snapshot the deposit: a later settings change must not alter this order.
     const depositPercent = await this.paymentSettings.depositPercent();
@@ -168,10 +186,12 @@ export class OrdersService {
               deliveryCost: delivery.cost,
               deliveryBreakdown: delivery.breakdown as unknown as Prisma.InputJsonValue,
               total,
+              currency: Currency.RUB,
+              catalogRate,
               depositPercent,
               depositAmount,
               items: {
-                create: cart.items.map((item) => ({
+                create: cart.items.map((item, index) => ({
                   // Snapshot product + variant identifiers and display strings so the
                   // order remains readable even after the variant is renamed/deleted.
                   productId: item.product.id,
@@ -182,8 +202,9 @@ export class OrdersService {
                   sku: item.variant?.sku ?? item.product.sku,
                   variantLabel: item.variantLabel ?? null,
                   quantity: item.quantity,
-                  unitPrice: item.unitPrice,
-                  total: item.total,
+                  // Roubles, like every other order amount.
+                  unitPrice: settled.lines[index].unitPrice,
+                  total: settled.lines[index].total,
                 })),
               },
             },

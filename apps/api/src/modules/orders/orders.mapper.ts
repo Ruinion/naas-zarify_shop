@@ -144,6 +144,7 @@ export function toOrderDetail(o: OrderDetailRow, ctx?: OrderViewerContext): Orde
     payment: toOrderPaymentSummary(o),
     // Written by OrdersService.create from the planner's output; JSON in the DB.
     deliveryBreakdown: (o.deliveryBreakdown as unknown as DeliveryBreakdown | null) ?? null,
+    catalogRate: o.catalogRate != null ? Number(o.catalogRate) : null,
     canRate: ctx?.canRate ?? false,
   };
 }

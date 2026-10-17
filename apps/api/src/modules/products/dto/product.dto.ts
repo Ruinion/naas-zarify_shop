@@ -65,12 +65,12 @@ export class CreateProductDto {
   @IsString({ each: true })
   keywords?: string[];
 
-  @ApiProperty({ example: 50, description: 'Minimum order quantity' })
+  @ApiProperty({ example: 50, description: 'Minimum order quantity: buyers order whole multiples of it' })
   @IsInt()
   @Min(1)
   minOrderQty: number;
 
-  @ApiProperty({ example: 150.00, description: 'Base price per unit' })
+  @ApiProperty({ example: 150.00, description: 'Base price per unit, in yuan (CNY) like every catalog price' })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   basePrice: number;

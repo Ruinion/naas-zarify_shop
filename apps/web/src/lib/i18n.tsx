@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
+import { CATALOG_CURRENCY, SETTLEMENT_CURRENCY } from '@zarify/shared-types';
 
 export type Locale = 'en' | 'ru' | 'tr' | 'fa';
 
@@ -2442,12 +2443,13 @@ export interface CurrencyOption {
   countryCode: string;
   name?: string; // full name (from CBR, in Russian)
   rate: number; // units of this currency per 1 RUB
+  rateToRub: number; // RUB per one unit of this currency
   payable: boolean; // can a buyer actually pay with it
 }
 
 // Currencies a buyer can pay with — shown first in the selector. RUB is one of
-// them: it is the base currency every price is stored and charged in. Kept in
-// step with PAYABLE_CODES in the API's currency.service.ts.
+// them: every order is charged in it (catalog prices are yuan — see
+// CATALOG_CURRENCY). Kept in step with PAYABLE_CODES in the API's currency.service.ts.
 export const PAYABLE_CODES = ['RUB', 'USD', 'CNY', 'TRY'];
 
 // Glyphs for the currencies that have a well-known symbol; others fall back to
@@ -2473,13 +2475,23 @@ function symbolFor(code: string): string {
   return CURRENCY_SYMBOLS[code] ?? code;
 }
 
+const fallbackCurrency = (code: string, countryCode: string, rateToRub: number): CurrencyOption => ({
+  code,
+  symbol: symbolFor(code),
+  label: code,
+  countryCode,
+  rate: 1 / rateToRub,
+  rateToRub,
+  payable: true,
+});
+
 // Static fallback so prices render before the live CBR list loads (and if it
-// fails). Rates are approximate units-per-RUB.
+// fails). Rates are approximate.
 export const CURRENCIES: CurrencyOption[] = [
-  { code: 'RUB', symbol: '₽', label: 'RUB', countryCode: 'ru', rate: 1, payable: true },
-  { code: 'USD', symbol: '$', label: 'USD', countryCode: 'us', rate: 0.011, payable: true },
-  { code: 'CNY', symbol: '¥', label: 'CNY', countryCode: 'cn', rate: 0.079, payable: true },
-  { code: 'TRY', symbol: '₺', label: 'TRY', countryCode: 'tr', rate: 0.36, payable: true },
+  fallbackCurrency('RUB', 'ru', 1),
+  fallbackCurrency('USD', 'us', 91),
+  fallbackCurrency('CNY', 'cn', 12.7),
+  fallbackCurrency('TRY', 'tr', 2.8),
 ];
 
 const CBR_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -2501,8 +2513,30 @@ function buildCurrencies(rates: CbrRateApi[]): CurrencyOption[] {
       countryCode: countryCodeForCurrency(r.code),
       name: r.name,
       rate: 1 / r.rateToRub, // CBR gives RUB-per-unit; we want units-per-RUB
+      rateToRub: r.rateToRub,
       payable: PAYABLE_CODES.includes(r.code),
     }));
+}
+
+/**
+ * `amount` in currency `from`, re-expressed in display currency `to`. Without
+ * a rate for either side it stays in `from` (amount and currency), so a price
+ * never carries a foreign symbol on an unconverted figure. Pure, exported for
+ * reuse outside React.
+ */
+export function convertAmount(
+  amount: number,
+  from: string,
+  to: string,
+  currencies: readonly CurrencyOption[],
+): { value: number; code: string } {
+  if (from === to) return { value: amount, code: to };
+  const source = currencies.find((c) => c.code === from);
+  const target = currencies.find((c) => c.code === to);
+  if (!source || !target || !(source.rateToRub > 0) || !(target.rateToRub > 0)) {
+    return { value: amount, code: from };
+  }
+  return { value: (amount * source.rateToRub) / target.rateToRub, code: to };
 }
 
 // ─── Context ───
@@ -2513,7 +2547,14 @@ interface I18nContextType {
   t: (key: string) => string;
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
+  /** An order amount (roubles: totals, delivery, deposits, payments) in the display currency. */
   formatPrice: (amountRub: number | string) => string;
+  /** A catalog price (yuan: base prices, tiers, variant prices, cart lines) in the display currency. */
+  formatCatalogPrice: (amountCny: number | string) => string;
+  /** An amount already in the display currency (e.g. a price filter the buyer typed). */
+  formatDisplayAmount: (amount: number | string) => string;
+  /** A catalog price as a number in the display currency, for comparisons. */
+  catalogInDisplay: (amountCny: number) => number;
   currencies: CurrencyOption[];
 }
 
@@ -2524,6 +2565,9 @@ const I18nContext = createContext<I18nContextType>({
   currency: 'RUB',
   setCurrency: () => {},
   formatPrice: (v) => `${v}`,
+  formatCatalogPrice: (v) => `${v}`,
+  formatDisplayAmount: (v) => `${v}`,
+  catalogInDisplay: (v) => v,
   currencies: CURRENCIES,
 });
 
@@ -2632,31 +2676,61 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(CURRENCY_STORAGE_KEY, code);
   }, []);
 
-  const formatPrice = useCallback(
-    (amountRub: number | string): string => {
-      const num = typeof amountRub === 'string' ? parseFloat(amountRub) : amountRub;
+  // The selected currency when its rate is loaded, else the first one (RUB).
+  const displayCode = (currencies.find((c) => c.code === currency) ?? currencies[0] ?? CURRENCIES[0]).code;
+
+  /** `amount` in `from`, converted to the display currency and formatted. */
+  const formatFrom = useCallback(
+    (amount: number | string, from: string): string => {
+      const num = typeof amount === 'string' ? parseFloat(amount) : amount;
       if (isNaN(num)) return '0';
-      const cur =
-        currencies.find((c) => c.code === currency) ?? currencies[0] ?? CURRENCIES[0];
-      const converted = num * cur.rate;
-      // Roubles are shown whole (rounded, no kopecks); converted currencies
-      // keep two decimals since the rate makes most amounts fractional.
-      const [whole, dec] = converted.toFixed(cur.code === 'RUB' ? 0 : 2).split('.');
+      const { value, code } = convertAmount(num, from, displayCode, currencies);
+      // Roubles are shown whole (rounded, no kopecks); other currencies keep
+      // two decimals since the rate makes most amounts fractional.
+      const [whole, dec] = value.toFixed(code === 'RUB' ? 0 : 2).split('.');
       const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-      const text = `${grouped}${dec ? `.${dec}` : ''} ${cur.symbol}`;
+      const text = `${grouped}${dec ? `.${dec}` : ''} ${symbolFor(code)}`;
       // Right-to-left sessions: the bidi algorithm would move the currency
       // symbol to the other side of the amount inside Persian text, so the
       // whole price is isolated as one left-to-right run ("1 200.00 ₽").
       return isRtlLocale(locale) ? `⁦${text}⁩` : text;
     },
-    [currency, currencies, locale],
+    [displayCode, currencies, locale],
+  );
+
+  const formatPrice = useCallback(
+    (amountRub: number | string) => formatFrom(amountRub, SETTLEMENT_CURRENCY),
+    [formatFrom],
+  );
+  const formatCatalogPrice = useCallback(
+    (amountCny: number | string) => formatFrom(amountCny, CATALOG_CURRENCY),
+    [formatFrom],
+  );
+  const formatDisplayAmount = useCallback(
+    (amount: number | string) => formatFrom(amount, displayCode),
+    [formatFrom, displayCode],
+  );
+  const catalogInDisplay = useCallback(
+    (amountCny: number) => convertAmount(amountCny, CATALOG_CURRENCY, displayCode, currencies).value,
+    [displayCode, currencies],
   );
 
   const t = useCallback((key: string): string => lookup(translations[locale], key), [locale]);
 
   return (
     <I18nContext.Provider
-      value={{ locale, setLocale, t, currency, setCurrency, formatPrice, currencies }}
+      value={{
+        locale,
+        setLocale,
+        t,
+        currency,
+        setCurrency,
+        formatPrice,
+        formatCatalogPrice,
+        formatDisplayAmount,
+        catalogInDisplay,
+        currencies,
+      }}
     >
       {children}
     </I18nContext.Provider>

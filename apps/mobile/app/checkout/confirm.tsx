@@ -14,7 +14,7 @@ import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { isolateLTR, leading } from '@/lib/rtl';
-import { usePrice } from '@/lib/usePrice';
+import { useCatalogPrice, usePrice } from '@/lib/usePrice';
 import { lineTotal, roundMoney } from '@/lib/pricing';
 import { DELIVERY_META, transitDaysLabel } from '@/lib/delivery';
 import { formatCityLine, formatStreetLine } from '@/lib/address';
@@ -100,7 +100,9 @@ function TotalsRow({ label, value }: { label: string; value: string }) {
 export default function ConfirmScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Lines are catalog prices (yuan); delivery and the order total are roubles.
   const price = usePrice();
+  const catalogPrice = useCatalogPrice();
   const params = useLocalSearchParams<{ addressId?: string; country?: string; deliveryType?: string }>();
   const addressId =
     typeof params.addressId === 'string' && params.addressId.length > 0 ? params.addressId : null;
@@ -229,7 +231,11 @@ export default function ConfirmScreen() {
   const kgLabel = serverCart ? formatKg(serverCart.totalWeight) : '—';
   const m3Label = serverCart ? formatM3(serverCart.totalVolume) : '—';
   const subtotal = serverCart?.subtotal ?? total();
-  const grandTotal = typeof deliveryCost === 'number' ? roundMoney(subtotal + deliveryCost) : null;
+  // The goods enter the total as the server's rouble settlement — exactly what
+  // the order will charge; without it (no yuan rate yet) no total is promised.
+  const goodsRub = serverCart?.settlement?.subtotal ?? null;
+  const grandTotal =
+    goodsRub !== null && typeof deliveryCost === 'number' ? roundMoney(goodsRub + deliveryCost) : null;
   const isCostLoading = syncQuery.isPending || calcQuery.isFetching;
   const calcFailed = !calcQuery.isFetching && calcQuery.isError;
   // The seller can still price delivery after the fact (see deliveryTbd), so a
@@ -389,7 +395,7 @@ export default function ConfirmScreen() {
                   {isolateLTR(t('b2b.times', { qty: item.quantity }))}
                 </Text>
                 <Text style={styles.linePrice} numberOfLines={1}>
-                  {price(
+                  {catalogPrice(
                     serverCart?.items.find((line) => line.product.id === item.product.id)?.total ??
                       lineTotal(item.product, item.quantity),
                   )}
@@ -406,7 +412,7 @@ export default function ConfirmScreen() {
           <View style={styles.totals}>
             <TotalsRow
               label={t('b2b.itemsLine', { items: itemsCount, units: unitsCount })}
-              value={price(subtotal)}
+              value={goodsRub !== null ? price(goodsRub) : catalogPrice(subtotal)}
             />
             <TotalsRow label={t('b2b.weight')} value={t('b2b.weightValue', { kg: kgLabel })} />
             <TotalsRow label={t('b2b.volume')} value={t('b2b.volumeValue', { m3: m3Label })} />
@@ -419,7 +425,7 @@ export default function ConfirmScreen() {
             <View style={styles.grandRow}>
               <Text style={styles.grandLabel}>{t('co.toPay')}</Text>
               <Text style={styles.grandValue} numberOfLines={1}>
-                {grandTotal !== null ? price(grandTotal) : price(subtotal)}
+                {grandTotal !== null ? price(grandTotal) : goodsRub !== null ? price(goodsRub) : catalogPrice(subtotal)}
               </Text>
             </View>
             {calcFailed ? (

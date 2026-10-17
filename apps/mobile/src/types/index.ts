@@ -75,7 +75,7 @@ export interface UserProfile {
   kpp: string | null;
   legalName: string | null;
   language: 'RU' | 'EN' | 'TR';
-  currency: 'RUB' | 'USD' | 'TRY';
+  currency: MoneyCurrency;
 }
 
 export interface Address {
@@ -156,7 +156,8 @@ export type PaymentStage =
 export type PaymentPurpose = 'DEPOSIT' | 'BALANCE';
 export type PaymentTxStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
 export type PaymentProviderCode = 'TEST' | 'BANK_TRANSFER' | 'YOOKASSA';
-export type MoneyCurrency = 'RUB' | 'USD' | 'TRY';
+// The database Currency enum; orders and payments are always RUB in practice.
+export type MoneyCurrency = 'CNY' | 'RUB' | 'USD' | 'TRY';
 
 export interface PaymentView {
   id: string;
@@ -301,6 +302,8 @@ export interface DeliveryCalcResult {
   };
 }
 
+import type { CartSettlement } from '@zarify/shared-types';
+
 export interface ServerCartItemDto {
   productId: string;
   variantId?: string;
@@ -308,6 +311,7 @@ export interface ServerCartItemDto {
 }
 
 export interface ServerCartView {
+  /** Line prices and `subtotal` are yuan (catalog prices). */
   items: Array<{
     id: string;
     product: ProductListItemWire;
@@ -316,6 +320,11 @@ export interface ServerCartView {
     total: number;
   }>;
   subtotal: number;
+  /**
+   * The cart in roubles as an order placed now would charge it; null while
+   * the shop has no yuan rate, absent from APIs that predate it.
+   */
+  settlement?: CartSettlement | null;
   totalWeight: number;
   totalVolume: number;
   itemCount: number;

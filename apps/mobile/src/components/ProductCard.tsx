@@ -8,7 +8,7 @@ import { resolveAppLanguage } from '@/lib/language';
 import { minUnitPrice } from '@/lib/pricing';
 import { formatRating } from '@/lib/rating';
 import { leading } from '@/lib/rtl';
-import { usePrice } from '@/lib/usePrice';
+import { useCatalogPrice } from '@/lib/usePrice';
 import { useFavoritesStore } from '@/store/favorites';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import type { Product } from '@/types';
@@ -56,7 +56,8 @@ export const ProductCard = memo(function ProductCard({
   variant = 'home',
 }: ProductCardProps) {
   const { t, i18n } = useTranslation();
-  const price = usePrice();
+  // A catalog price: yuan.
+  const price = useCatalogPrice();
   const isFavorite = useFavoritesStore((s) => s.items.some((p) => p.id === product.id));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
   const hasTiers = (product.priceTiers?.length ?? 0) > 0;

@@ -37,6 +37,10 @@ function fakePrisma() {
         pairs.set(`${where.from_to.from}>${where.from_to.to}`, update.rate);
         return {};
       }),
+      findUnique: jest.fn(async ({ where }) => {
+        const rate = pairs.get(`${where.from_to.from}>${where.from_to.to}`);
+        return rate === undefined ? null : { ...where.from_to, rate };
+      }),
     },
     currencyRateOverride: {
       findMany: jest.fn(async () => overrides.map(({ code, rateToRub }) => ({ code, rateToRub }))),
@@ -217,6 +221,66 @@ describe('CurrencyService', () => {
 
       await expect(service.setManualRate(code, rate, 'owner-1')).rejects.toBeInstanceOf(error);
       expect(prisma.overrides()).toEqual([]);
+    });
+  });
+
+  /**
+   * The rate orders convert yuan catalog prices at. It must be the very figure
+   * GET /currency/cbr hands the clients, or the price a buyer saw and the
+   * order they placed would disagree.
+   */
+  describe('the rate orders are charged at', () => {
+    test("is the bank's rate without a manual one", async () => {
+      stubFeed(rows);
+
+      await expect(service.rateToRub('CNY')).resolves.toBe(11);
+    });
+
+    test("is the owner's manual rate when set, to all six decimals, as the clients get it", async () => {
+      stubFeed(rows);
+      const view = await service.setManualRate('CNY', 12.345678, 'owner-1');
+
+      await expect(service.rateToRub('CNY')).resolves.toBe(12.345678);
+      expect(byCode(view.rates, 'CNY')?.rateToRub).toBe(12.345678);
+    });
+
+    test('is 1 for the rouble', async () => {
+      await expect(service.rateToRub('RUB')).resolves.toBe(1);
+    });
+
+    test('falls back to the stored pair when the feed is unavailable', async () => {
+      stubFeed(rows);
+      await service.refreshRates();
+      (service as unknown as { getSnapshot: () => Promise<unknown> }).getSnapshot = async () => {
+        throw new Error('CBR down, nothing cached');
+      };
+
+      await expect(service.rateToRub('CNY')).resolves.toBe(11);
+    });
+
+    test('refuses with 503 when there is no rate anywhere', async () => {
+      (service as unknown as { getSnapshot: () => Promise<unknown> }).getSnapshot = async () => {
+        throw new Error('CBR down, nothing cached');
+      };
+
+      await expect(service.rateToRub('CNY')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+
+    test('uses the cached feed without asking the bank again', async () => {
+      const redis = { get: jest.fn().mockResolvedValue(JSON.stringify(snapshotOf(rows))), set: jest.fn() };
+      const module = await Test.createTestingModule({
+        providers: [
+          CurrencyService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: RedisService, useValue: redis },
+        ],
+      }).compile();
+      const cached = module.get(CurrencyService);
+      const fetchCbr = jest.fn();
+      (cached as unknown as { fetchCbr: () => Promise<unknown> }).fetchCbr = fetchCbr;
+
+      await expect(cached.rateToRub('CNY')).resolves.toBe(11);
+      expect(fetchCbr).not.toHaveBeenCalled();
     });
   });
 

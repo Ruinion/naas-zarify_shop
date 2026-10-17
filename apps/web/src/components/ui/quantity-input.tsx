@@ -2,25 +2,32 @@
 
 import { useState, useEffect } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { MAX_LINE_QUANTITY, lotSize, roundToLot, stepLot } from '@zarify/shared-types';
 
 interface QuantityInputProps {
   value: number;
-  min?: number;
+  /**
+   * The lot the product sells in (its minimum order quantity): the value is
+   * always a whole number of lots, − and + move one lot, and a typed number
+   * rounds to the nearest lot.
+   */
+  lot?: number;
   max?: number;
   onChange: (value: number) => void;
-  /** Called when − is pressed at min or user types below min. If omitted, button disables at min. */
+  /** Called when − is pressed at one lot or user types below it. If omitted, button disables at one lot. */
   onBelowMin?: () => void;
   size?: 'sm' | 'md';
 }
 
 export function QuantityInput({
   value,
-  min = 1,
-  max,
+  lot: rawLot = 1,
+  max = MAX_LINE_QUANTITY,
   onChange,
   onBelowMin,
   size = 'md',
 }: QuantityInputProps) {
+  const lot = lotSize(rawLot);
   const [draft, setDraft] = useState(String(value));
 
   // Keep draft in sync when value changes externally (e.g. store update)
@@ -34,35 +41,29 @@ export function QuantityInput({
       setDraft(String(value));
       return;
     }
-    if (n < min) {
-      if (onBelowMin) {
-        onBelowMin();
-      } else {
-        onChange(min);
-        setDraft(String(min));
-      }
+    if (n < lot && onBelowMin) {
+      onBelowMin();
       return;
     }
-    const clamped = max !== undefined ? Math.min(max, n) : n;
-    onChange(clamped);
-    setDraft(String(clamped));
+    const next = roundToLot(n, lot, max);
+    setDraft(String(next));
+    if (next !== value) onChange(next);
   };
 
   const decrement = () => {
-    if (value <= min) {
+    if (value <= lot) {
       onBelowMin?.();
     } else {
-      onChange(value - 1);
+      onChange(stepLot(value, lot, -1, max));
     }
   };
 
   const increment = () => {
-    const next = value + 1;
-    onChange(max !== undefined ? Math.min(max, next) : next);
+    onChange(stepLot(value, lot, 1, max));
   };
 
-  const atMin = value <= min;
-  const atMax = max !== undefined && value >= max;
+  const atMin = value <= lot;
+  const atMax = value + lot > max;
 
   if (size === 'sm') {
     return (

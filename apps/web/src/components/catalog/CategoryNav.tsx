@@ -39,7 +39,7 @@ const selectCls =
   'h-9 w-full cursor-pointer rounded-md border border-primary/15 bg-surface px-3 text-sm text-cream/70 outline-none transition-colors hover:border-primary/30 focus:border-primary disabled:cursor-not-allowed disabled:opacity-40';
 
 export function CategoryNav() {
-  const { t, formatPrice, locale } = useI18n();
+  const { t, formatDisplayAmount, catalogInDisplay, locale } = useI18n();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -122,11 +122,13 @@ export function CategoryNav() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
+  // The bounds are typed in the display currency; prices are yuan.
   const minVal = parseFloat(filters.priceMin);
   const maxVal = parseFloat(filters.priceMax);
   const displayProducts = products.filter((p) => {
-    if (!isNaN(minVal) && p.basePrice < minVal) return false;
-    if (!isNaN(maxVal) && p.basePrice > maxVal) return false;
+    const price = catalogInDisplay(p.basePrice);
+    if (!isNaN(minVal) && price < minVal) return false;
+    if (!isNaN(maxVal) && price > maxVal) return false;
     return true;
   });
 
@@ -355,9 +357,9 @@ export function CategoryNav() {
               />
               {(filters.priceMin || filters.priceMax) && (
                 <p className="col-span-2 text-[11px] text-cream/30 lg:col-span-1">
-                  {filters.priceMin ? formatPrice(parseFloat(filters.priceMin)) : '…'}
+                  {filters.priceMin ? formatDisplayAmount(parseFloat(filters.priceMin)) : '…'}
                   {' – '}
-                  {filters.priceMax ? formatPrice(parseFloat(filters.priceMax)) : '…'}
+                  {filters.priceMax ? formatDisplayAmount(parseFloat(filters.priceMax)) : '…'}
                 </p>
               )}
             </div>

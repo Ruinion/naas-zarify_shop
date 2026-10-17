@@ -21,7 +21,7 @@ import { useI18n } from '@/lib/i18n';
 const PAGE_SIZE = 24;
 
 export function CatalogBrowser() {
-  const { t, formatPrice, locale } = useI18n();
+  const { t, formatDisplayAmount, catalogInDisplay, locale } = useI18n();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCats, setLoadingCats] = useState(true);
@@ -175,12 +175,14 @@ export function CatalogBrowser() {
   const hasActiveFilters =
     selectedValueIds.length > 0 || priceMin !== '' || priceMax !== '' || search !== '';
 
-  // Client-side price filter on top of server results
+  // Client-side price filter on top of server results. The buyer types the
+  // bounds in their display currency; prices are yuan, so compare converted.
   const minVal = parseFloat(priceMin);
   const maxVal = parseFloat(priceMax);
   const displayProducts = products.filter((p) => {
-    if (!isNaN(minVal) && p.basePrice < minVal) return false;
-    if (!isNaN(maxVal) && p.basePrice > maxVal) return false;
+    const price = catalogInDisplay(p.basePrice);
+    if (!isNaN(minVal) && price < minVal) return false;
+    if (!isNaN(maxVal) && price > maxVal) return false;
     return true;
   });
 
@@ -294,9 +296,9 @@ export function CatalogBrowser() {
                 />
                 {(priceMin || priceMax) && (
                   <p className="col-span-2 text-[11px] text-cream/30 lg:col-span-1">
-                    {priceMin ? formatPrice(parseFloat(priceMin)) : '…'}
+                    {priceMin ? formatDisplayAmount(parseFloat(priceMin)) : '…'}
                     {' – '}
-                    {priceMax ? formatPrice(parseFloat(priceMax)) : '…'}
+                    {priceMax ? formatDisplayAmount(parseFloat(priceMax)) : '…'}
                   </p>
                 )}
               </div>

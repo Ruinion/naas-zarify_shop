@@ -31,7 +31,8 @@ const products = Array.from({ length: 30 }, (_, i) => ({
     : i % 3 === 1 ? `Кроссовки кожаные ${1000 + i}` : `Сумка кросс-боди ${1000 + i}`,
   nameLang: 'ru',
   sku: `SKU-${1000 + i}`,
-  basePrice: 1200 + i * 137,
+  // Catalog prices are yuan, like the API's.
+  basePrice: 100 + i * 11,
   minOrderQty: i % 2 === 0 ? 10 : 50,
   thumbnailUrl: i % 7 === 6 ? null : IMG(`p${i}`),
   stock: 0,
@@ -40,7 +41,7 @@ const products = Array.from({ length: 30 }, (_, i) => ({
   categoryName: 'Женская одежда',
   subcategoryName: i % 3 === 0 ? 'Платья' : i % 3 === 1 ? 'Кроссовки' : 'Сумки',
   subSubcategoryName: null,
-  priceTiers: i % 2 === 0 ? [{ minQty: 50, price: 1100 + i * 130 }, { minQty: 200, price: 990 + i * 120 }] : [],
+  priceTiers: i % 2 === 0 ? [{ minQty: 50, price: 90 + i * 10 }, { minQty: 200, price: 80 + i * 9 }] : [],
   variantsCount: 0,
   // Score as the API blends it; ratingCount = real buyer ratings (0 = baseline only).
   rating: [4.8, 4.9, 4.7, 4.6][i % 4],
@@ -76,16 +77,30 @@ const profile = {
 };
 
 let cartLines = [
-  { id: 'cl1', product: products[0], quantity: 50, unitPrice: 1100, total: 55000, variant: null, variantLabel: null },
+  { id: 'cl1', product: products[0], quantity: 50, unitPrice: 90, total: 4500, variant: null, variantLabel: null },
   { id: 'cl2', product: products[1], quantity: 50, unitPrice: products[1].basePrice, total: products[1].basePrice * 50, variant: null, variantLabel: null },
 ];
+// Roubles per yuan, as GET /currency/cbr below answers it.
+const CNY_RATE = 12.7;
+const kopecks = (n) => Math.round(n * 100) / 100;
 const cartView = () => ({
   items: cartLines,
   subtotal: cartLines.reduce((s, l) => s + l.total, 0),
+  // The cart in roubles, converted per unit to the kopeck like the API does.
+  settlement: {
+    currency: 'RUB',
+    rate: CNY_RATE,
+    subtotal: kopecks(cartLines.reduce((s, l) => s + kopecks(l.unitPrice * CNY_RATE) * l.quantity, 0)),
+  },
   totalWeight: 0.4 * cartLines.reduce((s, l) => s + l.quantity, 0),
   totalVolume: 0.002 * cartLines.reduce((s, l) => s + l.quantity, 0),
   itemCount: cartLines.length,
 });
+// The API's whole-lots rule: a line is a multiple of the minimum order quantity.
+const badLot = (quantity, lot) =>
+  !Number.isInteger(quantity) || quantity < lot || quantity % lot !== 0
+    ? { message: `Quantity must be a multiple of ${lot}, the minimum order quantity` }
+    : null;
 
 const addresses = [
   { id: 'a1', country: 'RU', city: 'Москва', street: 'Тверская', building: '12', apartment: '4', zipCode: '125009', label: 'Склад' },
@@ -113,7 +128,8 @@ const orderLine = (id, product, quantity, variantLabel) => ({
   id, productId: product.id, variantId: null,
   name: variantLabel ? `${product.name} — ${variantLabel}` : product.name,
   sku: product.sku, variantLabel: variantLabel ?? null, thumbnailUrl: product.thumbnailUrl,
-  quantity, unitPrice: product.basePrice, total: product.basePrice * quantity,
+  // Order money is roubles: the yuan price converted when the order was placed.
+  quantity, unitPrice: kopecks(product.basePrice * CNY_RATE), total: kopecks(kopecks(product.basePrice * CNY_RATE) * quantity),
   weightKg: 0.4, volumeM3: 0.002, myRating: myRatings.get(product.id) ?? null,
 });
 const orderDetail = (o) => {
@@ -198,12 +214,18 @@ http.createServer(async (req, res) => {
   if (p === '/cart' && req.method === 'GET') return send(res, 200, cartView());
   if (p === '/cart' && req.method === 'POST') {
     const prod = products.find((x) => x.id === body.productId);
+    if (!prod) return send(res, 404, { message: 'Product not found' });
+    const refused = badLot(body.quantity, prod.minOrderQty);
+    if (refused) return send(res, 400, refused);
     const existing = cartLines.find((l) => l.product.id === body.productId);
     if (existing) existing.quantity += body.quantity; else cartLines.push({ id: `cl${Date.now()}`, product: prod, quantity: body.quantity, unitPrice: prod.basePrice, total: prod.basePrice * body.quantity, variant: null, variantLabel: null });
     cartLines = cartLines.map((l) => ({ ...l, total: l.unitPrice * l.quantity }));
     return send(res, 200, cartView());
   }
   if (p.startsWith('/cart/') && req.method === 'PATCH') {
+    const line = cartLines.find((l) => l.id === p.slice(6));
+    const refused = line && badLot(body.quantity, line.product.minOrderQty);
+    if (refused) return send(res, 400, refused);
     cartLines = cartLines.map((l) => (l.id === p.slice(6) ? { ...l, quantity: body.quantity, total: l.unitPrice * body.quantity } : l));
     return send(res, 200, cartView());
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import type { CartSettlement } from '@zarify/shared-types';
 import { cartApi, type CartView, type Product } from '@/lib/api';
 import { translate } from '@/lib/i18n';
 import { useAuthStore } from './auth';
@@ -14,14 +15,22 @@ interface LocalCartItem {
   variantId?: string | null;
   /** Display label like "Red / S" — populated on sync from server. */
   variantLabel?: string | null;
-  /** Effective per-unit price (variant override if present, else inherited). */
+  /** Effective per-unit price (variant override if present, else inherited), in yuan. */
   unitPrice?: number;
+  /** The lot this line sells in: the variant's own minimum, else the product's. */
+  lot?: number;
   quantity: number;
   product: Product;
 }
 
 interface CartState {
+  /** Lines priced in yuan (catalog prices). */
   items: LocalCartItem[];
+  /**
+   * The signed-in cart in roubles, as the server would charge it as an order
+   * now (CartView.settlement). Null for guests and while the shop has no rate.
+   */
+  settlement: CartSettlement | null;
   isLoading: boolean;
   /** True once a signed-in buyer's server cart has been fetched on this page
    *  load. Until then an empty `items` means "not loaded yet", not "empty". */
@@ -51,8 +60,9 @@ function isAuthenticated(): boolean {
 }
 
 /** Map the authoritative server CartView into the local store shape. */
-function fromCartView(cart: CartView): Pick<CartState, 'items' | 'totalWeight' | 'totalVolume'> {
+function fromCartView(cart: CartView): Pick<CartState, 'items' | 'settlement' | 'totalWeight' | 'totalVolume'> {
   return {
+    settlement: cart.settlement ?? null,
     totalWeight: cart.totalWeight ?? 0,
     totalVolume: cart.totalVolume ?? 0,
     items: cart.items.map((ci) => ({
@@ -61,6 +71,7 @@ function fromCartView(cart: CartView): Pick<CartState, 'items' | 'totalWeight' |
       variantId: ci.variant?.id ?? null,
       variantLabel: ci.variantLabel ?? null,
       unitPrice: ci.unitPrice,
+      lot: ci.variant?.minOrderQty ?? ci.product.minOrderQty,
       quantity: ci.quantity,
       product: ci.product,
     })),
@@ -109,6 +120,7 @@ export const useCartStore = create<CartState>((set, get) => {
 
   return {
     items: [],
+    settlement: null,
     isLoading: false,
     hasSynced: false,
     totalWeight: 0,
@@ -147,9 +159,11 @@ export const useCartStore = create<CartState>((set, get) => {
       if (!itemId) return;
       try {
         await cartApi.removeItem(itemId);
-        // DELETE returns no body — drop the line locally to match the server.
+        // DELETE returns no body — drop the line locally to match the server,
+        // then re-read the cart for its new rouble settlement.
         set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
         toast.info(translate('shell.cartItemRemoved'));
+        void get().syncWithServer();
       } catch {
         toast.error(translate('shell.cartRemoveFailed'));
       }
@@ -187,7 +201,7 @@ export const useCartStore = create<CartState>((set, get) => {
           // best-effort; still clear the local view below
         }
       }
-      set({ items: [], totalWeight: 0, totalVolume: 0 });
+      set({ items: [], settlement: null, totalWeight: 0, totalVolume: 0 });
       toast.info(translate('shell.cartCleared'));
     },
 

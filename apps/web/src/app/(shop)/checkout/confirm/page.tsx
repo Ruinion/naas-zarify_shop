@@ -29,12 +29,13 @@ import { StickyFooter } from '@/components/shell/StickyFooter';
  * the cart and opens the payment screen.
  */
 export default function CheckoutConfirmPage() {
-  const { t, formatPrice } = useI18n();
+  const { t, formatPrice, formatCatalogPrice } = useI18n();
   const router = useRouter();
   const { isAuthenticated, isReady } = useAuthStore();
   const hydrated = useCheckoutHydrated();
   const { addressId, country, deliveryType, reset } = useCheckoutStore();
   const items = useCartStore((s) => s.items);
+  const settlement = useCartStore((s) => s.settlement);
   const hasSynced = useCartStore((s) => s.hasSynced);
   const clearCart = useCartStore((s) => s.clearCart);
   const [address, setAddress] = useState<Address | null>(null);
@@ -93,10 +94,14 @@ export default function CheckoutConfirmPage() {
   }
 
   const meta = DELIVERY_META[deliveryType];
+  // Lines are catalog prices (yuan); delivery and the order are roubles. The
+  // goods enter the total as the server's rouble settlement — exactly what the
+  // order will charge — so a total exists only once that and the delivery do.
   const subtotal = roundMoney(
     items.reduce((sum, i) => sum + (i.unitPrice !== undefined && i.variantId ? i.unitPrice * i.quantity : lineTotal(i.product, i.quantity)), 0),
   );
-  const total = deliveryCost === null ? subtotal : roundMoney(subtotal + deliveryCost);
+  const goodsRub = settlement?.subtotal ?? null;
+  const total = goodsRub === null || deliveryCost === null ? null : roundMoney(goodsRub + deliveryCost);
   const canPlace = deliveryCost !== null && !isPlacing && items.length > 0;
 
   const placeOrder = async () => {
@@ -170,24 +175,27 @@ export default function CheckoutConfirmPage() {
                 <span className="t-body mt-0.5 block text-[13px] tabular-nums text-cream-dim">
                   {interpolate(t('shell.productPerUnitLine'), {
                     qty: item.quantity,
-                    price: formatPrice(unit ?? line / item.quantity),
+                    price: formatCatalogPrice(unit ?? line / item.quantity),
                   })}
                 </span>
               </span>
-              <span className="t-price shrink-0 text-[15px]">{formatPrice(line)}</span>
+              <span className="t-price shrink-0 text-[15px]">{formatCatalogPrice(line)}</span>
             </li>
           );
         })}
       </ul>
 
       <div className="px-4 pb-4 pt-3">
-        <TotalsRow label={t('shell.checkoutSubtotal')} value={formatPrice(subtotal)} />
+        <TotalsRow
+          label={t('shell.checkoutSubtotal')}
+          value={goodsRub !== null ? formatPrice(goodsRub) : formatCatalogPrice(subtotal)}
+        />
         <TotalsRow
           label={t('shell.checkoutDeliveryCost')}
           value={deliveryCost === null ? '…' : formatPrice(deliveryCost)}
         />
         <div className="my-1 border-t border-border" />
-        <TotalsRow label={t('shell.coToPay')} value={formatPrice(total)} strong />
+        <TotalsRow label={t('shell.coToPay')} value={total === null ? '…' : formatPrice(total)} strong />
         <p className="t-body pt-3 text-xs leading-[18px] text-cream-dim">
           {t('shell.coAgree1')} {t('shell.coAgree2')}.
         </p>
@@ -195,7 +203,9 @@ export default function CheckoutConfirmPage() {
 
       <StickyFooter className="md:px-4">
         <PrimaryButton testId="place-order" disabled={!canPlace} busy={isPlacing} onClick={placeOrder}>
-          {interpolate(t('shell.coPay'), { total: formatPrice(total) })}
+          {total === null
+            ? t('shell.checkoutPlaceOrder')
+            : interpolate(t('shell.coPay'), { total: formatPrice(total) })}
         </PrimaryButton>
       </StickyFooter>
     </CheckoutStep>

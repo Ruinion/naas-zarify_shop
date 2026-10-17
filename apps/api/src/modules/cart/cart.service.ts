@@ -1,14 +1,47 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
-import type { CartView, ContentLang } from '@zarify/shared-types';
+import {
+  CATALOG_CURRENCY,
+  SETTLEMENT_CURRENCY,
+  isWholeLots,
+  lotSize,
+  roundToLot,
+  type CartSettlement,
+  type CartView,
+  type ContentLang,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
+import { CurrencyService } from '../currency/currency.service';
 import { toProductListItem } from '../products/products.mapper';
 import { toVariantItem, variantLabel } from '../variants/variants.mapper';
 import { AddToCartDto, UpdateCartItemDto } from './dto/cart.dto';
+import { settleCart } from './settlement';
+
+/**
+ * A line is a whole number of lots: «Мин. партия» 12 sells as 12, 24, 36…
+ * The message lists the first few so the buyer sees what to type.
+ */
+export function assertWholeLots(quantity: number, minOrderQty: number, what = 'Quantity'): void {
+  if (isWholeLots(quantity, minOrderQty)) return;
+  const lot = lotSize(minOrderQty);
+  throw new BadRequestException(
+    `${what} must be a multiple of ${lot}, the minimum order quantity: ${lot}, ${lot * 2}, ${lot * 3}…`,
+  );
+}
+
+/** The lot of a cart line: the variant's own minimum when it has one, else the product's. */
+function lineLot(product: { minOrderQty: number }, variant?: { minOrderQtyOverride: number | null } | null): number {
+  return variant?.minOrderQtyOverride ?? product.minOrderQty;
+}
 
 @Injectable()
 export class CartService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(CartService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly currency: CurrencyService,
+  ) {}
 
   async getCart(userId: string, lang: ContentLang): Promise<CartView> {
     // Each line carries the product (for catalog display + price tiers) and,
@@ -87,6 +120,7 @@ export class CartService {
     const subtotal = enriched.reduce((sum, i) => sum.add(i.total), new Decimal(0));
     const totalWeight = enriched.reduce((sum, i) => sum + i.weightKg * i.quantity, 0);
     const totalVolume = enriched.reduce((sum, i) => sum + i.volumeM3 * i.quantity, 0);
+    const settlement = await this.settle(enriched);
 
     return {
       items: enriched.map((i) => ({
@@ -99,9 +133,32 @@ export class CartService {
         total: +i.total.toFixed(2),
       })),
       subtotal: +subtotal.toFixed(2),
+      settlement,
       totalWeight: +totalWeight.toFixed(3),
       totalVolume: +totalVolume.toFixed(4),
       itemCount: enriched.length,
+    };
+  }
+
+  /**
+   * The cart in roubles, converted as order creation will convert it. A
+   * missing yuan rate leaves the cart usable (null settlement); placing the
+   * order is what refuses then.
+   */
+  private async settle(
+    lines: ReadonlyArray<{ unitPrice: Decimal; quantity: number }>,
+  ): Promise<CartSettlement | null> {
+    let rate: number;
+    try {
+      rate = await this.currency.rateToRub(CATALOG_CURRENCY);
+    } catch (err) {
+      this.logger.warn(`Cart shown without a rouble total: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+    return {
+      currency: SETTLEMENT_CURRENCY,
+      rate,
+      subtotal: +settleCart(lines, rate).subtotal.toFixed(2),
     };
   }
 
@@ -127,6 +184,7 @@ export class CartService {
     }
 
     let variantId: string | null = null;
+    let lot = product.minOrderQty;
     if (dto.variantId) {
       const variant = await this.prisma.productVariant.findUnique({
         where: { id: dto.variantId },
@@ -138,11 +196,10 @@ export class CartService {
         throw new BadRequestException('Variant is not available');
       }
       variantId = variant.id;
+      lot = lineLot(product, variant);
     }
 
-    if (dto.quantity < product.minOrderQty) {
-      throw new BadRequestException(`Minimum order quantity is ${product.minOrderQty}`);
-    }
+    assertWholeLots(dto.quantity, lot);
 
     // Upsert per (user, product, variant). Two variants of the same product are
     // two separate cart lines (matches the buyer-UX decision).
@@ -159,9 +216,12 @@ export class CartService {
     });
 
     if (existing) {
+      // A line saved before lots were enforced may sit between lots (13 of
+      // 12): it joins the nearest lot first, so the result is whole lots too.
+      const current = isWholeLots(existing.quantity, lot) ? existing.quantity : roundToLot(existing.quantity, lot);
       await this.prisma.cartItem.update({
         where: { id: existing.id },
-        data: { quantity: existing.quantity + dto.quantity },
+        data: { quantity: current + dto.quantity },
       });
     } else {
       await this.prisma.cartItem.create({
@@ -180,15 +240,11 @@ export class CartService {
   ): Promise<CartView> {
     const item = await this.prisma.cartItem.findUnique({
       where: { id: itemId },
-      include: { product: true },
+      include: { product: true, variant: true },
     });
     if (!item || item.userId !== userId) throw new NotFoundException('Cart item not found');
 
-    if (dto.quantity < item.product.minOrderQty) {
-      throw new BadRequestException(
-        `Minimum order quantity is ${item.product.minOrderQty}`,
-      );
-    }
+    assertWholeLots(dto.quantity, lineLot(item.product, item.variant));
 
     await this.prisma.cartItem.update({
       where: { id: itemId },
