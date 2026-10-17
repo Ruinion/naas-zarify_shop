@@ -9,6 +9,9 @@
 /** Hard ceiling for one cart line, so a typo cannot order 10^9 units. */
 export const MAX_LINE_QUANTITY = 9999;
 
+/** API error `code` (400) for a quantity that is not a whole number of lots; the body also carries `lot`. */
+export const NOT_WHOLE_LOTS = 'NOT_WHOLE_LOTS';
+
 /**
  * The lot a product sells in: its minimum order quantity. Anything that is not
  * a positive whole number (missing, 0, a bad import) counts as 1, i.e. no lot.

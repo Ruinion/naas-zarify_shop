@@ -78,7 +78,20 @@ function fromCartView(cart: CartView): Pick<CartState, 'items' | 'settlement' | 
   };
 }
 
+// Server cart reads and writes can overlap (a removal's follow-up read racing a
+// quantity change): responses are applied in the order their requests were
+// sent, so an older view never overwrites a newer one.
+let cartRequestSeq = 0;
+let lastAppliedSeq = 0;
+
 export const useCartStore = create<CartState>((set, get) => {
+  /** Mirrors a server CartView unless a later request's view is already shown. */
+  const applyView = (seq: number, cart: CartView) => {
+    if (seq <= lastAppliedSeq) return;
+    lastAppliedSeq = seq;
+    set(fromCartView(cart));
+  };
+
   /** Optimistic, local-only add used for guests (no server cart exists yet). */
   const addLocal = (
     product: Product,
@@ -136,8 +149,9 @@ export const useCartStore = create<CartState>((set, get) => {
       // Authenticated: the server is the source of truth. Persist, then mirror
       // the returned CartView so totals (and the order built at checkout) match.
       try {
+        const seq = ++cartRequestSeq;
         const cart = await cartApi.addItem(product.id, quantity, variant?.id ?? undefined);
-        set(fromCartView(cart));
+        applyView(seq, cart);
         toast.success(translate('shell.productAddedToCart'), product.name);
       } catch {
         toast.error(translate('product.addToCartError'));
@@ -160,8 +174,9 @@ export const useCartStore = create<CartState>((set, get) => {
       try {
         await cartApi.removeItem(itemId);
         // DELETE returns no body — drop the line locally to match the server,
-        // then re-read the cart for its new rouble settlement.
-        set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
+        // then re-read the cart for its new rouble settlement. Until that
+        // arrives there is no rouble total to show (checkout shows "…").
+        set((state) => ({ items: state.items.filter((i) => i.id !== itemId), settlement: null }));
         toast.info(translate('shell.cartItemRemoved'));
         void get().syncWithServer();
       } catch {
@@ -186,8 +201,9 @@ export const useCartStore = create<CartState>((set, get) => {
       const itemId = findItemId(productId, vid);
       if (!itemId) return;
       try {
+        const seq = ++cartRequestSeq;
         const cart = await cartApi.updateItem(itemId, quantity);
-        set(fromCartView(cart));
+        applyView(seq, cart);
       } catch {
         toast.error(translate('shell.cartUpdateFailed'));
       }
@@ -215,13 +231,14 @@ export const useCartStore = create<CartState>((set, get) => {
       if (!isAuthenticated()) return;
       set({ isLoading: true });
       try {
+        const seq = ++cartRequestSeq;
         const cart = await cartApi.get();
         // Signed out while the request was in flight: don't bring the
         // previous buyer's cart back.
         if (!isAuthenticated()) return;
-        // Reconcile to the server view unconditionally — including the empty
-        // case, so a server-side removal/clear is reflected after a cold reload.
-        set(fromCartView(cart));
+        // Reconcile to the server view — including the empty case, so a
+        // server-side removal/clear is reflected after a cold reload.
+        applyView(seq, cart);
       } catch {
         // keep local cart on error
       } finally {

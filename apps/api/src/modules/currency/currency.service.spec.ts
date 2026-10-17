@@ -263,7 +263,9 @@ describe('CurrencyService', () => {
         throw new Error('CBR down, nothing cached');
       };
 
-      await expect(service.rateToRub('CNY')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      const error = await service.rateToRub('CNY').catch((e) => e);
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect((error as ServiceUnavailableException).getResponse()).toMatchObject({ code: 'NO_EXCHANGE_RATE' });
     });
 
     test('uses the cached feed without asking the bank again', async () => {

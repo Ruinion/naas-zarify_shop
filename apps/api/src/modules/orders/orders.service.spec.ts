@@ -171,6 +171,24 @@ describe('OrdersService — deposit, confirmation and status rules', () => {
       expect(row.catalogRate.toString()).toBe('11.0763');
     });
 
+    test('uses the rate the cart was just priced at, without asking again', async () => {
+      cart.getCart.mockResolvedValue({
+        items: [cartLine({ quantity: 12, unitPrice: 100, total: 1200 })],
+        subtotal: 1200,
+        settlement: { currency: 'RUB', rate: 12.5, subtotal: 15000 },
+        totalWeight: 1,
+        totalVolume: 0.01,
+      });
+      const address = db.addAddress({ userId: buyerId });
+
+      const order = await service.create(buyerId, { addressId: address.id, deliveryType: 'TRUCK' });
+
+      expect(currency.rateToRub).not.toHaveBeenCalled();
+      const row = db.findOrder(order.id);
+      expect(row.catalogRate.toString()).toBe('12.5');
+      expect(row.subtotal.toFixed(2)).toBe('15000.00');
+    });
+
     test('tells the buyer the rouble amounts', async () => {
       const address = db.addAddress({ userId: buyerId });
 

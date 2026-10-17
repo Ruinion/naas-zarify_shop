@@ -185,9 +185,20 @@ describe('Delivery: warehouses × zones × transport (e2e, real database)', () =
     const air = quote.body.options.find((o: { deliveryType: string }) => o.deliveryType === 'AIR');
     expect(air).toEqual(expect.objectContaining({ available: false, unavailableReason: 'NO_RATE' }));
 
+    // Placing an order converts the yuan catalog prices to roubles; a manual
+    // rate keeps that from depending on the Central Bank answering the test.
+    await prisma.currencyRateOverride.upsert({
+      where: { code: 'CNY' },
+      create: { code: 'CNY', rateToRub: 12 },
+      update: { rateToRub: 12 },
+    });
     await http().post('/orders').set(bearer(buyerToken)).send({ addressId: address.id, deliveryType: 'AIR' }).expect(400);
     const order = await http().post('/orders').set(bearer(buyerToken)).send({ addressId: address.id, deliveryType: 'TRUCK' }).expect(201);
+    await prisma.currencyRateOverride.deleteMany({ where: { code: 'CNY' } });
     expect(order.body.deliveryCost).toBe(3500);
+    // 2 products × 10 pcs × 100 ¥ × 12 ₽/¥
+    expect(order.body.subtotal).toBe(24000);
+    expect(order.body.catalogRate).toBe(12);
     expect(order.body.deliveryBreakdown).toEqual(expect.objectContaining({ zoneName: 'Москва и МО', deliveryType: 'TRUCK' }));
     expect(order.body.deliveryBreakdown.shipments).toHaveLength(2);
   });

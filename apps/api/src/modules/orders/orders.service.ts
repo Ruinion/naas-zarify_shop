@@ -138,9 +138,10 @@ export class OrdersService {
     }
 
     // The cart is priced in yuan; the order is charged in roubles. Every line
-    // converts at today's rate, which the order keeps (`catalogRate`) so its
-    // figures stay explainable after the rate moves. No rate → 503, no order.
-    const catalogRate = await this.currency.rateToRub(CATALOG_CURRENCY);
+    // converts at the rate the cart was just priced at (asking again only when
+    // that failed), which the order keeps (`catalogRate`) so its figures stay
+    // explainable after the rate moves. No rate → 503, no order.
+    const catalogRate = cart.settlement?.rate ?? (await this.currency.rateToRub(CATALOG_CURRENCY));
     const settled = settleCart(cart.items, catalogRate);
 
     // Price delivery the way the checkout quote did: one shipment per

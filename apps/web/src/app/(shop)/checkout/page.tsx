@@ -11,7 +11,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import type { DeliveryType } from '@zarify/shared-types';
-import { addressApi, ordersApi, type Address } from '@/lib/api';
+import { addressApi, orderFailureKey, ordersApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
 import { roundMoney } from '@/lib/pricing';
@@ -137,8 +137,8 @@ export default function CheckoutPage() {
       setSuccess(true);
       clearCart();
       router.replace(`/orders/${order.id}/pay`);
-    } catch {
-      setError(t('checkout.failedOrder'));
+    } catch (err) {
+      setError(t(orderFailureKey(err, 'checkout.failedOrder')));
     } finally {
       setIsSubmitting(false);
     }

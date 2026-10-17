@@ -204,6 +204,12 @@ describe('CartService — whole lots of the minimum order quantity', () => {
       expect(db.lines()).toEqual([]);
     });
 
+    test('the refusal carries a code and the lot, for the clients to word it', async () => {
+      const error = await service.addItem(buyer, { productId: 'p1', quantity: 13 }, 'ru').catch((e) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code: 'NOT_WHOLE_LOTS', lot: 12 });
+    });
+
     test('adding to an existing line keeps it in whole lots', async () => {
       db.seedLine({ userId: buyer, productId: 'p1', variantId: null, quantity: 24 });
 

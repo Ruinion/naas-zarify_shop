@@ -1,5 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { changePasswordProblem, type ChangePasswordDto, type PasswordChangeProblem } from '@zarify/shared-types';
+import {
+  NOT_WHOLE_LOTS,
+  NO_EXCHANGE_RATE,
+  changePasswordProblem,
+  type ChangePasswordDto,
+  type PasswordChangeProblem,
+} from '@zarify/shared-types';
 import { getContentLocale } from '@/lib/i18n';
 import type {
   AddressDto,
@@ -233,6 +239,17 @@ export function apiErrorInfo(err: unknown): { status?: number; code?: string } {
   if (!axios.isAxiosError(err)) return {};
   const data = err.response?.data as { code?: unknown } | undefined;
   return { status: err.response?.status, code: typeof data?.code === 'string' ? data.code : undefined };
+}
+
+/**
+ * The i18n key for a failed POST /orders: the API's own reason when it is one
+ * the buyer can act on (a line between lots, no exchange rate yet), else `fallback`.
+ */
+export function orderFailureKey(err: unknown, fallback: string): string {
+  const { code } = apiErrorInfo(err);
+  if (code === NOT_WHOLE_LOTS) return 'shell.checkoutLotsError';
+  if (code === NO_EXCHANGE_RATE) return 'shell.checkoutNoRate';
+  return fallback;
 }
 
 export interface FilterOptionValue {

@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import { NOT_WHOLE_LOTS, NO_EXCHANGE_RATE } from '@zarify/shared-types';
 
 /**
  * Extracts the raw message from an API/JS error. Server messages are English
@@ -22,6 +23,18 @@ export function getApiErrorInfo(error: unknown): { status?: number; code?: strin
   if (!isAxiosError(error)) return {};
   const data = error.response?.data as { code?: unknown } | undefined;
   return { status: error.response?.status, code: typeof data?.code === 'string' ? data.code : undefined };
+}
+
+/**
+ * The i18n key for a failed checkout step (cart sync or order creation): the
+ * API's own reason when the buyer can act on it — a line between lots, or no
+ * exchange rate yet — else `fallbackKey`.
+ */
+export function checkoutErrorKey(error: unknown, fallbackKey: string): string {
+  const { code } = getApiErrorInfo(error);
+  if (code === NOT_WHOLE_LOTS) return 'checkout.lotsError';
+  if (code === NO_EXCHANGE_RATE) return 'checkout.noRate';
+  return fallbackKey;
 }
 
 /**

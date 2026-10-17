@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { addressApi, ordersApi, type Address } from '@/lib/api';
+import { addressApi, orderFailureKey, ordersApi, type Address } from '@/lib/api';
 import { optionFor, transitDays, useDeliveryQuote } from '@/lib/useDeliveryQuote';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -112,8 +112,8 @@ export default function CheckoutConfirmPage() {
       reset();
       await clearCart();
       router.replace(`/orders/${order.id}/pay`);
-    } catch {
-      toast.error(t('shell.checkoutOrderFailed'));
+    } catch (err) {
+      toast.error(t(orderFailureKey(err, 'shell.checkoutOrderFailed')));
       setIsPlacing(false);
     }
   };

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Currency } from '@prisma/client';
+import { NO_EXCHANGE_RATE } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
@@ -190,7 +191,12 @@ export class CurrencyService implements OnModuleInit {
     if (pair) return Number(pair.rate);
 
     this.logger.error(`No ${code} rate: the Central Bank feed is unavailable and nothing is stored`);
-    throw new ServiceUnavailableException(`There is no ${code} exchange rate yet. Try again later.`);
+    throw new ServiceUnavailableException({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message: `There is no ${code} exchange rate yet. Try again later.`,
+      code: NO_EXCHANGE_RATE,
+    });
   }
 
   // ─── CBR snapshot (full decorative list for the admin table) ───

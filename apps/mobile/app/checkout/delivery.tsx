@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { cartApi, deliveryApi } from '@/lib/api';
+import { checkoutErrorKey } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { queryKeys } from '@/lib/queryKeys';
@@ -142,7 +143,7 @@ export default function DeliveryScreen() {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorTitle}>{t('checkout.syncFailed')}</Text>
-        <Text style={styles.errorText}>{t('checkout.checkConnection')}</Text>
+        <Text style={styles.errorText}>{t(checkoutErrorKey(syncQuery.error, 'checkout.checkConnection'))}</Text>
         <TouchableOpacity style={styles.retryBtn} onPress={() => syncQuery.refetch()}>
           <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
         </TouchableOpacity>

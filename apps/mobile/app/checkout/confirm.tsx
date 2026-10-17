@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { addressApi, cartApi, deliveryApi, ordersApi } from '@/lib/api';
-import { getUserErrorMessage } from '@/lib/errors';
+import { checkoutErrorKey, getUserErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { queryKeys } from '@/lib/queryKeys';
@@ -172,7 +172,7 @@ export default function ConfirmScreen() {
       const body =
         error instanceof CheckoutParamsError
           ? error.message
-          : getUserErrorMessage(error, t('common.genericError'));
+          : getUserErrorMessage(error, t(checkoutErrorKey(error, 'common.genericError')));
       Alert.alert(t('checkout.orderFailed'), body);
     },
   });
@@ -212,7 +212,7 @@ export default function ConfirmScreen() {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorTitle}>{t('checkout.syncFailed')}</Text>
-        <Text style={styles.errorText}>{t('checkout.checkConnection')}</Text>
+        <Text style={styles.errorText}>{t(checkoutErrorKey(syncQuery.error, 'checkout.checkConnection'))}</Text>
         <TouchableOpacity
           style={styles.retryBtn}
           onPress={() => syncQuery.refetch()}

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { Decimal } from '@prisma/client/runtime/library';
 import {
   CATALOG_CURRENCY,
+  NOT_WHOLE_LOTS,
   SETTLEMENT_CURRENCY,
   isWholeLots,
   lotSize,
@@ -24,9 +25,14 @@ import { settleCart } from './settlement';
 export function assertWholeLots(quantity: number, minOrderQty: number, what = 'Quantity'): void {
   if (isWholeLots(quantity, minOrderQty)) return;
   const lot = lotSize(minOrderQty);
-  throw new BadRequestException(
-    `${what} must be a multiple of ${lot}, the minimum order quantity: ${lot}, ${lot * 2}, ${lot * 3}…`,
-  );
+  throw new BadRequestException({
+    statusCode: 400,
+    error: 'Bad Request',
+    message: `${what} must be a multiple of ${lot}, the minimum order quantity: ${lot}, ${lot * 2}, ${lot * 3}…`,
+    // Clients show their own wording for this code.
+    code: NOT_WHOLE_LOTS,
+    lot,
+  });
 }
 
 /** The lot of a cart line: the variant's own minimum when it has one, else the product's. */

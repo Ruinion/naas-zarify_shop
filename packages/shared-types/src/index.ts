@@ -104,6 +104,8 @@ export enum Currency {
 export const CATALOG_CURRENCY = Currency.CNY;
 /** Currency of orders, delivery quotes, deposits and payments. */
 export const SETTLEMENT_CURRENCY = Currency.RUB;
+/** API error `code` (503): no yuan rate yet, so no order can be priced in roubles. */
+export const NO_EXCHANGE_RATE = 'NO_EXCHANGE_RATE';
 
 // ─── API Response Wrappers ───
 
