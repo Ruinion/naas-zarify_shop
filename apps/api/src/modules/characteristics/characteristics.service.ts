@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CharacteristicType as SharedCharacteristicType, type CharacteristicItem } from '@zarify/shared-types';
 import { CharacteristicType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -92,6 +92,9 @@ export class CharacteristicsService {
 
   async update(id: string, dto: UpdateCharacteristicDto): Promise<CharacteristicItem> {
     const current = await this.findOne(id);
+    if (dto.type !== undefined && dto.type !== (current.type as string)) {
+      await this.assertUnusedByProducts(id);
+    }
     const item = await this.prisma.characteristic.update({
       where: { id },
       data: {
@@ -108,6 +111,30 @@ export class CharacteristicsService {
       include: { values: { orderBy: { sortOrder: 'asc' } } },
     });
     return toCharacteristicItem(item);
+  }
+
+  /**
+   * An attribute lives in product_characteristics, a variant axis in
+   * product_variant_axes and its variants' values. Switching the type of one
+   * that products already use would strand those rows: the storefront would
+   * filter and display them by the wrong table. So the switch is allowed only
+   * before any product uses the characteristic.
+   */
+  private async assertUnusedByProducts(id: string): Promise<void> {
+    const products = await this.prisma.product.count({
+      where: {
+        OR: [
+          { characteristics: { some: { characteristicId: id } } },
+          { variantAxes: { some: { characteristicId: id } } },
+          { variants: { some: { values: { some: { characteristicId: id } } } } },
+        ],
+      },
+    });
+    if (products > 0) {
+      throw new ConflictException(
+        `Used by ${products} product(s): remove it from them before switching between attribute and variant`,
+      );
+    }
   }
 
   async remove(id: string): Promise<{ deleted: boolean }> {

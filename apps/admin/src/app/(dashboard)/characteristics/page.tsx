@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import {
-  App, Button, Form, Input, Modal, Popconfirm, Space, Tabs, Tooltip, Typography,
+  App, Button, Form, Input, Modal, Popconfirm, Radio, Space, Tabs, Tooltip, Typography,
 } from 'antd';
+import { isAxiosError } from 'axios';
 import {
   CaretDownFilled, CaretRightFilled, DeleteOutlined, EditOutlined, PlusOutlined,
 } from '@ant-design/icons';
@@ -16,7 +17,13 @@ const { Text } = Typography;
 
 // Farsi is a content language only: a manager types it from a Russian admin,
 // which is why there is no `fa` entry in the admin's own Locale union.
-type CharForm = { name?: string; nameRu: string; nameTr?: string; nameFa?: string };
+type CharForm = {
+  name?: string;
+  nameRu: string;
+  nameTr?: string;
+  nameFa?: string;
+  type: CharacteristicType;
+};
 type ValueForm = { value?: string; valueRu: string; valueTr?: string; valueFa?: string };
 
 // ─── Shared UI atoms ───
@@ -186,7 +193,6 @@ export default function CharacteristicsPage() {
   const [charModal, setCharModal] = useState(false);
   const [charEditing, setCharEditing] = useState<CharacteristicItem | null>(null);
   const [charSaving, setCharSaving] = useState(false);
-  const [pendingType, setPendingType] = useState<CharacteristicType>(CharacteristicType.STATIC);
   const [charForm] = Form.useForm<CharForm>();
 
   // value modal
@@ -212,9 +218,9 @@ export default function CharacteristicsPage() {
   // ── Characteristic CRUD ──
 
   function openAddChar(type: CharacteristicType) {
-    setPendingType(type);
     setCharEditing(null);
     charForm.resetFields();
+    charForm.setFieldsValue({ type });
     setCharModal(true);
   }
 
@@ -225,6 +231,7 @@ export default function CharacteristicsPage() {
       name: item.name,
       nameTr: item.nameTr ?? '',
       nameFa: item.nameFa ?? '',
+      type: item.type,
     });
     setCharModal(true);
   }
@@ -232,18 +239,21 @@ export default function CharacteristicsPage() {
   async function saveChar(values: CharForm) {
     setCharSaving(true);
     try {
-      const payload = { ...values, type: charEditing?.type ?? pendingType };
       if (charEditing) {
-        await apiPatch(`/characteristics/${charEditing.id}`, payload);
+        await apiPatch(`/characteristics/${charEditing.id}`, values);
         message.success(t('characteristics.updated'));
       } else {
-        await apiPost('/characteristics', payload);
+        await apiPost('/characteristics', values);
         message.success(t('characteristics.created'));
       }
       setCharModal(false);
+      // Show the tab it now lives on: a switched type moves it there.
+      setActiveTab(values.type === CharacteristicType.VARIANT ? 'variant' : 'static');
       load();
     } catch (err) {
-      message.error(labelledApiError(err, t('characteristics.saveError')));
+      // 409: the API refuses a type switch while products use it.
+      const inUse = isAxiosError(err) && err.response?.status === 409;
+      message.error(inUse ? t('characteristics.typeInUse') : labelledApiError(err, t('characteristics.saveError')));
     } finally {
       setCharSaving(false);
     }
@@ -420,6 +430,21 @@ export default function CharacteristicsPage() {
           </Form.Item>
           <Form.Item name="nameFa" label={t('characteristics.nameFa')}>
             <TranslateInput targetLang="fa" sourceForm={charForm} sourceField="nameRu" />
+          </Form.Item>
+          <Form.Item
+            name="type"
+            label={t('characteristics.type')}
+            extra={t('characteristics.typeSwitchHint')}
+            rules={[{ required: true, message: t('common.required') }]}
+          >
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              options={[
+                { value: CharacteristicType.STATIC, label: t('characteristics.typeAttribute') },
+                { value: CharacteristicType.VARIANT, label: t('characteristics.typeVariantAxis') },
+              ]}
+            />
           </Form.Item>
         </Form>
       </Modal>

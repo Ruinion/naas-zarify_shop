@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CharacteristicType } from '@prisma/client';
 import { CharacteristicsService } from './characteristics.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -25,12 +25,15 @@ const storedValue = {
   sortOrder: 0,
 };
 
-function makeService() {
+function makeService(productsUsing = 0) {
   const prisma = {
     characteristic: {
       findUnique: jest.fn().mockResolvedValue(stored),
       create: jest.fn().mockResolvedValue(stored),
       update: jest.fn().mockResolvedValue(stored),
+    },
+    product: {
+      count: jest.fn().mockResolvedValue(productsUsing),
     },
     characteristicValue: {
       findFirst: jest.fn().mockResolvedValue(storedValue),
@@ -119,5 +122,49 @@ describe('CharacteristicsService — English falls back to Russian', () => {
     await service.updateValue('c1', 'v1', { value: ' ' });
 
     expect(prisma.characteristicValue.update.mock.calls[0][0].data.value).toBe('Красный');
+  });
+});
+
+describe('CharacteristicsService — switching between attribute and variant', () => {
+  it('switches the type of a characteristic no product uses', async () => {
+    const { service, prisma } = makeService(0);
+
+    await service.update('c1', { type: CharacteristicType.VARIANT });
+
+    expect(prisma.characteristic.update.mock.calls[0][0].data.type).toBe(CharacteristicType.VARIANT);
+    const where = prisma.product.count.mock.calls[0][0].where;
+    expect(where.OR).toEqual([
+      { characteristics: { some: { characteristicId: 'c1' } } },
+      { variantAxes: { some: { characteristicId: 'c1' } } },
+      { variants: { some: { values: { some: { characteristicId: 'c1' } } } } },
+    ]);
+  });
+
+  it('refuses the switch while any product uses the characteristic', async () => {
+    const { service, prisma } = makeService(3);
+
+    const attempt = service.update('c1', { type: CharacteristicType.VARIANT, nameRu: 'Цвет' });
+
+    await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+    await expect(attempt).rejects.toThrow('3 product(s)');
+    expect(prisma.characteristic.update).not.toHaveBeenCalled();
+  });
+
+  it('does not check usage when the type stays the same', async () => {
+    const { service, prisma } = makeService(3);
+
+    await service.update('c1', { type: CharacteristicType.STATIC, nameRu: 'Цвет товара' });
+
+    expect(prisma.product.count).not.toHaveBeenCalled();
+    expect(prisma.characteristic.update.mock.calls[0][0].data.nameRu).toBe('Цвет товара');
+  });
+
+  it('does not check usage when no type is sent', async () => {
+    const { service, prisma } = makeService(3);
+
+    await service.update('c1', { nameRu: 'Цвет товара' });
+
+    expect(prisma.product.count).not.toHaveBeenCalled();
+    expect(prisma.characteristic.update).toHaveBeenCalled();
   });
 });
