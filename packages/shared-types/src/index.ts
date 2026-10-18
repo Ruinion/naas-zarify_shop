@@ -8,6 +8,7 @@ export * from './rating';
 export * from './password';
 export * from './order-qty';
 export * from './variant-options';
+export * from './characteristic-text';
 
 // ─── Enums ───
 
@@ -478,16 +479,25 @@ export interface CharacteristicItem {
   values: CharacteristicValueItem[];
 }
 
-/** A single characteristic-value assignment on a product. */
+/** A single characteristic-value assignment on a product. The client picks the
+ *  buyer's language with characteristicText(). */
 export interface ProductCharacteristicItem {
   id: string;
   characteristicId: string;
+  /** English, per the characteristic tables' own convention. */
   characteristicName: string;
   characteristicNameRu: string | null;
+  characteristicNameTr: string | null;
+  characteristicNameFa: string | null;
+  characteristicNameEs: string | null;
   unit: string | null;
   valueId: string;
+  /** English, per the characteristic tables' own convention. */
   value: string;
   valueRu: string | null;
+  valueTr: string | null;
+  valueFa: string | null;
+  valueEs: string | null;
   sortOrder: number;
 }
 

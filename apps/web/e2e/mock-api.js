@@ -52,7 +52,7 @@ const products = Array.from({ length: 30 }, (_, i) => ({
 // p3 comes in shoe sizes: its axis lists every size 15–44, like a real
 // characteristic, but the product exists only in 37–39, and 39 is hidden.
 const SHOE_SIZES = Array.from({ length: 30 }, (_, k) => 15 + k);
-const sizeName = { characteristicId: 'size', characteristicName: 'Shoe size', characteristicNameRu: 'Размер обуви', characteristicNameTr: null, characteristicNameFa: null };
+const sizeName = { characteristicId: 'size', characteristicName: 'Shoe size', characteristicNameRu: 'Размер обуви', characteristicNameTr: null, characteristicNameFa: null, characteristicNameEs: null };
 const sizeVariants = (p) => ({
   variantAxes: [{
     ...sizeName, unit: null, sortOrder: 0,
@@ -63,6 +63,25 @@ const sizeVariants = (p) => ({
     weightKg: 0.4, volumeM3: 0.002, minOrderQty: p.minOrderQty, hasMinOrderQtyOverride: false,
     thumbnailUrl: null, status, sortOrder: k,
     values: [{ ...sizeName, valueId: `sz${n}`, value: String(n), valueRu: String(n), valueTr: null, valueFa: null }],
+  })),
+});
+
+// p6 comes in two colours, translated into Persian and Spanish.
+const colourName = {
+  characteristicId: 'colour', characteristicName: 'Colour', characteristicNameRu: 'Цвет',
+  characteristicNameTr: null, characteristicNameFa: 'رنگ', characteristicNameEs: 'Color',
+};
+const COLOURS = [
+  { id: 'black', value: 'Black', valueRu: 'Чёрный', valueTr: null, valueFa: 'مشکی', valueEs: 'Negro' },
+  { id: 'beige', value: 'Beige', valueRu: 'Бежевый', valueTr: null, valueFa: 'بژ', valueEs: 'Beige' },
+];
+const colourVariants = (p) => ({
+  variantAxes: [{ ...colourName, unit: null, sortOrder: 0, values: COLOURS.map((c, k) => ({ ...c, sortOrder: k })) }],
+  variants: COLOURS.map(({ id, ...texts }, k) => ({
+    id: `${p.id}-${id}`, sku: `${p.sku}-${id}`, price: p.basePrice, hasPriceOverride: false,
+    weightKg: 0.4, volumeM3: 0.002, minOrderQty: p.minOrderQty, hasMinOrderQtyOverride: false,
+    thumbnailUrl: null, status: 'ACTIVE', sortOrder: k,
+    values: [{ ...colourName, valueId: id, ...texts }],
   })),
 });
 
@@ -82,11 +101,24 @@ const detail = (p) => ({
     { id: 'm3', url: IMG(`${p.id}c`, 900, 900), type: 'photo', sortOrder: 2 },
   ],
   characteristics: [
-    { characteristicId: 'ch1', characteristicName: 'Material', characteristicNameRu: 'Материал', value: 'Viscose', valueRu: 'Вискоза', unit: null },
+    {
+      id: 'pc1', characteristicId: 'ch1', characteristicName: 'Material', characteristicNameRu: 'Материал',
+      characteristicNameTr: 'Malzeme', characteristicNameFa: 'جنس', characteristicNameEs: 'Material',
+      valueId: 'v1', value: 'Viscose', valueRu: 'Вискоза', valueTr: 'Viskon', valueFa: 'ویسکوز', valueEs: 'Viscosa',
+      unit: null, sortOrder: 0,
+    },
+    // Translated into Russian only: the other languages show the English.
+    {
+      id: 'pc2', characteristicId: 'ch2', characteristicName: 'Width', characteristicNameRu: 'Ширина',
+      characteristicNameTr: null, characteristicNameFa: null, characteristicNameEs: null,
+      valueId: 'v9', value: '140', valueRu: '140', valueTr: null, valueFa: null, valueEs: null,
+      unit: 'cm', sortOrder: 1,
+    },
   ],
   variants: [],
   variantAxes: [],
   ...(p.id === 'p3' ? sizeVariants(p) : {}),
+  ...(p.id === 'p6' ? colourVariants(p) : {}),
 });
 
 const profile = {

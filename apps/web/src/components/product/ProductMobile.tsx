@@ -4,7 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
-import { ProductStatus, ceilToLot, orderableVariants, roundToLot } from '@zarify/shared-types';
+import {
+  ProductStatus,
+  ceilToLot,
+  characteristicValueText,
+  orderableVariants,
+  roundToLot,
+} from '@zarify/shared-types';
 import { cartApi, productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -281,8 +287,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
     }
   };
 
-  const variantLabel = (v: Variant) =>
-    v.values.map((vv) => (locale === 'ru' ? vv.valueRu ?? vv.value : vv.value)).join(' / ');
+  const variantLabel = (v: Variant) => v.values.map((vv) => characteristicValueText(vv, locale)).join(' / ');
 
   const renderCta = () => {
     if (!inStock) {

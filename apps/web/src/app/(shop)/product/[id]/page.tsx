@@ -9,7 +9,15 @@ import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
-import { ProductStatus, availableAxisValues, ceilToLot, roundToLot, stepLot } from '@zarify/shared-types';
+import {
+  ProductStatus,
+  availableAxisValues,
+  ceilToLot,
+  characteristicNameText,
+  characteristicValueText,
+  roundToLot,
+  stepLot,
+} from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { ProductMobile } from '@/components/product/ProductMobile';
 import { RatingSummary } from '@/components/rating/RatingStars';
@@ -48,8 +56,8 @@ function ProductDesktop({ id }: { id: string }) {
       .finally(() => setIsLoading(false));
   }, [id]);
 
-  // Name, description and characteristics are resolved by the API, so a locale
-  // switch needs a re-fetch — without re-seeding the quantity already chosen.
+  // Name and description are resolved by the API, so a locale switch needs a
+  // re-fetch — without re-seeding the quantity already chosen.
   useEffect(() => {
     if (!id || !product) return;
     productsApi.get(id).then(setProduct).catch(() => {});
@@ -120,7 +128,7 @@ function ProductDesktop({ id }: { id: string }) {
     .map(([vid, qty]) => {
       const variant = variants.find((v) => v.id === vid);
       if (!variant) return null;
-      const label = variant.values.map((vv) => vv.valueRu ?? vv.value).join(' / ');
+      const label = variant.values.map((vv) => characteristicValueText(vv, locale)).join(' / ');
       return { id: vid, label, qty, unitPrice: variant.price, total: variant.price * qty };
     })
     .filter((l): l is NonNullable<typeof l> => l !== null);
@@ -174,10 +182,10 @@ function ProductDesktop({ id }: { id: string }) {
   const characteristics: { label: string; value: string }[] = [
     ...product.characteristics
       .filter((c) => !variantAxisIds.has(c.characteristicId))
-      .map((c) => ({
-        label: c.characteristicNameRu ?? c.characteristicName,
-        value: c.unit ? `${c.valueRu ?? c.value} ${c.unit}` : (c.valueRu ?? c.value),
-      })),
+      .map((c) => {
+        const value = characteristicValueText(c, locale);
+        return { label: characteristicNameText(c, locale), value: c.unit ? `${value} ${c.unit}` : value };
+      }),
     { label: t('product.minOrder') || 'Min. order', value: `${minQty} ${t('product.units')}` },
   ];
 
@@ -289,7 +297,7 @@ function ProductDesktop({ id }: { id: string }) {
               </h2>
               <div className="divide-y divide-primary/5">
                 {characteristics.map((char, i) => (
-                  <div key={i} className="flex justify-between gap-4 py-2.5">
+                  <div key={i} data-testid="product-characteristic" className="flex justify-between gap-4 py-2.5">
                     <span className="text-sm text-cream/40">{char.label}</span>
                     <span className="text-sm font-medium text-cream text-right">{char.value}</span>
                   </div>
@@ -309,8 +317,8 @@ function ProductDesktop({ id }: { id: string }) {
           </h2>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
             {colAxis
-              ? `${rowAxis.characteristicNameRu ?? rowAxis.characteristicName} × ${colAxis.characteristicNameRu ?? colAxis.characteristicName}`
-              : (rowAxis.characteristicNameRu ?? rowAxis.characteristicName)}
+              ? `${characteristicNameText(rowAxis, locale)} × ${characteristicNameText(colAxis, locale)}`
+              : characteristicNameText(rowAxis, locale)}
           </p>
 
           {rowValues.length === 0 ? (
@@ -324,7 +332,7 @@ function ProductDesktop({ id }: { id: string }) {
                     {colAxis
                       ? colValues.map((cv) => (
                           <th key={cv.id} className="px-3 py-1 font-normal">
-                            {cv.valueRu ?? cv.value}
+                            {characteristicValueText(cv, locale)}
                           </th>
                         ))
                       : <th className="px-3 py-1 text-right font-medium">{t('cart.qty')}</th>}
@@ -334,7 +342,7 @@ function ProductDesktop({ id }: { id: string }) {
                   {rowValues.map((rv) => (
                     <tr key={rv.id} data-testid="variant-row" className="border-t border-primary/5">
                       <td className="py-2 pr-6 text-cream/70 whitespace-nowrap">
-                        {rv.valueRu ?? rv.value}
+                        {characteristicValueText(rv, locale)}
                       </td>
                       {(colAxis ? colValues : [null]).map((cv, ci) => {
                         const variant = findVariant(rv.id, cv?.id);

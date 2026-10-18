@@ -10,6 +10,11 @@ async function signIn(page: Page) {
 
 const tabBar = (page: Page) => page.getByTestId('tab-bar');
 
+// The storefront language, as the language picker saves it.
+async function useLocale(page: Page, locale: string) {
+  await page.addInitScript((code) => window.localStorage.setItem('zarify-locale', code), locale);
+}
+
 test.describe('phone app shell', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone only');
 
@@ -87,6 +92,16 @@ test.describe('phone app shell', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('37');
     await expect(rows.nth(1)).toContainText('38');
+  });
+
+  test('variant rows read in the storefront language', async ({ page }) => {
+    // p6's colours are translated into Persian.
+    await useLocale(page, 'fa');
+    await page.goto('/product/p6');
+    const rows = page.getByTestId('variant-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('مشکی');
+    await expect(rows.nth(1)).toContainText('بژ');
   });
 
   test('cards and the product page show the rating', async ({ page }) => {
@@ -174,6 +189,22 @@ test.describe('desktop storefront', () => {
     await expect(rows.nth(1)).toContainText('38');
     // The quantity column is labelled, not a raw i18n key.
     await expect(matrix).not.toContainText('product.qty');
+  });
+
+  test('characteristics and variants read in the storefront language', async ({ page }) => {
+    await useLocale(page, 'es');
+    await page.goto('/product/p6');
+    const characteristics = page.getByTestId('product-characteristic');
+    await expect(characteristics.nth(0)).toContainText('Material');
+    await expect(characteristics.nth(0)).toContainText('Viscosa');
+    // Translated into Russian only: the English base, not the Russian.
+    await expect(characteristics.nth(1)).toContainText('Width');
+    await expect(characteristics.nth(1)).toContainText('140 cm');
+
+    const matrix = page.getByTestId('variant-matrix');
+    await expect(matrix).toContainText('Color');
+    await expect(matrix.getByTestId('variant-row').nth(0)).toContainText('Negro');
+    await expect(matrix.getByTestId('variant-row').nth(1)).toContainText('Beige');
   });
 
   test('cart page keeps its desktop layout', async ({ page }) => {

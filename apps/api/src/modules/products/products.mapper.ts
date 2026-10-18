@@ -48,6 +48,8 @@ function toPriceTier(t: ProductRow['priceTiers'][number]): PriceTierItem {
   return { minQty: t.minQty, price: Number(t.price) };
 }
 
+// Every language goes out, like on variant values: the storefront picks one
+// (characteristicText). The tr/fa/es fields came later; old apps ignore them.
 function toProductCharacteristicItem(
   c: ProductRow['characteristics'][number],
 ): ProductCharacteristicItem {
@@ -56,10 +58,16 @@ function toProductCharacteristicItem(
     characteristicId: c.characteristicId,
     characteristicName: c.characteristic.name,
     characteristicNameRu: c.characteristic.nameRu,
+    characteristicNameTr: c.characteristic.nameTr,
+    characteristicNameFa: c.characteristic.nameFa,
+    characteristicNameEs: c.characteristic.nameEs,
     unit: c.characteristic.unit,
     valueId: c.characteristicValueId,
     value: c.characteristicValue.value,
     valueRu: c.characteristicValue.valueRu,
+    valueTr: c.characteristicValue.valueTr,
+    valueFa: c.characteristicValue.valueFa,
+    valueEs: c.characteristicValue.valueEs,
     sortOrder: c.sortOrder,
   };
 }
