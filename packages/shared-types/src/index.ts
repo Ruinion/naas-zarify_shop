@@ -7,6 +7,7 @@ export * from './registration';
 export * from './rating';
 export * from './password';
 export * from './order-qty';
+export * from './variant-options';
 
 // ─── Enums ───
 
@@ -501,8 +502,8 @@ export interface ProductVariantAxisItem {
   characteristicNameFa: string | null;
   unit: string | null;
   sortOrder: number;
-  /** All possible values for this characteristic (so the buyer UI can render
-   *  the matrix even before any variant exists for a cell). */
+  /** All possible values for this characteristic (the admin generates variants
+   *  from them). Buyer UIs show only the ones in use: availableAxisValues(). */
   values: CharacteristicValueItem[];
 }
 

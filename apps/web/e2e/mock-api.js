@@ -49,6 +49,23 @@ const products = Array.from({ length: 30 }, (_, i) => ({
   createdAt: new Date(Date.now() - i * 86400000).toISOString(),
 }));
 
+// p3 comes in shoe sizes: its axis lists every size 15–44, like a real
+// characteristic, but the product exists only in 37–39, and 39 is hidden.
+const SHOE_SIZES = Array.from({ length: 30 }, (_, k) => 15 + k);
+const sizeName = { characteristicId: 'size', characteristicName: 'Shoe size', characteristicNameRu: 'Размер обуви', characteristicNameTr: null, characteristicNameFa: null };
+const sizeVariants = (p) => ({
+  variantAxes: [{
+    ...sizeName, unit: null, sortOrder: 0,
+    values: SHOE_SIZES.map((n, k) => ({ id: `sz${n}`, value: String(n), valueRu: String(n), valueTr: null, valueFa: null, sortOrder: k })),
+  }],
+  variants: [[37, 'ACTIVE'], [38, 'ACTIVE'], [39, 'HIDDEN']].map(([n, status], k) => ({
+    id: `${p.id}-v${n}`, sku: `${p.sku}-${n}`, price: p.basePrice, hasPriceOverride: false,
+    weightKg: 0.4, volumeM3: 0.002, minOrderQty: p.minOrderQty, hasMinOrderQtyOverride: false,
+    thumbnailUrl: null, status, sortOrder: k,
+    values: [{ ...sizeName, valueId: `sz${n}`, value: String(n), valueRu: String(n), valueTr: null, valueFa: null }],
+  })),
+});
+
 const detail = (p) => ({
   ...p,
   description: 'Оптовая партия. Модели и расцветки в ассортименте в рамках описания.\nТкань: вискоза 95%, эластан 5%.',
@@ -69,6 +86,7 @@ const detail = (p) => ({
   ],
   variants: [],
   variantAxes: [],
+  ...(p.id === 'p3' ? sizeVariants(p) : {}),
 });
 
 const profile = {

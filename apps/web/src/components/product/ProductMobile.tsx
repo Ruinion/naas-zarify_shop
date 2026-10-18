@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
-import { ProductStatus, ceilToLot, roundToLot } from '@zarify/shared-types';
+import { ProductStatus, ceilToLot, orderableVariants, roundToLot } from '@zarify/shared-types';
 import { cartApi, productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -208,6 +208,8 @@ export function ProductMobile({ id }: ProductMobileProps) {
   const minQty = Math.max(1, product.minOrderQty ?? 1);
   const variants: Variant[] = product.variants ?? [];
   const hasVariants = variants.length > 0;
+  // Only variants a buyer can order are listed; hidden or sold-out ones are not.
+  const orderable = orderableVariants(variants);
   const quantity = cartItem ? cartItem.quantity : draftQty;
   const unitPrice = resolveUnitPrice(product, quantity);
   const discounted = isDiscounted(product, quantity);
@@ -410,20 +412,20 @@ export function ProductMobile({ id }: ProductMobileProps) {
       {hasVariants ? (
         <div className="mx-4 mt-3.5 rounded-xl bg-surface-elevated p-4">
           <h2 className="t-strong text-base text-cream">{t('shell.productVariants')}</h2>
+          {orderable.length === 0 ? (
+            <p className="t-body mt-2 text-[13px] text-cream-dim">{t('shell.outOfStock')}</p>
+          ) : null}
           <ul className="mt-2 divide-y divide-border">
-            {variants.map((v) => {
-              const available = v.status === ProductStatus.ACTIVE;
+            {orderable.map((v) => {
               const vMin = Math.max(1, v.minOrderQty ?? 1);
               const qty = variantQty[v.id] ?? 0;
               return (
-                <li key={v.id} className="flex items-center gap-3 py-2.5">
+                <li key={v.id} data-testid="variant-row" className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="t-label truncate text-sm text-cream">{variantLabel(v)}</p>
                     <p className="t-price text-[13px]">{formatCatalogPrice(v.price)}</p>
                   </div>
-                  {!available ? (
-                    <span className="t-body text-xs text-cream-dim">{t('shell.outOfStock')}</span>
-                  ) : qty === 0 ? (
+                  {qty === 0 ? (
                     <button
                       type="button"
                       onClick={() => setVariantQty((prev) => ({ ...prev, [v.id]: vMin }))}

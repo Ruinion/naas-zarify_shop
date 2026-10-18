@@ -9,7 +9,7 @@ import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
-import { ProductStatus, ceilToLot, roundToLot, stepLot } from '@zarify/shared-types';
+import { ProductStatus, availableAxisValues, ceilToLot, roundToLot, stepLot } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { ProductMobile } from '@/components/product/ProductMobile';
 import { RatingSummary } from '@/components/rating/RatingStars';
@@ -89,6 +89,10 @@ function ProductDesktop({ id }: { id: string }) {
   const axes = product.variantAxes ?? [];
   const rowAxis = axes[0];
   const colAxis = axes[1];
+  // An axis lists every value of its characteristic (all shoe sizes); the
+  // matrix shows only those an orderable variant uses.
+  const rowValues = rowAxis ? availableAxisValues(rowAxis, variants) : [];
+  const colValues = colAxis ? availableAxisValues(colAxis, variants) : [];
 
   const findVariant = (rowValueId: string, colValueId?: string) => {
     return variants.find((v) => {
@@ -299,7 +303,7 @@ function ProductDesktop({ id }: { id: string }) {
 
       {/* ── VARIANT MATRIX: full width ─────────────────────────────── */}
       {hasVariants && rowAxis && (
-        <div className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
+        <div data-testid="variant-matrix" className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
           <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-primary">
             Варианты
           </h2>
@@ -309,91 +313,95 @@ function ProductDesktop({ id }: { id: string }) {
               : (rowAxis.characteristicNameRu ?? rowAxis.characteristicName)}
           </p>
 
-          <div className="overflow-x-auto pb-2">
-            <table className="text-sm">
-              <thead>
-                <tr className="text-sm text-cream/70">
-                  <th className="py-1 pr-6 text-left font-normal min-w-[110px]" />
-                  {colAxis
-                    ? colAxis.values.map((cv) => (
-                        <th key={cv.id} className="px-3 py-1 font-normal">
-                          {cv.valueRu ?? cv.value}
-                        </th>
-                      ))
-                    : <th className="px-3 py-1 text-right font-medium">{t('product.qty') || 'Qty'}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rowAxis.values.map((rv) => (
-                  <tr key={rv.id} className="border-t border-primary/5">
-                    <td className="py-2 pr-6 text-cream/70 whitespace-nowrap">
-                      {rv.valueRu ?? rv.value}
-                    </td>
-                    {(colAxis ? colAxis.values : [null]).map((cv, ci) => {
-                      const variant = findVariant(rv.id, cv?.id);
-                      const disabled = !variant || variant.status !== ProductStatus.ACTIVE;
-                      const variantMin = variant?.minOrderQty ?? 1;
-                      const currentQty = variant ? (variantQty[variant.id] ?? 0) : 0;
-                      return (
-                        <td key={cv?.id ?? `c-${ci}`} className="px-2 py-1.5">
-                          {disabled ? (
-                            <div className="flex h-8 w-16 items-center justify-center">
-                              <span className="text-cream/15">—</span>
-                            </div>
-                          ) : currentQty === 0 ? (
-                            <button
-                              onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: variantMin }))}
-                              className="flex h-7 w-24 items-center justify-center rounded-md border border-primary/20 text-cream/35 transition-colors hover:border-primary/50 hover:text-primary"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </button>
-                          ) : (
-                            <div className="flex items-center gap-1">
-                              <button
-                                // One lot down; below one lot the variant leaves the selection.
-                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty <= variantMin ? 0 : stepLot(currentQty, variantMin, -1) }))}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
-                              >
-                                <Minus className="h-3 w-3" />
-                              </button>
-                              <input
-                                type="number"
-                                min={0}
-                                value={currentQty}
-                                onChange={(e) => {
-                                  if (!variant) return;
-                                  const raw = parseInt(e.target.value || '0', 10);
-                                  if (!isNaN(raw) && raw >= 0) {
-                                    setVariantQty((prev) => ({ ...prev, [variant.id]: raw }));
-                                  }
-                                }}
-                                onBlur={(e) => {
-                                  if (!variant) return;
-                                  const raw = parseInt(e.target.value || '0', 10);
-                                  // Whole lots only: a typed number rounds to the nearest lot.
-                                  setVariantQty((prev) => ({
-                                    ...prev,
-                                    [variant.id]: isNaN(raw) || raw <= 0 ? 0 : roundToLot(raw, variantMin),
-                                  }));
-                                }}
-                                className="w-8 rounded border border-primary/15 bg-surface px-1 py-0.5 text-center text-sm tabular-nums text-cream outline-none focus:border-primary/50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                              />
-                              <button
-                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: stepLot(currentQty, variantMin, 1) }))}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
-                              >
-                                <Plus className="h-3 w-3" />
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
+          {rowValues.length === 0 ? (
+            <p className="py-4 text-sm text-cream/40">{t('product.outOfStock')}</p>
+          ) : (
+            <div className="overflow-x-auto pb-2">
+              <table className="text-sm">
+                <thead>
+                  <tr className="text-sm text-cream/70">
+                    <th className="py-1 pr-6 text-left font-normal min-w-[110px]" />
+                    {colAxis
+                      ? colValues.map((cv) => (
+                          <th key={cv.id} className="px-3 py-1 font-normal">
+                            {cv.valueRu ?? cv.value}
+                          </th>
+                        ))
+                      : <th className="px-3 py-1 text-right font-medium">{t('cart.qty')}</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rowValues.map((rv) => (
+                    <tr key={rv.id} data-testid="variant-row" className="border-t border-primary/5">
+                      <td className="py-2 pr-6 text-cream/70 whitespace-nowrap">
+                        {rv.valueRu ?? rv.value}
+                      </td>
+                      {(colAxis ? colValues : [null]).map((cv, ci) => {
+                        const variant = findVariant(rv.id, cv?.id);
+                        const disabled = !variant || variant.status !== ProductStatus.ACTIVE;
+                        const variantMin = variant?.minOrderQty ?? 1;
+                        const currentQty = variant ? (variantQty[variant.id] ?? 0) : 0;
+                        return (
+                          <td key={cv?.id ?? `c-${ci}`} className="px-2 py-1.5">
+                            {disabled ? (
+                              <div className="flex h-8 w-16 items-center justify-center">
+                                <span className="text-cream/15">—</span>
+                              </div>
+                            ) : currentQty === 0 ? (
+                              <button
+                                onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: variantMin }))}
+                                className="flex h-7 w-24 items-center justify-center rounded-md border border-primary/20 text-cream/35 transition-colors hover:border-primary/50 hover:text-primary"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </button>
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  // One lot down; below one lot the variant leaves the selection.
+                                  onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: currentQty <= variantMin ? 0 : stepLot(currentQty, variantMin, -1) }))}
+                                  className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={currentQty}
+                                  onChange={(e) => {
+                                    if (!variant) return;
+                                    const raw = parseInt(e.target.value || '0', 10);
+                                    if (!isNaN(raw) && raw >= 0) {
+                                      setVariantQty((prev) => ({ ...prev, [variant.id]: raw }));
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    if (!variant) return;
+                                    const raw = parseInt(e.target.value || '0', 10);
+                                    // Whole lots only: a typed number rounds to the nearest lot.
+                                    setVariantQty((prev) => ({
+                                      ...prev,
+                                      [variant.id]: isNaN(raw) || raw <= 0 ? 0 : roundToLot(raw, variantMin),
+                                    }));
+                                  }}
+                                  className="w-8 rounded border border-primary/15 bg-surface px-1 py-0.5 text-center text-sm tabular-nums text-cream outline-none focus:border-primary/50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                />
+                                <button
+                                  onClick={() => variant && setVariantQty((prev) => ({ ...prev, [variant.id]: stepLot(currentQty, variantMin, 1) }))}
+                                  className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 text-cream/40 transition-colors hover:border-primary/40 hover:text-cream"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

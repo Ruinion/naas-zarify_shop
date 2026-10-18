@@ -80,6 +80,15 @@ test.describe('phone app shell', () => {
     await expect(page.locator('a[href="/settings"]')).toBeVisible();
   });
 
+  test('the variant list shows only the variants that can be ordered', async ({ page }) => {
+    // p3's size axis lists 30 sizes; only 37 and 38 are orderable (39 is hidden).
+    await page.goto('/product/p3');
+    const rows = page.getByTestId('variant-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('37');
+    await expect(rows.nth(1)).toContainText('38');
+  });
+
   test('cards and the product page show the rating', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('product-card').first().getByTestId('rating-chip')).toHaveText(/^\d[.,]\d$/);
@@ -153,6 +162,18 @@ test.describe('desktop storefront', () => {
     const mainBox = await main.boundingBox();
     const pageBox = await main.locator('> *').first().boundingBox();
     expect(pageBox && mainBox && pageBox.width >= mainBox.width - 1).toBeTruthy();
+  });
+
+  test('the variant matrix lists only the sizes that can be ordered', async ({ page }) => {
+    // p3's size axis lists 30 sizes; only 37 and 38 are orderable (39 is hidden).
+    await page.goto('/product/p3');
+    const matrix = page.getByTestId('variant-matrix');
+    const rows = matrix.getByTestId('variant-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('37');
+    await expect(rows.nth(1)).toContainText('38');
+    // The quantity column is labelled, not a raw i18n key.
+    await expect(matrix).not.toContainText('product.qty');
   });
 
   test('cart page keeps its desktop layout', async ({ page }) => {
