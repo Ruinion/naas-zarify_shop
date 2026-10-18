@@ -1,5 +1,5 @@
 import { blankToNull } from '../../common/i18n/blank';
-import { isUsableTranslation } from '../../common/i18n/translation-quality';
+import { hasRussianText, isUsableTranslation } from '../../common/i18n/translation-quality';
 import type { TargetLang } from '../translations/dto/translation.dto';
 
 /**
@@ -80,7 +80,9 @@ const CYRILLIC = /[Ѐ-ӿ]/;
 
 export function planRowFills(row: TranslatableRow): PlannedFill[] {
   const source = blankToNull(row.ru);
-  if (source === null) return [];
+  // A size, number or brand: the English base column already carries it,
+  // and every language falls back to that.
+  if (source === null || !hasRussianText(source)) return [];
 
   const en = blankToNull(row.en);
   const enIsCopy = en === source && CYRILLIC.test(en);

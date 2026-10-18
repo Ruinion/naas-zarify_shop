@@ -85,6 +85,14 @@ describe('planRowFills', () => {
   it('leaves a row without Russian alone', () => {
     expect(planRowFills(row({ id: 'a', en: 'Color', ru: '  ' }))).toEqual([]);
   });
+
+  it('leaves a size, number or brand alone: there is nothing Russian to translate', () => {
+    // The pivot once turned "XL" into "XLL"; the English base column already
+    // carries these, and every language falls back to it.
+    for (const ru of ['XL', '42', 'Nike']) {
+      expect(planRowFills(row({ id: 'a', en: ru, ru }))).toEqual([]);
+    }
+  });
 });
 
 describe('fillCharacteristicTranslations', () => {

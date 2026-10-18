@@ -46,20 +46,42 @@ function echoesEnglish(text: string, english: string): boolean {
   return longWords(text).some((w) => englishWords.has(w));
 }
 
+/** The longest word that joins two halves: "y", "ve", "و", "and". */
+const CONNECTOR_LENGTH = 3;
+
 /**
  * Same word twice in a row, give or take a suffix: "Boyut Boyutu", "siyah
  * siyah", "رنگ رنگی". The shorter word must cover two thirds of the longer,
  * so a short word that merely starts the next ("for formwork") is not one.
+ * Also one phrase twice around a connector — "Pantalones y pantalones",
+ * "شلوار و شلوار" — which is what two Russian synonyms ("Штаны и брюки")
+ * become; "Vestidos y vestidos de sol" has different halves and stays.
  */
 function hasDoubledWord(text: string): boolean {
   const words = text.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, ''));
-  return words.some((word, i) => {
+  const stutters = words.some((word, i) => {
     const next = words[i + 1];
     if (next === undefined) return false;
     const shorter = Math.min(word.length, next.length);
     const longer = Math.max(word.length, next.length);
     return shorter >= 3 && shorter * 3 >= longer * 2 && word.slice(0, shorter) === next.slice(0, shorter);
   });
+  if (stutters || words.length < 3 || words.length % 2 === 0) return stutters;
+  const middle = (words.length - 1) / 2;
+  return (
+    words[middle].length <= CONNECTOR_LENGTH &&
+    words.slice(0, middle).join(' ') === words.slice(middle + 1).join(' ')
+  );
+}
+
+/**
+ * True when `source` has Russian in it. Sizes, numbers and brands ("XL",
+ * "42", "Nike") have nothing to translate: the pivot hands them back
+ * unchanged at best and mangled at worst ("XL" → "XLL"), so callers do not
+ * send them.
+ */
+export function hasRussianText(source: string): boolean {
+  return CYRILLIC.test(source);
 }
 
 /**

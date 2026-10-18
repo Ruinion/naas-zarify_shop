@@ -1,4 +1,14 @@
-import { isUsableTranslation, translationRejection } from './translation-quality';
+import { hasRussianText, isUsableTranslation, translationRejection } from './translation-quality';
+
+describe('hasRussianText', () => {
+  it('is true only when there is Russian to translate', () => {
+    expect(hasRussianText('Штаны и брюки')).toBe(true);
+    expect(hasRussianText('Кроссовки Nike')).toBe(true);
+    // Sizes, numbers and brands come back unchanged at best and mangled at
+    // worst ("XL" → "XLL"), so they are not sent at all.
+    for (const source of ['XL', '42', 'Nike', '3XL']) expect(hasRussianText(source)).toBe(false);
+  });
+});
 
 describe('translationRejection', () => {
   it('accepts real translations', () => {
@@ -25,6 +35,21 @@ describe('translationRejection', () => {
     expect(translationRejection('tr', 'Boyut Boyutu', 'Размер', 'Size')).toBe('doubled-word');
     expect(translationRejection('tr', 'siyah siyah siyah', 'черный', 'black')).toBe('doubled-word');
     expect(translationRejection('fa', 'رنگ رنگی', 'Цвет', 'Colour')).toBe('doubled-word');
+  });
+
+  it('rejects a name that is one phrase twice around a conjunction', () => {
+    // "Штаны и брюки" (two Russian words for trousers) comes back as the same
+    // word twice in every target language.
+    expect(translationRejection('es', 'Pantalones y pantalones', 'Штаны и брюки', 'Trousers')).toBe(
+      'doubled-word',
+    );
+    expect(translationRejection('fa', 'شلوار و شلوار', 'Штаны и брюки', null)).toBe('doubled-word');
+    expect(translationRejection('en', 'Scarves and scarves', 'Шарфы и платки', null)).toBe('doubled-word');
+    // Different halves are a real pair, and a repeated colour word is fine.
+    expect(translationRejection('es', 'Vestidos y vestidos de sol', 'Платья и сарафаны', null)).toBeNull();
+    expect(
+      translationRejection('es', 'Zapatos de punto, gris claro con suela gris-azul', 'Кроссовки', null),
+    ).toBeNull();
   });
 
   it('does not take a short word that starts the next one for a stutter', () => {

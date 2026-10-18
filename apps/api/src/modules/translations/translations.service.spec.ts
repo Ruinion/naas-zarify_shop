@@ -323,6 +323,15 @@ describe('TranslationsService', () => {
       expect(result.cells).toEqual({ written: 1, rejected: 0, changedMeanwhile: 0 });
     });
 
+    test('does not send a field with no Russian in it', async () => {
+      product.findMany.mockResolvedValue([row({ name: 'Nike Air Max 90' })]);
+
+      const result = await service.batch({ entity: 'product', targetLang: 'es' });
+
+      expect(translate).not.toHaveBeenCalled();
+      expect(result.cells).toEqual({ written: 0, rejected: 0, changedMeanwhile: 0 });
+    });
+
     test('does not fill a field that already has a translation', async () => {
       product.findMany.mockResolvedValue([
         row({ description: 'Оцинкованные', descriptionFa: 'گالوانیزه' }),

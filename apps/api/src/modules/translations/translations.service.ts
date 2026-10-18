@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { blankToNull } from '../../common/i18n/blank';
 import { columnFor } from '../../common/i18n/pick';
 import {
+  hasRussianText,
   translationRejection,
   type TextKind,
   type TranslationRejection,
@@ -572,8 +573,8 @@ export class TranslationsService {
    * row, and why each left-out cell was rejected. Texts of a field go to the
    * provider together — 50 names are one request, not 50 — up to
    * MAX_CHARS_PER_CALL, so a page of long descriptions cannot outrun the
-   * self-hosted translator's timeout. A field with no Russian text is not sent
-   * and not counted.
+   * self-hosted translator's timeout. A field with no Russian in it (empty, or
+   * only a brand or model number) is not sent and not counted.
    */
   private async machineFills(
     entity: TranslatableEntity,
@@ -589,7 +590,9 @@ export class TranslationsService {
       const todo = rows.flatMap((row) => {
         const source = blankToNull(row[field] as string | null);
         const empty = blankToNull(row[column] as string | null) === null;
-        return source !== null && empty ? [{ id: row.id as string, row, source }] : [];
+        // A Latin-only source (a brand, a model number) has nothing to translate.
+        const translatable = source !== null && hasRussianText(source);
+        return translatable && empty ? [{ id: row.id as string, row, source }] : [];
       });
       if (todo.length === 0) continue;
 
