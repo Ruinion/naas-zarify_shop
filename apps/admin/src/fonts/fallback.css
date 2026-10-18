@@ -1,0 +1,11 @@
+/* Metric-matched Arial, shown until the woff2 files arrive (and if they never
+   do), so swapping in the real face does not move the layout. The overrides
+   are the values next/font/google generated for Inter. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0.00%;
+  size-adjust: 107.12%;
+}

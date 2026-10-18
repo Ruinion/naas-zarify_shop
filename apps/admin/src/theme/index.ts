@@ -12,7 +12,7 @@ export const darkTheme: ThemeConfig = {
 
     // ─── Typography ───
     // Unified app-wide font (Inter), shared with storefront + mobile.
-    // --font-app is provided by next/font in the root layout.
+    // --font-app is declared on <html> from src/fonts (self-hosted next/font/local).
     fontFamily:
       'var(--font-app), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     fontSize: 14,

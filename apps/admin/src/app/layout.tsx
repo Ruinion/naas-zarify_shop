@@ -1,16 +1,8 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import { Providers } from '@/components/Providers';
+import { fontVariables } from '@/fonts';
 import './globals.css';
-
-// Single, app-wide typeface shared with the buyer storefront and mobile app.
-// Exposed as --font-app and consumed by both globals.css and the Antd theme.
-const appFont = Inter({
-  subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-app',
-});
 
 export const metadata: Metadata = {
   title: 'Naas-Zarify — Admin',
@@ -19,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={appFont.variable} suppressHydrationWarning>
+    <html lang="ru" style={fontVariables} suppressHydrationWarning>
       <head>
         {/* Apply saved theme before paint — prevents flash of wrong theme on reload. */}
         <script dangerouslySetInnerHTML={{ __html:

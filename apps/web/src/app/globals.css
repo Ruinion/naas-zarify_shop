@@ -94,7 +94,7 @@ body {
 }
 ::selection { background: rgba(212, 175, 55, 0.3); color: rgb(var(--color-cream)); }
 
-/* Persian sessions run in Vazirmatn (loaded in layout.tsx as --font-fa) with
+/* Persian sessions run in Vazirmatn (src/fonts, exposed as --font-fa) with
    Inter as the fallback for Latin runs. Tracking is switched off: letter
    spacing is applied between every glyph and breaks the cursive joining of
    Persian script, and Vazirmatn's deeper descenders need taller lines. */

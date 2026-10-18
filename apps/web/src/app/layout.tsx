@@ -1,31 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Vazirmatn } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { Toaster } from '@/components/ui/Toaster';
 import { AppShell } from '@/components/shell/AppShell';
 import { ShellProvider } from '@/components/shell/ShellProvider';
+import { fontVariables } from '@/fonts';
 import { I18nProvider } from '@/lib/i18n';
-
-// Single, app-wide typeface. Exposed as --font-app and used everywhere
-// (body, headings, prices). The 800 / 900 cuts are the app's section titles,
-// totals and screen headings (see the .t-* classes in globals.css).
-const appFont = Inter({
-  subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '600', '700', '800', '900'],
-  variable: '--font-app',
-});
-
-// Persian face — the app's choice: a neutral grotesk with Inter's nine
-// weights and Latin digits, so the type scale maps weight for weight. Inter
-// has no Arabic-script glyphs at all. Applied through html[lang="fa"] in
-// globals.css, and to the "فارسی" rows of the language pickers.
-const persianFont = Vazirmatn({
-  subsets: ['arabic'],
-  weight: ['400', '500', '600', '700', '800', '900'],
-  variable: '--font-fa',
-});
 
 export const metadata: Metadata = {
   title: 'Naas-Zarify — Wholesale Atelier',
@@ -60,7 +41,7 @@ const PRE_PAINT_SCRIPT =
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${appFont.variable} ${persianFont.variable}`} suppressHydrationWarning>
+    <html lang="en" style={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} />
       </head>
