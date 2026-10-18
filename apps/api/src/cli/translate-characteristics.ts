@@ -1,5 +1,5 @@
 /**
- * Machine-fills the missing English, Turkish and Persian names of
+ * Machine-fills the missing English, Turkish, Persian and Spanish names of
  * characteristics and their values from the Russian ones, including English
  * names that are only a copy of the Russian (what the API stores when a
  * manager saves with English empty). Never touches a name someone wrote.
@@ -15,6 +15,7 @@
  * modules/translations/providers/translation.provider.ts).
  */
 import { PrismaClient } from '@prisma/client';
+import { TARGET_LANGS } from '../modules/translations/dto/translation.dto';
 import { TranslationProvider } from '../modules/translations/providers/translation.provider';
 import {
   fillCharacteristicTranslations,
@@ -30,7 +31,7 @@ function parseArgs(argv: string[]): { dryRun: boolean } {
 }
 
 function summary(label: string, r: KindReport, dryRun: boolean): string {
-  const planned = `en ${r.planned.en}, tr ${r.planned.tr}, fa ${r.planned.fa}`;
+  const planned = TARGET_LANGS.map((lang) => `${lang} ${r.planned[lang]}`).join(', ');
   if (dryRun) return `${label}: ${r.rows} rows; would translate ${planned}`;
   return (
     `${label}: ${r.rows} rows; planned ${planned}; written ${r.written}` +

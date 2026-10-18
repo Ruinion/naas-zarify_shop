@@ -1,8 +1,8 @@
 /**
- * Machine-fills the missing English, Turkish and Persian names of the catalog
- * — categories, subcategories, sub-subcategories and products — from the
- * Russian ones, along with the descriptions of products whose name is still
- * untranslated.
+ * Machine-fills the missing English, Turkish, Persian and Spanish names of
+ * the catalog — categories, subcategories, sub-subcategories and products —
+ * from the Russian ones, along with the descriptions of products whose name
+ * is still untranslated.
  *
  * It walks TranslationsService.batch page by page, so the rules are the
  * admin's bulk translation's: only empty columns, never a language a person
