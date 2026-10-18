@@ -73,8 +73,14 @@ describe('Payments (e2e, real database)', () => {
     const buyer = await prisma.user.create({
       data: { email: `buyer-${RUN}@e2e.test`, password: 'x', role: 'BUYER' },
     });
+    // A manager only sees orders delivered to its countries; newOrder() delivers to RU.
     const manager = await prisma.user.create({
-      data: { email: `manager-${RUN}@e2e.test`, password: 'x', role: 'MANAGER' },
+      data: {
+        email: `manager-${RUN}@e2e.test`,
+        password: 'x',
+        role: 'MANAGER',
+        managedCountries: ['RU'],
+      },
     });
     createdUserIds.push(buyer.id, manager.id);
     buyerToken = sign(buyer);
