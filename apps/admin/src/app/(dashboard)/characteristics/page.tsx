@@ -10,21 +10,29 @@ import {
 } from '@ant-design/icons';
 import { CharacteristicType, type CharacteristicItem, type CharacteristicValueItem } from '@zarify/shared-types';
 import { apiDelete, apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
-import { useAdminI18n, pickCharName, pickValueName } from '@/lib/i18n';
+import { useAdminI18n, pickCharName, pickValueName, type Locale } from '@/lib/i18n';
 import { TranslateInput } from '@/components/TranslateInput';
 
 const { Text } = Typography;
 
 // Farsi is a content language only: a manager types it from a Russian admin,
-// which is why there is no `fa` entry in the admin's own Locale union.
+// which is why there is no `fa` entry in the admin's own Locale union. Spanish
+// is both a content language and an admin UI language.
 type CharForm = {
   name?: string;
   nameRu: string;
   nameTr?: string;
   nameFa?: string;
+  nameEs?: string;
   type: CharacteristicType;
 };
-type ValueForm = { value?: string; valueRu: string; valueTr?: string; valueFa?: string };
+type ValueForm = {
+  value?: string;
+  valueRu: string;
+  valueTr?: string;
+  valueFa?: string;
+  valueEs?: string;
+};
 
 // ─── Shared UI atoms ───
 
@@ -100,7 +108,7 @@ function CharRow({
   deleteCharConfirm: string;
   deleteValueConfirm: string;
   addValueLabel: string;
-  locale: 'ru' | 'en' | 'tr';
+  locale: Locale;
   onEdit: () => void;
   onDelete: () => void;
   onEditValue: (v: CharacteristicValueItem) => void;
@@ -231,6 +239,7 @@ export default function CharacteristicsPage() {
       name: item.name,
       nameTr: item.nameTr ?? '',
       nameFa: item.nameFa ?? '',
+      nameEs: item.nameEs ?? '',
       type: item.type,
     });
     setCharModal(true);
@@ -286,6 +295,7 @@ export default function CharacteristicsPage() {
       value: val.value,
       valueTr: val.valueTr ?? '',
       valueFa: val.valueFa ?? '',
+      valueEs: val.valueEs ?? '',
     });
     setValueModal(true);
   }
@@ -431,6 +441,9 @@ export default function CharacteristicsPage() {
           <Form.Item name="nameFa" label={t('characteristics.nameFa')}>
             <TranslateInput targetLang="fa" sourceForm={charForm} sourceField="nameRu" />
           </Form.Item>
+          <Form.Item name="nameEs" label={t('characteristics.nameEs')}>
+            <TranslateInput targetLang="es" sourceForm={charForm} sourceField="nameRu" />
+          </Form.Item>
           <Form.Item
             name="type"
             label={t('characteristics.type')}
@@ -471,6 +484,9 @@ export default function CharacteristicsPage() {
           </Form.Item>
           <Form.Item name="valueFa" label={t('characteristics.valueFa')}>
             <TranslateInput targetLang="fa" sourceForm={valueForm} sourceField="valueRu" />
+          </Form.Item>
+          <Form.Item name="valueEs" label={t('characteristics.valueEs')}>
+            <TranslateInput targetLang="es" sourceForm={valueForm} sourceField="valueRu" />
           </Form.Item>
         </Form>
       </Modal>

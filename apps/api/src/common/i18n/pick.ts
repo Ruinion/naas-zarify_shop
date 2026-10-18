@@ -2,15 +2,15 @@ import { SOURCE_LANG, type ContentLang } from '@zarify/shared-types';
 
 /**
  * A catalog row as far as translation is concerned: the source column `F` holds
- * Russian and is never null, and the three siblings are nullable translations.
+ * Russian and is never null, and the siblings are nullable translations.
  * `Product` with `F = 'name'` satisfies this, as do the category levels.
  */
 export type Translatable<F extends string> = Record<F, string> &
-  Partial<Record<`${F}En` | `${F}Tr` | `${F}Fa`, string | null>>;
+  Partial<Record<`${F}En` | `${F}Tr` | `${F}Fa` | `${F}Es`, string | null>>;
 
 /** Same shape for the keyword arrays, where the source column is a list. */
 export type TranslatableList<F extends string> = Record<F, string[]> &
-  Partial<Record<`${F}En` | `${F}Tr` | `${F}Fa`, string[] | null>>;
+  Partial<Record<`${F}En` | `${F}Tr` | `${F}Fa` | `${F}Es`, string[] | null>>;
 
 export interface PickedText {
   value: string;

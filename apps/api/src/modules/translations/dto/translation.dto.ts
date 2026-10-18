@@ -16,8 +16,8 @@ import {
 } from 'class-validator';
 import { TRANSLATABLE_ENTITIES, type TranslatableEntity } from '../translations.entities';
 
-/** The three target languages. Russian is the source and is never written here. */
-export const TARGET_LANGS = ['en', 'tr', 'fa'] as const;
+/** The target languages. Russian is the source and is never written here. */
+export const TARGET_LANGS = ['en', 'tr', 'fa', 'es'] as const;
 export type TargetLang = (typeof TARGET_LANGS)[number];
 
 /**
@@ -67,6 +67,12 @@ export class UpdateTranslationsDto {
   @ValidateNested()
   @Type(() => TranslationFieldsDto)
   fa?: TranslationFieldsDto;
+
+  @ApiPropertyOptional({ type: TranslationFieldsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TranslationFieldsDto)
+  es?: TranslationFieldsDto;
 }
 
 export class MachineTranslateDto {

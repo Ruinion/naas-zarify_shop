@@ -13,14 +13,14 @@ const CLOUD_TIMEOUT_MS = 30_000;
 const LIBRETRANSLATE_TIMEOUT_MS = 120_000;
 
 /**
- * Machine translation, Russian → en/tr/fa.
+ * Machine translation, Russian → en/tr/fa/es.
  *
  * Only providers that cover Persian: DeepL, the usual first choice for
  * quality, has no Persian at all and is therefore ruled out for this
  * catalogue. Yandex is the better fit for ru→fa and needs no billing account
  * outside Russia; Google is the fallback. LibreTranslate is the self-hosted
  * option (deploy/translator): no key and no bill, lower quality — its Argos
- * models have no direct ru→tr/fa pair, so it goes through English.
+ * models have no direct ru→tr/fa/es pair, so it goes through English.
  *
  * All are off unless configured. With nothing configured the service reports
  * itself unavailable and every caller degrades to manual entry, which is the

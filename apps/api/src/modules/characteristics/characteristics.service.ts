@@ -16,6 +16,7 @@ function toCharacteristicItem(c: {
   nameRu: string | null;
   nameTr: string | null;
   nameFa: string | null;
+  nameEs: string | null;
   unit: string | null;
   type: CharacteristicType;
   sortOrder: number;
@@ -25,6 +26,7 @@ function toCharacteristicItem(c: {
     valueRu: string | null;
     valueTr: string | null;
     valueFa: string | null;
+    valueEs: string | null;
     sortOrder: number;
   }[];
 }): CharacteristicItem {
@@ -34,6 +36,7 @@ function toCharacteristicItem(c: {
     nameRu: c.nameRu,
     nameTr: c.nameTr,
     nameFa: c.nameFa,
+    nameEs: c.nameEs,
     unit: c.unit,
     type: c.type as SharedCharacteristicType,
     sortOrder: c.sortOrder,
@@ -43,6 +46,7 @@ function toCharacteristicItem(c: {
       valueRu: v.valueRu,
       valueTr: v.valueTr,
       valueFa: v.valueFa,
+      valueEs: v.valueEs,
       sortOrder: v.sortOrder,
     })),
   };
@@ -81,6 +85,7 @@ export class CharacteristicsService {
         nameRu: dto.nameRu ?? null,
         nameTr: dto.nameTr ?? null,
         nameFa: blankToNull(dto.nameFa),
+        nameEs: blankToNull(dto.nameEs),
         unit: dto.unit ?? null,
         type: dto.type ?? CharacteristicType.STATIC,
         sortOrder: dto.sortOrder ?? 0,
@@ -104,6 +109,7 @@ export class CharacteristicsService {
         ...(dto.nameRu !== undefined && { nameRu: dto.nameRu }),
         ...(dto.nameTr !== undefined && { nameTr: dto.nameTr }),
         ...(dto.nameFa !== undefined && { nameFa: blankToNull(dto.nameFa) }),
+        ...(dto.nameEs !== undefined && { nameEs: blankToNull(dto.nameEs) }),
         ...(dto.unit !== undefined && { unit: dto.unit }),
         ...(dto.type !== undefined && { type: dto.type }),
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
@@ -157,6 +163,7 @@ export class CharacteristicsService {
         valueRu: dto.valueRu ?? null,
         valueTr: dto.valueTr ?? null,
         valueFa: blankToNull(dto.valueFa),
+        valueEs: blankToNull(dto.valueEs),
         sortOrder: dto.sortOrder ?? 0,
       },
     });
@@ -182,6 +189,7 @@ export class CharacteristicsService {
         ...(dto.valueRu !== undefined && { valueRu: dto.valueRu }),
         ...(dto.valueTr !== undefined && { valueTr: dto.valueTr }),
         ...(dto.valueFa !== undefined && { valueFa: blankToNull(dto.valueFa) }),
+        ...(dto.valueEs !== undefined && { valueEs: blankToNull(dto.valueEs) }),
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
       },
     });

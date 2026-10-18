@@ -15,7 +15,7 @@ const REPORTED_CODES = ['USD', 'CNY', 'TRY', 'RUB', 'AED', 'AMD', 'AUD', 'AZN', 
 const ALL_CODES = Object.keys(CURRENCY_NAMES);
 
 /** Every UI language that must never be shown the Russian CBR name. */
-const NON_RUSSIAN_LANGS = ['en', 'tr', 'fa'];
+const NON_RUSSIAN_LANGS = ['en', 'tr', 'fa', 'es'];
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -27,6 +27,7 @@ describe('currencyName', () => {
     expect(currencyName('USD', 'ru')).toBe('Доллар США');
     expect(currencyName('USD', 'tr')).toBe('ABD doları');
     expect(currencyName('USD', 'fa')).toBe('دلار آمریکا');
+    expect(currencyName('USD', 'es')).toBe('Dólar estadounidense');
   });
 
   it('returns a Persian-script name for every currency the report named', () => {
@@ -100,11 +101,11 @@ describe('CURRENCY_NAMES table', () => {
     }
   });
 
-  it('carries four non-empty names per currency', () => {
+  it('carries a non-empty name per currency in each of the five UI languages', () => {
     for (const code of ALL_CODES) {
       const row = CURRENCY_NAMES[code];
 
-      expect(row).toHaveLength(4);
+      expect(row).toHaveLength(5);
       for (const name of row) {
         expect(name.trim().length).toBeGreaterThan(0);
       }

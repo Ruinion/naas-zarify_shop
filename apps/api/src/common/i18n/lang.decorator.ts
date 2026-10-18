@@ -28,7 +28,7 @@ export const ACCEPT_LANGUAGE = {
   name: 'Accept-Language',
   required: false,
   description:
-    'Language for catalog text: ru (the source, and the default), en, tr or fa. ' +
+    'Language for catalog text: ru (the source, and the default), en, tr, fa or es. ' +
     'Untranslated text falls back to Russian. `?lang=` overrides this header.',
 } as const;
 

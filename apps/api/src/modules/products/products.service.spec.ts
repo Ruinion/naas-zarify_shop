@@ -56,11 +56,13 @@ describe('ProductsService — search mechanics', () => {
         { nameEn: like },
         { nameTr: like },
         { nameFa: like },
+        { nameEs: like },
         { sku: like },
         { keywords: { has: keyword } },
         { keywordsEn: { has: keyword } },
         { keywordsTr: { has: keyword } },
         { keywordsFa: { has: keyword } },
+        { keywordsEs: { has: keyword } },
       ],
     };
   }

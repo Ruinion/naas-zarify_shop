@@ -40,7 +40,7 @@ describe('isolateContent', () => {
   it('leaves every language alone in a left-to-right session', () => {
     bootWith(false);
 
-    for (const lang of ['ru', 'en', 'tr', 'fa'] as const) {
+    for (const lang of ['ru', 'en', 'tr', 'fa', 'es'] as const) {
       expect(isolateContent('Dress', lang)).toBe('Dress');
     }
   });

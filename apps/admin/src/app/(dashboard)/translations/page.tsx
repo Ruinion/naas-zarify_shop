@@ -30,7 +30,7 @@ const { Text } = Typography;
 const QUEUE_LIMIT = 100;
 const BATCH_LIMIT = 50;
 
-const LANG_LABEL: Record<TargetLang, string> = { en: 'EN', tr: 'TR', fa: 'FA' };
+const LANG_LABEL: Record<TargetLang, string> = { en: 'EN', tr: 'TR', fa: 'FA', es: 'ES' };
 
 const ENTITY_LABEL_KEY: Record<TranslatableEntity, string> = {
   category: 'translations.entityCategory',

@@ -12,6 +12,8 @@ const DICTIONARY: Record<TargetLang, Record<string, string>> = {
   en: { Черный: 'Black', Цвет: 'Color', Красный: 'Red' },
   tr: { Черный: 'Siyah', Цвет: 'Renk', Красный: 'Kırmızı' },
   fa: { Черный: 'سیاه', Цвет: 'رنگ', Красный: 'قرمز' },
+  // "Color" is the English word too, and that is fine in Spanish.
+  es: { Черный: 'Negro', Цвет: 'Color', Красный: 'Rojo' },
 };
 
 function fakeTranslator(): Translator & { calls: { texts: string[]; lang: TargetLang }[] } {
@@ -49,30 +51,33 @@ const row = (over: Partial<TranslatableRow> & { id: string }): TranslatableRow =
   ru: null,
   tr: null,
   fa: null,
+  es: null,
   ...over,
 });
 
 describe('planRowFills', () => {
-  it('fills English, Turkish and Persian for a row with only Russian', () => {
+  it('fills English, Turkish, Persian and Spanish for a row with only Russian', () => {
     const fills = planRowFills(row({ id: 'a', ru: 'Черный' }));
 
-    expect(fills.map((f) => f.lang)).toEqual(['en', 'tr', 'fa']);
+    expect(fills.map((f) => f.lang)).toEqual(['en', 'tr', 'fa', 'es']);
     expect(fills.every((f) => f.source === 'Черный')).toBe(true);
   });
 
   it('replaces an English name that is a copy of the Russian', () => {
-    const fills = planRowFills(row({ id: 'a', en: 'Черный', ru: 'Черный', tr: 'Siyah', fa: 'سیاه' }));
+    const fills = planRowFills(
+      row({ id: 'a', en: 'Черный', ru: 'Черный', tr: 'Siyah', fa: 'سیاه', es: 'Negro' }),
+    );
 
     expect(fills).toEqual([{ id: 'a', lang: 'en', source: 'Черный', current: 'Черный', english: null }]);
   });
 
   it('keeps an English name someone wrote, and a Latin one equal to the Russian', () => {
-    expect(planRowFills(row({ id: 'a', en: 'Jet black', ru: 'Черный', tr: 'x', fa: 'y' }))).toEqual([]);
-    expect(planRowFills(row({ id: 'b', en: 'XL', ru: 'XL', tr: 'XL', fa: 'XL' }))).toEqual([]);
+    expect(planRowFills(row({ id: 'a', en: 'Jet black', ru: 'Черный', tr: 'x', fa: 'y', es: 'z' }))).toEqual([]);
+    expect(planRowFills(row({ id: 'b', en: 'XL', ru: 'XL', tr: 'XL', fa: 'XL', es: 'XL' }))).toEqual([]);
   });
 
   it('treats whitespace-only Turkish and Persian as missing', () => {
-    const fills = planRowFills(row({ id: 'a', en: 'Black', ru: 'Черный', tr: '  ', fa: 'سیاه' }));
+    const fills = planRowFills(row({ id: 'a', en: 'Black', ru: 'Черный', tr: '  ', fa: 'سیاه', es: 'Negro' }));
 
     expect(fills).toEqual([{ id: 'a', lang: 'tr', source: 'Черный', current: '  ', english: 'Black' }]);
   });
@@ -86,13 +91,27 @@ describe('fillCharacteristicTranslations', () => {
   it('skips a Turkish answer equal to the English produced in the same run', async () => {
     const { store, rows } = memoryStore({ characteristic: [], value: [row({ id: 'v1', ru: 'Черный' })] });
     const pivotEcho: Translator = {
-      translate: async (texts, lang) => texts.map(() => ({ en: 'Black', tr: 'Black', fa: 'سیاه' })[lang]),
+      translate: async (texts, lang) =>
+        texts.map(() => ({ en: 'Black', tr: 'Black', fa: 'سیاه', es: 'Negro' })[lang]),
     };
 
     const report = await fillCharacteristicTranslations(store, pivotEcho, { dryRun: false });
 
-    expect(rows().value[0]).toMatchObject({ en: 'Black', tr: null, fa: 'سیاه' });
-    expect(report.value).toMatchObject({ written: 2, untranslated: 1 });
+    expect(rows().value[0]).toMatchObject({ en: 'Black', tr: null, fa: 'سیاه', es: 'Negro' });
+    expect(report.value).toMatchObject({ written: 3, untranslated: 1 });
+  });
+
+  it('keeps a Spanish name that is the English word, which a Russian fallback would serve worse', async () => {
+    const { store, rows } = memoryStore({
+      characteristic: [],
+      value: [row({ id: 'v1', en: 'Jeans', ru: 'Джинсы', tr: 'Kot', fa: 'شلوار جین' })],
+    });
+    const translator: Translator = { translate: async (texts) => texts.map(() => 'Jeans') };
+
+    const report = await fillCharacteristicTranslations(store, translator, { dryRun: false });
+
+    expect(rows().value[0].es).toBe('Jeans');
+    expect(report.value).toMatchObject({ written: 1, untranslated: 0 });
   });
 
   it('fills characteristics and values in one batch per language', async () => {
@@ -104,10 +123,10 @@ describe('fillCharacteristicTranslations', () => {
 
     const report = await fillCharacteristicTranslations(store, translator, { dryRun: false });
 
-    expect(rows().characteristic[0]).toMatchObject({ en: 'Color', tr: 'Renk', fa: 'رنگ' });
-    expect(rows().value[0]).toMatchObject({ en: 'Black', tr: 'Siyah', fa: 'سیاه' });
-    expect(rows().value[1]).toMatchObject({ en: 'Red', tr: 'Kırmızı', fa: 'قرمز' });
-    expect(report.value).toMatchObject({ rows: 2, planned: { en: 1, tr: 2, fa: 2 }, written: 5 });
+    expect(rows().characteristic[0]).toMatchObject({ en: 'Color', tr: 'Renk', fa: 'رنگ', es: 'Color' });
+    expect(rows().value[0]).toMatchObject({ en: 'Black', tr: 'Siyah', fa: 'سیاه', es: 'Negro' });
+    expect(rows().value[1]).toMatchObject({ en: 'Red', tr: 'Kırmızı', fa: 'قرمز', es: 'Rojo' });
+    expect(report.value).toMatchObject({ rows: 2, planned: { en: 1, tr: 2, fa: 2, es: 2 }, written: 7 });
     expect(translator.calls.filter((c) => c.lang === 'tr')).toEqual([
       { texts: ['Цвет'], lang: 'tr' },
       { texts: ['Черный', 'Красный'], lang: 'tr' },
@@ -123,13 +142,13 @@ describe('fillCharacteristicTranslations', () => {
 
     const report = await fillCharacteristicTranslations(store, echo, { dryRun: false });
 
-    expect(rows().value[0]).toMatchObject({ en: '', tr: null, fa: null });
-    expect(report.value).toMatchObject({ written: 0, untranslated: 3 });
+    expect(rows().value[0]).toMatchObject({ en: '', tr: null, fa: null, es: null });
+    expect(report.value).toMatchObject({ written: 0, untranslated: 4 });
   });
 
   it('never overwrites a column edited after it was read', async () => {
     const { store, rows } = memoryStore({
-      characteristic: [row({ id: 'c1', en: 'Цвет', ru: 'Цвет', tr: 'Renk', fa: 'رنگ' })],
+      characteristic: [row({ id: 'c1', en: 'Цвет', ru: 'Цвет', tr: 'Renk', fa: 'رنگ', es: 'Color' })],
       value: [],
     });
     const racing: Translator = {
@@ -146,7 +165,9 @@ describe('fillCharacteristicTranslations', () => {
   });
 
   it('splits large batches', async () => {
-    const values = ['Черный', 'Красный', 'Цвет'].map((ru, i) => row({ id: `v${i}`, en: 'x', ru, tr: 'x' }));
+    const values = ['Черный', 'Красный', 'Цвет'].map((ru, i) =>
+      row({ id: `v${i}`, en: 'x', ru, tr: 'x', es: 'x' }),
+    );
     const { store } = memoryStore({ characteristic: [], value: values });
     const translator = fakeTranslator();
 
@@ -170,7 +191,7 @@ describe('fillCharacteristicTranslations', () => {
 
     expect(translator.calls).toEqual([]);
     expect(rows().characteristic[0].tr).toBeNull();
-    expect(report.characteristic.planned).toEqual({ en: 1, tr: 1, fa: 1 });
-    expect(lines).toHaveLength(3);
+    expect(report.characteristic.planned).toEqual({ en: 1, tr: 1, fa: 1, es: 1 });
+    expect(lines).toHaveLength(4);
   });
 });

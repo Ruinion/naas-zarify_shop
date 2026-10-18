@@ -8,8 +8,8 @@ import {
 } from '@/lib/language';
 
 describe('SUPPORTED_LANGUAGES', () => {
-  it('matches the four languages the catalog API resolves', () => {
-    expect(SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr', 'fa']);
+  it('matches the five languages the catalog API resolves', () => {
+    expect(SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr', 'fa', 'es']);
   });
 });
 

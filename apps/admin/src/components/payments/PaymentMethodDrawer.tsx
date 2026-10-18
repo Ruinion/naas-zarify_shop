@@ -15,10 +15,11 @@ const ACCOUNT_TYPES = ['INDIVIDUAL', 'LEGAL'] as const;
 const PURPOSES = ['DEPOSIT', 'BALANCE'] as const;
 const REQUISITES = ['recipient', 'inn', 'kpp', 'bankName', 'bik', 'account', 'corrAccount', 'swift', 'iban'] as const;
 const NAME_LANGS = [
-  ['name', 'langRu'], ['nameEn', 'langEn'], ['nameTr', 'langTr'], ['nameFa', 'langFa'],
+  ['name', 'langRu'], ['nameEn', 'langEn'], ['nameTr', 'langTr'], ['nameFa', 'langFa'], ['nameEs', 'langEs'],
 ] as const;
 const DESCRIPTION_LANGS = [
-  ['description', 'langRu'], ['descriptionEn', 'langEn'], ['descriptionTr', 'langTr'], ['descriptionFa', 'langFa'],
+  ['description', 'langRu'], ['descriptionEn', 'langEn'], ['descriptionTr', 'langTr'],
+  ['descriptionFa', 'langFa'], ['descriptionEs', 'langEs'],
 ] as const;
 
 // `settings` is edited through the requisites fields, never as raw JSON.
@@ -194,10 +195,12 @@ function editableFields(m: PaymentMethodAdmin): FormValues {
     nameEn: m.nameEn,
     nameTr: m.nameTr,
     nameFa: m.nameFa,
+    nameEs: m.nameEs,
     description: m.description,
     descriptionEn: m.descriptionEn,
     descriptionTr: m.descriptionTr,
     descriptionFa: m.descriptionFa,
+    descriptionEs: m.descriptionEs,
     countries: m.countries,
     accountTypes: m.accountTypes,
     purposes: m.purposes,

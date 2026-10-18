@@ -81,9 +81,9 @@ It runs after the pre-migration dump, in one transaction.
 
 The admin's «Перевести с RU» buttons and its bulk translation call the
 `translator` container: LibreTranslate built from `deploy/translator` with the
-ru/en/tr/fa models inside the image (nothing is downloaded on the server). It
+ru/en/tr/fa/es models inside the image (nothing is downloaded on the server). It
 is internal only, capped at 1.5 GB and one vCPU, and the shop does not need it
-to run. It has no direct ru→tr/fa models, so it goes through English: good
+to run. It has no direct ru→tr/fa/es models, so it goes through English: good
 enough for short names, check Persian and Turkish by eye. The `images` job
 starts each new build offline and translates a sample before anything deploys;
 the step log shows its memory use.
@@ -97,7 +97,7 @@ Two *Run workflow* inputs fill the gaps in bulk; both are safe to re-run:
 
 - **translate_catalog** — category, subcategory, sub-subcategory and product
   names, plus the descriptions of products whose name is still untranslated.
-  `dry-run` counts the rows with no English/Turkish/Persian name; `apply`
+  `dry-run` counts the rows with no English/Turkish/Persian/Spanish name; `apply`
   translates them, logging every cell with its verdict and ending with
   written vs left-empty counts per language. It fills only empty columns, and
   never a language a person typed into the admin panel or imported from a
@@ -107,7 +107,7 @@ Two *Run workflow* inputs fill the gaps in bulk; both are safe to re-run:
   queue takes it out of that re-check.
 - **translate_characteristics** — characteristics keep their translations on
   their own rows, so the catalog pass does not reach them. `dry-run` lists
-  every empty English/Turkish/Persian name (and English names that are only a
+  every empty English/Turkish/Persian/Spanish name (and English names that are only a
   copy of the Russian, which the API stores when a manager saves with English
   empty); `apply` translates those. It never touches a name someone wrote.
 

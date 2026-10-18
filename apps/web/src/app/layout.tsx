@@ -54,7 +54,7 @@ export const viewport: Viewport = {
 // I18nProvider keep them in sync afterwards.
 const PRE_PAINT_SCRIPT =
   "try{var d=document.documentElement;var t=localStorage.getItem('zarify-theme');d.dataset.theme=(t==='light')?'light':'dark';" +
-  "var l=localStorage.getItem('zarify-locale');if(l==='en'||l==='ru'||l==='tr'||l==='fa'){d.lang=l;d.dir=(l==='fa')?'rtl':'ltr';}}" +
+  "var l=localStorage.getItem('zarify-locale');if(l==='en'||l==='ru'||l==='tr'||l==='fa'||l==='es'){d.lang=l;d.dir=(l==='fa')?'rtl':'ltr';}}" +
   "catch(e){document.documentElement.dataset.theme='dark';}" +
   "document.documentElement.dataset.shell=window.innerWidth<768?'mobile':'desktop';";
 

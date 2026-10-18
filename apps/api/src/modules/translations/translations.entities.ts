@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
  * The catalog entities whose text is translated through this module.
  *
  * Characteristics and their values are deliberately absent: they carry their
- * translations inline on the entity form (name / nameRu / nameTr / nameFa) and
+ * translations inline on the entity form (name / nameRu / nameTr / nameFa / nameEs) and
  * follow the opposite convention, where the bare column is English. Folding
  * them in here would mean two different meanings for "source".
  */

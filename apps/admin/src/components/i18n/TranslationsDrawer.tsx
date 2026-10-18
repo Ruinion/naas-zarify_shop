@@ -27,7 +27,7 @@ const { Text } = Typography;
 
 type FieldKey = 'name' | 'description' | 'keywords';
 
-const LANG_LABEL: Record<TargetLang, string> = { en: 'EN', tr: 'TR', fa: 'FA' };
+const LANG_LABEL: Record<TargetLang, string> = { en: 'EN', tr: 'TR', fa: 'FA', es: 'ES' };
 
 const FIELD_LABEL_KEY: Record<FieldKey, string> = {
   name: 'translations.fieldName',

@@ -23,6 +23,11 @@ export class CreateCharacteristicDto {
   @IsString()
   nameFa?: string;
 
+  @ApiPropertyOptional({ example: 'Color' })
+  @IsOptional()
+  @IsString()
+  nameEs?: string;
+
   @ApiPropertyOptional({ example: 'см' })
   @IsOptional()
   @IsString()
@@ -66,6 +71,11 @@ export class CreateCharacteristicValueDto {
   @IsOptional()
   @IsString()
   valueFa?: string;
+
+  @ApiPropertyOptional({ example: 'Rojo' })
+  @IsOptional()
+  @IsString()
+  valueEs?: string;
 
   @ApiPropertyOptional({ example: 0 })
   @IsOptional()

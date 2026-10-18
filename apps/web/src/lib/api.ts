@@ -254,17 +254,24 @@ export function orderFailureKey(err: unknown, fallback: string): string {
 
 export interface FilterOptionValue {
   id: string;
+  /** English — the characteristic tables' base column. */
   value: string;
   valueRu: string | null;
   valueTr: string | null;
+  /** Absent from APIs older than the Spanish release. */
+  valueFa?: string | null;
+  valueEs?: string | null;
   sortOrder: number;
 }
 
 export interface FilterOption {
   id: string;
+  /** English — the characteristic tables' base column. */
   name: string;
   nameRu: string | null;
   nameTr: string | null;
+  nameFa?: string | null;
+  nameEs?: string | null;
   sortOrder: number;
   values: FilterOptionValue[];
 }

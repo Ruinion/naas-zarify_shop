@@ -203,6 +203,7 @@ model Category {
   nameEn    String?  @map("name_en")
   nameTr    String?  @map("name_tr")
   nameFa    String?  @map("name_fa")
+  nameEs    String?  @map("name_es")
   iconUrl   String?  @map("icon_url")
   sortOrder Int      @default(0) @map("sort_order")
   // Key of the node in the owner's catalog spreadsheet (prisma/catalog/*.csv):
@@ -224,6 +225,7 @@ model Subcategory {
   nameEn     String?  @map("name_en")
   nameTr     String?  @map("name_tr")
   nameFa     String?  @map("name_fa")
+  nameEs     String?  @map("name_es")
   iconUrl    String?  @map("icon_url")
   sortOrder  Int      @default(0) @map("sort_order")
   code       String?  @unique // spreadsheet key — see the note on Category.code
@@ -243,6 +245,7 @@ model SubSubcategory {
   nameEn        String?  @map("name_en")
   nameTr        String?  @map("name_tr")
   nameFa        String?  @map("name_fa")
+  nameEs        String?  @map("name_es")
   iconUrl       String?  @map("icon_url")
   sortOrder     Int      @default(0) @map("sort_order")
   code          String?  @unique // spreadsheet key — see the note on Category.code
@@ -272,10 +275,12 @@ model Product {
   nameEn            String?        @map("name_en")
   nameTr            String?        @map("name_tr")
   nameFa            String?        @map("name_fa")
+  nameEs            String?        @map("name_es")
   description       String?        @db.Text
   descriptionEn     String?        @map("description_en") @db.Text
   descriptionTr     String?        @map("description_tr") @db.Text
   descriptionFa     String?        @map("description_fa") @db.Text
+  descriptionEs     String?        @map("description_es") @db.Text
   sku               String         @unique // артикул
   keywords          String[] // для полнотекстового поиска
   // Search fans out over the name columns only, so a product whose name is not
@@ -283,6 +288,7 @@ model Product {
   keywordsEn        String[]       @default([]) @map("keywords_en")
   keywordsTr        String[]       @default([]) @map("keywords_tr")
   keywordsFa        String[]       @default([]) @map("keywords_fa")
+  keywordsEs        String[]       @default([]) @map("keywords_es")
   minOrderQty       Int            @map("min_order_qty") // минимальная партия: заказ кратен ей (12, 24, 36…)
   basePrice         Decimal        @map("base_price") @db.Decimal(12, 2) // цена за шт. (CNY)
   stock             Int            @default(0) // legacy — no longer used in app
@@ -380,6 +386,7 @@ model Characteristic {
   nameRu    String?            @map("name_ru") // Russian name (e.g. "Цвет") — primary in admin UI
   nameTr    String?            @map("name_tr") // Turkish name (e.g. "Renk")
   nameFa    String?            @map("name_fa") // Persian name (e.g. "رنگ")
+  nameEs    String?            @map("name_es") // Spanish name (e.g. "Color")
   unit      String?            // optional unit label (e.g. "см", "мм", "кг")
   type      CharacteristicType @default(STATIC)
   sortOrder Int                @default(0) @map("sort_order")
@@ -401,6 +408,7 @@ model CharacteristicValue {
   valueRu          String?  @map("value_ru") // Russian value (e.g. "Красный") — primary in admin UI
   valueTr          String?  @map("value_tr") // Turkish value (e.g. "Kırmızı")
   valueFa          String?  @map("value_fa") // Persian value (e.g. "قرمز")
+  valueEs          String?  @map("value_es") // Spanish value (e.g. "Rojo")
   sortOrder        Int      @default(0) @map("sort_order")
   createdAt        DateTime @default(now()) @map("created_at")
 
@@ -623,10 +631,12 @@ model PaymentMethod {
   nameEn         String?          @map("name_en")
   nameTr         String?          @map("name_tr")
   nameFa         String?          @map("name_fa")
+  nameEs         String?          @map("name_es")
   description    String?
   descriptionEn  String?          @map("description_en")
   descriptionTr  String?          @map("description_tr")
   descriptionFa  String?          @map("description_fa")
+  descriptionEs  String?          @map("description_es")
   // Non-secret, adapter-validated settings (bank requisites for BANK_TRANSFER).
   settings       Json?
   createdAt      DateTime         @default(now()) @map("created_at")
@@ -863,7 +873,7 @@ model TranslationAudit {
   id         String    @id @default(uuid())
   entity     String // 'category' | 'subcategory' | 'sub_subcategory' | 'product' | 'characteristic' | 'characteristic_value'
   entityId   String    @map("entity_id")
-  lang       String // 'en' | 'tr' | 'fa'
+  lang       String // 'en' | 'tr' | 'fa' | 'es'
   origin     String // 'MACHINE' | 'HUMAN' | 'IMPORT'
   /// sha1 of the Russian source at translation time. Makes "the source moved
   /// under a reviewed translation" a query rather than silent rot.

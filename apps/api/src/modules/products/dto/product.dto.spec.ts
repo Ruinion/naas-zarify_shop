@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { CONTENT_LANGS } from '@zarify/shared-types';
 import { FilterOptionsQueryDto, QueryProductsDto } from './product.dto';
 
 /**
@@ -16,7 +17,8 @@ describe('catalog query DTOs — the ?lang= override', () => {
     });
 
   test('the product list accepts every content language', () => {
-    for (const lang of ['ru', 'en', 'tr', 'fa']) {
+    expect(CONTENT_LANGS).toContain('es');
+    for (const lang of CONTENT_LANGS) {
       expect(check(QueryProductsDto, { lang })).toHaveLength(0);
     }
   });

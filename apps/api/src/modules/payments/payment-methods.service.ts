@@ -32,10 +32,12 @@ export interface PaymentMethodChanges {
   nameEn?: string | null;
   nameTr?: string | null;
   nameFa?: string | null;
+  nameEs?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
   descriptionTr?: string | null;
   descriptionFa?: string | null;
+  descriptionEs?: string | null;
   settings?: Record<string, unknown> | null;
 }
 
@@ -47,7 +49,8 @@ export interface NewPaymentMethod extends PaymentMethodChanges {
 
 // Optional text: blank means "no translation", stored as NULL like the catalog.
 const OPTIONAL_TEXT = [
-  'nameEn', 'nameTr', 'nameFa', 'description', 'descriptionEn', 'descriptionTr', 'descriptionFa',
+  'nameEn', 'nameTr', 'nameFa', 'nameEs',
+  'description', 'descriptionEn', 'descriptionTr', 'descriptionFa', 'descriptionEs',
   'providerMethod',
 ] as const;
 

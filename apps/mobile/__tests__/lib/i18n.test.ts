@@ -50,10 +50,28 @@ function loadI18n(
 }
 
 describe('SUPPORTED_LANGUAGES', () => {
-  it('lists exactly en, ru, tr, and fa', () => {
+  it('lists exactly en, ru, tr, fa and es', () => {
     const { mod } = loadI18n();
 
-    expect(mod.SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr', 'fa']);
+    expect(mod.SUPPORTED_LANGUAGES).toEqual(['en', 'ru', 'tr', 'fa', 'es']);
+  });
+});
+
+describe('bundles', () => {
+  /** Every dotted key of a nested bundle, e.g. "auth.login". */
+  const keysOf = (node: unknown, prefix = ''): string[] =>
+    typeof node === 'object' && node !== null
+      ? Object.entries(node).flatMap(([key, value]) => keysOf(value, prefix ? `${prefix}.${key}` : key))
+      : [prefix];
+
+  it('gives every language exactly the keys of the English bundle', () => {
+    const { mod } = loadI18n();
+    const bundle = (lng: string) => mod.default.getResourceBundle(lng, 'translation');
+    const english = keysOf(bundle('en')).sort();
+
+    for (const lng of mod.SUPPORTED_LANGUAGES) {
+      expect(keysOf(bundle(lng)).sort()).toEqual(english);
+    }
   });
 });
 
@@ -72,6 +90,14 @@ describe('i18n initialization', () => {
 
     expect(mod.default.language).toBe('fa');
     expect(mod.default.t('auth.login')).toBe('ورود');
+  });
+
+  it('starts in Spanish on a Spanish device and serves the Spanish bundle', async () => {
+    const { mod } = loadI18n({ deviceLanguages: ['es'] });
+    await flushPromises();
+
+    expect(mod.default.language).toBe('es');
+    expect(mod.default.t('auth.login')).toBe('Iniciar sesión');
   });
 
   it('falls back to English when the device language is unsupported', async () => {

@@ -44,6 +44,7 @@ const LOCALE_BCP47: Record<Locale, string> = {
   en: 'en-US',
   ru: 'ru-RU',
   tr: 'tr-TR',
+  es: 'es-ES',
 };
 
 // Most ISO currency codes start with their ISO-3166 country code. A few need an

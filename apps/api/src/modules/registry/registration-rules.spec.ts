@@ -1,4 +1,5 @@
 import {
+  CONTENT_LANGS,
   companySignupVerdict,
   formatPhoneInput,
   formatStoredPhone,
@@ -24,7 +25,7 @@ describe('registration countries', () => {
 
   it('names every country in every content language', () => {
     for (const country of REGISTRATION_COUNTRIES) {
-      for (const lang of ['ru', 'en', 'tr', 'fa'] as const) {
+      for (const lang of CONTENT_LANGS) {
         expect(country.names[lang]).toBeTruthy();
       }
     }

@@ -11,6 +11,7 @@ describe('catalog.mapper', () => {
     nameEn: 'Tools',
     nameTr: null,
     nameFa: 'ابزار',
+    nameEs: 'Herramientas' as string | null,
   };
 
   const subSub = (over = {}) => ({
@@ -49,6 +50,14 @@ describe('catalog.mapper', () => {
     expect(toSubSubcategoryItem(subSub(), 'en')).toMatchObject({
       name: 'Tools',
       nameLang: 'en',
+    });
+  });
+
+  test('serves Spanish from its own column', () => {
+    expect(toCategoryItem(category(), 'es')).toMatchObject({ name: 'Herramientas', nameLang: 'es' });
+    expect(toSubSubcategoryItem(subSub({ nameEs: null }), 'es')).toMatchObject({
+      name: 'Инструменты',
+      nameLang: 'ru',
     });
   });
 

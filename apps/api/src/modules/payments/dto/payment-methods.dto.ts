@@ -84,11 +84,13 @@ abstract class PaymentMethodFieldsDto {
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(120) nameEn?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(120) nameTr?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(120) nameFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(120) nameEs?: string | null;
 
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(500) description?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(500) descriptionEn?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(500) descriptionTr?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(500) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(500) descriptionEs?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,

@@ -28,20 +28,20 @@ export interface RegistrationCountry {
 }
 
 export const REGISTRATION_COUNTRIES: readonly RegistrationCountry[] = [
-  { code: 'RU', flag: '🇷🇺', enabled: true, names: { ru: 'Россия', en: 'Russia', tr: 'Rusya', fa: 'روسیه' } },
-  { code: 'BY', flag: '🇧🇾', enabled: true, names: { ru: 'Беларусь', en: 'Belarus', tr: 'Belarus', fa: 'بلاروس' } },
-  { code: 'TR', flag: '🇹🇷', enabled: false, names: { ru: 'Турция', en: 'Turkey', tr: 'Türkiye', fa: 'ترکیه' } },
-  { code: 'AF', flag: '🇦🇫', enabled: false, names: { ru: 'Афганистан', en: 'Afghanistan', tr: 'Afganistan', fa: 'افغانستان' } },
-  { code: 'CN', flag: '🇨🇳', enabled: false, names: { ru: 'Китай', en: 'China', tr: 'Çin', fa: 'چین' } },
-  { code: 'VN', flag: '🇻🇳', enabled: false, names: { ru: 'Вьетнам', en: 'Vietnam', tr: 'Vietnam', fa: 'ویتنام' } },
-  { code: 'KZ', flag: '🇰🇿', enabled: false, names: { ru: 'Казахстан', en: 'Kazakhstan', tr: 'Kazakistan', fa: 'قزاقستان' } },
-  { code: 'UZ', flag: '🇺🇿', enabled: false, names: { ru: 'Узбекистан', en: 'Uzbekistan', tr: 'Özbekistan', fa: 'ازبکستان' } },
-  { code: 'KG', flag: '🇰🇬', enabled: false, names: { ru: 'Киргизия', en: 'Kyrgyzstan', tr: 'Kırgızistan', fa: 'قرقیزستان' } },
-  { code: 'IR', flag: '🇮🇷', enabled: false, names: { ru: 'Иран', en: 'Iran', tr: 'İran', fa: 'ایران' } },
-  { code: 'TJ', flag: '🇹🇯', enabled: false, names: { ru: 'Таджикистан', en: 'Tajikistan', tr: 'Tacikistan', fa: 'تاجیکستان' } },
-  { code: 'AM', flag: '🇦🇲', enabled: false, names: { ru: 'Армения', en: 'Armenia', tr: 'Ermenistan', fa: 'ارمنستان' } },
-  { code: 'GE', flag: '🇬🇪', enabled: false, names: { ru: 'Грузия', en: 'Georgia', tr: 'Gürcistan', fa: 'گرجستان' } },
-  { code: 'AZ', flag: '🇦🇿', enabled: false, names: { ru: 'Азербайджан', en: 'Azerbaijan', tr: 'Azerbaycan', fa: 'آذربایجان' } },
+  { code: 'RU', flag: '🇷🇺', enabled: true, names: { ru: 'Россия', en: 'Russia', tr: 'Rusya', fa: 'روسیه', es: 'Rusia' } },
+  { code: 'BY', flag: '🇧🇾', enabled: true, names: { ru: 'Беларусь', en: 'Belarus', tr: 'Belarus', fa: 'بلاروس', es: 'Bielorrusia' } },
+  { code: 'TR', flag: '🇹🇷', enabled: false, names: { ru: 'Турция', en: 'Turkey', tr: 'Türkiye', fa: 'ترکیه', es: 'Turquía' } },
+  { code: 'AF', flag: '🇦🇫', enabled: false, names: { ru: 'Афганистан', en: 'Afghanistan', tr: 'Afganistan', fa: 'افغانستان', es: 'Afganistán' } },
+  { code: 'CN', flag: '🇨🇳', enabled: false, names: { ru: 'Китай', en: 'China', tr: 'Çin', fa: 'چین', es: 'China' } },
+  { code: 'VN', flag: '🇻🇳', enabled: false, names: { ru: 'Вьетнам', en: 'Vietnam', tr: 'Vietnam', fa: 'ویتنام', es: 'Vietnam' } },
+  { code: 'KZ', flag: '🇰🇿', enabled: false, names: { ru: 'Казахстан', en: 'Kazakhstan', tr: 'Kazakistan', fa: 'قزاقستان', es: 'Kazajistán' } },
+  { code: 'UZ', flag: '🇺🇿', enabled: false, names: { ru: 'Узбекистан', en: 'Uzbekistan', tr: 'Özbekistan', fa: 'ازبکستان', es: 'Uzbekistán' } },
+  { code: 'KG', flag: '🇰🇬', enabled: false, names: { ru: 'Киргизия', en: 'Kyrgyzstan', tr: 'Kırgızistan', fa: 'قرقیزستان', es: 'Kirguistán' } },
+  { code: 'IR', flag: '🇮🇷', enabled: false, names: { ru: 'Иран', en: 'Iran', tr: 'İran', fa: 'ایران', es: 'Irán' } },
+  { code: 'TJ', flag: '🇹🇯', enabled: false, names: { ru: 'Таджикистан', en: 'Tajikistan', tr: 'Tacikistan', fa: 'تاجیکستان', es: 'Tayikistán' } },
+  { code: 'AM', flag: '🇦🇲', enabled: false, names: { ru: 'Армения', en: 'Armenia', tr: 'Ermenistan', fa: 'ارمنستان', es: 'Armenia' } },
+  { code: 'GE', flag: '🇬🇪', enabled: false, names: { ru: 'Грузия', en: 'Georgia', tr: 'Gürcistan', fa: 'گرجستان', es: 'Georgia' } },
+  { code: 'AZ', flag: '🇦🇿', enabled: false, names: { ru: 'Азербайджан', en: 'Azerbaijan', tr: 'Azerbaycan', fa: 'آذربایجان', es: 'Azerbaiyán' } },
 ];
 
 export function isSignupCountry(code: unknown): code is SignupCountry {

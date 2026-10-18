@@ -6,16 +6,18 @@ import type {
   TranslatableRow,
 } from './characteristic-translation';
 
-const CHARACTERISTIC_COLUMN: Record<TargetLang, 'name' | 'nameTr' | 'nameFa'> = {
+const CHARACTERISTIC_COLUMN: Record<TargetLang, 'name' | 'nameTr' | 'nameFa' | 'nameEs'> = {
   en: 'name',
   tr: 'nameTr',
   fa: 'nameFa',
+  es: 'nameEs',
 };
 
-const VALUE_COLUMN: Record<TargetLang, 'value' | 'valueTr' | 'valueFa'> = {
+const VALUE_COLUMN: Record<TargetLang, 'value' | 'valueTr' | 'valueFa' | 'valueEs'> = {
   en: 'value',
   tr: 'valueTr',
   fa: 'valueFa',
+  es: 'valueEs',
 };
 
 export function prismaCharacteristicTranslationStore(
@@ -25,16 +27,30 @@ export function prismaCharacteristicTranslationStore(
     async list(kind: CharacteristicKind): Promise<TranslatableRow[]> {
       if (kind === 'characteristic') {
         const rows = await prisma.characteristic.findMany({
-          select: { id: true, name: true, nameRu: true, nameTr: true, nameFa: true },
+          select: { id: true, name: true, nameRu: true, nameTr: true, nameFa: true, nameEs: true },
           orderBy: { sortOrder: 'asc' },
         });
-        return rows.map((r) => ({ id: r.id, en: r.name, ru: r.nameRu, tr: r.nameTr, fa: r.nameFa }));
+        return rows.map((r) => ({
+          id: r.id,
+          en: r.name,
+          ru: r.nameRu,
+          tr: r.nameTr,
+          fa: r.nameFa,
+          es: r.nameEs,
+        }));
       }
       const rows = await prisma.characteristicValue.findMany({
-        select: { id: true, value: true, valueRu: true, valueTr: true, valueFa: true },
+        select: { id: true, value: true, valueRu: true, valueTr: true, valueFa: true, valueEs: true },
         orderBy: [{ characteristicId: 'asc' }, { sortOrder: 'asc' }],
       });
-      return rows.map((r) => ({ id: r.id, en: r.value, ru: r.valueRu, tr: r.valueTr, fa: r.valueFa }));
+      return rows.map((r) => ({
+        id: r.id,
+        en: r.value,
+        ru: r.valueRu,
+        tr: r.valueTr,
+        fa: r.valueFa,
+        es: r.valueEs,
+      }));
     },
 
     async write(kind, id, lang, expected, text): Promise<boolean> {

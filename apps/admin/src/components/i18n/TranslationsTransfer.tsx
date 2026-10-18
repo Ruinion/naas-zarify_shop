@@ -7,12 +7,16 @@ import { labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { parseCsv, toCsv, type ParsedCsv } from './csv';
 import {
+  TARGET_LANGS,
   fetchExport,
   importTranslations,
   type ImportRow,
   type TargetLang,
   type TranslatableEntity,
 } from './translations-api';
+
+/** `translations_<entity>_<lang>_…` — the name `exportFilename` gives a download. */
+const FILENAME_MARKER = new RegExp(`translations_([a-z_]+)_(${TARGET_LANGS.join('|')})[_.]`);
 
 /** The API rejects a larger payload, so catch it here with a readable message. */
 const MAX_IMPORT_ROWS = 5000;
@@ -70,7 +74,7 @@ function markerOf(parsed: ParsedCsv, filename: string): Marker {
     return { entity: first.entity.trim(), lang: first.lang.trim() };
   }
 
-  const match = /translations_([a-z_]+)_(en|tr|fa)[_.]/.exec(filename);
+  const match = FILENAME_MARKER.exec(filename);
   return match ? { entity: match[1], lang: match[2] } : {};
 }
 

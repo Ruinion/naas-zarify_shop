@@ -79,12 +79,12 @@ export enum Language {
  * the request as `Accept-Language` (or the `?lang=` override) and never from the
  * JWT — catalog browsing is anonymous.
  */
-export type ContentLang = 'ru' | 'en' | 'tr' | 'fa';
+export type ContentLang = 'ru' | 'en' | 'tr' | 'fa' | 'es';
 
 /** Russian is the source every catalog row is authored in and falls back to. */
 export const SOURCE_LANG: ContentLang = 'ru';
 
-export const CONTENT_LANGS: readonly ContentLang[] = ['ru', 'en', 'tr', 'fa'];
+export const CONTENT_LANGS: readonly ContentLang[] = ['ru', 'en', 'tr', 'fa', 'es'];
 
 export enum Currency {
   CNY = 'CNY',
@@ -453,6 +453,7 @@ export interface CharacteristicValueItem {
   valueRu: string | null;
   valueTr: string | null;
   valueFa: string | null;
+  valueEs: string | null;
   sortOrder: number;
 }
 
@@ -470,6 +471,7 @@ export interface CharacteristicItem {
   nameRu: string | null;
   nameTr: string | null;
   nameFa: string | null;
+  nameEs: string | null;
   unit: string | null;
   type: CharacteristicType;
   sortOrder: number;
@@ -500,6 +502,7 @@ export interface ProductVariantAxisItem {
   characteristicNameRu: string | null;
   characteristicNameTr: string | null;
   characteristicNameFa: string | null;
+  characteristicNameEs: string | null;
   unit: string | null;
   sortOrder: number;
   /** All possible values for this characteristic (the admin generates variants
@@ -515,12 +518,14 @@ export interface ProductVariantValueItem {
   characteristicNameRu: string | null;
   characteristicNameTr: string | null;
   characteristicNameFa: string | null;
+  characteristicNameEs: string | null;
   valueId: string;
   /** English, per the characteristic tables' own convention. */
   value: string;
   valueRu: string | null;
   valueTr: string | null;
   valueFa: string | null;
+  valueEs: string | null;
 }
 
 /** A single variant of a product — a specific combination of axis values
@@ -843,10 +848,12 @@ export interface PaymentMethodAdmin {
   nameEn: string | null;
   nameTr: string | null;
   nameFa: string | null;
+  nameEs: string | null;
   description: string | null;
   descriptionEn: string | null;
   descriptionTr: string | null;
   descriptionFa: string | null;
+  descriptionEs: string | null;
   settings: Record<string, unknown> | null;
   /** Adapter registered in this environment and its credentials present. */
   providerReady: boolean;

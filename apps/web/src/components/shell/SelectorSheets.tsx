@@ -16,6 +16,7 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
   ru: 'Русский',
   tr: 'Türkçe',
   fa: 'فارسی',
+  es: 'Español',
 };
 
 /** Class for a language's native name: the Persian face for "فارسی", nothing otherwise. */

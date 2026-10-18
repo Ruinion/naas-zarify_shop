@@ -71,7 +71,7 @@ services:
     restart: unless-stopped
 
   # Self-hosted machine translation (deploy/translator): LibreTranslate with
-  # ru/en/tr/fa baked into the image. Internal only — no published port and
+  # ru/en/tr/fa/es baked into the image. Internal only — no published port and
   # not behind Caddy — so it runs without API keys; the API calls it at
   # LIBRETRANSLATE_URL. The shop does not depend on it: if it is down, the
   # admin's translate buttons say so and managers type translations by hand.
@@ -150,7 +150,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # Machine-fills missing en/tr/fa names of characteristics and their values
+  # Machine-fills missing en/tr/fa/es names of characteristics and their values
   # from the Russian ones. Arguments append: `… run --rm translate-characteristics --dry-run`.
   translate-characteristics:
     image: *api-image
@@ -164,7 +164,7 @@ services:
       translator:
         condition: service_healthy
 
-  # Machine-fills missing en/tr/fa names (and product descriptions) of
+  # Machine-fills missing en/tr/fa/es names (and product descriptions) of
   # categories, subcategories, sub-subcategories and products from the Russian
   # ones. Arguments append: `… run --rm translate-catalog --dry-run`.
   translate-catalog:

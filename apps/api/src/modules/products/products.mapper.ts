@@ -110,7 +110,16 @@ export function toProductListItem(p: ProductListRow, lang: ContentLang): Product
 
 /** Resolves one breadcrumb level, preserving the `null` the wire already used. */
 function breadcrumb(
-  row: { name: string; nameEn: string | null; nameTr: string | null; nameFa: string | null } | null | undefined,
+  row:
+    | {
+        name: string;
+        nameEn: string | null;
+        nameTr: string | null;
+        nameFa: string | null;
+        nameEs: string | null;
+      }
+    | null
+    | undefined,
   lang: ContentLang,
 ): string | null {
   return row ? pickText(row, 'name', lang).value : null;
@@ -133,6 +142,7 @@ export function toProductDetail(p: ProductRow, lang: ContentLang): ProductDetail
             descriptionEn: p.descriptionEn,
             descriptionTr: p.descriptionTr,
             descriptionFa: p.descriptionFa,
+            descriptionEs: p.descriptionEs,
           },
           'description',
           lang,

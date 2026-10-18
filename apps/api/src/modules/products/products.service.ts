@@ -111,11 +111,13 @@ export class ProductsService {
             { nameEn: like },
             { nameTr: like },
             { nameFa: like },
+            { nameEs: like },
             { sku: like },
             { keywords: { has: keyword } },
             { keywordsEn: { has: keyword } },
             { keywordsTr: { has: keyword } },
             { keywordsFa: { has: keyword } },
+            { keywordsEs: { has: keyword } },
           ],
         };
       });
@@ -245,6 +247,8 @@ export class ProductsService {
       value: string;
       valueRu: string | null;
       valueTr: string | null;
+      valueFa: string | null;
+      valueEs: string | null;
       sortOrder: number;
     };
     type FilterOption = {
@@ -252,6 +256,8 @@ export class ProductsService {
       name: string;
       nameRu: string | null;
       nameTr: string | null;
+      nameFa: string | null;
+      nameEs: string | null;
       sortOrder: number;
       values: ValueOut[];
     };
@@ -266,6 +272,8 @@ export class ProductsService {
           name: row.characteristic.name,
           nameRu: row.characteristic.nameRu,
           nameTr: row.characteristic.nameTr,
+          nameFa: row.characteristic.nameFa,
+          nameEs: row.characteristic.nameEs,
           sortOrder: row.characteristic.sortOrder,
           values: [],
         };
@@ -277,6 +285,8 @@ export class ProductsService {
           value: row.characteristicValue.value,
           valueRu: row.characteristicValue.valueRu,
           valueTr: row.characteristicValue.valueTr,
+          valueFa: row.characteristicValue.valueFa,
+          valueEs: row.characteristicValue.valueEs,
           sortOrder: row.characteristicValue.sortOrder,
         });
       }
@@ -290,12 +300,16 @@ export class ProductsService {
         name: row.characteristic.name,
         nameRu: row.characteristic.nameRu,
         nameTr: row.characteristic.nameTr,
+        nameFa: row.characteristic.nameFa,
+        nameEs: row.characteristic.nameEs,
         sortOrder: row.characteristic.sortOrder,
         values: row.characteristic.values.map((v) => ({
           id: v.id,
           value: v.value,
           valueRu: v.valueRu,
           valueTr: v.valueTr,
+          valueFa: v.valueFa,
+          valueEs: v.valueEs,
           sortOrder: v.sortOrder,
         })),
       });

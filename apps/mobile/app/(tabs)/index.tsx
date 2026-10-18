@@ -27,7 +27,7 @@ import { useFavoritesStore } from '@/store/favorites';
 import { useNotificationsStore } from '@/store/notifications';
 import { useSearchStore } from '@/store/search';
 import { ProductCard } from '@/components/ProductCard';
-import { CurrencySheet, LanguageSheet } from '@/components/SelectorSheets';
+import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
 import { ProductCardSkeleton } from '@/components/Skeleton';
 import { SortPills } from '@/components/SortPills';
 import { useToast } from '@/components/Toast';
@@ -51,9 +51,6 @@ const PILL_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
 const ICON_HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 };
 // 12pt text links ("Clear All") need 16pt of slop to reach 44pt.
 const TEXT_HIT_SLOP = { top: 16, bottom: 16, left: 16, right: 16 };
-
-// The prototype pairs EN with the GB flag; the sheets own the full list.
-const LANGUAGE_FLAGS: Record<string, string> = { en: '🇬🇧', ru: '🇷🇺', tr: '🇹🇷', fa: '🇮🇷' };
 
 // The round brand mark at the top start of the tab (no wordmark, no greeting),
 // the same in every language, like the storefront's Home tab.
@@ -166,7 +163,7 @@ export default function HomeScreen() {
             onPress={() => setCurrencyOpen(true)}
           />
           <SelectorPill
-            flag={LANGUAGE_FLAGS[language] ?? ''}
+            flag={LANGUAGE_META[language].flag}
             label={language.toUpperCase()}
             a11yLabel={t('sheet.language')}
             onPress={() => setLanguageOpen(true)}

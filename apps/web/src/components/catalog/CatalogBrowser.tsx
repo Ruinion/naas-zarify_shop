@@ -17,6 +17,7 @@ import {
   type FilterOption,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { filterValueName, optionName } from '@/lib/filterNames';
 
 const PAGE_SIZE = 24;
 
@@ -418,15 +419,8 @@ function FilterGroup({
   onToggle: (id: string) => void;
   locale: string;
 }) {
-  const groupName =
-    locale === 'ru' ? (option.nameRu ?? option.name)
-    : locale === 'tr' ? (option.nameTr ?? option.nameRu ?? option.name)
-    : option.name;
-
-  const valueName = (v: FilterOption['values'][number]) =>
-    locale === 'ru' ? (v.valueRu ?? v.value)
-    : locale === 'tr' ? (v.valueTr ?? v.valueRu ?? v.value)
-    : v.value;
+  const groupName = optionName(option, locale);
+  const valueName = (v: FilterOption['values'][number]) => filterValueName(v, locale);
 
   return (
     <div>

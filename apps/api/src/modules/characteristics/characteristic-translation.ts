@@ -3,14 +3,14 @@ import { isUsableTranslation } from '../../common/i18n/translation-quality';
 import type { TargetLang } from '../translations/dto/translation.dto';
 
 /**
- * Machine-fills the missing English, Turkish and Persian names of
+ * Machine-fills the missing English, Turkish, Persian and Spanish names of
  * characteristics and their values from the Russian one.
  *
  * Characteristics keep their translations inline (name / nameRu / nameTr /
- * nameFa, the bare column being English), so the catalog translations module
- * does not cover them. The rules:
+ * nameFa / nameEs, the bare column being English), so the catalog
+ * translations module does not cover them. The rules:
  *   - Russian is the source; a row without it is left alone.
- *   - Turkish and Persian are filled only when blank.
+ *   - Turkish, Persian and Spanish are filled only when blank.
  *   - English is filled when blank, or when it is a copy of the Russian
  *     (the fallback the API stores when a manager saves with English empty).
  *   - Every write is conditional on the column still holding what was read,
@@ -28,6 +28,7 @@ export interface TranslatableRow {
   ru: string | null;
   tr: string | null;
   fa: string | null;
+  es: string | null;
 }
 
 export interface PlannedFill {
@@ -73,7 +74,7 @@ export interface FillOptions {
   log?: (line: string) => void;
 }
 
-const LANGS: readonly TargetLang[] = ['en', 'tr', 'fa'];
+const LANGS: readonly TargetLang[] = ['en', 'tr', 'fa', 'es'];
 const DEFAULT_BATCH_SIZE = 50;
 const CYRILLIC = /[Ѐ-ӿ]/;
 
@@ -87,6 +88,7 @@ export function planRowFills(row: TranslatableRow): PlannedFill[] {
     en: en === null || enIsCopy,
     tr: blankToNull(row.tr) === null,
     fa: blankToNull(row.fa) === null,
+    es: blankToNull(row.es) === null,
   };
   return LANGS.filter((lang) => needs[lang]).map((lang) => ({
     id: row.id,
@@ -107,7 +109,7 @@ async function fillKind(
   const fills = rows.flatMap(planRowFills);
   const report: KindReport = {
     rows: rows.length,
-    planned: { en: 0, tr: 0, fa: 0 },
+    planned: { en: 0, tr: 0, fa: 0, es: 0 },
     written: 0,
     untranslated: 0,
     changedMeanwhile: 0,

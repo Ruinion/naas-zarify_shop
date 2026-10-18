@@ -12,7 +12,7 @@ import i18n from 'i18next';
  */
 
 /** UI languages with a full bundle — and exactly the catalog languages the API resolves. */
-export const SUPPORTED_LANGUAGES = ['en', 'ru', 'tr', 'fa'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'ru', 'tr', 'fa', 'es'] as const;
 export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 export function isSupportedLanguage(code: string | null | undefined): code is AppLanguage {

@@ -40,6 +40,7 @@ export const LANGUAGE_META: Record<AppLanguage, LanguageMeta> = {
   ru: { flag: '🇷🇺', label: 'RU', name: 'Русский' },
   tr: { flag: '🇹🇷', label: 'TR', name: 'Türkçe' },
   fa: { flag: '🇮🇷', label: 'FA', name: 'فارسی', fontFamily: PERSIAN_FONT },
+  es: { flag: '🇪🇸', label: 'ES', name: 'Español' },
 };
 
 /** Payable currencies in the storefront's order, then everything else A→Z. */

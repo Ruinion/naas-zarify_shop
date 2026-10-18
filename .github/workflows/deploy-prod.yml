@@ -23,12 +23,12 @@ on:
         options: [none, dry-run, apply, photos]
         default: none
       translate_characteristics:
-        description: Machine-fill missing en/tr/fa names of characteristics and their values
+        description: Machine-fill missing en/tr/fa/es names of characteristics and their values
         type: choice
         options: [none, dry-run, apply]
         default: none
       translate_catalog:
-        description: Machine-fill missing en/tr/fa names of categories and products
+        description: Machine-fill missing en/tr/fa/es names of categories and products
         type: choice
         options: [none, dry-run, apply]
         default: none
@@ -147,7 +147,7 @@ jobs:
 
       # With no network (nothing may be downloaded at start) and the server's
       # limits from deploy/prod/compose.yml: a translator that cannot answer
-      # ru→en/tr/fa stops the deploy here.
+      # ru→en/tr/fa/es stops the deploy here.
       - name: Smoke-test translator
         run: |
           image="$REGISTRY/zarify-translator:$SHA"
@@ -160,7 +160,7 @@ jobs:
           docker exec -i translator-smoke ./venv/bin/python - <<'PY'
           import json, sys, urllib.request
           failed = False
-          for target in ("en", "tr", "fa"):
+          for target in ("en", "tr", "fa", "es"):
               body = json.dumps({"q": ["Черный", "Гвозди строительные"], "source": "ru",
                                  "target": target, "format": "text"}).encode()
               req = urllib.request.Request("http://127.0.0.1:5000/translate", body,

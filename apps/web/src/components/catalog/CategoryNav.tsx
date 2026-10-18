@@ -14,6 +14,7 @@ import {
   type ProductFilterOptions,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { filterValueName, optionName } from '@/lib/filterNames';
 
 const PAGE_SIZE_OPTIONS = [24, 48, 96];
 
@@ -161,16 +162,8 @@ export function CategoryNav() {
   const selectedCategory = categories.find((c) => c.id === filters.categoryId);
   const subcategories = selectedCategory?.subcategories ?? [];
 
-  const charName = (o: FilterOption) => {
-    if (locale === 'ru') return o.nameRu ?? o.name;
-    if (locale === 'tr') return o.nameTr ?? o.nameRu ?? o.name;
-    return o.name;
-  };
-  const valueName = (v: FilterOption['values'][number]) => {
-    if (locale === 'ru') return v.valueRu ?? v.value;
-    if (locale === 'tr') return v.valueTr ?? v.valueRu ?? v.value;
-    return v.value;
-  };
+  const charName = (o: FilterOption) => optionName(o, locale);
+  const valueName = (v: FilterOption['values'][number]) => filterValueName(v, locale);
 
   const renderCheckboxGroup = (opt: FilterOption) => (
     <div key={opt.id}>

@@ -1,5 +1,5 @@
 # Self-hosted machine translation for the catalog: LibreTranslate with the
-# shop's four languages baked in.
+# shop's five languages baked in.
 #
 #   docker build -t zarify-translator deploy/translator
 #
@@ -8,12 +8,12 @@
 # Pinned by digest: the models below are installed against this exact release.
 FROM libretranslate/libretranslate:v1.9.6@sha256:1de2d7056bb8ad607a412f4563d9abe324ff632b43b5be9428bcc8e213aebb32
 
-# Russian is the catalog's source. The Argos index has no direct ru→tr or
-# ru→fa pair, so LibreTranslate goes through English; this installs ru↔en,
-# en↔tr and en↔fa plus their MiniSBD sentence splitters into the image user's
-# home. At runtime nothing is downloaded: LibreTranslate only fetches models
-# when fewer than two packages are installed or an update is forced.
-ARG MODELS=ru,en,tr,fa
+# Russian is the catalog's source. The Argos index has no direct ru→tr, ru→fa
+# or ru→es pair, so LibreTranslate goes through English; this installs ru↔en,
+# en↔tr, en↔fa and en↔es plus their MiniSBD sentence splitters into the image
+# user's home. At runtime nothing is downloaded: LibreTranslate only fetches
+# models when fewer than two packages are installed or an update is forced.
+ARG MODELS=ru,en,tr,fa,es
 RUN ./venv/bin/python scripts/install_models.py --load_only_lang_codes "$MODELS"
 
 # LT_THREADS is the number of gunicorn workers, and each worker loads its own

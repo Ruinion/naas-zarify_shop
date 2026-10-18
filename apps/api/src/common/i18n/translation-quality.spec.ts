@@ -71,6 +71,16 @@ describe('translationRejection', () => {
     expect(translationRejection('tr', 'Çocuklar', 'Детям', 'Children')).toBeNull();
   });
 
+  it('holds Spanish to the rules that do not depend on the language', () => {
+    // Spanish reuses English fashion words ("Jeans", "Top"), and an empty cell
+    // falls back to Russian, which serves a Spanish buyer worse than English.
+    expect(translationRejection('es', 'Jeans', 'Джинсы', 'Jeans')).toBeNull();
+    expect(translationRejection('es', 'Blusas y camisas', 'Блузки и рубашки', 'Blouses and shirts')).toBeNull();
+    expect(translationRejection('es', 'Talla Tallas', 'Размер', 'Size')).toBe('doubled-word');
+    expect(translationRejection('es', 'Ропа', 'Одежда', 'Clothes')).toBe('cyrillic');
+    expect(translationRejection('es', 'Одежда', 'Одежда', null)).toBe('unchanged');
+  });
+
   it('holds running text only to the whole-text rules', () => {
     // A description shares words like "modern" or "metal" with its English and
     // carries "LED" or "USB" in Persian; only a name is short enough for that

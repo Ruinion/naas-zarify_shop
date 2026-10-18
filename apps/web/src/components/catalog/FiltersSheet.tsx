@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@zarify/ui';
-import { productsApi, type FilterOption, type ProductFilterOptions } from '@/lib/api';
+import { productsApi, type ProductFilterOptions } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { CatalogLevel } from '@/lib/catalogTree';
+import { filterValueName as valueName, optionName } from '@/lib/filterNames';
 import { BottomSheet, SheetCaption } from '@/components/shell/BottomSheet';
 import { IonIcon } from '@/components/shell/IonIcon';
 
@@ -14,18 +15,6 @@ interface FiltersSheetProps {
   level: CatalogLevel;
   selectedIds: string[];
   onApply: (ids: string[]) => void;
-}
-
-/** The characteristic / value name in the active locale. */
-export function optionName(o: FilterOption, locale: string): string {
-  if (locale === 'ru') return o.nameRu ?? o.name;
-  if (locale === 'tr') return o.nameTr ?? o.nameRu ?? o.name;
-  return o.name;
-}
-export function valueName(v: FilterOption['values'][number], locale: string): string {
-  if (locale === 'ru') return v.valueRu ?? v.value;
-  if (locale === 'tr') return v.valueTr ?? v.valueRu ?? v.value;
-  return v.value;
 }
 
 /**

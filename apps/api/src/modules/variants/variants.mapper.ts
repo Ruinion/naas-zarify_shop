@@ -36,11 +36,13 @@ function toValueItem(v: VariantRow['values'][number]): ProductVariantValueItem {
     characteristicNameRu: v.characteristic.nameRu,
     characteristicNameTr: v.characteristic.nameTr,
     characteristicNameFa: v.characteristic.nameFa,
+    characteristicNameEs: v.characteristic.nameEs,
     valueId: v.characteristicValueId,
     value: v.characteristicValue.value,
     valueRu: v.characteristicValue.valueRu,
     valueTr: v.characteristicValue.valueTr,
     valueFa: v.characteristicValue.valueFa,
+    valueEs: v.characteristicValue.valueEs,
   };
 }
 
@@ -76,6 +78,7 @@ export function toVariantAxisItem(row: VariantAxisRow): ProductVariantAxisItem {
     characteristicNameRu: c.nameRu,
     characteristicNameTr: c.nameTr,
     characteristicNameFa: c.nameFa,
+    characteristicNameEs: c.nameEs,
     unit: c.unit,
     sortOrder: row.sortOrder,
     values: values.map((v) => ({
@@ -84,6 +87,7 @@ export function toVariantAxisItem(row: VariantAxisRow): ProductVariantAxisItem {
       valueRu: v.valueRu,
       valueTr: v.valueTr,
       valueFa: v.valueFa,
+      valueEs: v.valueEs,
       sortOrder: v.sortOrder,
     })),
   };
@@ -98,20 +102,27 @@ export function toVariantAxisItem(row: VariantAxisRow): ProductVariantAxisItem {
  */
 export function variantLabel(values: ProductVariantValueItem[], lang: ContentLang = 'ru'): string {
   const name = (v: ProductVariantValueItem) =>
-    pickVariantText(v.characteristicName, v.characteristicNameRu, v.characteristicNameTr, v.characteristicNameFa, lang);
+    pickVariantText(
+      {
+        en: v.characteristicName,
+        ru: v.characteristicNameRu,
+        tr: v.characteristicNameTr,
+        fa: v.characteristicNameFa,
+        es: v.characteristicNameEs,
+      },
+      lang,
+    );
   const value = (v: ProductVariantValueItem) =>
-    pickVariantText(v.value, v.valueRu, v.valueTr, v.valueFa, lang);
+    pickVariantText({ en: v.value, ru: v.valueRu, tr: v.valueTr, fa: v.valueFa, es: v.valueEs }, lang);
 
   return values.map((v) => `${name(v)}: ${value(v)}`).join(', ');
 }
 
+/** The text in `lang`, or the English one (these tables' base column) when that is blank. */
 function pickVariantText(
-  en: string,
-  ru: string | null,
-  tr: string | null,
-  fa: string | null,
+  texts: Record<Exclude<ContentLang, 'en'>, string | null | undefined> & { en: string },
   lang: ContentLang,
 ): string {
-  const translated = lang === 'ru' ? ru : lang === 'tr' ? tr : lang === 'fa' ? fa : en;
-  return translated?.trim() ? translated : en;
+  const translated = texts[lang];
+  return translated?.trim() ? translated : texts.en;
 }

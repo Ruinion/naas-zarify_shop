@@ -23,7 +23,7 @@ export type DeliveryType = 'TRUCK' | 'RAILWAY' | 'AIR';
  * describes the payload, not the UI, and the two disagree whenever a row has
  * no translation yet and the Russian source was served instead.
  */
-export type ContentLang = 'ru' | 'en' | 'tr' | 'fa';
+export type ContentLang = 'ru' | 'en' | 'tr' | 'fa' | 'es';
 
 export interface PriceTier {
   minQty: number;

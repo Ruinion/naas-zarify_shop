@@ -6,13 +6,14 @@ import type {
 } from '@zarify/shared-types';
 import { pickText } from '../i18n/pick';
 
-// The Russian source name plus its three nullable translations, shared by all
-// three levels of the tree.
+// The Russian source name plus its nullable translations, shared by all three
+// levels of the tree.
 type NameColumns = {
   name: string;
   nameEn: string | null;
   nameTr: string | null;
   nameFa: string | null;
+  nameEs: string | null;
 };
 
 // Minimal row shapes — typed loosely so each level can be mapped whether or

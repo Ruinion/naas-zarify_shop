@@ -28,19 +28,19 @@ export function isRatingValue(value: unknown): value is number {
 }
 
 /**
- * "4,8" for Russian and Turkish readers, "4.8" for English and Persian (Latin
- * digits, like the prices next to it).
+ * "4,8" for Russian, Turkish and Spanish readers, "4.8" for English and
+ * Persian (Latin digits, like the prices next to it).
  */
 export function formatRating(value: number, lang: string): string {
   const text = value.toFixed(1);
-  return lang === 'ru' || lang === 'tr' ? text.replace('.', ',') : text;
+  return lang === 'ru' || lang === 'tr' || lang === 'es' ? text.replace('.', ',') : text;
 }
 
 /**
  * Which form "N ratings" takes. Russian has three (1 оценка, 3 оценки,
- * 5 оценок), English two; Turkish and Persian keep the noun singular after a
- * number. Neither client ships a plural engine (Hermes has no
- * Intl.PluralRules), so the rule lives here.
+ * 5 оценок), English and Spanish two (1 valoración, 5 valoraciones); Turkish
+ * and Persian keep the noun singular after a number. Neither client ships a
+ * plural engine (Hermes has no Intl.PluralRules), so the rule lives here.
  */
 export type RatingCountForm = 'one' | 'few' | 'many';
 
@@ -53,7 +53,7 @@ export function ratingCountForm(lang: string, count: number): RatingCountForm {
     if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'few';
     return 'many';
   }
-  if (lang === 'en') return n === 1 ? 'one' : 'many';
+  if (lang === 'en' || lang === 'es') return n === 1 ? 'one' : 'many';
   return 'many';
 }
 

@@ -8,7 +8,7 @@ import { apiGet, apiPost, apiPut } from '@/lib/api';
  */
 
 /** Content languages. Russian is the source and is never written here. */
-export const TARGET_LANGS = ['en', 'tr', 'fa'] as const;
+export const TARGET_LANGS = ['en', 'tr', 'fa', 'es'] as const;
 export type TargetLang = (typeof TARGET_LANGS)[number];
 
 export const TRANSLATABLE_ENTITIES = [

@@ -277,10 +277,12 @@ export class FakePrisma {
       nameEn: 'Test payment',
       nameTr: null,
       nameFa: null,
+      nameEs: null,
       description: null,
       descriptionEn: null,
       descriptionTr: null,
       descriptionFa: null,
+      descriptionEs: null,
       settings: null,
       ...overrides,
     };

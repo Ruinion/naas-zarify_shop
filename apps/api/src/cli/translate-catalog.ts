@@ -16,7 +16,7 @@
  * fails the checks as they are now is cleared, so a rule added after a fill
  * also reaches what that fill wrote.
  *
- *   node dist/cli/translate-catalog.js [--dry-run] [--lang en|tr|fa] [--entity <name>] [--page <1-200>]
+ *   node dist/cli/translate-catalog.js [--dry-run] [--lang en|tr|fa|es] [--entity <name>] [--page <1-200>]
  *   npx ts-node src/cli/translate-catalog.ts --dry-run   (from apps/api)
  *
  * Production runs it from deploy.sh (`docker compose run --rm

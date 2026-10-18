@@ -25,7 +25,7 @@ function buyerName(u: AdminUserListItem): string {
 
 function formatTime(dateStr: string, locale: string): string {
   const d = new Date(dateStr);
-  const tag = locale === 'en' ? 'en-GB' : locale === 'tr' ? 'tr-TR' : 'ru-RU';
+  const tag = locale === 'en' ? 'en-GB' : locale === 'tr' ? 'tr-TR' : locale === 'es' ? 'es-ES' : 'ru-RU';
   const time = d.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === new Date().toDateString()) return time;
   return `${d.toLocaleDateString(tag, { day: 'numeric', month: 'short' })} ${time}`;
