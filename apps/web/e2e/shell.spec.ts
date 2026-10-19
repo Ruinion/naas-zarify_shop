@@ -207,6 +207,23 @@ test.describe('desktop storefront', () => {
     await expect(matrix.getByTestId('variant-row').nth(1)).toContainText('Beige');
   });
 
+  test('section headings read in the storefront language', async ({ page }) => {
+    await useLocale(page, 'tr');
+    const russianHeadings = /Описание|Характеристики|Варианты|Итого/;
+
+    // p1 has no variants, so its order summary carries the total row.
+    await page.goto('/product/p1');
+    const main = page.locator('main').first();
+    await expect(main.locator('h2', { hasText: 'Açıklama' })).toBeVisible();
+    await expect(main.locator('h2', { hasText: 'Özellikler' })).toBeVisible();
+    await expect(main.locator('tfoot')).toContainText('Toplam');
+    await expect(main).not.toContainText(russianHeadings);
+
+    await page.goto('/product/p6');
+    await expect(page.getByTestId('variant-matrix').locator('h2')).toHaveText('Varyantlar');
+    await expect(main).not.toContainText(russianHeadings);
+  });
+
   test('cart page keeps its desktop layout', async ({ page }) => {
     await signIn(page);
     await page.goto('/cart');

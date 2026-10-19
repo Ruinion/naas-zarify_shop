@@ -283,7 +283,7 @@ function ProductDesktop({ id }: { id: string }) {
           {product.description && (
             <div className="flex flex-col gap-1.5">
               <h2 className="text-sm font-semibold uppercase tracking-widest text-primary">
-                Описание
+                {t('product.description')}
               </h2>
               <p className="text-sm leading-relaxed text-cream/50">{product.description}</p>
             </div>
@@ -293,7 +293,7 @@ function ProductDesktop({ id }: { id: string }) {
           {characteristics.length > 0 && (
             <div>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
-                Характеристики
+                {t('product.characteristics')}
               </h2>
               <div className="divide-y divide-primary/5">
                 {characteristics.map((char, i) => (
@@ -313,7 +313,7 @@ function ProductDesktop({ id }: { id: string }) {
       {hasVariants && rowAxis && (
         <div data-testid="variant-matrix" className="mb-6 rounded-2xl border border-primary/10 bg-surface-deep p-6">
           <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-primary">
-            Варианты
+            {t('product.variants')}
           </h2>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-cream/30">
             {colAxis
@@ -548,7 +548,7 @@ function ProductDesktop({ id }: { id: string }) {
               <tr className="border-t-2 border-primary/20">
                 <td colSpan={2} />
                 <td className="pt-4 pr-3 text-right text-sm font-semibold text-cream">
-                  Итого
+                  {t('cart.total')}
                 </td>
                 <td className="pt-4 pr-3 text-right tabular-nums text-sm text-cream">
                   {quantity} {t('product.units')}

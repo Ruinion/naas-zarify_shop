@@ -100,6 +100,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       addedToCart: 'added to cart',
       inCart: 'In Cart',
       addToCartError: 'Failed to add item to cart',
+      description: 'Description',
+      characteristics: 'Specifications',
+      variants: 'Variants',
     },
     cart: {
       title: 'Shopping Cart',
@@ -702,6 +705,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       addedToCart: 'добавлен в корзину',
       inCart: 'В корзине',
       addToCartError: 'Не удалось добавить товар в корзину',
+      description: 'Описание',
+      characteristics: 'Характеристики',
+      variants: 'Варианты',
     },
     cart: {
       title: 'Корзина',
@@ -1304,6 +1310,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       addedToCart: 'sepete eklendi',
       inCart: 'Sepette',
       addToCartError: 'Ürün sepete eklenemedi',
+      description: 'Açıklama',
+      characteristics: 'Özellikler',
+      variants: 'Varyantlar',
     },
     cart: {
       title: 'Sepet',
@@ -1905,6 +1914,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       addedToCart: 'به سبد اضافه شد',
       inCart: 'در سبد',
       addToCartError: 'افزودن کالا به سبد ممکن نشد',
+      description: 'توضیحات',
+      characteristics: 'مشخصات',
+      variants: 'گونه‌ها',
     },
     cart: {
       title: 'سبد خرید',
@@ -2505,6 +2517,9 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
       addedToCart: 'añadido al carrito',
       inCart: 'En el carrito',
       addToCartError: 'No se pudo añadir el artículo al carrito',
+      description: 'Descripción',
+      characteristics: 'Características',
+      variants: 'Variantes',
     },
     cart: {
       title: 'Carrito de compra',
