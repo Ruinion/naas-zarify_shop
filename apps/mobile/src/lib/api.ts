@@ -1,5 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { changePasswordProblem, type ChangePasswordDto, type PasswordChangeProblem } from '@zarify/shared-types';
+import {
+  accountDeletionFailure,
+  changePasswordProblem,
+  type AccountDeletionFailure,
+  type ChangePasswordDto,
+  type PasswordChangeProblem,
+} from '@zarify/shared-types';
 import { CONFIG } from './config';
 import { getAccessToken, getRefreshToken, setTokens } from './auth';
 import { currentAppLanguage } from './language';
@@ -228,6 +234,13 @@ export const authApi = {
     // Exactly these three: the API's ValidationPipe refuses any other field.
     await api.post('/auth/change-password', { currentPassword, newPassword, confirmPassword });
   },
+  /**
+   * Deletes the buyer's own account; the current password confirms it. On
+   * success the API has erased the personal data and ended every session.
+   */
+  deleteAccount: async (password: string): Promise<void> => {
+    await api.post('/profile/delete-account', { password });
+  },
   me: async (): Promise<UserProfile> => {
     const res = await api.get<UserProfile>('/profile');
     return res.data;
@@ -242,6 +255,12 @@ export const authApi = {
 export function changePasswordFailure(error: unknown): PasswordChangeProblem {
   if (!axios.isAxiosError(error)) return 'unknown';
   return changePasswordProblem(error.response?.status, error.response?.data);
+}
+
+/** Why POST /profile/delete-account refused the deletion (and which orders block it). */
+export function deleteAccountFailure(error: unknown): AccountDeletionFailure {
+  if (!axios.isAxiosError(error)) return { problem: 'unknown', orders: [] };
+  return accountDeletionFailure(error.response?.status, error.response?.data);
 }
 
 // ─── Products / categories ───

@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import type {
   AdminUserListItem,
@@ -76,6 +76,8 @@ export class UsersService {
     if (!mayManage(actor, user)) {
       throw new ForbiddenException('You cannot manage this account');
     }
+    // Erased by its owner: nothing left to block, unblock or reset.
+    if (user.deletedAt) throw new ConflictException('This account was deleted by its owner');
     await this.assertCanChange(actor, user);
     return user;
   }
@@ -147,8 +149,9 @@ export class UsersService {
       select: { id: true, isBlocked: true },
     });
     // A blocked user's open sessions end now, not when their tokens expire:
-    // refresh tokens and live chat sockets alike.
+    // access and refresh tokens and live chat sockets alike.
     if (dto.isBlocked) {
+      await this.redis.revokeAccessTokens(userId);
       await this.redis.deleteAllRefreshTokens(userId);
       this.sessions.endSessions(userId);
     }
@@ -178,6 +181,7 @@ export class UsersService {
         companySource: true,
         companyVerifiedAt: true,
         isBlocked: true,
+        deletedAt: true,
         createdAt: true,
         language: true,
         currency: true,
@@ -201,10 +205,13 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException('User not found');
 
+    const deleted = user.deletedAt != null;
     return {
       id: user.id,
-      email: user.email,
+      // An erased account's placeholder address means nothing to staff.
+      email: deleted ? '' : user.email,
       role: user.role as AdminUserDetail['role'],
+      deletedAt: user.deletedAt?.toISOString() ?? null,
       accountType: adminAccountType(user.accountType),
       fullName: user.fullName,
       companyName: user.companyName,
@@ -343,6 +350,7 @@ export class UsersService {
       data: { password: hashed },
     });
     // Whoever held the old password must not keep a live session.
+    await this.redis.revokeAccessTokens(userId);
     await this.redis.deleteAllRefreshTokens(userId);
     this.sessions.endSessions(userId);
     this.logger.log(`${actor.role} ${actor.sub} reset the password of user ${userId}`);

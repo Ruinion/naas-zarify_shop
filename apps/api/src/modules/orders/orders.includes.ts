@@ -35,6 +35,7 @@ const ORDER_USER_SELECT = {
       phone: true,
       inn: true,
       kpp: true,
+      deletedAt: true,
     },
   },
 } satisfies Prisma.OrderInclude;

@@ -559,6 +559,8 @@ const translations = {
       noCountriesShort: 'No countries yet',
       userUnavailable: 'This user is not available: they are outside your countries or do not exist.',
       otherRegionBuyer: 'A buyer of another country: only their country’s managers change the account',
+      deletedAccount: 'Deleted account',
+      deletedAccountHint: 'The buyer deleted their account: personal data is erased; orders, and a business’s requisites on them, stay for accounting.',
     },
     staff: {
       intro: 'Each manager sees the orders, buyers and chats of their countries only. The owner sees everything.',
@@ -1286,6 +1288,8 @@ const translations = {
       noCountriesShort: 'Страны не назначены',
       userUnavailable: 'Пользователь недоступен: он вне ваших стран или не существует.',
       otherRegionBuyer: 'Покупатель другой страны: аккаунт меняют менеджеры его страны',
+      deletedAccount: 'Аккаунт удалён',
+      deletedAccountHint: 'Покупатель удалил аккаунт: персональные данные стёрты; заказы и реквизиты компании по ним хранятся для бухгалтерии.',
     },
     staff: {
       intro: 'Менеджер видит заказы, покупателей и чаты только своих стран. Владелец видит всё.',
@@ -2013,6 +2017,8 @@ const translations = {
       noCountriesShort: 'Ülke atanmadı',
       userUnavailable: 'Bu kullanıcıya erişilemiyor: ülkeleriniz dışında veya mevcut değil.',
       otherRegionBuyer: 'Başka bir ülkenin alıcısı: hesabı yalnızca o ülkenin yöneticileri değiştirir',
+      deletedAccount: 'Silinmiş hesap',
+      deletedAccountHint: 'Alıcı hesabını sildi: kişisel veriler silindi; siparişler ve bunlardaki şirket bilgileri muhasebe için saklanır.',
     },
     staff: {
       intro: 'Her yönetici yalnızca kendi ülkelerinin siparişlerini, alıcılarını ve sohbetlerini görür. Sahip her şeyi görür.',
@@ -2740,6 +2746,8 @@ const translations = {
       noCountriesShort: 'Aún sin países',
       userUnavailable: 'Este usuario no está disponible: está fuera de sus países o no existe.',
       otherRegionBuyer: 'Comprador de otro país: solo los gestores de su país modifican la cuenta',
+      deletedAccount: 'Cuenta eliminada',
+      deletedAccountHint: 'El comprador eliminó su cuenta: los datos personales se borraron; los pedidos y los datos fiscales de la empresa en ellos se conservan para la contabilidad.',
     },
     staff: {
       intro: 'Cada gestor ve solo los pedidos, compradores y chats de sus países. El propietario lo ve todo.',

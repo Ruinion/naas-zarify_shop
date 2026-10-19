@@ -2,7 +2,9 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import {
   NOT_WHOLE_LOTS,
   NO_EXCHANGE_RATE,
+  accountDeletionFailure,
   changePasswordProblem,
+  type AccountDeletionFailure,
   type ChangePasswordDto,
   type PasswordChangeProblem,
 } from '@zarify/shared-types';
@@ -218,12 +220,25 @@ export const authApi = {
     // Exactly these three: the API's ValidationPipe refuses any other field.
     await api.post('/auth/change-password', { currentPassword, newPassword, confirmPassword });
   },
+  /**
+   * Deletes the buyer's own account; the current password confirms it. On
+   * success the API has erased the personal data and ended every session.
+   */
+  deleteAccount: async (password: string): Promise<void> => {
+    await api.post('/profile/delete-account', { password });
+  },
 };
 
 /** Why POST /auth/change-password refused the change, read from its answer. */
 export function changePasswordFailure(err: unknown): PasswordChangeProblem {
   if (!axios.isAxiosError(err)) return 'unknown';
   return changePasswordProblem(err.response?.status, err.response?.data);
+}
+
+/** Why POST /profile/delete-account refused the deletion (and which orders block it). */
+export function deleteAccountFailure(err: unknown): AccountDeletionFailure {
+  if (!axios.isAxiosError(err)) return { problem: 'unknown', orders: [] };
+  return accountDeletionFailure(err.response?.status, err.response?.data);
 }
 
 /** State company registers (business sign-up). */

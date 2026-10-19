@@ -95,13 +95,15 @@ export class ChatService {
           select: {
             role: true,
             country: true,
+            deletedAt: true,
             addresses: { where: { isPrimary: true }, select: { country: true }, take: 1 },
           },
         })
       : null;
     const region = regionOf(buyer);
     const scope = await this.scope.scopeOf(actor);
-    if (!buyer || buyer.role !== Role.BUYER || !this.scope.covers(scope, region)) {
+    // An erased account has no conversation left to open or write to.
+    if (!buyer || buyer.role !== Role.BUYER || buyer.deletedAt || !this.scope.covers(scope, region)) {
       throw new NotFoundException('Conversation not found');
     }
     return { buyerId: partnerId as string, region };

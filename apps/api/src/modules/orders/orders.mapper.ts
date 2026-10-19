@@ -27,7 +27,7 @@ type OrderListRow = Prisma.OrderGetPayload<{
         product: { include: { media: { where: { type: 'photo' }; orderBy: { sortOrder: 'asc' }; take: 1 } } };
       };
     };
-    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true } };
+    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true; deletedAt: true } };
     address: { select: { city: true; street: true; building: true } };
   };
 }>;
@@ -42,7 +42,7 @@ type OrderDetailRow = Prisma.OrderGetPayload<{
         product: { include: { media: { where: { type: 'photo' }; orderBy: { sortOrder: 'asc' }; take: 1 } } };
       };
     };
-    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true } };
+    user: { select: { id: true; email: true; fullName: true; companyName: true; legalName: true; phone: true; inn: true; kpp: true; deletedAt: true } };
     address: true;
     payments: { include: { method: { select: { code: true } } } };
   };
@@ -57,15 +57,18 @@ function formatListAddress(
 }
 
 function toBuyerInfo(u: OrderListRow['user']): OrderBuyerInfo {
+  const deleted = u.deletedAt != null;
   return {
     id: u.id,
-    email: u.email,
+    // An erased account's placeholder address means nothing to staff.
+    email: deleted ? '' : u.email,
     fullName: u.fullName,
     companyName: u.companyName,
     legalName: u.legalName,
     phone: u.phone,
     inn: u.inn,
     kpp: u.kpp,
+    ...(deleted ? { deleted: true } : {}),
   };
 }
 

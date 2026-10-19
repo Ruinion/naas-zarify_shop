@@ -25,7 +25,7 @@ describe('UsersService', () => {
     cartItem: { findMany: jest.Mock };
     order: { findMany: jest.Mock };
   };
-  let redis: { deleteAllRefreshTokens: jest.Mock };
+  let redis: { deleteAllRefreshTokens: jest.Mock; revokeAccessTokens: jest.Mock };
   let scope: { scopeOf: jest.Mock; canSeeBuyer: jest.Mock; coversBuyerRegion: jest.Mock; orderWhere: jest.Mock };
   let sessions: { endSessions: jest.Mock; applyCountries: jest.Mock };
   let service: UsersService;
@@ -51,7 +51,10 @@ describe('UsersService', () => {
       cartItem: { findMany: jest.fn().mockResolvedValue([]) },
       order: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    redis = { deleteAllRefreshTokens: jest.fn().mockResolvedValue(undefined) };
+    redis = {
+      deleteAllRefreshTokens: jest.fn().mockResolvedValue(undefined),
+      revokeAccessTokens: jest.fn().mockResolvedValue(undefined),
+    };
     // Managers work with Russia; foreignBuyer lives elsewhere.
     scope = {
       scopeOf: jest.fn(async (a: JwtUser) =>
@@ -109,6 +112,7 @@ describe('UsersService', () => {
       await service.setBlocked(actor('manager'), 'buyer', { isBlocked: true });
 
       expect(redis.deleteAllRefreshTokens).toHaveBeenCalledWith('buyer');
+      expect(redis.revokeAccessTokens).toHaveBeenCalledWith('buyer');
       expect(sessions.endSessions).toHaveBeenCalledWith('buyer');
     });
 

@@ -2,6 +2,9 @@ import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+const ACCESS_REVOCATION_TTL_S = 24 * 60 * 60;
+const accessRevocationKey = (userId: string) => `revoked:access:${userId}`;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client: Redis;
@@ -43,6 +46,23 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async del(key: string): Promise<void> {
     await this.client.del(key);
+  }
+
+  // ─── Access-token revocation ───
+  // Access tokens are stateless JWTs; this marks the moment before which a
+  // user's tokens stop working (blocked, deleted, password reset by staff).
+  // Tokens issued later, e.g. after an unblock, are unaffected. Kept a day:
+  // longer than any access token lives.
+
+  async revokeAccessTokens(userId: string): Promise<void> {
+    await this.set(accessRevocationKey(userId), String(Math.floor(Date.now() / 1000)), ACCESS_REVOCATION_TTL_S);
+  }
+
+  /** Epoch seconds before which (inclusive) the user's access tokens are void; null = none. */
+  async accessTokensRevokedAt(userId: string): Promise<number | null> {
+    const raw = await this.get(accessRevocationKey(userId));
+    const at = raw === null ? NaN : Number(raw);
+    return Number.isFinite(at) ? at : null;
   }
 
   async delByPattern(pattern: string): Promise<void> {

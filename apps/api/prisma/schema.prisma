@@ -124,6 +124,10 @@ model User {
 
   // Admin management
   isBlocked Boolean @default(false) @map("is_blocked")
+  // The buyer deleted their account (POST /profile/delete-account). Only an
+  // account with orders keeps its row: personal data erased, a business's
+  // requisites kept for accounting; the rest are removed outright.
+  deletedAt DateTime? @map("deleted_at")
   // MANAGER only: the countries whose orders, buyers and chats the manager
   // sees (set by the owner). Empty = nothing. Owners see every country.
   managedCountries Country[] @default([]) @map("managed_countries")

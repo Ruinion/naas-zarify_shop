@@ -73,16 +73,18 @@ export default function UserDetailPage() {
   const region = detail
     ? (detail.country ?? detail.addresses.find((a) => a.isPrimary)?.country ?? null) as Country | null
     : null;
+  // The buyer deleted the account: only a business's requisites are left, nothing to act on.
+  const isDeleted = !!detail?.deletedAt;
   const inMyRegion = detail?.role === 'BUYER' && scopeCovers(scope, region);
-  const canChat = inMyRegion;
+  const canChat = inMyRegion && !isDeleted;
   // Changing the account (block, password, pins) takes the buyer's region; a
   // manager may see a buyer of another country only through an order to theirs.
-  const canChange = scope.isOwner || inMyRegion;
+  const canChange = (scope.isOwner || inMyRegion) && !isDeleted;
 
   const displayName = detail
     ? (detail.accountType === 'COMPANY'
         ? (detail.companyName || detail.fullName || detail.email)
-        : (detail.fullName || detail.email))
+        : (detail.fullName || detail.email)) || t('regions.deletedAccount')
     : '';
 
   const handleBlock = () => {
@@ -576,10 +578,16 @@ export default function UserDetailPage() {
             <Tag color={detail.accountType === 'COMPANY' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
               {detail.accountType === 'COMPANY' ? t('users.company') : t('users.individual')}
             </Tag>
-            {detail.isBlocked
-              ? <Tag color="red" style={{ marginInlineEnd: 0 }}>{t('users.statusBlocked')}</Tag>
-              : <Tag color="green" style={{ marginInlineEnd: 0 }}>{t('users.statusActive')}</Tag>}
-            {detail.email !== displayName && (
+            {isDeleted
+              ? (
+                <Tooltip title={t('regions.deletedAccountHint')}>
+                  <Tag color="default" style={{ marginInlineEnd: 0 }}>{t('regions.deletedAccount')}</Tag>
+                </Tooltip>
+              )
+              : detail.isBlocked
+                ? <Tag color="red" style={{ marginInlineEnd: 0 }}>{t('users.statusBlocked')}</Tag>
+                : <Tag color="green" style={{ marginInlineEnd: 0 }}>{t('users.statusActive')}</Tag>}
+            {detail.email && detail.email !== displayName && (
               <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>{detail.email}</span>
             )}
 
@@ -619,7 +627,7 @@ export default function UserDetailPage() {
                     {detail.isBlocked ? t('users.unblock') : t('users.block')}
                   </Button>
                 </>
-              ) : (
+              ) : isDeleted ? null : (
                 <span style={{ fontSize: 12, alignSelf: 'center', color: 'var(--text-tertiary)' }}>
                   {t('regions.otherRegionBuyer')}
                 </span>

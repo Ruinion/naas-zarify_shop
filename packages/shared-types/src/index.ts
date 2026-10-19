@@ -6,6 +6,7 @@ import type { SignupCountry, CompanySource, CompanyStatus } from './registration
 export * from './registration';
 export * from './rating';
 export * from './password';
+export * from './account-deletion';
 export * from './order-qty';
 export * from './variant-options';
 export * from './characteristic-text';
@@ -260,6 +261,8 @@ export interface AdminUserDetail {
   id: string;
   email: string;
   role: Role;
+  /** When the buyer deleted their account (personal data erased); null = active. */
+  deletedAt?: string | null;
   accountType: 'INDIVIDUAL' | 'COMPANY';
   fullName: string | null;
   companyName: string | null;
@@ -663,6 +666,7 @@ export interface CreateOrderDto {
 /** Buyer summary attached to an order. Populated for manager-facing list/detail views. */
 export interface OrderBuyerInfo {
   id: string;
+  /** Empty for a deleted account. */
   email: string;
   fullName: string | null;
   companyName: string | null;
@@ -670,6 +674,8 @@ export interface OrderBuyerInfo {
   phone: string | null;
   inn: string | null;
   kpp: string | null;
+  /** The buyer deleted their account: only a business's requisites remain, for accounting. */
+  deleted?: boolean;
 }
 
 export interface OrderListItem {

@@ -115,6 +115,13 @@ export default function OrdersPage() {
 
   const stageLabel = (stage: PaymentStage) => t(`payments.stage.${stage}`);
 
+  // A buyer who deleted their account has no email left; a business keeps its name.
+  const buyerLabel = (b: AdminOrderListItem['buyer']) => {
+    const name = b.companyName || b.fullName || b.email;
+    if (!b.deleted) return name;
+    return name ? `${name} (${t('regions.deletedAccount')})` : t('regions.deletedAccount');
+  };
+
   const buyerOptions = useMemo(() => {
     const seen = new Set<string>();
     const opts: { value: string; label: string }[] = [];
@@ -122,11 +129,11 @@ export default function OrdersPage() {
       const email = o.buyer.email;
       if (!seen.has(email)) {
         seen.add(email);
-        opts.push({ value: email, label: o.buyer.companyName || o.buyer.fullName || email });
+        opts.push({ value: email, label: buyerLabel(o.buyer) });
       }
     }
     return opts.sort((a, b) => a.label.localeCompare(b.label));
-  }, [orders]);
+  }, [orders, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasActiveFilters =
     filters.statuses.length > 0 || filters.paymentStatuses.length > 0 ||
@@ -378,8 +385,7 @@ export default function OrdersPage() {
     },
     {
       title: t('orders.customer'),
-      render: (_: unknown, r: AdminOrderListItem) =>
-        r.buyer.companyName || r.buyer.fullName || r.buyer.email,
+      render: (_: unknown, r: AdminOrderListItem) => buyerLabel(r.buyer),
     },
     {
       title: t('orders.address'),

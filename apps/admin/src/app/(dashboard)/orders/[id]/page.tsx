@@ -258,6 +258,15 @@ export default function OrderDetailPage() {
                   style={{ border: '1px solid var(--border-light)', height: '100%' }}
                   styles={{ body: { padding: 0 } }}
                 >
+                  {b?.deleted ? (
+                    <div style={{ ...fieldSt, background: 'rgba(255, 77, 79, 0.06)' }}>
+                      <span style={{ ...valueSt, color: 'var(--text-primary)', fontWeight: 500 }}>
+                        {t('regions.deletedAccount')}
+                      </span>
+                      <span style={{ ...labelSt, marginTop: 2, marginBottom: 0 }}>{t('regions.deletedAccountHint')}</span>
+                    </div>
+                  ) : null}
+
                   {/* Email — always, full width */}
                   <div style={fieldSt}>
                     <span style={labelSt}>{t('orders.buyerEmail')}</span>

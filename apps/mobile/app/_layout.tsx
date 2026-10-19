@@ -176,6 +176,10 @@ export default function RootLayout() {
               options={{ headerShown: true, title: t('profile.settings') }}
             />
             <Stack.Screen
+              name="delete-account"
+              options={{ headerShown: true, title: t('deleteAccount.title') }}
+            />
+            <Stack.Screen
               name="profile/edit"
               options={{ headerShown: true, title: t('profile.editProfile') }}
             />

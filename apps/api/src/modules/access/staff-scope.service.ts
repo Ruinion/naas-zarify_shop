@@ -52,20 +52,22 @@ export class StaffScopeService {
     return scope.kind === 'all' ? {} : { country: { in: scope.countries } };
   }
 
-  /** Buyers whose region the scope covers: the scope's conversations. */
+  /** Buyers whose region the scope covers: the scope's conversations. Deleted accounts are gone. */
   regionWhere(scope: StaffScope): Prisma.UserWhereInput {
-    if (scope.kind === 'all') return { role: Role.BUYER };
-    return { role: Role.BUYER, OR: this.inRegion(scope.countries) };
+    if (scope.kind === 'all') return { role: Role.BUYER, deletedAt: null };
+    return { role: Role.BUYER, deletedAt: null, OR: this.inRegion(scope.countries) };
   }
 
   /**
    * Buyers the scope may open: their region, or an order of theirs delivered
-   * to one of the scope's countries. Matches canSeeBuyer.
+   * to one of the scope's countries. Matches canSeeBuyer. Deleted accounts are
+   * left out of lists (their old orders still lead to the erased record).
    */
   buyerWhere(scope: StaffScope): Prisma.UserWhereInput {
-    if (scope.kind === 'all') return { role: Role.BUYER };
+    if (scope.kind === 'all') return { role: Role.BUYER, deletedAt: null };
     return {
       role: Role.BUYER,
+      deletedAt: null,
       OR: [
         ...this.inRegion(scope.countries),
         { orders: { some: { country: { in: scope.countries } } } },

@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import api, {
   authApi,
   changePasswordFailure,
+  deleteAccountFailure,
   productsApi,
   categoriesApi,
   cartApi,
@@ -223,6 +224,21 @@ describe('authApi', () => {
       newPassword: 'newpass123',
       confirmPassword: 'newpass123',
     });
+  });
+
+  it('deleteAccount posts exactly the password to /profile/delete-account', async () => {
+    await authApi.deleteAccount('Secret123');
+
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/profile/delete-account' });
+    expect(calls[0].data).toEqual({ password: 'Secret123' });
+  });
+
+  it('deleteAccountFailure names the orders that block the deletion', async () => {
+    rejectWith(409, { statusCode: 409, code: 'ACTIVE_ORDERS', message: 'Orders in progress', orders: ['ZS-4'] });
+
+    const error = await authApi.deleteAccount('Secret123').catch((e: unknown) => e);
+
+    expect(deleteAccountFailure(error)).toEqual({ problem: 'activeOrders', orders: ['ZS-4'] });
   });
 
   it('changePassword sends only the three fields even if handed more', async () => {

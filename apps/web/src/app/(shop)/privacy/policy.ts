@@ -21,7 +21,7 @@ export const PRIVACY_CONTACT_EMAIL = 'zashrafi@bk.ru';
 
 const ru: PolicyText = {
   title: 'Политика конфиденциальности',
-  updated: 'Редакция от 12 октября 2026 г.',
+  updated: 'Редакция от 19 октября 2026 г.',
   sections: [
     {
       heading: '1. Общие положения',
@@ -86,7 +86,7 @@ const ru: PolicyText = {
       items: [
         'получить сведения об обработке ваших данных и их копию;',
         'уточнить, исправить или дополнить данные — в разделе «Профиль» или по запросу;',
-        'отозвать согласие и потребовать удаления учётной записи и данных, за исключением тех, которые Оператор обязан хранить по закону;',
+        'отозвать согласие и удалить учётную запись — самостоятельно в приложении или на сайте («Настройки» → «Удалить аккаунт», naas-zarify.shop/account/delete) либо по запросу. Удаляются все персональные данные, кроме сведений о завершённых заказах и реквизитов покупателя-организации или индивидуального предпринимателя по ним (для ИП — в том числе его ФИО и ИНН), которые Оператор обязан хранить по закону о бухгалтерском учёте; незавершённые заказы (в работе, не оплаченные полностью или с платежом в обработке) нужно сначала завершить или отменить;',
         'отключить уведомления в настройках устройства;',
         'обжаловать действия Оператора в Роскомнадзоре или в суде.',
       ],
@@ -103,7 +103,7 @@ const ru: PolicyText = {
 
 const en: PolicyText = {
   title: 'Privacy policy',
-  updated: 'Version of 12 October 2026',
+  updated: 'Version of 19 October 2026',
   sections: [
     {
       heading: '1. General',
@@ -166,7 +166,7 @@ const en: PolicyText = {
       items: [
         'ask what data about you is processed and get a copy;',
         'correct or complete your data in the Profile section or on request;',
-        'withdraw consent and ask for your account and data to be deleted, except what the Operator must keep by law;',
+        'withdraw consent and delete your account — yourself in the app or on the website (Settings → Delete account, naas-zarify.shop/account/delete) or on request. All personal data is deleted except the records of completed orders and the requisites on them of a buyer that is a company or a sole proprietor (for a sole proprietor, including their name and tax number), which accounting law requires the Operator to keep; unfinished orders (in progress, not fully paid or with a payment pending) have to be finished or cancelled first;',
         'turn notifications off in the device settings;',
         'complain to Roskomnadzor or a court.',
       ],

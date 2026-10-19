@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
 import { newPasswordProblem, PASSWORD_MIN_LENGTH, type PasswordChangeProblem } from '@zarify/shared-types';
@@ -217,6 +218,19 @@ export default function SettingsPage() {
               </PrimaryButton>
             </form>
           ) : null}
+        </Section>
+      ) : null}
+
+      {isAuthenticated ? (
+        <Section title={t('deleteAccount.section')}>
+          <Link
+            href="/account/delete"
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-start active:bg-surface-elevated"
+          >
+            <IonIcon name="trash-outline" size={20} className="text-error" />
+            <span className="t-label min-w-0 flex-1 text-base text-error">{t('deleteAccount.title')}</span>
+            <IonIcon name="chevron-forward" size={18} className="text-muted rtl:-scale-x-100" />
+          </Link>
         </Section>
       ) : null}
 

@@ -222,6 +222,16 @@ http.createServer(async (req, res) => {
   const body = req.method === 'GET' ? {} : await readBody(req);
   console.log(req.method, p, url.search);
 
+  // Account deletion: 'wrong-pass' and 'has-orders' play the API's two refusals.
+  if (p === '/profile/delete-account' && req.method === 'POST') {
+    if (body.password === 'wrong-pass') {
+      return send(res, 400, { statusCode: 400, code: 'WRONG_PASSWORD', message: 'The password is incorrect' });
+    }
+    if (body.password === 'has-orders') {
+      return send(res, 409, { statusCode: 409, code: 'ACTIVE_ORDERS', message: 'Orders in progress', orders: ['ZS-20261019-0004'] });
+    }
+    return send(res, 200, { deleted: true, ordersKept: 0 });
+  }
   if (p === '/categories') return send(res, 200, categories);
   if (p === '/products') {
     let list = [...products];

@@ -4,6 +4,7 @@ import {
   StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -169,6 +170,22 @@ export default function SettingsScreen() {
         )}
       </View>
 
+      <Text style={styles.section}>{t('settings.account')}</Text>
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.row}
+          onPress={() => router.push('/delete-account')}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.rowLabel, styles.rowLabelDanger]}>{t('deleteAccount.title')}</Text>
+          <Ionicons
+            name={directional('chevron-forward', 'chevron-back')}
+            size={18}
+            color={COLORS.textMuted}
+          />
+        </TouchableOpacity>
+      </View>
+
       <Text style={styles.section}>{t('settings.about')}</Text>
       <View style={styles.card}>
         <View style={styles.row}>
@@ -191,6 +208,7 @@ const styles = StyleSheet.create({
   rowDivider: { borderTopWidth: 1, borderTopColor: COLORS.border },
   rowLabel: { flex: 1, fontSize: 15, fontFamily: FONTS.serif, color: COLORS.cream },
   rowLabelActive: { color: COLORS.primaryLight, fontFamily: FONTS.serifSemiBold },
+  rowLabelDanger: { color: COLORS.error },
   rowValue: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.textMuted },
   // Hollow ring when idle; a solid gold disc with an ink check when selected.
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: COLORS.textMuted, alignItems: 'center', justifyContent: 'center' },

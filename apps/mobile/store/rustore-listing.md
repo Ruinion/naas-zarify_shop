@@ -86,7 +86,7 @@ Save them to `apps/mobile/store/screenshots/` (not committed yet).
 | Messages | Chat with the manager. |
 | Device / IDs | Push-notification identifier when notifications are allowed; IP and device type in server logs. |
 | Encrypted in transit | Yes (HTTPS). |
-| Deletion | On request to the privacy contact (see policy §7); no in-app self-service yet. |
+| Deletion | In the app (Settings → Delete account) and on the web at https://naas-zarify.shop/account/delete (also the page to give stores as the "account deletion URL"), or on request to the privacy contact (policy §7). Completed orders and a business's requisites on them are kept for accounting. |
 | Third parties | Hosting (Selectel, RU), DaData (addresses, company registers), Yandex Maps (map pin only), carriers (delivery). |
 | Ads SDKs / analytics SDKs | None. |
 | In-app purchases | None (orders are paid by bank transfer outside the app). |

@@ -76,6 +76,7 @@ import {
   IoTrainOutline,
   IoTrashOutline,
   IoWalletOutline,
+  IoWarningOutline,
 } from 'react-icons/io5';
 
 /**
@@ -160,6 +161,7 @@ const ICONS = {
   'train-outline': IoTrainOutline,
   'trash-outline': IoTrashOutline,
   'wallet-outline': IoWalletOutline,
+  'warning-outline': IoWarningOutline,
 } satisfies Record<string, ComponentType<IconBaseProps>>;
 
 export type IonIconName = keyof typeof ICONS;
