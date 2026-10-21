@@ -93,6 +93,7 @@ describe('legal documents', () => {
     for (const slug of LEGAL_DOCUMENT_SLUGS) {
       const text = documentTexts(slug).join('\n');
       expect(text).toContain(LEGAL_OPERATOR.inn);
+      expect(text).toContain(LEGAL_OPERATOR.address);
       expect(text).toContain(LEGAL_OPERATOR.email);
     }
   });

@@ -10,8 +10,8 @@ export const LEGAL_OPERATOR = {
   shortName: 'ИП Ашрафи Ахмад Зариф',
   inn: '772433267315',
   ogrnip: '324330000040410',
-  /** Region of registration (subject code 33 in the ОГРНИП). */
-  region: 'Владимирская область, Российская Федерация',
+  /** Address of registration: also the postal address for requests and claims (152-ФЗ art. 9 ч. 4). */
+  address: '601235, Российская Федерация, Владимирская область, Камешковский район, деревня Арефино, д. 51',
   /** Requests about personal data, claims and notices. */
   email: 'zashrafi@bk.ru',
 } as const;
@@ -36,7 +36,7 @@ export const LEGAL_REQUISITES: string[] = [
   LEGAL_OPERATOR.fullName,
   `ИНН ${LEGAL_OPERATOR.inn}`,
   `ОГРНИП ${LEGAL_OPERATOR.ogrnip}`,
-  `Место регистрации: ${LEGAL_OPERATOR.region}`,
+  `Адрес: ${LEGAL_OPERATOR.address}`,
   `Электронная почта: ${LEGAL_OPERATOR.email}`,
   `Сайт: ${LEGAL_SITE_URL}`,
 ];
