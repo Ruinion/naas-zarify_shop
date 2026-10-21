@@ -289,7 +289,7 @@ export function companySignupVerdict(company: Pick<CompanyInfo, 'status'>): Comp
 
 // ─── Sign-up errors ───
 
-export type RegistrationErrorField = 'phone' | 'email' | 'taxId' | 'companyName';
+export type RegistrationErrorField = 'phone' | 'email' | 'taxId' | 'companyName' | 'consents';
 
 /** `code` in the body of a failed POST /auth/register. */
 export type RegistrationErrorCode =
@@ -299,7 +299,11 @@ export type RegistrationErrorCode =
   | 'INVALID_TAX_ID'
   | 'COMPANY_NOT_FOUND'
   | 'COMPANY_INACTIVE'
-  | 'COMPANY_NAME_REQUIRED';
+  | 'COMPANY_NAME_REQUIRED'
+  /** A private person: sign-up is for sole proprietors and companies only. */
+  | 'BUSINESS_ONLY'
+  /** One of the three consent boxes was not ticked. */
+  | 'CONSENT_REQUIRED';
 
 /**
  * Sign-up error code → the form field it belongs to and the `auth.<textKey>`
@@ -314,4 +318,6 @@ export const REGISTRATION_ERRORS: Readonly<Record<string, { field: RegistrationE
   COMPANY_NOT_FOUND: { field: 'taxId', textKey: 'companyNotFound' },
   COMPANY_INACTIVE: { field: 'taxId', textKey: 'companyInactive' },
   COMPANY_NAME_REQUIRED: { field: 'companyName', textKey: 'registryUnavailable' },
+  BUSINESS_ONLY: { field: 'taxId', textKey: 'businessOnly' },
+  CONSENT_REQUIRED: { field: 'consents', textKey: 'required' },
 };

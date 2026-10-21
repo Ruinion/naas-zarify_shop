@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   BackHandler,
   ScrollView,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -40,12 +40,15 @@ export default function LoginScreen() {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const passwordRef = useRef<TextInput>(null);
 
-  // Prevent Android hardware back from leaving the auth screen
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => sub.remove();
-  }, []);
+  // Prevent Android hardware back from leaving the auth screen — only while it
+  // is focused, so back still closes sign-up and the legal pages opened from here.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => sub.remove();
+    }, []),
+  );
 
   // Show biometric button when hardware is ready AND a refresh token exists
   useEffect(() => {
@@ -158,6 +161,20 @@ export default function LoginScreen() {
             <Text style={styles.bioText}>{t('auth.biometric')}</Text>
           </TouchableOpacity>
         )}
+
+        {/* Readable before signing in: store moderators look for the policy here. */}
+        <View style={styles.legalLinks}>
+          <TouchableOpacity
+            style={styles.legalLink}
+            onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}
+            accessibilityRole="link"
+          >
+            <Text style={styles.legalLinkText}>{t('legal.docs.privacy')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.legalLink} onPress={() => router.push('/legal')} accessibilityRole="link">
+            <Text style={styles.legalLinkText}>{t('legal.title')}</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -221,4 +238,19 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   bioText: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
+  // Pushed to the bottom of the screen by the form's flexGrow.
+  legalLinks: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: 16,
+  },
+  legalLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  legalLinkText: {
+    fontSize: 13,
+    fontFamily: FONTS.serif,
+    color: COLORS.creamDim,
+    textDecorationLine: 'underline',
+  },
 });

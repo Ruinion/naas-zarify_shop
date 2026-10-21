@@ -80,6 +80,11 @@ export default function LoginPage() {
                 {t('auth.register')}
               </Link>
             </p>
+            {/* Reachable before signing in: store moderators check for them here. */}
+            <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-cream/40">
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-primary">{t('legal.docs.privacy')}</Link>
+              <Link href="/legal" className="underline underline-offset-2 hover:text-primary">{t('legal.title')}</Link>
+            </nav>
           </CardFooter>
         </form>
       </Card>

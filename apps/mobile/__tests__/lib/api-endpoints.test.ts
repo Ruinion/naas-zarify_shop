@@ -167,13 +167,12 @@ describe('authApi', () => {
     const tokens = { accessToken: 'a2', refreshToken: 'r2' };
     installAdapter(() => tokens);
     const dto = {
-      accountType: 'INDIVIDUAL' as const,
+      accountType: 'LEGAL' as const,
       country: 'RU' as const,
       email: 'new@example.com',
       password: 'secret123',
       phone: '+7 (999) 123-45-67',
-      lastName: 'Петров',
-      firstName: 'Иван',
+      inn: '7707083893',
       consentPersonalData: true,
       consentProcessing: true,
       consentOffer: true,

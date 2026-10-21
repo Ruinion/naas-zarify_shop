@@ -98,6 +98,18 @@ export class AuthService {
       );
     }
 
+    // Businesses only: the agency agreement is a B2B contract, outside consumer
+    // law. Older private accounts keep signing in; no new ones are created.
+    if (dto.accountType !== AccountType.LEGAL) {
+      throw registrationError(HttpStatus.BAD_REQUEST, 'BUSINESS_ONLY', 'Sign-up is open to sole proprietors and companies only');
+    }
+
+    // All three boxes: the privacy policy, the consent to processing (a
+    // separate document, 152-ФЗ art. 9) and the terms with the agency agreement.
+    if (!dto.consentPersonalData || !dto.consentProcessing || !dto.consentOffer) {
+      throw registrationError(HttpStatus.BAD_REQUEST, 'CONSENT_REQUIRED', 'All three consents are required');
+    }
+
     const email = dto.email.toLowerCase();
 
     // The phone must match the sign-up country; stored as E.164 so the same
@@ -119,24 +131,7 @@ export class AuthService {
       throw registrationError(HttpStatus.CONFLICT, 'PHONE_TAKEN', 'Phone number is already registered');
     }
 
-    // Validate consents
-    if (dto.accountType === AccountType.INDIVIDUAL) {
-      if (!dto.consentPersonalData || !dto.consentProcessing || !dto.consentOffer) {
-        throw new BadRequestException('All three consents are required for individual registration');
-      }
-    } else {
-      if (!dto.consentOffer) {
-        throw new BadRequestException('Offer consent is required');
-      }
-    }
-
-    // Build fullName from parts (individual) or leave undefined (legal)
-    const fullName =
-      dto.accountType === AccountType.INDIVIDUAL
-        ? [dto.lastName, dto.firstName, dto.middleName].filter(Boolean).join(' ') || undefined
-        : undefined;
-
-    const company = dto.accountType === AccountType.LEGAL ? await this.resolveCompany(dto) : NO_COMPANY;
+    const company = await this.resolveCompany(dto);
 
     const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
@@ -144,24 +139,21 @@ export class AuthService {
       data: {
         email,
         password: hashedPassword,
-        accountType: dto.accountType,
+        accountType: AccountType.LEGAL,
         country: dto.country,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        middleName: dto.middleName,
-        fullName,
         ...company,
         phone,
-        consentPersonalData: dto.consentPersonalData ?? false,
-        consentProcessing: dto.consentProcessing ?? false,
-        consentOffer: dto.consentOffer,
+        consentPersonalData: true,
+        consentProcessing: true,
+        consentOffer: true,
         consentAt: new Date(),
       },
     });
 
+    // Logs carry the account id, not the e-mail (privacy policy, purpose 4.5).
     this.logger.log(
-      `User registered: ${user.email} | type=${user.accountType} | country=${dto.country}` +
-        `${dto.accountType === AccountType.LEGAL ? ` | company ${company.companyVerifiedAt ? 'verified' : 'UNVERIFIED'}` : ''}` +
+      `User registered: ${user.id} | country=${dto.country}` +
+        ` | company ${company.companyVerifiedAt ? 'verified' : 'UNVERIFIED'}` +
         ` | consents logged at ${user.consentAt?.toISOString()}`,
     );
 
@@ -258,7 +250,7 @@ export class AuthService {
       throw new ForbiddenException('Account is blocked');
     }
 
-    this.logger.log(`User logged in: ${user.email}`);
+    this.logger.log(`User logged in: ${user.id}`);
 
     return this.generateTokenPair(user.id, user.email, user.role);
   }

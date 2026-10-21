@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { AccountDeletionFailure, AccountDeletionProblem } from '@zarify/shared-types';
+import { LEGAL_OPERATOR, type AccountDeletionFailure, type AccountDeletionProblem } from '@zarify/shared-types';
 import { authApi, deleteAccountFailure } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
@@ -12,7 +12,8 @@ import { toast } from '@/store/toast';
 import { FormField } from '@/components/shell/FormField';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
-import { PRIVACY_CONTACT_EMAIL } from '../../privacy/policy';
+
+const PRIVACY_CONTACT_EMAIL = LEGAL_OPERATOR.email;
 
 const PROBLEM_KEYS: Record<AccountDeletionProblem, string> = {
   wrongPassword: 'deleteAccount.wrongPassword',

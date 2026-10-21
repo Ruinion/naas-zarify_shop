@@ -9,6 +9,7 @@ import {
   isValidTaxId,
   normalizePhone,
   type CompanyLookupResponse,
+  type LegalDocumentSlug,
   type SignupCountry,
 } from '@zarify/shared-types';
 import { Button, Input, Label, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@zarify/ui';
@@ -21,10 +22,6 @@ import { PhoneField } from '@/components/auth/register/PhoneField';
 import { CompanyLookup } from '@/components/auth/register/CompanyLookup';
 import { registrationErrorView } from '@/components/auth/register/registration-errors';
 import { StackHeader } from '@/components/shell/StackHeader';
-
-type AccountType = 'INDIVIDUAL' | 'LEGAL';
-
-const LETTERS_RE = /^[а-яёА-ЯЁa-zA-Z\s\-']+$/;
 
 interface TextFieldProps {
   id: string;
@@ -47,12 +44,31 @@ function TextField({ id, label, required, type = 'text', value, onChange, placeh
   );
 }
 
-function Consent({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+interface ConsentProps {
+  id: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  /** The documents the box agrees to, linked under the label (new tab: the form keeps its state). */
+  docs: LegalDocumentSlug[];
+}
+
+function Consent({ id, checked, onChange, label, docs }: ConsentProps) {
+  const { t } = useI18n();
   return (
-    <label className="flex cursor-pointer items-start gap-3">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
-      <span className="text-sm text-cream/70">{children}</span>
-    </label>
+    <div className="flex items-start gap-3">
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary" />
+      <div className="min-w-0 text-sm">
+        <label htmlFor={id} className="cursor-pointer text-cream/70">{label}</label>
+        <span className="mt-0.5 flex flex-wrap gap-x-3">
+          {docs.map((slug) => (
+            <Link key={slug} href={`/${slug}`} target="_blank" className="text-primary underline underline-offset-2 hover:text-primary-light">
+              {t(`legal.docs.${slug}`)}
+            </Link>
+          ))}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -63,23 +79,17 @@ export default function RegisterPage() {
   const isLoading = useAuthStore((s) => s.isLoading);
 
   const [country, setCountry] = useState<SignupCountry | null>(null);
-  const [accountType, setAccountType] = useState<AccountType>('INDIVIDUAL');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
 
-  // Both account types
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [consentOffer, setConsentOffer] = useState(false);
-  // Individual
-  const [lastName, setLastName] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [middleName, setMiddleName] = useState('');
   const [consentPersonalData, setConsentPersonalData] = useState(false);
   const [consentProcessing, setConsentProcessing] = useState(false);
-  // Business: the register's answer for the current tax number
+  const [consentOffer, setConsentOffer] = useState(false);
+  // The register's answer for the current tax number
   const [taxId, setTaxId] = useState('');
   const [lookup, setLookup] = useState<CompanyLookupResponse | null>(null);
   const [companyName, setCompanyName] = useState('');
@@ -95,30 +105,13 @@ export default function RegisterPage() {
     setSubmitError('');
   }
 
-  function switchType(type: AccountType) {
-    setAccountType(type);
-    setErrors({});
-    setSubmitError('');
-  }
-
-  function validateCommon(c: SignupCountry): Record<string, string> {
+  function validateContacts(c: SignupCountry): Record<string, string> {
     const errs: Record<string, string> = {};
     if (!normalizePhone(c, phone)) errs.phone = phone ? t('auth.phoneInvalid') : t('auth.required');
     if (!email.trim()) errs.email = t('auth.required');
     if (password.length < 8) errs.password = t('auth.passwordMin');
     if (confirm !== password) errs.confirm = t('auth.passwordMismatch');
-    if (!consentOffer) errs.consents = t('auth.required');
-    return errs;
-  }
-
-  function validateIndividual(): Record<string, string> {
-    const errs: Record<string, string> = {};
-    if (!lastName.trim()) errs.lastName = t('auth.required');
-    else if (!LETTERS_RE.test(lastName.trim())) errs.lastName = t('auth.lettersOnly');
-    if (!firstName.trim()) errs.firstName = t('auth.required');
-    else if (!LETTERS_RE.test(firstName.trim())) errs.firstName = t('auth.lettersOnly');
-    if (middleName.trim() && !LETTERS_RE.test(middleName.trim())) errs.middleName = t('auth.lettersOnly');
-    if (!consentPersonalData || !consentProcessing) errs.consents = t('auth.required');
+    if (!consentPersonalData || !consentProcessing || !consentOffer) errs.consents = t('auth.required');
     return errs;
   }
 
@@ -132,25 +125,19 @@ export default function RegisterPage() {
   }
 
   function buildDto(c: SignupCountry): RegisterDto {
-    const base = { country: c, email: email.trim(), password, phone, consentOffer };
-    if (accountType === 'INDIVIDUAL') {
-      return {
-        ...base,
-        accountType: 'INDIVIDUAL',
-        lastName: lastName.trim(),
-        firstName: firstName.trim(),
-        middleName: middleName.trim() || undefined,
-        consentPersonalData,
-        consentProcessing,
-      };
-    }
     return {
-      ...base,
       accountType: 'LEGAL',
+      country: c,
+      email: email.trim(),
+      password,
+      phone,
       inn: taxId,
       // The server takes the register's company data; a typed name counts only
       // while the register is unavailable.
       companyName: lookup?.status === 'UNAVAILABLE' ? companyName.trim() : undefined,
+      consentPersonalData,
+      consentProcessing,
+      consentOffer,
     };
   }
 
@@ -158,10 +145,7 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!country) return;
     setSubmitError('');
-    const errs = {
-      ...validateCommon(country),
-      ...(accountType === 'INDIVIDUAL' ? validateIndividual() : validateBusiness(country)),
-    };
+    const errs = { ...validateContacts(country), ...validateBusiness(country) };
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -176,7 +160,6 @@ export default function RegisterPage() {
   }
 
   const selected = REGISTRATION_COUNTRIES.find((c) => c.code === country);
-  const isIndividual = accountType === 'INDIVIDUAL';
 
   return (
     <div className="flex flex-1 flex-col items-center justify-start px-0 pb-8 md:min-h-[calc(100vh-10rem)] md:justify-center md:px-4 md:py-12">
@@ -213,65 +196,33 @@ export default function RegisterPage() {
                 </button>
               </div>
 
-              <div>
-                <p className="mb-2 text-xs uppercase tracking-widest text-cream/40">{t('auth.stepTypeTitle')}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['INDIVIDUAL', 'LEGAL'] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => switchType(type)}
-                      aria-pressed={accountType === type}
-                      className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                        accountType === type ? 'border-primary/60 bg-primary/10' : 'border-cream/10 hover:border-cream/25'
-                      }`}
-                    >
-                      <span className="block text-sm font-semibold text-cream">{type === 'INDIVIDUAL' ? t('auth.individual') : t('auth.legal')}</span>
-                      <span className="block text-xs text-cream/50">{type === 'INDIVIDUAL' ? t('auth.individualDesc') : t('auth.legalDesc')}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm text-cream">{t('auth.businessOnly')}</p>
 
               {submitError && <div className="rounded-lg bg-error/10 px-4 py-3 text-sm text-error">{submitError}</div>}
 
-              {isIndividual ? (
-                <>
-                  <TextField id="lastName" label={t('auth.lastName')} required value={lastName} onChange={setLastName} placeholder="Петров" error={errors.lastName} />
-                  <TextField id="firstName" label={t('auth.firstName')} required value={firstName} onChange={setFirstName} placeholder="Иван" error={errors.firstName} />
-                  <TextField id="middleName" label={t('auth.middleName')} value={middleName} onChange={setMiddleName} placeholder="Сергеевич" error={errors.middleName} />
-                </>
-              ) : (
-                <>
-                  <CompanyLookup
-                    country={country}
-                    taxId={taxId}
-                    onTaxIdChange={setTaxId}
-                    result={lookup}
-                    onResult={setLookup}
-                    companyName={companyName}
-                    onCompanyNameChange={setCompanyName}
-                    taxIdError={errors.taxId}
-                    companyNameError={errors.companyName}
-                  />
-                  <p className="pt-2 text-xs uppercase tracking-widest text-cream/40">{t('auth.contactTitle')}</p>
-                </>
-              )}
+              <CompanyLookup
+                country={country}
+                taxId={taxId}
+                onTaxIdChange={setTaxId}
+                result={lookup}
+                onResult={setLookup}
+                companyName={companyName}
+                onCompanyNameChange={setCompanyName}
+                taxIdError={errors.taxId}
+                companyNameError={errors.companyName}
+              />
+              <p className="pt-2 text-xs uppercase tracking-widest text-cream/40">{t('auth.contactTitle')}</p>
 
               <PhoneField id="phone" label={t('auth.phone')} country={country} value={phone} onChange={setPhone} error={errors.phone} />
-              <TextField id="email" type="email" label={t('auth.email')} required value={email} onChange={setEmail} placeholder={isIndividual ? 'ivan@example.com' : 'company@example.com'} error={errors.email} />
+              <TextField id="email" type="email" label={t('auth.email')} required value={email} onChange={setEmail} placeholder="company@example.com" error={errors.email} />
               <TextField id="password" type="password" label={t('auth.password')} required value={password} onChange={setPassword} placeholder="Min. 8" error={errors.password} />
               <TextField id="confirm" type="password" label={t('auth.confirmPassword')} required value={confirm} onChange={setConfirm} error={errors.confirm} />
 
               <div className="space-y-3 rounded-lg border border-cream/10 p-4">
                 {errors.consents && <p className="text-xs text-error">{errors.consents}</p>}
-                {isIndividual && (
-                  <>
-                    <Consent checked={consentPersonalData} onChange={setConsentPersonalData}>{t('auth.consentPersonalData')}</Consent>
-                    <Consent checked={consentProcessing} onChange={setConsentProcessing}>{t('auth.consentProcessing')}</Consent>
-                  </>
-                )}
-                <Consent checked={consentOffer} onChange={setConsentOffer}>{t('auth.consentOffer')}</Consent>
+                <Consent id="consent-policy" checked={consentPersonalData} onChange={setConsentPersonalData} label={t('auth.consentPersonalData')} docs={['privacy']} />
+                <Consent id="consent-processing" checked={consentProcessing} onChange={setConsentProcessing} label={t('auth.consentProcessing')} docs={['consent']} />
+                <Consent id="consent-offer" checked={consentOffer} onChange={setConsentOffer} label={t('auth.consentOffer')} docs={['terms', 'offer']} />
               </div>
             </CardContent>
 

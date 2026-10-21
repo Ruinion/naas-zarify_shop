@@ -235,6 +235,14 @@ export default function SettingsPage() {
       ) : null}
 
       <Section title={t('shell.settingsAbout')}>
+        <Link
+          href="/legal"
+          className="flex min-h-[52px] w-full items-center gap-3 border-b border-border px-4 py-3 text-start active:bg-surface-elevated"
+        >
+          <IonIcon name="shield-checkmark-outline" size={20} className="text-cream-dim" />
+          <span className="t-label min-w-0 flex-1 text-base text-cream">{t('legal.title')}</span>
+          <IonIcon name="chevron-forward" size={18} className="text-muted rtl:-scale-x-100" />
+        </Link>
         <div className="flex min-h-[52px] items-center gap-3 px-4 py-3">
           <IonIcon name="information-circle-outline" size={20} className="text-cream-dim" />
           <span className="t-label min-w-0 flex-1 text-base text-cream">{t('shell.settingsVersion')}</span>

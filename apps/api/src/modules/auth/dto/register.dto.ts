@@ -19,10 +19,9 @@ export enum AccountType {
   LEGAL = 'LEGAL',
 }
 
-const LETTERS_PATTERN = /^[а-яёА-ЯЁa-zA-Z\s\-']+$/;
-
 export class RegisterDto {
-  @ApiProperty({ enum: AccountType, example: 'INDIVIDUAL' })
+  /** Only LEGAL (a company or a sole proprietor) signs up; INDIVIDUAL gets BUSINESS_ONLY. */
+  @ApiProperty({ enum: AccountType, example: 'LEGAL' })
   @IsEnum(AccountType)
   accountType: AccountType;
 
@@ -41,28 +40,6 @@ export class RegisterDto {
     message: 'Password must contain at least one letter and one digit',
   })
   password: string;
-
-  // ─── Individual fields ───
-
-  @ApiPropertyOptional({ example: 'Петров' })
-  @ValidateIf((o) => o.accountType === AccountType.INDIVIDUAL)
-  @IsNotEmpty({ message: 'Last name is required for individual accounts' })
-  @IsString()
-  @Matches(LETTERS_PATTERN, { message: 'Last name must contain only letters' })
-  lastName?: string;
-
-  @ApiPropertyOptional({ example: 'Иван' })
-  @ValidateIf((o) => o.accountType === AccountType.INDIVIDUAL)
-  @IsNotEmpty({ message: 'First name is required for individual accounts' })
-  @IsString()
-  @Matches(LETTERS_PATTERN, { message: 'First name must contain only letters' })
-  firstName?: string;
-
-  @ApiPropertyOptional({ example: 'Сергеевич' })
-  @ValidateIf((o) => o.accountType === AccountType.INDIVIDUAL && !!o.middleName)
-  @IsString()
-  @Matches(LETTERS_PATTERN, { message: 'Middle name must contain only letters' })
-  middleName?: string;
 
   // ─── Legal entity / ИП fields ───
   // The server looks the tax number up in the state register and stores the
@@ -91,18 +68,20 @@ export class RegisterDto {
   phone: string;
 
   // ─── Consent fields ───
+  // All three must be true; the service refuses with CONSENT_REQUIRED otherwise.
 
-  @ApiPropertyOptional()
-  @ValidateIf((o) => o.accountType === AccountType.INDIVIDUAL)
+  @ApiProperty({ description: 'Read the privacy policy (/privacy)' })
+  @IsOptional()
   @IsBoolean()
   consentPersonalData?: boolean;
 
-  @ApiPropertyOptional()
-  @ValidateIf((o) => o.accountType === AccountType.INDIVIDUAL)
+  @ApiProperty({ description: 'Consent to personal-data processing, a separate document (/consent)' })
+  @IsOptional()
   @IsBoolean()
   consentProcessing?: boolean;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Accepted the terms of use (/terms) and the agency agreement (/offer)' })
+  @IsOptional()
   @IsBoolean()
-  consentOffer: boolean;
+  consentOffer?: boolean;
 }

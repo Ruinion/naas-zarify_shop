@@ -1,43 +1,41 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Country } from '@prisma/client';
 import type { AddressDto } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { toAddressDto } from './addresses.mapper';
+import { AddressSuggestService } from './address-suggest.service';
 
 const MAX_ADDRESSES = 10;
 
 @Injectable()
 export class AddressesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly suggest: AddressSuggestService,
+  ) {}
 
   /**
    * Fire-and-forget fallback for addresses saved without a point (manual
-   * entry, Turkey): geocode via Nominatim and write lat/lng to DB. Addresses
+   * entry): look the address up in DaData and write lat/lng to DB. Addresses
    * picked from a DaData suggestion or pinned on the map arrive with their
-   * coordinates and skip this.
+   * coordinates and skip this. DaData only — it is the address processor the
+   * privacy policy names; addresses never go to a geocoder abroad.
    */
-  private geocodeAsync(addressId: string, parts: (string | null | undefined)[]): void {
+  private geocodeAsync(addressId: string, country: Country, parts: (string | null | undefined)[]): void {
     const query = parts.filter(Boolean).join(', ');
     if (!query) return;
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
-    import('https').then(({ get }) => {
-      const opts = { headers: { 'User-Agent': 'ZarifyAdmin/1.0', 'Accept-Language': 'ru' } };
-      get(url, opts, (res) => {
-        let raw = '';
-        res.on('data', (c: string) => (raw += c));
-        res.on('end', () => {
-          try {
-            const [hit] = JSON.parse(raw);
-            if (!hit) return;
-            this.prisma.address.update({
-              where: { id: addressId },
-              data: { latitude: parseFloat(hit.lat), longitude: parseFloat(hit.lon) },
-            }).catch(() => {/* ignore */});
-          } catch {/* ignore */}
+    this.suggest
+      .resolve(country, query)
+      .then(({ address }) => {
+        if (address?.latitude === undefined || address.longitude === undefined) return undefined;
+        return this.prisma.address.update({
+          where: { id: addressId },
+          data: { latitude: address.latitude, longitude: address.longitude },
         });
-      }).on('error', () => {/* ignore */});
-    });
+      })
+      .catch(() => {/* coordinates are optional */});
   }
 
   async findAll(userId: string): Promise<AddressDto[]> {
@@ -107,7 +105,7 @@ export class AddressesService {
       });
     });
     if (created.latitude === null || created.longitude === null) {
-      this.geocodeAsync(created.id, [created.street, created.building, created.city, created.country]);
+      this.geocodeAsync(created.id, created.country, [created.city, created.street, created.building]);
     }
     return toAddressDto(created);
   }
@@ -130,7 +128,7 @@ export class AddressesService {
       });
     });
     if (updated.latitude === null || updated.longitude === null) {
-      this.geocodeAsync(updated.id, [updated.street, updated.building, updated.city, updated.country]);
+      this.geocodeAsync(updated.id, updated.country, [updated.city, updated.street, updated.building]);
     }
     return toAddressDto(updated);
   }

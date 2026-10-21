@@ -187,6 +187,16 @@ export default function RootLayout() {
               name="profile/addresses"
               options={{ headerShown: true, title: t('profile.addresses') }}
             />
+            {/* Open signed out too (login and sign-up link here). The document
+                screen sets its own title from the slug. */}
+            <Stack.Screen
+              name="legal/index"
+              options={{ headerShown: true, title: t('legal.title') }}
+            />
+            <Stack.Screen
+              name="legal/[doc]"
+              options={{ headerShown: true, title: '' }}
+            />
           </Stack>
           <OfflineBanner />
           <CurrencyBootstrap />

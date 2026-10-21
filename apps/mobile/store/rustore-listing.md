@@ -15,7 +15,8 @@ limits.
 | Category | Покупки (secondary: Бизнес) |
 | Age rating | 0+ (business buyers; no restricted content) |
 | Icon 512×512 | `apps/mobile/store/icon-512.png` (background filled to the edges) |
-| Privacy policy | https://naas-zarify.shop/privacy |
+| Privacy policy | https://naas-zarify.shop/privacy (also in the app: login screen link, Profile → Политика конфиденциальности) |
+| Other legal documents | https://naas-zarify.shop/legal — consent (/consent), terms of use (/terms), agency agreement (/offer); texts in `packages/shared-types/src/legal/` |
 | Developer (publisher) | ИП Ашрафи Ахмад Зариф, ИНН 772433267315, ОГРНИП 324330000040410 |
 | Developer contacts | email zashrafi@bk.ru, website https://naas-zarify.shop |
 | Minimum Android | from the APK manifest (Expo SDK 56: Android 7.0, API 24) |
@@ -75,19 +76,32 @@ or `adb exec-out screencap -p > 1.png`) in Russian, with real catalog
 content: 1 Home, 2 Catalog, 3 Product with volume tiers, 4 Cart, 5 Orders.
 Save them to `apps/mobile/store/screenshots/` (not committed yet).
 
+## Moderator comment (paste with every submission)
+
+Rejection of 2026-10 (п. 5.1: policy missing / not in Russian / no data
+categories, purposes, terms) was answered by putting the policy inside the app
+before sign-in and rewriting it per purpose. Paste, adding the test account:
+
+> Политика конфиденциальности доступна в приложении без входа: на экране входа
+> ссылка «Политика конфиденциальности» (также «Профиль» → «Политика
+> конфиденциальности»), и на сайте https://naas-zarify.shop/privacy. В разделе 4
+> политики для каждой цели указаны категории данных, основания и сроки
+> обработки. Регистрация доступна только ИП и организациям (по ИНН); тестовая
+> учётная запись: <e-mail> / <пароль>.
+
 ## Data safety section (answers)
 
 | Question | Answer |
 |---|---|
 | Does the app collect or share user data? | Yes, collects; does not share for advertising. |
-| Personal data | Name, email, phone, company details (name, tax numbers, address). Purpose: account, orders, legal obligations. |
+| Personal data | Email, phone, name if given in the profile, company details (name, tax numbers, address; a sole proprietor's name). Purpose: account, orders under the agency agreement, legal obligations. Buyers are businesses only. |
 | Delivery addresses, map point | Purpose: order delivery. |
 | Orders, payments | Order history and bank-transfer details; no card data. |
 | Messages | Chat with the manager. |
-| Device / IDs | Push-notification identifier when notifications are allowed; IP and device type in server logs. |
+| Device / IDs | IP address and browser/device type (User-Agent) in rate-limit counters and server logs. No push token is sent to the server yet. |
 | Encrypted in transit | Yes (HTTPS). |
-| Deletion | In the app (Settings → Delete account) and on the web at https://naas-zarify.shop/account/delete (also the page to give stores as the "account deletion URL"), or on request to the privacy contact (policy §7). Completed orders and a business's requisites on them are kept for accounting. |
-| Third parties | Hosting (Selectel, RU), DaData (addresses, company registers), Yandex Maps (map pin only), carriers (delivery). |
+| Deletion | In the app (Profile → Settings → Удаление аккаунта) and on the web at https://naas-zarify.shop/account/delete (also the page to give stores as the "account deletion URL"), or on request to the privacy contact (policy §9). Completed orders and a business's requisites on them are kept for accounting. |
+| Third parties | Hosting (Selectel, RU), DaData (addresses, company registers), Yandex Maps (map pin on the website), Belarus MNS register (UNP only), carriers (delivery), banks (payments). |
 | Ads SDKs / analytics SDKs | None. |
 | In-app purchases | None (orders are paid by bank transfer outside the app). |
 

@@ -10,6 +10,7 @@ export * from './account-deletion';
 export * from './order-qty';
 export * from './variant-options';
 export * from './characteristic-text';
+export * from './legal';
 
 // ─── Enums ───
 
@@ -137,27 +138,30 @@ export interface LoginDto {
   password: string;
 }
 
-/** POST /auth/register — mirrors apps/api/src/modules/auth/dto/register.dto.ts. */
+/**
+ * POST /auth/register — mirrors apps/api/src/modules/auth/dto/register.dto.ts.
+ * Sign-up is for businesses only (sole proprietors and companies): the agency
+ * agreement is a B2B contract. Older INDIVIDUAL accounts still sign in.
+ */
 export interface RegisterDto {
-  accountType: 'INDIVIDUAL' | 'LEGAL';
+  accountType: 'LEGAL';
   /** Sign-up country; decides the phone mask and the tax-number rules. */
   country: SignupCountry;
   email: string;
   password: string;
   /** Any accepted input format; the server stores E.164. */
   phone: string;
-  // Individual
-  lastName?: string;
-  firstName?: string;
-  middleName?: string;
-  // Legal entity / ИП: the tax number (ИНН in Russia, УНП in Belarus). The
-  // server looks it up in the state register and fills the company data itself;
-  // companyName is used only when the register is unavailable.
-  inn?: string;
+  // The tax number (ИНН in Russia, УНП in Belarus). The server looks it up in
+  // the state register and fills the company data itself; companyName is used
+  // only when the register is unavailable.
+  inn: string;
   companyName?: string;
-  // Consents
-  consentPersonalData?: boolean;
-  consentProcessing?: boolean;
+  // Consents — all three required (see the legal documents' slugs):
+  /** Read the privacy policy (/privacy). */
+  consentPersonalData: boolean;
+  /** Consent to personal-data processing, a separate document (/consent). */
+  consentProcessing: boolean;
+  /** Accepted the terms of use (/terms) and the agency agreement (/offer). */
   consentOffer: boolean;
 }
 

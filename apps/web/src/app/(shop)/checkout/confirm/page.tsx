@@ -196,8 +196,13 @@ export default function CheckoutConfirmPage() {
         />
         <div className="my-1 border-t border-border" />
         <TotalsRow label={t('shell.coToPay')} value={total === null ? '…' : formatPrice(total)} strong />
+        {/* Placing the order is the acceptance of the agency agreement (offer, clause 1.2). */}
         <p className="t-body pt-3 text-xs leading-[18px] text-cream-dim">
-          {t('shell.coAgree1')} {t('shell.coAgree2')}.
+          {t('shell.coAgree1')}{' '}
+          <Link href="/offer" target="_blank" className="text-primary underline underline-offset-2">
+            {t('shell.coAgree2')}
+          </Link>
+          .
         </p>
       </div>
 

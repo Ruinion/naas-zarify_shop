@@ -11,7 +11,7 @@ import {
 } from '@ant-design/icons';
 import {
   REGISTRATION_COUNTRIES,
-  type AdminUserDetail, type AdminUserCartItem, type Country, type OrderListItem,
+  type AddressResolveResponse, type AdminUserDetail, type AdminUserCartItem, type Country, type OrderListItem,
 } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
@@ -136,20 +136,18 @@ export default function UserDetailPage() {
     }));
   };
 
+  // Through the API's DaData lookup — the address processor the privacy
+  // policy names; buyers' addresses never go to a geocoder abroad.
   const geocodeAddress = async (a: AdminUserDetail['addresses'][number]) => {
-    const parts = [a.street, a.building, a.city, a.country].filter(Boolean);
-    const q = encodeURIComponent(parts.join(', '));
+    const q = [a.city, a.street, a.building].filter(Boolean).join(', ');
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
-        { headers: { 'Accept-Language': 'ru', 'User-Agent': 'ZarifyAdmin/1.0' } },
-      );
-      const json = await res.json();
-      if (!json.length) { message.warning('Адрес не найден'); return; }
-      const { lat, lon } = json[0];
+      const { status, address } = await apiGet<AddressResolveResponse>('/addresses/resolve', { country: a.country, q });
+      if (status === 'UNAVAILABLE') { message.warning('Сервис адресов недоступен, введите координаты вручную'); return; }
+      if (address?.latitude === undefined || address.longitude === undefined) { message.warning('Адрес не найден'); return; }
+      const { latitude, longitude } = address;
       setCoordEdits((prev) => ({
         ...prev,
-        [a.id]: { lat: parseFloat(lat).toFixed(6), lng: parseFloat(lon).toFixed(6), saving: false },
+        [a.id]: { lat: latitude.toFixed(6), lng: longitude.toFixed(6), saving: false },
       }));
     } catch (err) {
       message.error(labelledApiError(err, 'Ошибка геокодирования'));

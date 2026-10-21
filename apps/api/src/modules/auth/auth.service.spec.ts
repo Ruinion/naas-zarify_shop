@@ -102,20 +102,6 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
-    const individual = (over: Partial<RegisterDto> = {}): RegisterDto => ({
-      accountType: AccountType.INDIVIDUAL,
-      country: 'RU',
-      email: 'New@Example.com',
-      password: 'Test1234',
-      phone: '8 (999) 123-45-67',
-      lastName: 'Петров',
-      firstName: 'Иван',
-      consentPersonalData: true,
-      consentProcessing: true,
-      consentOffer: true,
-      ...over,
-    });
-
     const legal = (over: Partial<RegisterDto> = {}): RegisterDto => ({
       accountType: AccountType.LEGAL,
       country: 'RU',
@@ -123,6 +109,8 @@ describe('AuthService', () => {
       password: 'Test1234',
       phone: '+7 (999) 123-45-67',
       inn: '7707083893',
+      consentPersonalData: true,
+      consentProcessing: true,
       consentOffer: true,
       ...over,
     });
@@ -134,8 +122,8 @@ describe('AuthService', () => {
       prisma.user.create.mockResolvedValue(mockUser);
     });
 
-    it('creates an individual with the country and an E.164 phone', async () => {
-      const result = await service.register(individual());
+    it('stores a lower-case email, an E.164 phone and the three consents', async () => {
+      const result = await service.register(legal({ email: 'New@Example.com', phone: '8 (999) 123-45-67' }));
 
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
@@ -143,14 +131,40 @@ describe('AuthService', () => {
         email: 'new@example.com',
         country: 'RU',
         phone: '+79991234567',
-        fullName: 'Петров Иван',
-        companyVerifiedAt: null,
+        consentPersonalData: true,
+        consentProcessing: true,
+        consentOffer: true,
+        consentAt: expect.any(Date),
       });
-      expect(companyLookup.lookup).not.toHaveBeenCalled();
     });
 
+    it('refuses a private person: sign-up is for businesses only', async () => {
+      await expect(errorOf(service.register(legal({ accountType: AccountType.INDIVIDUAL })))).resolves.toEqual({
+        status: 400,
+        code: 'BUSINESS_ONLY',
+      });
+      expect(companyLookup.lookup).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it.each(['consentPersonalData', 'consentProcessing', 'consentOffer'] as const)(
+      'requires %s before anything else is checked',
+      async (consent) => {
+        await expect(errorOf(service.register(legal({ [consent]: false })))).resolves.toEqual({
+          status: 400,
+          code: 'CONSENT_REQUIRED',
+        });
+        await expect(errorOf(service.register(legal({ [consent]: undefined })))).resolves.toEqual({
+          status: 400,
+          code: 'CONSENT_REQUIRED',
+        });
+        expect(prisma.user.findUnique).not.toHaveBeenCalled();
+        expect(prisma.user.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('rejects a phone that does not belong to the chosen country', async () => {
-      await expect(errorOf(service.register(individual({ phone: '+375 (29) 123-45-67' })))).resolves.toEqual({
+      await expect(errorOf(service.register(legal({ phone: '+375 (29) 123-45-67' })))).resolves.toEqual({
         status: 400,
         code: 'INVALID_PHONE',
       });
@@ -162,7 +176,7 @@ describe('AuthService', () => {
         Promise.resolve(where.phone === '+79991234567' ? mockUser : null),
       );
 
-      await expect(errorOf(service.register(individual()))).resolves.toEqual({ status: 409, code: 'PHONE_TAKEN' });
+      await expect(errorOf(service.register(legal()))).resolves.toEqual({ status: 409, code: 'PHONE_TAKEN' });
     });
 
     it('rejects a registered email', async () => {
@@ -170,7 +184,7 @@ describe('AuthService', () => {
         Promise.resolve(where.email ? mockUser : null),
       );
 
-      await expect(service.register(individual())).rejects.toThrow(ConflictException);
+      await expect(service.register(legal())).rejects.toThrow(ConflictException);
     });
 
     it('fills a business from the state register and marks it verified', async () => {
@@ -287,10 +301,6 @@ describe('AuthService', () => {
       expect(redis.checkRateLimit).toHaveBeenCalledWith('rate:register:2001:db8:1:2::/64', 10, 3600);
       expect(companyLookup.lookup).not.toHaveBeenCalled();
       expect(prisma.user.create).not.toHaveBeenCalled();
-    });
-
-    it('still requires the offer consent from a business', async () => {
-      await expect(service.register(legal({ consentOffer: false }))).rejects.toThrow(BadRequestException);
     });
   });
 

@@ -432,8 +432,16 @@ export default function ConfirmScreen() {
               <Text style={styles.totalsHint}>{t('checkout.deliveryTbd')}</Text>
             ) : null}
           </View>
+          {/* Placing the order accepts the agency agreement (offer, clause 1.2). */}
           <Text style={styles.agree}>
-            {t('co.agree1')} <Text style={styles.agreeLink}>{t('co.agree2')}</Text>
+            {t('co.agree1')}{' '}
+            <Text
+              style={styles.agreeLink}
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'offer' } })}
+            >
+              {t('co.agree2')}
+            </Text>
           </Text>
         </View>
       </ScrollView>

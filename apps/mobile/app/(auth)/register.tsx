@@ -42,10 +42,6 @@ const HEADER_PADDING_BOTTOM = 32;
 // Extra room under the last field so it can scroll fully above the keyboard.
 const FORM_BOTTOM_PADDING = 24;
 
-const LETTERS_RE = /^[а-яёА-ЯЁa-zA-Z\s\-']+$/;
-
-type AccountType = 'INDIVIDUAL' | 'LEGAL';
-
 function Field({ error, style, ...input }: TextInputProps & { error?: string }) {
   return (
     <View style={styles.field}>
@@ -63,7 +59,6 @@ export default function RegisterScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [country, setCountry] = useState<SignupCountry | null>(null);
-  const [accountType, setAccountType] = useState<AccountType>('INDIVIDUAL');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
@@ -71,12 +66,9 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [consentOffer, setConsentOffer] = useState(false);
-  const [lastName, setLastName] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [middleName, setMiddleName] = useState('');
   const [consentPersonalData, setConsentPersonalData] = useState(false);
   const [consentProcessing, setConsentProcessing] = useState(false);
+  const [consentOffer, setConsentOffer] = useState(false);
   const [taxId, setTaxId] = useState('');
   const [lookup, setLookup] = useState<CompanyLookupResponse | null>(null);
   const [companyName, setCompanyName] = useState('');
@@ -97,13 +89,8 @@ export default function RegisterScreen() {
     if (!email.trim()) errs.email = t('auth.required');
     if (password.length < 8) errs.password = t('auth.passwordMin');
     if (confirm !== password) errs.confirm = t('auth.passwordMismatch');
-    if (!consentOffer) errs.consents = t('auth.required');
-    if (accountType === 'INDIVIDUAL') {
-      if (!LETTERS_RE.test(lastName.trim())) errs.lastName = lastName.trim() ? t('auth.lettersOnly') : t('auth.required');
-      if (!LETTERS_RE.test(firstName.trim())) errs.firstName = firstName.trim() ? t('auth.lettersOnly') : t('auth.required');
-      if (middleName.trim() && !LETTERS_RE.test(middleName.trim())) errs.middleName = t('auth.lettersOnly');
-      if (!consentPersonalData || !consentProcessing) errs.consents = t('auth.required');
-    } else if (!isValidTaxId(c, taxId)) {
+    if (!consentPersonalData || !consentProcessing || !consentOffer) errs.consents = t('auth.required');
+    if (!isValidTaxId(c, taxId)) {
       errs.taxId = taxId ? t('auth.invalidTaxId') : t('auth.required');
     } else if (!lookup) {
       errs.taxId = t('auth.lookupFirst');
@@ -118,23 +105,18 @@ export default function RegisterScreen() {
   }
 
   function buildDto(c: SignupCountry): RegisterDto {
-    const base = { country: c, email: email.trim(), password, phone, consentOffer };
-    return accountType === 'INDIVIDUAL'
-      ? {
-          ...base,
-          accountType: 'INDIVIDUAL',
-          lastName: lastName.trim(),
-          firstName: firstName.trim(),
-          middleName: middleName.trim() || undefined,
-          consentPersonalData,
-          consentProcessing,
-        }
-      : {
-          ...base,
-          accountType: 'LEGAL',
-          inn: taxId,
-          companyName: lookup?.status === 'UNAVAILABLE' ? companyName.trim() : undefined,
-        };
+    return {
+      accountType: 'LEGAL',
+      country: c,
+      email: email.trim(),
+      password,
+      phone,
+      inn: taxId,
+      companyName: lookup?.status === 'UNAVAILABLE' ? companyName.trim() : undefined,
+      consentPersonalData,
+      consentProcessing,
+      consentOffer,
+    };
   }
 
   const handleRegister = async () => {
@@ -157,7 +139,6 @@ export default function RegisterScreen() {
 
   const selected = REGISTRATION_COUNTRIES.find((c) => c.code === country);
   const lang = currentAppLanguage();
-  const isIndividual = accountType === 'INDIVIDUAL';
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -185,46 +166,21 @@ export default function RegisterScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.typeRow}>
-              {(['INDIVIDUAL', 'LEGAL'] as const).map((type) => (
-                <TouchableOpacity
-                  key={type}
-                  style={[styles.typeCard, accountType === type && styles.typeCardActive]}
-                  onPress={() => {
-                    setAccountType(type);
-                    setErrors({});
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: accountType === type }}
-                >
-                  <Text style={styles.typeTitle}>{type === 'INDIVIDUAL' ? t('auth.individual') : t('auth.legal')}</Text>
-                  <Text style={styles.typeDesc}>{type === 'INDIVIDUAL' ? t('auth.individualDesc') : t('auth.legalDesc')}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            {/* The agency agreement is B2B: sole proprietors and companies only. */}
+            <Text style={styles.businessOnly}>{t('auth.businessOnly')}</Text>
 
-            {isIndividual ? (
-              <>
-                <Field placeholder={t('auth.lastName')} value={lastName} onChangeText={setLastName} autoComplete="family-name" textContentType="familyName" error={errors.lastName} />
-                <Field placeholder={t('auth.firstName')} value={firstName} onChangeText={setFirstName} autoComplete="given-name" textContentType="givenName" error={errors.firstName} />
-                <Field placeholder={t('auth.middleName')} value={middleName} onChangeText={setMiddleName} textContentType="middleName" error={errors.middleName} />
-              </>
-            ) : (
-              <>
-                <CompanyLookupBlock
-                  country={country}
-                  taxId={taxId}
-                  onTaxIdChange={setTaxId}
-                  result={lookup}
-                  onResult={setLookup}
-                  companyName={companyName}
-                  onCompanyNameChange={setCompanyName}
-                  taxIdError={errors.taxId}
-                  companyNameError={errors.companyName}
-                />
-                <Text style={styles.sectionTitle}>{t('auth.contactTitle')}</Text>
-              </>
-            )}
+            <CompanyLookupBlock
+              country={country}
+              taxId={taxId}
+              onTaxIdChange={setTaxId}
+              result={lookup}
+              onResult={setLookup}
+              companyName={companyName}
+              onCompanyNameChange={setCompanyName}
+              taxIdError={errors.taxId}
+              companyNameError={errors.companyName}
+            />
+            <Text style={styles.sectionTitle}>{t('auth.contactTitle')}</Text>
 
             <Field
               placeholder={PHONE_PLACEHOLDERS[country]}
@@ -247,13 +203,9 @@ export default function RegisterScreen() {
 
             <View style={styles.consents}>
               {errors.consents ? <Text style={styles.errorText}>{errors.consents}</Text> : null}
-              {isIndividual && (
-                <>
-                  <ConsentRow checked={consentPersonalData} onChange={setConsentPersonalData} label={t('auth.consentPersonalData')} />
-                  <ConsentRow checked={consentProcessing} onChange={setConsentProcessing} label={t('auth.consentProcessing')} />
-                </>
-              )}
-              <ConsentRow checked={consentOffer} onChange={setConsentOffer} label={t('auth.consentOffer')} />
+              <ConsentRow checked={consentPersonalData} onChange={setConsentPersonalData} label={t('auth.consentPersonalData')} docs={['privacy']} />
+              <ConsentRow checked={consentProcessing} onChange={setConsentProcessing} label={t('auth.consentProcessing')} docs={['consent']} />
+              <ConsentRow checked={consentOffer} onChange={setConsentOffer} label={t('auth.consentOffer')} docs={['terms', 'offer']} />
             </View>
 
             <TouchableOpacity
@@ -311,18 +263,18 @@ const styles = StyleSheet.create({
   countryName: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
   changeButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
   changeText: { color: COLORS.primaryLight, fontFamily: FONTS.serifBold, fontSize: 14 },
-  typeRow: { flexDirection: 'row', gap: 10 },
-  typeCard: {
-    flex: 1,
+  businessOnly: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: FONTS.serif,
+    color: COLORS.cream,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.primary,
     borderRadius: RADIUS.input,
-    padding: 12,
-    gap: 2,
+    backgroundColor: COLORS.surfaceElevated,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  typeCardActive: { borderColor: COLORS.primary, backgroundColor: COLORS.surfaceElevated },
-  typeTitle: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  typeDesc: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.creamDim },
   sectionTitle: {
     marginTop: 4,
     fontSize: 11,
