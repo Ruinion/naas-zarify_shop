@@ -80,14 +80,19 @@ Save them to `apps/mobile/store/screenshots/` (not committed yet).
 
 Rejection of 2026-10 (п. 5.1: policy missing / not in Russian / no data
 categories, purposes, terms) was answered by putting the policy inside the app
-before sign-in and rewriting it per purpose. Paste, adding the test account:
+before sign-in and rewriting it per purpose. The RuStore publisher (ИП Куликов,
+ИНН 770771074343) is not the operator (ИП Ашрафи, ИНН 772433267315); the
+documents name both (policy п. 1.2.1, terms п. 1.1). Paste:
 
 > Политика конфиденциальности доступна в приложении без входа: на экране входа
-> ссылка «Политика конфиденциальности» (также «Профиль» → «Политика
-> конфиденциальности»), и на сайте https://naas-zarify.shop/privacy. В разделе 4
+> ссылка «Политика конфиденциальности» (также «Профиль» → «Правовая
+> информация»), и на сайте https://naas-zarify.shop/privacy. В разделе 4
 > политики для каждой цели указаны категории данных, основания и сроки
-> обработки. Регистрация доступна только ИП и организациям (по ИНН); тестовая
-> учётная запись: <e-mail> / <пароль>.
+> обработки. Оператор персональных данных — ИП Ашрафи Ахмад Зариф
+> (ИНН 772433267315); приложение публикует разработчик ИП Куликов А. В.
+> (ИНН 770771074343) по поручению оператора (п. 1.2.1 политики).
+> Регистрация доступна только ИП и организациям. Для проверки: «Регистрация» →
+> «Россия» → ИНН 770771074343 → «Найти», затем любой e-mail, телефон и пароль.
 
 ## Data safety section (answers)
 

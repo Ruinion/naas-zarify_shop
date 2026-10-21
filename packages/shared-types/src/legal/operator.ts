@@ -16,6 +16,17 @@ export const LEGAL_OPERATOR = {
   email: 'zashrafi@bk.ru',
 } as const;
 
+/**
+ * The developer who publishes the app in RuStore under its own developer
+ * account and maintains the Service on the operator's instructions. Named in
+ * the documents so the store's publisher and the operator visibly match up.
+ */
+export const LEGAL_DEVELOPER = {
+  fullName: 'Индивидуальный предприниматель Куликов Александр Викторович',
+  shortName: 'ИП Куликов А. В.',
+  inn: '770771074343',
+} as const;
+
 /** "ИП … (ИНН …, ОГРНИП …)" — how the documents introduce the operator. */
 export const LEGAL_OPERATOR_LINE =
   `${LEGAL_OPERATOR.fullName} (ИНН ${LEGAL_OPERATOR.inn}, ОГРНИП ${LEGAL_OPERATOR.ogrnip})`;

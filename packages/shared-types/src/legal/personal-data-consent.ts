@@ -1,5 +1,5 @@
 import type { LegalDocument } from './types';
-import { LEGAL_OPERATOR, LEGAL_OPERATOR_LINE, LEGAL_REQUISITES, LEGAL_SITE_URL } from './operator';
+import { LEGAL_DEVELOPER, LEGAL_OPERATOR, LEGAL_OPERATOR_LINE, LEGAL_REQUISITES, LEGAL_SITE_URL } from './operator';
 
 // Согласие на обработку персональных данных — ч. 1 и 4 ст. 9 152-ФЗ. С 01.09.2025
 // согласие оформляется отдельно от иных документов (ст. 9 в ред. 156-ФЗ), поэтому
@@ -54,6 +54,7 @@ export const PERSONAL_DATA_CONSENT: LegalDocument = {
       heading: '4. Лица, которым поручается обработка или передаются данные',
       blocks: [
         { type: 'list', items: [
+          `${LEGAL_DEVELOPER.shortName} (ИНН ${LEGAL_DEVELOPER.inn}, Россия) — разработчик, техническое сопровождение Сервиса;`,
           'АО «Селектел» (Россия) — хранение данных на серверах в Москве;',
           'ООО «Дадата» (Россия) — проверка реквизитов по ИНН и подсказки адресов;',
           'ООО «Яндекс» (Россия) — карта для выбора точки доставки на сайте;',
