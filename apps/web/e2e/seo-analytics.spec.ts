@@ -36,6 +36,12 @@ test.describe('search engines', () => {
     expect(body).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   });
 
+  test('the Yandex Webmaster verification file is served at the site root', async ({ request }) => {
+    const { status, html } = await crawl(request, '/yandex_4beeae182059df92.html');
+    expect(status).toBe(200);
+    expect(html).toContain('Verification: 4beeae182059df92');
+  });
+
   test('the sitemap lists catalog levels and products from the API', async ({ request }) => {
     const { status, html: xml } = await crawl(request, '/sitemap.xml');
     expect(status).toBe(200);

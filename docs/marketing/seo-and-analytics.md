@@ -19,6 +19,8 @@ owner or the marketing team still has to do by hand in Yandex and Google.
 | Real 404s | `app/not-found.tsx`, product layout | A deleted product answers 404, so search engines drop it instead of keeping an empty page. |
 | `<html lang="ru">` | `app/layout.tsx` | The server markup was `lang="en"` although the default content is Russian. |
 
+Yandex Webmaster ownership: `public/yandex_4beeae182059df92.html` plus the `yandex-verification` meta tag.
+
 Build-time switches (the Dockerfile and `deploy-prod.yml` set them; `.env.example` documents them):
 `NEXT_PUBLIC_YANDEX_METRIKA_ID`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_YANDEX_VERIFICATION`,
 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`. At runtime the web container reads the catalog over the
@@ -36,8 +38,8 @@ internal network (`API_INTERNAL_URL=http://api:3000` in `deploy/prod/compose.yml
 
 ### 2. Yandex Webmaster (webmaster.yandex.ru)
 
-- [ ] Add `https://naas-zarify.shop`.
-- [ ] Prove ownership. Copy the code from the `<meta name="yandex-verification" content="…">` tag, put it in the GitHub environment **production** as the variable `YANDEX_VERIFICATION`, and redeploy. A DNS TXT record at REG.RU works too, without a deploy.
+- [x] Add `https://naas-zarify.shop` (verification code `4beeae182059df92`).
+- [ ] Prove ownership: after the deploy, press **Проверить** in Webmaster. Both methods are in place: the HTML file `apps/web/public/yandex_4beeae182059df92.html` and the `yandex-verification` meta tag (default in `deploy-prod.yml`; the variable `YANDEX_VERIFICATION` overrides it). Keep the file even after the site is confirmed, because Yandex re-checks it from time to time.
 - [ ] **Индексирование → Файлы Sitemap**: add `https://naas-zarify.shop/sitemap.xml`.
 - [ ] **Настройки → Привязка к Яндекс Метрике**: link counter 113765910.
 - [ ] **Информация о сайте → Регион**: set Россия (Москва), plus Беларусь if you sell there.

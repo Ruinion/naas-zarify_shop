@@ -108,15 +108,16 @@ jobs:
           provenance: false
           sbom: false
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          # The Metrica counter of naas-zarify.shop unless the environment
-          # names another one; the verification codes come from Yandex
-          # Webmaster / Search Console (empty until they are set).
+          # The Metrica counter and Yandex Webmaster code of naas-zarify.shop
+          # unless the environment names others (Webmaster also checks
+          # apps/web/public/yandex_<code>.html); Search Console's code is
+          # empty until it is set.
           build-args: |
             NEXT_PUBLIC_API_URL=https://${{ vars.API_HOST }}
             NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=${{ vars.YANDEX_MAPS_JS_KEY }}
             NEXT_PUBLIC_SITE_URL=https://${{ vars.SHOP_HOST }}
             NEXT_PUBLIC_YANDEX_METRIKA_ID=${{ vars.YANDEX_METRIKA_ID || '113765910' }}
-            NEXT_PUBLIC_YANDEX_VERIFICATION=${{ vars.YANDEX_VERIFICATION }}
+            NEXT_PUBLIC_YANDEX_VERIFICATION=${{ vars.YANDEX_VERIFICATION || '4beeae182059df92' }}
             NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${{ vars.GOOGLE_SITE_VERIFICATION }}
           tags: ${{ env.REGISTRY }}/zarify-web:${{ env.SHA }}
           cache-from: type=gha,scope=web
