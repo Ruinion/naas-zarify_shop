@@ -8,9 +8,19 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Locally, with `next dev` and the mock already running, set E2E_NO_SERVER=1
  * to skip the managed servers.
+ *
+ * The build also sets NEXT_PUBLIC_YANDEX_METRIKA_ID (any number) so the cookie
+ * banner exists. Every test starts with analytics declined, so the banner
+ * never covers a button; e2e/seo-analytics.spec.ts clears that to test it.
  */
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3002';
 const MOCK_URL = 'http://127.0.0.1:3999';
+const ANALYTICS_DECLINED = {
+  cookies: [],
+  origins: [
+    { origin: new URL(BASE_URL).origin, localStorage: [{ name: 'zarify-analytics-consent', value: 'denied' }] },
+  ],
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,6 +32,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: BASE_URL,
+    storageState: ANALYTICS_DECLINED,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

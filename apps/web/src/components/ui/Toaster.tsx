@@ -81,9 +81,11 @@ function ToastItem({ toast }: { toast: Toast }) {
 export function Toaster() {
   const toasts = useToastStore((s) => s.toasts);
   return (
+    // ym-hide-content: toasts can name the buyer ("Welcome back, …"); they
+    // live outside <main>, so they are masked in Webvisor here.
     <div
       aria-live="polite"
-      className="pointer-events-none fixed left-1/2 z-[100] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col items-center gap-2 bottom-[calc(var(--shell-bottom-inset)+12px)] md:bottom-auto md:left-auto md:right-6 md:top-20 md:w-auto md:max-w-none md:translate-x-0 md:items-end"
+      className="ym-hide-content pointer-events-none fixed left-1/2 z-[100] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col items-center gap-2 bottom-[calc(var(--shell-bottom-inset)+12px)] md:bottom-auto md:left-auto md:right-6 md:top-20 md:w-auto md:max-w-none md:translate-x-0 md:items-end"
     >
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} />

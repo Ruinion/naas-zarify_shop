@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { RegisterDto } from '@zarify/shared-types';
+import { reachGoal } from '@/lib/analytics';
 import { authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
 import { translate } from '@/lib/i18n';
 import { interpolate } from '@/lib/format';
@@ -67,6 +68,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       setTokens(tokens);
       const user = await authApi.me();
       set({ user, isAuthenticated: true, isLoading: false, isReady: true });
+      reachGoal('sign_up');
       // Carry any guest cart into the now-authenticated server cart.
       await useCartStore.getState().mergeLocalCartToServer();
       toast.success(translate('shell.authAccountCreated'), 'Naas-Zarify');

@@ -9,7 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Naas-Zarify',
     short_name: 'Naas-Zarify',
-    description: 'Curated wholesale fashion. Premium collections delivered at scale.',
+    description: 'Оптовые закупки одежды, обуви и аксессуаров для бизнеса.',
+    lang: 'ru',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',

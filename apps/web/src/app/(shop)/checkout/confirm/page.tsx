@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { trackPurchase } from '@/lib/analytics';
 import { addressApi, orderFailureKey, ordersApi, type Address } from '@/lib/api';
 import { optionFor, transitDays, useDeliveryQuote } from '@/lib/useDeliveryQuote';
 import { useI18n } from '@/lib/i18n';
@@ -108,6 +109,7 @@ export default function CheckoutConfirmPage() {
     setIsPlacing(true);
     try {
       const order = await ordersApi.create({ addressId, deliveryType });
+      trackPurchase(order);
       setPlaced(true);
       reset();
       await clearCart();

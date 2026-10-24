@@ -9,6 +9,7 @@ import { QuantityInput } from '@/components/ui/quantity-input';
 import { useCartStore } from '@/store/cart';
 import { toast } from '@/store/toast';
 import { productsApi, cartApi, type ProductDetail } from '@/lib/api';
+import { trackAddToCart } from '@/lib/analytics';
 import {
   ProductStatus,
   availableAxisValues,
@@ -141,6 +142,8 @@ function ProductDesktop({ id }: { id: string }) {
     try {
       for (const [variantId, qty] of lines) {
         await cartApi.addItem(product.id, qty, variantId);
+        const line = selectedLines.find((l) => l.id === variantId);
+        trackAddToCart(product, qty, line ? { label: line.label, price: line.unitPrice } : null);
       }
       await syncCart();
       toast.success(`${product.name} ${t('product.addedToCart')}`, t('product.inCart'));

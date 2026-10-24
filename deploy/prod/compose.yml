@@ -59,6 +59,10 @@ services:
   web:
     image: ${REGISTRY}/zarify-web:${IMAGE_TAG}
     restart: unless-stopped
+    environment:
+      # Server-side catalog reads (titles, structured data, sitemap) go to the
+      # API on this network, not out through the public address and back.
+      API_INTERNAL_URL: http://api:3000
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/"]
       interval: 30s

@@ -27,8 +27,19 @@ COPY apps/web apps/web
 
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=""
+# Public origin for canonical links and the sitemap (default: the production domain).
+ARG NEXT_PUBLIC_SITE_URL=""
+# Yandex Metrica counter; empty = no counter and no cookie banner.
+ARG NEXT_PUBLIC_YANDEX_METRIKA_ID=""
+# Ownership meta tags for Yandex Webmaster / Google Search Console; empty = left out.
+ARG NEXT_PUBLIC_YANDEX_VERIFICATION=""
+ARG NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=""
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_YANDEX_MAPS_JS_KEY=$NEXT_PUBLIC_YANDEX_MAPS_JS_KEY \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_YANDEX_METRIKA_ID=$NEXT_PUBLIC_YANDEX_METRIKA_ID \
+    NEXT_PUBLIC_YANDEX_VERIFICATION=$NEXT_PUBLIC_YANDEX_VERIFICATION \
+    NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=$NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION \
     NEXT_TELEMETRY_DISABLED=1
 # Without it the bundle silently falls back to http://localhost:3000.
 RUN test -n "$NEXT_PUBLIC_API_URL" || (echo "build arg NEXT_PUBLIC_API_URL is required" >&2 && exit 1)

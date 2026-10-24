@@ -626,6 +626,20 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
         offer: 'Agency agreement (offer)',
       },
     },
+    cookies: {
+      title: 'Cookies and analytics',
+      text: 'With your permission we would like to use cookies and the Yandex Metrica service (including Webvisor) to understand how the site is used and to improve it. Details are in the',
+      policyLink: 'privacy policy',
+      accept: 'Allow',
+      decline: 'Decline',
+      settingsTitle: 'Analytics (Yandex Metrica)',
+      settingsAllow: 'Allow analytics cookies',
+      settingsDeny: 'Decline analytics cookies',
+    },
+    notFound: {
+      title: 'Page not found',
+      hint: 'The link may be out of date, or the item has been removed from the catalog.',
+    },
     deleteAccount: {
       section: 'Account',
       title: 'Delete account',
@@ -1268,6 +1282,20 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
         terms: 'Пользовательское соглашение',
         offer: 'Агентский договор (оферта)',
       },
+    },
+    cookies: {
+      title: 'Cookie и аналитика',
+      text: 'С вашего согласия мы хотим использовать cookie и сервис Яндекс Метрика (включая Вебвизор), чтобы понимать, как пользуются сайтом, и улучшать его. Подробнее — в',
+      policyLink: 'Политике конфиденциальности',
+      accept: 'Разрешить',
+      decline: 'Отклонить',
+      settingsTitle: 'Аналитика (Яндекс Метрика)',
+      settingsAllow: 'Разрешить аналитические cookie',
+      settingsDeny: 'Запретить аналитические cookie',
+    },
+    notFound: {
+      title: 'Страница не найдена',
+      hint: 'Возможно, ссылка устарела или товар убран из каталога.',
     },
     deleteAccount: {
       section: 'Аккаунт',
@@ -1912,6 +1940,20 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
         offer: 'Acentelik sözleşmesi (teklif)',
       },
     },
+    cookies: {
+      title: 'Çerezler ve analiz',
+      text: 'Sitenin nasıl kullanıldığını anlamak ve geliştirmek için, izninizle çerezleri ve Yandex Metrica hizmetini (Webvisor dahil) kullanmak istiyoruz. Ayrıntılar:',
+      policyLink: 'Gizlilik politikası',
+      accept: 'İzin ver',
+      decline: 'Reddet',
+      settingsTitle: 'Analiz (Yandex Metrica)',
+      settingsAllow: 'Analiz çerezlerine izin ver',
+      settingsDeny: 'Analiz çerezlerini reddet',
+    },
+    notFound: {
+      title: 'Sayfa bulunamadı',
+      hint: 'Bağlantı eskimiş olabilir ya da ürün katalogdan kaldırılmış olabilir.',
+    },
     deleteAccount: {
       section: 'Hesap',
       title: 'Hesabı sil',
@@ -2552,6 +2594,20 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
         terms: 'شرایط استفاده',
         offer: 'قرارداد نمایندگی (پیشنهاد عمومی)',
       },
+    },
+    cookies: {
+      title: 'کوکی‌ها و تحلیل',
+      text: 'می‌خواهیم با اجازهٔ شما از کوکی‌ها و سرویس Yandex Metrica (از جمله Webvisor) استفاده کنیم تا بفهمیم سایت چگونه استفاده می‌شود و آن را بهتر کنیم. جزئیات در',
+      policyLink: 'سیاست حریم خصوصی',
+      accept: 'اجازه می‌دهم',
+      decline: 'رد کردن',
+      settingsTitle: 'تحلیل (Yandex Metrica)',
+      settingsAllow: 'اجازهٔ کوکی‌های تحلیلی',
+      settingsDeny: 'عدم اجازهٔ کوکی‌های تحلیلی',
+    },
+    notFound: {
+      title: 'صفحه پیدا نشد',
+      hint: 'شاید پیوند قدیمی باشد یا کالا از کاتالوگ حذف شده باشد.',
     },
     deleteAccount: {
       section: 'حساب کاربری',
@@ -3195,6 +3251,20 @@ const translations: Record<Locale, Record<string, TranslationDict>> = {
         offer: 'Contrato de agencia (oferta)',
       },
     },
+    cookies: {
+      title: 'Cookies y analítica',
+      text: 'Con su permiso, queremos usar cookies y el servicio Yandex Metrica (incluido Webvisor) para entender cómo se usa el sitio y mejorarlo. Más información en la',
+      policyLink: 'política de privacidad',
+      accept: 'Permitir',
+      decline: 'Rechazar',
+      settingsTitle: 'Analítica (Yandex Metrica)',
+      settingsAllow: 'Permitir cookies analíticas',
+      settingsDeny: 'Rechazar cookies analíticas',
+    },
+    notFound: {
+      title: 'Página no encontrada',
+      hint: 'Puede que el enlace esté desactualizado o que el producto se haya retirado del catálogo.',
+    },
     deleteAccount: {
       section: 'Cuenta',
       title: 'Eliminar cuenta',
@@ -3412,6 +3482,15 @@ export function getContentLocale(): Locale {
   return activeLocale;
 }
 
+// Roubles per yuan from the live currency list, for code outside React
+// (analytics events). Null until that list has loaded.
+let liveCatalogRate: number | null = null;
+
+/** Roubles per yuan, as the storefront converts catalog prices; null before the live rates load. */
+export function getCatalogRubRate(): number | null {
+  return liveCatalogRate;
+}
+
 /** `section.key` or `section.key.sub` in one locale's dictionary; the key itself when missing. */
 function lookup(dict: Record<string, TranslationDict> | undefined, key: string): string {
   const parts = key.split('.');
@@ -3467,6 +3546,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         const built = buildCurrencies(data.rates ?? []);
         if (!cancelled && built.length > 0) {
           setCurrencies(built);
+          liveCatalogRate = built.find((c) => c.code === CATALOG_CURRENCY)?.rateToRub ?? null;
         }
       } catch {
         // Keep the static fallback list on any failure.

@@ -2,6 +2,8 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { cn } from '@zarify/ui';
+import { isPrivatePath } from '@/lib/site';
 import { useCheckoutStore } from '@/store/checkout';
 import { useFavoritesStore } from '@/store/favorites';
 import { useSearchStore } from '@/store/search';
@@ -65,7 +67,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           empty states. Desktop: a plain block — in a flex column a page that
           centres itself with auto margins shrinks to its content width, which
           squeezed the catalog (filters + grid) into the middle of the screen. */}
-      <main className="flex flex-1 flex-col pb-[var(--shell-bottom-inset)] md:block md:pb-0">{children}</main>
+      {/* Account, cart, checkout, chat and sign-in screens hold the buyer's
+          personal data: Metrica's session recordings (Webvisor) show them
+          masked (ym-hide-content), as the privacy policy §4.7 promises. */}
+      <main
+        className={cn(
+          'flex flex-1 flex-col pb-[var(--shell-bottom-inset)] md:block md:pb-0',
+          isPrivatePath(pathname) && 'ym-hide-content',
+        )}
+      >
+        {children}
+      </main>
       {tabRoot ? <BottomTabBar /> : null}
     </>
   );

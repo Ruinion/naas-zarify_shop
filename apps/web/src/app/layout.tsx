@@ -5,19 +5,47 @@ import { Footer } from '@/components/layout/Footer';
 import { Toaster } from '@/components/ui/Toaster';
 import { AppShell } from '@/components/shell/AppShell';
 import { ShellProvider } from '@/components/shell/ShellProvider';
+import { CookieConsent } from '@/components/analytics/CookieConsent';
+import { YandexMetrika } from '@/components/analytics/YandexMetrika';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { fontVariables } from '@/fonts';
 import { I18nProvider } from '@/lib/i18n';
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/site';
+import { organizationJsonLd, websiteJsonLd } from '@/lib/structuredData';
 
+// Ownership tags for Yandex Webmaster and Google Search Console, given to
+// the image build per deployment; left out when empty.
+const verification = {
+  ...(process.env.NEXT_PUBLIC_YANDEX_VERIFICATION ? { yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION } : {}),
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : {}),
+};
+
+// Site-wide defaults; product and catalog routes set their own title,
+// description and canonical URL. No canonical here: every page without its
+// own would inherit it and declare itself a copy of the home page.
 export const metadata: Metadata = {
-  title: 'Naas-Zarify — Wholesale Atelier',
-  description: 'Curated wholesale fashion. Premium collections delivered at scale.',
-  applicationName: 'Naas-Zarify',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    title: 'Naas-Zarify',
+    title: SITE_NAME,
     statusBarStyle: 'black',
   },
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'ru_RU',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: { card: 'summary_large_image' },
+  verification,
 };
 
 export const viewport: Viewport = {
@@ -41,11 +69,14 @@ const PRE_PAINT_SCRIPT =
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" style={fontVariables} suppressHydrationWarning>
+    // Russian until the pre-paint script applies a saved language: it is the
+    // storefront's default and the language of the server-rendered catalog.
+    <html lang="ru" style={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} />
       </head>
       <body className="flex min-h-[100dvh] flex-col bg-surface-deep font-sans text-cream antialiased">
+        <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <I18nProvider>
           <ShellProvider>
             {/* The desktop header stays mounted on phones (it hydrates auth and
@@ -58,6 +89,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Footer />
             </div>
             <Toaster />
+            <CookieConsent />
+            <YandexMetrika />
           </ShellProvider>
         </I18nProvider>
       </body>

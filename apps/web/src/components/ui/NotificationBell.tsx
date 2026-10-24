@@ -234,9 +234,10 @@ export function NotificationBell({ authenticated = true, className }: Notificati
         // `fixed` is relative to, and it sits at the viewport top): 8 px from
         // both screen edges on phones, at the content's end edge on tablets.
         // From lg up it drops from the bell, end-aligned so it stays on screen.
+        // ym-hide-content: order numbers, totals and message text, masked in Webvisor.
         <div
           ref={panelRef}
-          className="fixed inset-x-2 top-16 mt-2 rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden sm:inset-x-auto sm:end-6 sm:w-[28rem] lg:absolute lg:end-0 lg:top-full lg:w-[32rem]"
+          className="ym-hide-content fixed inset-x-2 top-16 mt-2 rounded-xl border border-primary/10 bg-surface shadow-xl shadow-black/10 z-50 overflow-hidden sm:inset-x-auto sm:end-6 sm:w-[28rem] lg:absolute lg:end-0 lg:top-full lg:w-[32rem]"
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-primary/10">
             <span className="text-sm font-semibold text-cream">

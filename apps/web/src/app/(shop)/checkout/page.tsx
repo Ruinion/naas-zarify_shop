@@ -11,6 +11,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@zarify/ui';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import type { DeliveryType } from '@zarify/shared-types';
+import { trackPurchase } from '@/lib/analytics';
 import { addressApi, orderFailureKey, ordersApi, type Address } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -133,6 +134,7 @@ export default function CheckoutPage() {
     try {
       // The server prices delivery the same way the quote did.
       const order = await ordersApi.create({ addressId: selectedAddress, deliveryType: selectedType });
+      trackPurchase(order);
       // `success` first: it stops the empty-cart redirect from racing this one.
       setSuccess(true);
       clearCart();

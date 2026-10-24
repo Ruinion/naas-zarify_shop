@@ -24,10 +24,12 @@ export function BottomSheet({ open, onOpenChange, title, children }: BottomSheet
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/60" />
+        {/* Portalled out of <main>, so masked in Webvisor here: confirm
+            sheets can quote an address or other account data. */}
         <Dialog.Content
           aria-describedby={undefined}
           className={cn(
-            'fixed inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col rounded-t-3xl border-t border-border-strong bg-surface pb-[max(env(safe-area-inset-bottom),22px)] pt-2 shadow-2xl shadow-black/50 outline-none animate-sheet-up',
+            'ym-hide-content fixed inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col rounded-t-3xl border-t border-border-strong bg-surface pb-[max(env(safe-area-inset-bottom),22px)] pt-2 shadow-2xl shadow-black/50 outline-none animate-sheet-up',
             'md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[26rem] md:max-h-[80vh] md:-translate-x-1/2 md:-translate-y-1/2 md:animate-fade-in md:rounded-2xl md:border md:pb-4',
           )}
         >

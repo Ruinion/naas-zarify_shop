@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
 import { newPasswordProblem, PASSWORD_MIN_LENGTH, type PasswordChangeProblem } from '@zarify/shared-types';
+import { METRIKA_ID, grantAnalytics, revokeAnalytics, useAnalyticsConsent } from '@/lib/analytics';
 import { authApi, changePasswordFailure } from '@/lib/api';
 import { useI18n, LOCALES } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
@@ -84,6 +85,7 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const analyticsConsent = useAnalyticsConsent();
   const { primary } = splitCurrencies(currencies);
 
   const updatePassword = async () => {
@@ -160,6 +162,26 @@ export default function SettingsPage() {
           </RadioRow>
         ))}
       </Section>
+
+      {METRIKA_ID ? (
+        // Where the cookie banner's answer can be changed (privacy policy §10).
+        <Section title={t('cookies.settingsTitle')}>
+          <RadioRow
+            active={analyticsConsent === 'granted'}
+            onClick={grantAnalytics}
+            leading={<IonIcon name="eye-outline" size={20} className="text-cream-dim" />}
+          >
+            {t('cookies.settingsAllow')}
+          </RadioRow>
+          <RadioRow
+            active={analyticsConsent === 'denied'}
+            onClick={revokeAnalytics}
+            leading={<IonIcon name="eye-off-outline" size={20} className="text-cream-dim" />}
+          >
+            {t('cookies.settingsDeny')}
+          </RadioRow>
+        </Section>
+      ) : null}
 
       {isAuthenticated ? (
         <Section title={t('shell.settingsSecurity')}>

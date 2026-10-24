@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import type { CartSettlement } from '@zarify/shared-types';
+import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics';
 import { cartApi, type CartView, type Product } from '@/lib/api';
 import { translate } from '@/lib/i18n';
 import { useAuthStore } from './auth';
@@ -143,6 +144,7 @@ export const useCartStore = create<CartState>((set, get) => {
       // Guests have no server cart — keep the optimistic local behaviour.
       if (!isAuthenticated()) {
         addLocal(product, quantity, variant);
+        trackAddToCart(product, quantity, variant);
         toast.success(translate('shell.productAddedToCart'), product.name);
         return;
       }
@@ -152,6 +154,7 @@ export const useCartStore = create<CartState>((set, get) => {
         const seq = ++cartRequestSeq;
         const cart = await cartApi.addItem(product.id, quantity, variant?.id ?? undefined);
         applyView(seq, cart);
+        trackAddToCart(product, quantity, variant);
         toast.success(translate('shell.productAddedToCart'), product.name);
       } catch {
         toast.error(translate('product.addToCartError'));
@@ -160,12 +163,17 @@ export const useCartStore = create<CartState>((set, get) => {
 
     removeItem: async (productId, variantId = null) => {
       const vid = variantId ?? null;
+      const line = get().items.find((i) => i.productId === productId && (i.variantId ?? null) === vid);
+      const trackRemoval = () => {
+        if (line) trackRemoveFromCart(line.product, line.quantity, { label: line.variantLabel, price: line.unitPrice });
+      };
       if (!isAuthenticated()) {
         set((state) => ({
           items: state.items.filter(
             (i) => !(i.productId === productId && (i.variantId ?? null) === vid),
           ),
         }));
+        trackRemoval();
         toast.info(translate('shell.cartItemRemoved'));
         return;
       }
@@ -173,6 +181,7 @@ export const useCartStore = create<CartState>((set, get) => {
       if (!itemId) return;
       try {
         await cartApi.removeItem(itemId);
+        trackRemoval();
         // DELETE returns no body — drop the line locally to match the server,
         // then re-read the cart for its new rouble settlement. Until that
         // arrives there is no rouble total to show (checkout shows "…").

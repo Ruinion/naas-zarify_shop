@@ -110,10 +110,13 @@ jobs:
 
       # NEXT_PUBLIC_* values are inlined at build time: the build must point at
       # the mock API that playwright.config.ts starts (apps/web/e2e/mock-api.js).
+      # The counter id is a dummy: it switches the cookie banner on for
+      # e2e/seo-analytics.spec.ts, which stubs Metrica's script.
       - name: Build storefront against the mock API
         run: npm run web:build
         env:
           NEXT_PUBLIC_API_URL: http://127.0.0.1:3999
+          NEXT_PUBLIC_YANDEX_METRIKA_ID: '12345678'
           NEXT_TELEMETRY_DISABLED: 1
 
       - name: Install Playwright Chromium

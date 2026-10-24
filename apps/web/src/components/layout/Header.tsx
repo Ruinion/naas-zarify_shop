@@ -124,7 +124,8 @@ export function Header() {
           {/* Account — far right */}
           {isAuthenticated ? (
             <>
-              <Button asChild variant="ghost" size="sm" className="gap-1.5 max-sm:w-9 max-sm:px-0">
+              {/* ym-hide-content: the buyer's name never reaches Metrica's session recordings. */}
+              <Button asChild variant="ghost" size="sm" className="ym-hide-content gap-1.5 max-sm:w-9 max-sm:px-0">
                 <Link href="/profile" title={user?.fullName || user?.email}>
                   <User className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                   {/* Capped so a long name can't push the row past the viewport;

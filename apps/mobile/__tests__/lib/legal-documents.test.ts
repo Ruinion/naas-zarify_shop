@@ -99,8 +99,9 @@ describe('legal documents', () => {
   });
 
   it('links only to pages that exist on the site', () => {
-    // '' is the site itself, quoted in every document's requisites.
-    const known = new Set(['', ...LEGAL_DOCUMENT_SLUGS.map((s) => `/${s}`), '/account/delete']);
+    // '' is the site itself, quoted in every document's requisites; /settings
+    // is where the privacy policy sends visitors to change their cookie choice.
+    const known = new Set(['', ...LEGAL_DOCUMENT_SLUGS.map((s) => `/${s}`), '/account/delete', '/settings']);
     for (const slug of LEGAL_DOCUMENT_SLUGS) {
       for (const segment of documentTexts(slug).flatMap(splitLegalLinks)) {
         if (!segment.href?.startsWith(LEGAL_SITE_URL)) continue;

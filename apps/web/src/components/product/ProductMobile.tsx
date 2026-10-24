@@ -11,6 +11,7 @@ import {
   orderableVariants,
   roundToLot,
 } from '@zarify/shared-types';
+import { trackAddToCart } from '@/lib/analytics';
 import { cartApi, productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { interpolate, isolateLTR } from '@/lib/format';
@@ -276,6 +277,8 @@ export function ProductMobile({ id }: ProductMobileProps) {
     try {
       for (const [variantId, qty] of lines) {
         await cartApi.addItem(product.id, qty, variantId);
+        const variant = variants.find((v) => v.id === variantId);
+        trackAddToCart(product, qty, variant ? { label: variantLabel(variant), price: variant.price } : null);
       }
       await syncCart();
       setVariantQty({});
