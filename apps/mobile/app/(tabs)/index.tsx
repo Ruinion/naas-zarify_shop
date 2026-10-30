@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/curren
 import { useFavoritesStore } from '@/store/favorites';
 import { useNotificationsStore } from '@/store/notifications';
 import { useSearchStore } from '@/store/search';
+import { HomeBanners } from '@/components/HomeBanners';
 import { ProductCard } from '@/components/ProductCard';
 import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
 import { ProductCardSkeleton } from '@/components/Skeleton';
@@ -75,6 +76,7 @@ export default function HomeScreen() {
   const currencyCode = useCurrencyStore((s) => s.code);
   const { recent, addRecent, removeRecent, clearAll } = useSearchStore();
   const { toast, showToast } = useToast();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
@@ -126,7 +128,11 @@ export default function HomeScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), refetchOrders()]);
+    await Promise.all([
+      refetch(),
+      refetchOrders(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.catalog.banners(language) }),
+    ]);
     setRefreshing(false);
   };
 
@@ -260,6 +266,8 @@ export default function HomeScreen() {
         </>
       ) : (
         <>
+          <HomeBanners language={language} />
+
           {/* Quick tiles: Categories · Favorites · Orders */}
           <View style={styles.tilesRow}>
             <QuickTile

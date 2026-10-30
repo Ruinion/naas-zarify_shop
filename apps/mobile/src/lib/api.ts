@@ -4,6 +4,7 @@ import {
   changePasswordProblem,
   type AccountDeletionFailure,
   type ChangePasswordDto,
+  type HomeBanner,
   type PasswordChangeProblem,
 } from '@zarify/shared-types';
 import { CONFIG } from './config';
@@ -184,15 +185,14 @@ export function mapListItem(p: ProductListItemWire): Product {
 
 // Exported for unit tests (behavior unchanged).
 export function mapDetail(p: ProductDetailWire): Product {
-  const photos = (p.media ?? [])
-    .filter((m) => m.type === 'photo')
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((m) => m.url);
+  const sorted = [...(p.media ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const photos = sorted.filter((m) => m.type === 'photo').map((m) => m.url);
   return {
     ...mapListItem(p),
     description: p.description ?? '',
     descriptionLang: p.descriptionLang,
     images: photos.length > 0 ? photos : p.thumbnailUrl ? [p.thumbnailUrl] : [],
+    media: sorted.map((m) => ({ url: m.url, type: m.type === 'video' ? 'video' : 'photo' })),
     weightKg: p.weightKg,
     volumeM3: p.volumeM3,
   };
@@ -303,6 +303,14 @@ export const productsApi = {
 export const categoriesApi = {
   list: async (): Promise<Category[]> => {
     const res = await api.get<Category[]>('/categories');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
+export const bannersApi = {
+  /** The home banners live now for the app language. */
+  list: async (): Promise<HomeBanner[]> => {
+    const res = await api.get<HomeBanner[]>('/banners');
     return Array.isArray(res.data) ? res.data : [];
   },
 };

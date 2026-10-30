@@ -83,7 +83,7 @@ function productBaseName(item: OrderItemView): string {
 
 export default function OrdersPage() {
   const { message, modal } = App.useApp();
-  const { t } = useAdminI18n();
+  const { t, dir } = useAdminI18n();
 
   const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,7 +275,7 @@ export default function OrdersPage() {
               title: t('orders.pricePerUnit'),
               dataIndex: 'unitPrice',
               width: 130,
-              align: 'right' as const,
+              align: 'end' as const,
               render: (v: number) => formatRub(v),
             },
             {
@@ -288,7 +288,7 @@ export default function OrdersPage() {
               title: t('orders.total'),
               dataIndex: 'total',
               width: 130,
-              align: 'right' as const,
+              align: 'end' as const,
               render: (v: number) => formatRub(v),
             },
           ];
@@ -412,7 +412,7 @@ export default function OrdersPage() {
       title: t('orders.amount'),
       dataIndex: 'total',
       width: 130,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => (
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRub(v)}</span>
       ),
@@ -472,7 +472,7 @@ export default function OrdersPage() {
 
         {/* Order status chips */}
         <div style={{ marginBottom: 8 }}>
-          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginRight: 10 }}>
+          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginInlineEnd: 10 }}>
             {t('orders.filter.status')}
           </span>
           {Object.entries(statusLabels).map(([key, label]) => (
@@ -491,7 +491,7 @@ export default function OrdersPage() {
 
         {/* Payment status chips */}
         <div style={{ marginBottom: 8 }}>
-          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginRight: 10 }}>
+          <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#8c8c8c', marginInlineEnd: 10 }}>
             {t('orders.filter.payment')}
           </span>
           {PAYMENT_STAGES.map((stage) => (
@@ -589,7 +589,8 @@ export default function OrdersPage() {
                 fontSize: 11,
                 color: '#8c8c8c',
                 transition: 'transform 0.2s',
-                transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                // Points along the reading direction while closed, down when open.
+                transform: expanded ? 'rotate(90deg)' : dir === 'rtl' ? 'rotate(180deg)' : 'rotate(0deg)',
                 cursor: 'pointer',
               }}
             />

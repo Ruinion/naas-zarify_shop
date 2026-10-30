@@ -185,7 +185,7 @@ export default function UsersPage() {
       dataIndex: 'ordersTotal',
       key: 'ordersTotal',
       width: 150,
-      align: 'right' as const,
+      align: 'end' as const,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) => a.ordersTotal - b.ordersTotal,
       render: (total: number) => total > 0
         ? <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>
@@ -198,7 +198,7 @@ export default function UsersPage() {
       dataIndex: 'ordersCount',
       key: 'ordersCount',
       width: 90,
-      align: 'right' as const,
+      align: 'end' as const,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) => a.ordersCount - b.ordersCount,
       render: (count: number) => (
         <span style={{ fontSize: 13, fontWeight: count > 0 ? 500 : 400, color: count > 0 ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>

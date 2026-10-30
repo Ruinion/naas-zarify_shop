@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   App, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space,
-  Table, Tag, Upload, Image, Popconfirm,
+  Table, Tag,
 } from 'antd';
-import { DeleteOutlined, PlusOutlined, UploadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
-import { apiGet, apiPost, apiPatch, apiDelete, api, labelledApiError } from '@/lib/api';
+import { apiGet, apiPost, apiPatch, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
-import type { CharacteristicItem, WarehouseDto } from '@zarify/shared-types';
+import type { CharacteristicItem, ProductMediaItem, WarehouseDto } from '@zarify/shared-types';
 import { TranslationsButton } from '@/components/i18n/TranslationsButton';
+import { splitKeywords } from '@/components/i18n/translations-api';
+import MediaBlock from './MediaBlock';
 import VariantsBlock from './VariantsBlock';
 
 const { TextArea } = Input;
@@ -37,12 +39,6 @@ interface PriceTier {
   price: number;
 }
 
-interface MediaItem {
-  id: string;
-  url: string;
-  type: 'photo' | 'video';
-}
-
 interface ProductFormProps {
   productId?: string;
 }
@@ -56,7 +52,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [subSubcategories, setSubSubcategories] = useState<SubSubcategory[]>([]);
   const [priceTiers, setPriceTiers] = useState<PriceTier[]>([]);
-  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [media, setMedia] = useState<ProductMediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [warehouses, setWarehouses] = useState<WarehouseDto[]>([]);
@@ -252,32 +248,6 @@ export default function ProductForm({ productId }: ProductFormProps) {
     ...priceTiers.map((tier, i) => ({ qty: tier.minQty, price: tier.price, isBase: false, idx: i })),
   ].sort((a, b) => a.qty - b.qty);
 
-  const handlePhotoUpload = async (options: any) => {
-    const formData = new FormData();
-    formData.append('files', options.file);
-    try {
-      const { data } = await api.post(`/products/${productId}/photos`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setMedia((prev) => [...prev, ...data]);
-      message.success(t('products.photoUploaded'));
-      options.onSuccess?.(data);
-    } catch (err) {
-      message.error(labelledApiError(err, t('products.uploadError')));
-      options.onError?.();
-    }
-  };
-
-  const deleteMedia = async (mediaId: string) => {
-    try {
-      await apiDelete(`/products/${productId}/media/${mediaId}`);
-      setMedia((prev) => prev.filter((m) => m.id !== mediaId));
-      message.success(t('products.fileDeleted'));
-    } catch (err) {
-      message.error(labelledApiError(err, t('products.deleteError')));
-    }
-  };
-
   const handleSubmit = async () => {
     const values = await form.validateFields();
     setSaving(true);
@@ -288,9 +258,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
     const payload = {
       ...rest,
       status,
-      keywords: rest.keywords
-        ? rest.keywords.split(',').map((k: string) => k.trim()).filter(Boolean)
-        : [],
+      keywords: rest.keywords ? splitKeywords(rest.keywords) : [],
       priceTiers: priceTiers.filter((tier) => tier.minQty > 0 && tier.price > 0),
       characteristics: assignedChars.map((c, i) => ({ characteristicValueId: c.characteristicValueId, sortOrder: i })),
     };
@@ -316,7 +284,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
     <>
       <div className="page-header">
         <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => router.push('/products')} />
+          <Button icon={<ArrowLeftOutlined className="rtl-mirror" />} onClick={() => router.push('/products')} />
           <h1>{isEdit ? t('products.edit') : t('products.new')}</h1>
         </Space>
         <Space size={12}>
@@ -497,25 +465,25 @@ export default function ProductForm({ productId }: ProductFormProps) {
               {
                 title: 'RUB',
                 width: 120,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (_: unknown, row: PriceRow) => convertFromCny(row.price, 'RUB'),
               },
               {
                 title: 'USD',
                 width: 120,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (_: unknown, row: PriceRow) => convertFromCny(row.price, 'USD'),
               },
               {
                 title: 'TRY',
                 width: 120,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (_: unknown, row: PriceRow) => convertFromCny(row.price, 'TRY'),
               },
               {
                 title: t('products.tierTableDiscount'),
                 width: 100,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (_: unknown, row: PriceRow) => {
                   const base = Number(basePriceWatch ?? 0);
                   if (row.isBase || !base || !row.price) return '—';
@@ -624,45 +592,9 @@ export default function ProductForm({ productId }: ProductFormProps) {
           <VariantsBlock productId={productId} allChars={allChars} />
         )}
 
-        {/* ─── Block 5: Photo / video upload (edit mode only) ─── */}
-        {isEdit && (
-          <Card title={t('products.media')} style={{ marginBottom: 24 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-              {media.map((m) => (
-                <div key={m.id} style={{ position: 'relative' }}>
-                  <Image
-                    src={m.url}
-                    alt=""
-                    width={100}
-                    height={100}
-                    style={{ objectFit: 'cover', borderRadius: 6 }}
-                  />
-                  <Popconfirm title={t('products.deleteConfirm')} onConfirm={() => deleteMedia(m.id)}>
-                    <Button
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      style={{
-                        position: 'absolute', top: 4, right: 4,
-                        minWidth: 22, width: 22, height: 22, padding: 0,
-                      }}
-                    />
-                  </Popconfirm>
-                </div>
-              ))}
-            </div>
-
-            <Upload
-              customRequest={handlePhotoUpload}
-              showUploadList={false}
-              accept="image/*"
-              multiple
-            >
-              <Button icon={<UploadOutlined />} disabled={media.filter((m) => m.type === 'photo').length >= 10}>
-                {t('products.uploadPhoto')}
-              </Button>
-            </Upload>
-          </Card>
+        {/* ─── Block 5: Photos and videos (edit mode only — needs a saved product) ─── */}
+        {isEdit && productId && (
+          <MediaBlock productId={productId} media={media} onChange={setMedia} />
         )}
       </Form>
     </>

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { cn } from '@zarify/ui';
 import {
@@ -10,7 +9,9 @@ import {
   characteristicValueText,
   orderableVariants,
   roundToLot,
+  type ProductMediaItem,
 } from '@zarify/shared-types';
+import { MediaSlide, MediaThumb, sortedMedia } from '@/components/product/ProductMedia';
 import { trackAddToCart } from '@/lib/analytics';
 import { cartApi, productsApi, type ProductDetail } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -39,8 +40,8 @@ interface ProductMobileProps {
 
 type Variant = NonNullable<ProductDetail['variants']>[number];
 
-/** Horizontal pager with dots: scroll-snap, like the app's ImageGallery. */
-function Gallery({ images, alt }: { images: string[]; alt: string }) {
+/** Horizontal pager with dots: scroll-snap, like the app's ImageGallery. Photos and videos. */
+function Gallery({ media, alt }: { media: ProductMediaItem[]; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
@@ -59,7 +60,7 @@ function Gallery({ images, alt }: { images: string[]; alt: string }) {
     el.scrollTo({ left: sign * i * el.clientWidth, behavior: 'smooth' });
   };
 
-  if (images.length === 0) {
+  if (media.length === 0) {
     return (
       <div className="flex aspect-square w-full items-center justify-center bg-surface-elevated">
         <IonIcon name="image-outline" size={64} className="text-muted" />
@@ -74,16 +75,16 @@ function Gallery({ images, alt }: { images: string[]; alt: string }) {
         onScroll={onScroll}
         className="no-scrollbar flex aspect-square w-full snap-x snap-mandatory overflow-x-auto bg-surface-elevated"
       >
-        {images.map((src, i) => (
-          <div key={`${src}-${i}`} className="relative h-full w-full shrink-0 snap-start">
-            <Image src={src} alt={i === 0 ? alt : ''} fill priority={i === 0} sizes="100vw" className="object-cover" />
+        {media.map((item, i) => (
+          <div key={item.id} className="relative h-full w-full shrink-0 snap-start">
+            <MediaSlide item={item} alt={i === 0 ? alt : ''} sizes="100vw" priority={i === 0} active={i === index} />
           </div>
         ))}
       </div>
-      {images.length > 1 ? (
+      {media.length > 1 ? (
         <>
           <div className="flex justify-center gap-1.5 pt-2.5" aria-hidden>
-            {images.map((_, i) => (
+            {media.map((_, i) => (
               <span
                 key={i}
                 className={cn(
@@ -94,18 +95,18 @@ function Gallery({ images, alt }: { images: string[]; alt: string }) {
             ))}
           </div>
           <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pb-1 pt-3">
-            {images.map((src, i) => (
+            {media.map((item, i) => (
               <button
-                key={`thumb-${src}-${i}`}
+                key={`thumb-${item.id}`}
                 type="button"
                 onClick={() => scrollTo(i)}
                 className={cn(
                   'relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border-2 bg-surface-elevated',
                   i === index ? 'border-primary' : 'border-transparent',
                 )}
-                aria-label={`${i + 1} / ${images.length}`}
+                aria-label={`${i + 1} / ${media.length}`}
               >
-                <Image src={src} alt="" fill sizes="72px" className="object-cover" />
+                <MediaThumb item={item} sizes="72px" />
               </button>
             ))}
           </div>
@@ -171,14 +172,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
     };
   }, [id, locale, attempt]);
 
-  const images = useMemo(
-    () =>
-      (product?.media ?? [])
-        .filter((m) => m.type === 'photo')
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((m) => m.url),
-    [product],
-  );
+  const media = useMemo(() => sortedMedia(product?.media), [product]);
 
   if (isLoading && !product) {
     return (
@@ -367,7 +361,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
         }
       />
 
-      <Gallery images={images} alt={product.name} />
+      <Gallery media={media} alt={product.name} />
 
       {/* Price at the selected quantity + "/pc" + discount pill; the second
           line carries the B2B minimum and the stock state. */}

@@ -1,14 +1,26 @@
 import {
   Body, Controller, Delete, Get, Param, Patch, Post,
-  UploadedFile, UseInterceptors,
+  UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { BannersService } from './banners.service';
+import { BANNER_IMAGE_MAX_BYTES, type ContentLang } from '@zarify/shared-types';
+import { BannersService, type BannerFiles } from './banners.service';
 import { CreateBannerDto, UpdateBannerDto } from './dto/banner.dto';
+import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+
+// Multer buffers uploads in memory, so the size limit is enforced while reading.
+const bannerFiles = () =>
+  FileFieldsInterceptor(
+    [
+      { name: 'image', maxCount: 1 },
+      { name: 'mobileImage', maxCount: 1 },
+    ],
+    { limits: { fileSize: BANNER_IMAGE_MAX_BYTES } },
+  );
 
 @ApiTags('catalog')
 @Controller('banners')
@@ -17,50 +29,49 @@ export class BannersController {
 
   @Get()
   @Public()
-  @ApiOperation({ summary: 'List active banners (sorted)' })
-  async findAll() {
-    return this.bannersService.findAll(true);
+  @UseInterceptors(VaryLanguageInterceptor)
+  @ApiHeader(ACCEPT_LANGUAGE)
+  @ApiOperation({ summary: 'Banners live now for this language (sorted)' })
+  async findLive(@Lang() lang: ContentLang) {
+    return this.bannersService.findLive(lang);
   }
 
   @Get('all')
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all banners including inactive (manager only)' })
+  @ApiOperation({ summary: 'List all banners, whatever their state (manager only)' })
   async findAllAdmin() {
-    return this.bannersService.findAll(false);
+    return this.bannersService.findAll();
   }
 
   @Post()
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
-  @ApiOperation({ summary: 'Create banner with image (manager only)' })
-  async create(
-    @Body() dto: CreateBannerDto,
-    @UploadedFile() image: Express.Multer.File,
-  ) {
-    return this.bannersService.create(dto, image);
+  @UseInterceptors(bannerFiles())
+  @ApiOperation({ summary: 'Create a banner: `image` (desktop, required), `mobileImage` (optional)' })
+  async create(@Body() dto: CreateBannerDto, @UploadedFiles() files: BannerFiles = {}) {
+    return this.bannersService.create(dto, files);
   }
 
   @Patch(':id')
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
-  @ApiOperation({ summary: 'Update banner (manager only)' })
+  @UseInterceptors(bannerFiles())
+  @ApiOperation({ summary: 'Update a banner; an empty field clears it (manager only)' })
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateBannerDto,
-    @UploadedFile() image?: Express.Multer.File,
+    @UploadedFiles() files: BannerFiles = {},
   ) {
-    return this.bannersService.update(id, dto, image);
+    return this.bannersService.update(id, dto, files);
   }
 
   @Delete(':id')
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete banner (manager only)' })
+  @ApiOperation({ summary: 'Delete a banner and its pictures (manager only)' })
   async remove(@Param('id') id: string) {
     return this.bannersService.remove(id);
   }

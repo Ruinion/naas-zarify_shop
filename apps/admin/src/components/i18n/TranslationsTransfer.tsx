@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { App, Button, Space, Tooltip, Upload } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { labelledApiError } from '@/lib/api';
-import { useAdminI18n } from '@/lib/i18n';
+import { useAdminI18n, flowArrow } from '@/lib/i18n';
 import { parseCsv, toCsv, type ParsedCsv } from './csv';
 import {
   TARGET_LANGS,
@@ -108,7 +108,7 @@ interface TranslationsTransferProps {
 
 export function TranslationsTransfer({ entity, lang, onImported }: TranslationsTransferProps) {
   const { message, modal } = App.useApp();
-  const { t } = useAdminI18n();
+  const { t, dir } = useAdminI18n();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -199,7 +199,7 @@ export function TranslationsTransfer({ entity, lang, onImported }: TranslationsT
     if ((marker.entity && marker.entity !== entity) || (marker.lang && marker.lang !== lang)) {
       modal.error({
         title: t('translations.importMismatchTitle'),
-        content: `${t('translations.importMismatch')} ${marker.entity ?? '?'} / ${marker.lang ?? '?'} → ${entity} / ${lang}`,
+        content: `${t('translations.importMismatch')} ${marker.entity ?? '?'} / ${marker.lang ?? '?'} ${flowArrow(dir)} ${entity} / ${lang}`,
       });
       return;
     }

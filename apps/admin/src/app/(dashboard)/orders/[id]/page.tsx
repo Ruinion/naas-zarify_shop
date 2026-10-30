@@ -15,7 +15,7 @@ import {
 import { MapPin, Truck } from 'lucide-react';
 import type { OrderDetail, OrderItemView } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiErrorMessage, labelledApiError } from '@/lib/api';
-import { useAdminI18n } from '@/lib/i18n';
+import { intlLocale, useAdminI18n } from '@/lib/i18n';
 import { STAGE_COLORS } from '@/lib/payments';
 import { PaymentsPanel } from '@/components/payments/PaymentsPanel';
 
@@ -67,7 +67,7 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { message } = App.useApp();
-  const { t } = useAdminI18n();
+  const { t, locale } = useAdminI18n();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -148,7 +148,7 @@ export default function OrderDetailPage() {
       }}>
         <Space size={12} align="center">
           <Button
-            icon={<ArrowLeftOutlined />}
+            icon={<ArrowLeftOutlined className="rtl-mirror" />}
             type="text"
             onClick={() => router.back()}
           />
@@ -160,7 +160,7 @@ export default function OrderDetailPage() {
             {t(`payments.stage.${order.payment.stage}`)}
           </Tag>
           <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-            {new Date(order.createdAt).toLocaleString()}
+            {new Date(order.createdAt).toLocaleString(intlLocale(locale))}
           </span>
         </Space>
 
@@ -197,7 +197,7 @@ export default function OrderDetailPage() {
               {/* Order status split button */}
               <Space.Compact size="small">
                 <Button
-                  icon={<ArrowRightOutlined />}
+                  icon={<ArrowRightOutlined className="rtl-mirror" />}
                   disabled={!nextOrder}
                   style={orderBtnStyle}
                   onClick={() => nextOrder && changeStatus(nextOrder)}
@@ -246,7 +246,7 @@ export default function OrderDetailPage() {
                     <span>
                       {t('orders.customer')}
                       <span style={{
-                        marginLeft: 8, fontSize: 11, fontWeight: 400,
+                        marginInlineStart: 8, fontSize: 11, fontWeight: 400,
                         color: 'var(--text-tertiary)',
                         background: 'rgba(0,0,0,0.04)',
                         borderRadius: 4, padding: '1px 6px',
@@ -281,7 +281,7 @@ export default function OrderDetailPage() {
                     <>
                       {/* Company: Company name + Legal name */}
                       <div style={rowSt}>
-                        <div style={{ ...fieldSt, borderRight: '1px solid var(--border-light)' }}>
+                        <div style={{ ...fieldSt, borderInlineEnd: '1px solid var(--border-light)' }}>
                           <span style={labelSt}>{t('orders.buyerCompanyName')}</span>
                           <span style={valueSt}>{b?.companyName || empty('companyName')}</span>
                         </div>
@@ -292,7 +292,7 @@ export default function OrderDetailPage() {
                       </div>
                       {/* Company: INN + KPP */}
                       <div style={rowSt}>
-                        <div style={{ ...fieldSt, borderRight: '1px solid var(--border-light)' }}>
+                        <div style={{ ...fieldSt, borderInlineEnd: '1px solid var(--border-light)' }}>
                           <span style={labelSt}>{t('orders.buyerInn')}</span>
                           <span style={valueSt}>{b?.inn || empty('inn')}</span>
                         </div>
@@ -303,7 +303,7 @@ export default function OrderDetailPage() {
                       </div>
                       {/* Company: Contact name + Phone */}
                       <div style={rowSt}>
-                        <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                        <div style={{ padding: '10px 16px', borderInlineEnd: '1px solid var(--border-light)' }}>
                           <span style={labelSt}>{t('orders.buyerFullName')}</span>
                           <span style={valueSt}>{b?.fullName || empty('fullName')}</span>
                         </div>
@@ -317,7 +317,7 @@ export default function OrderDetailPage() {
                     <>
                       {/* Individual: Full name + Phone */}
                       <div style={rowSt}>
-                        <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                        <div style={{ padding: '10px 16px', borderInlineEnd: '1px solid var(--border-light)' }}>
                           <span style={labelSt}>{t('orders.buyerFullName')}</span>
                           <span style={valueSt}>{b?.fullName || empty('fullName')}</span>
                         </div>
@@ -342,7 +342,7 @@ export default function OrderDetailPage() {
             >
               {/* Products cost + Delivery cost */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--border-light)' }}>
-                <div style={{ padding: '10px 16px', borderRight: '1px solid var(--border-light)' }}>
+                <div style={{ padding: '10px 16px', borderInlineEnd: '1px solid var(--border-light)' }}>
                   <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 2 }}>
                     {t('orders.productsCost')}
                   </div>
@@ -388,7 +388,7 @@ export default function OrderDetailPage() {
               {/* Paid at (optional) */}
               {order.paidAt && (
                 <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border-light)', fontSize: 12, color: 'var(--text-tertiary)' }}>
-                  {t('orders.paidAt')}: {new Date(order.paidAt).toLocaleString()}
+                  {t('orders.paidAt')}: {new Date(order.paidAt).toLocaleString(intlLocale(locale))}
                 </div>
               )}
 
@@ -469,7 +469,7 @@ export default function OrderDetailPage() {
               </div>
 
               {/* Col 2 — Composition */}
-              <div style={{ ...colStyle, borderLeft: '1px solid var(--border-light)', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              <div style={{ ...colStyle, borderInlineStart: '1px solid var(--border-light)', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
                 <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{t('orders.orderParams')}</div>
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'baseline' }}>
                   <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
@@ -495,7 +495,7 @@ export default function OrderDetailPage() {
               </div>
 
               {/* Col 3 — Delivery type */}
-              <div style={{ ...colStyle, borderLeft: '1px solid var(--border-light)' }}>
+              <div style={{ ...colStyle, borderInlineStart: '1px solid var(--border-light)' }}>
                 <Truck size={14} style={{ color: 'var(--text-tertiary)', marginTop: 2, flexShrink: 0 }} />
                 <div>
                   <div style={labelStyle}>{t('orders.deliveryType')}</div>
@@ -552,7 +552,7 @@ export default function OrderDetailPage() {
                 title: t('orders.pricePerUnit'),
                 dataIndex: 'unitPrice',
                 width: 140,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (v: number) => formatRub(v),
               },
               {
@@ -565,7 +565,7 @@ export default function OrderDetailPage() {
                 title: t('orders.total'),
                 dataIndex: 'total',
                 width: 140,
-                align: 'right' as const,
+                align: 'end' as const,
                 render: (v: number) => (
                   <span style={{ fontWeight: 600 }}>{formatRub(v)}</span>
                 ),

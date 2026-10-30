@@ -401,6 +401,12 @@ export interface Category {
 
 // ─── Mobile view models ───
 
+/** One item of a product's gallery. */
+export interface ProductMedia {
+  url: string;
+  type: 'photo' | 'video';
+}
+
 /** Normalized product for screens: price/images/category flattened, and
  *  `inStock` derived from lifecycle status (the legacy stock int is always 0). */
 export interface Product {
@@ -413,7 +419,14 @@ export interface Product {
   description: string;
   descriptionLang?: ContentLang;
   price: number;
+  /** Photos only, in gallery order: cards, cart and favorites show images[0]. */
   images: string[];
+  /**
+   * The product page's gallery, photos and videos in the admin's order. Only
+   * the detail endpoint fills it; absent on list rows and on snapshots cached
+   * before videos existed — the gallery then falls back to `images`.
+   */
+  media?: ProductMedia[];
   category: string;
   status: ProductStatus;
   inStock: boolean;

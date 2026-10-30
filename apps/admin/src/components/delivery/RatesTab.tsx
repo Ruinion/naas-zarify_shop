@@ -5,7 +5,7 @@ import { App, Button, Col, Empty, Form, InputNumber, Modal, Popconfirm, Row, Seg
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import type { DeliveryRateDto, DeliveryType, DeliveryZoneDto } from '@zarify/shared-types';
 import { apiDelete, apiPut, labelledApiError } from '@/lib/api';
-import { useAdminI18n } from '@/lib/i18n';
+import { useAdminI18n, flowArrow } from '@/lib/i18n';
 import {
   DELIVERY_TYPES, countryLabel, csvToRates, downloadText, fill, ratesToCsv,
   type DeliveryData,
@@ -26,7 +26,7 @@ const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 
 /** Grid of zones × transports for one warehouse; a cell opens its rate. */
 export default function RatesTab({ data, onChanged }: Props) {
-  const { t } = useAdminI18n();
+  const { t, dir } = useAdminI18n();
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -200,7 +200,7 @@ export default function RatesTab({ data, onChanged }: Props) {
 
       <Modal
         open={editing !== null}
-        title={editing && `${t('delivery.editRate')}: ${warehouse?.name} → ${editing.zone.name} · ${typeLabel?.icon} ${typeLabel ? t(typeLabel.labelKey) : ''}`}
+        title={editing && `${t('delivery.editRate')}: ${warehouse?.name} ${flowArrow(dir)} ${editing.zone.name} · ${typeLabel?.icon} ${typeLabel ? t(typeLabel.labelKey) : ''}`}
         onCancel={() => setEditing(null)}
         onOk={save}
         confirmLoading={saving}

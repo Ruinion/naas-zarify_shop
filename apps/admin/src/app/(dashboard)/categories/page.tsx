@@ -130,7 +130,7 @@ function TypeRow({ ss, deleteConfirm, onEdit, onDelete }: {
       <RowIcon url={ss.iconUrl} size={26} />
       <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)' }}>{ss.name}</span>
       <CountPill n={ss.productCount ?? 0} muted={(ss.productCount ?? 0) === 0} />
-      <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
+      <Space size={2} style={{ marginInlineStart: 8, flexShrink: 0 }}>
         <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
         <Popconfirm title={deleteConfirm} onConfirm={onDelete} okType="danger">
           <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -174,7 +174,7 @@ function SubRow({ sub, deleteSubConfirm, deleteTypeConfirm, typesLabel, products
         <Tooltip title={productsLabel}>
           <CountPill n={sub.productCount ?? 0} muted={(sub.productCount ?? 0) === 0} />
         </Tooltip>
-        <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
+        <Space size={2} style={{ marginInlineStart: 8, flexShrink: 0 }}>
           <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
           <Popconfirm title={deleteSubConfirm} onConfirm={onDelete} okType="danger">
             <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -183,7 +183,7 @@ function SubRow({ sub, deleteSubConfirm, deleteTypeConfirm, typesLabel, products
       </div>
 
       {open && (
-        <div style={{ borderLeft: '2px solid #bae0ff', marginLeft: 20, paddingLeft: 10, paddingBottom: 4 }}>
+        <div style={{ borderInlineStart: '2px solid #bae0ff', marginInlineStart: 20, paddingInlineStart: 10, paddingBottom: 4 }}>
           {sub.subSubcategories.map((ss) => (
             <TypeRow
               key={ss.id}
@@ -339,7 +339,7 @@ export default function CategoriesPage() {
 
   // ── Level 2 expanded content — no nested Table, just SubRow divs ──
   const level2Content = (cat: Cat) => (
-    <div style={{ borderLeft: '2px solid #69b1ff', marginLeft: 12, paddingLeft: 10, paddingBottom: 4 }}>
+    <div style={{ borderInlineStart: '2px solid #69b1ff', marginInlineStart: 12, paddingInlineStart: 10, paddingBottom: 4 }}>
       {cat.subcategories.map((sub) => (
         <SubRow
           key={sub.id}
@@ -389,7 +389,7 @@ export default function CategoriesPage() {
     },
     {
       title: t('common.actions'),
-      key: 'actions', width: 90, align: 'right' as const,
+      key: 'actions', width: 90, align: 'end' as const,
       render: (_: unknown, cat: Cat) => (
         <Space size={2}>
           <Tooltip title={t('common.edit')}>

@@ -4,7 +4,7 @@ import { Layout, Menu, Typography } from 'antd';
 import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
-  FilterOutlined, TeamOutlined, TranslationOutlined, WalletOutlined,
+  FilterOutlined, TeamOutlined, TranslationOutlined, WalletOutlined, PictureOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -34,6 +34,7 @@ export default function Sidebar() {
     { key: '/products',        icon: <TagsOutlined />,     label: t('nav.products') },
     { key: '/characteristics', icon: <FilterOutlined />,   label: t('nav.characteristics') },
     { key: '/translations',    icon: <TranslationOutlined />, label: t('nav.translations') },
+    { key: '/banners',         icon: <PictureOutlined />,  label: t('nav.banners') },
     { type: 'divider' as const },
     { key: '/delivery',   icon: <CarOutlined />,          label: t('nav.delivery') },
     // Managers see the payment methods read-only; only the owner edits them.
@@ -53,9 +54,9 @@ export default function Sidebar() {
       style={{
         height: '100vh',
         position: 'fixed',
-        left: 0, top: 0, bottom: 0,
+        insetInlineStart: 0, top: 0, bottom: 0,
         background: 'var(--bg-page)',
-        borderRight: '1px solid var(--border-light)',
+        borderInlineEnd: '1px solid var(--border-light)',
       }}
     >
       <div
@@ -90,7 +91,7 @@ export default function Sidebar() {
       />
 
       <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
+        position: 'absolute', bottom: 0, insetInline: 0,
         padding: '12px 20px',
         borderTop: '1px solid var(--border-light)',
         background: 'var(--bg-card)',

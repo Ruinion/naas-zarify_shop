@@ -109,6 +109,8 @@ const resources = {
         clearHistory: 'Clear All',
         clearSearch: 'Clear search',
         tryDifferentSearch: 'Try a different search or category',
+        bannersLabel: 'Promotions',
+        bannerOf: 'Banner {{n}} of {{total}}',
       },
       product: {
         addToCart: 'Add to Cart',
@@ -436,6 +438,7 @@ const resources = {
         share: 'Share',
         goToCart: 'Cart',
         perUnitLine: '{{qty}} pcs × {{price}}',
+        video: 'Product video',
       },
       co: {
         address: 'Delivery address',
@@ -584,6 +587,8 @@ const resources = {
         clearHistory: 'Очистить',
         clearSearch: 'Очистить поиск',
         tryDifferentSearch: 'Попробуйте изменить запрос или категорию',
+        bannersLabel: 'Акции',
+        bannerOf: 'Баннер {{n}} из {{total}}',
       },
       product: {
         addToCart: 'В корзину',
@@ -911,6 +916,7 @@ const resources = {
         share: 'Поделиться',
         goToCart: 'Корзина',
         perUnitLine: '{{qty}} шт × {{price}}',
+        video: 'Видео товара',
       },
       co: {
         address: 'Адрес доставки',
@@ -1059,6 +1065,8 @@ const resources = {
         clearHistory: 'Temizle',
         clearSearch: 'Aramayı temizle',
         tryDifferentSearch: 'Farklı bir arama veya kategori deneyin',
+        bannersLabel: 'Kampanyalar',
+        bannerOf: 'Banner {{n}} / {{total}}',
       },
       product: {
         addToCart: 'Sepete Ekle',
@@ -1386,6 +1394,7 @@ const resources = {
         share: 'Paylaş',
         goToCart: 'Sepet',
         perUnitLine: '{{qty}} adet × {{price}}',
+        video: 'Ürün videosu',
       },
       co: {
         address: 'Teslimat adresi',
@@ -1534,6 +1543,8 @@ const resources = {
         clearHistory: 'پاک کردن',
         clearSearch: 'پاک کردن جستجو',
         tryDifferentSearch: 'عبارت یا دسته‌بندی دیگری را امتحان کنید',
+        bannersLabel: 'پیشنهادها',
+        bannerOf: 'بنر {{n}} از {{total}}',
       },
       product: {
         addToCart: 'افزودن به سبد',
@@ -1861,6 +1872,7 @@ const resources = {
         share: 'اشتراک‌گذاری',
         goToCart: 'سبد خرید',
         perUnitLine: '{{qty}} عدد × {{price}}',
+        video: 'ویدیوی کالا',
       },
       co: {
         address: 'آدرس ارسال',
@@ -2009,6 +2021,8 @@ const resources = {
         clearHistory: 'Borrar todo',
         clearSearch: 'Borrar búsqueda',
         tryDifferentSearch: 'Pruebe con otra búsqueda o categoría',
+        bannersLabel: 'Promociones',
+        bannerOf: 'Banner {{n}} de {{total}}',
       },
       product: {
         addToCart: 'Añadir al carrito',
@@ -2336,6 +2350,7 @@ const resources = {
         share: 'Compartir',
         goToCart: 'Carrito',
         perUnitLine: '{{qty}} uds. × {{price}}',
+        video: 'Vídeo del producto',
       },
       co: {
         address: 'Dirección de entrega',

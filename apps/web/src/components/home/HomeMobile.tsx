@@ -16,6 +16,7 @@ import { Flag } from '@/components/layout/LocaleControls';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { ProductCardSkeleton, ProductGrid } from '@/components/catalog/ProductCardSkeleton';
 import { EmptyState } from '@/components/shell/EmptyState';
+import { HomeBanners } from '@/components/home/HomeBanners';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { SectionTitle } from '@/components/shell/ScreenTitle';
 import { QuickTile, SelectorPill } from '@/components/shell/SelectorPill';
@@ -226,6 +227,11 @@ export function HomeMobile() {
             ))}
           </div>
         ) : null}
+      </div>
+
+      {/* Hidden, not unmounted, while searching: clearing the field must not refetch it. */}
+      <div hidden={isSearching}>
+        <HomeBanners variant="phone" />
       </div>
 
       {isSearching ? (

@@ -14,7 +14,7 @@ import ChangePasswordModal from './ChangePasswordModal';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import type { NotificationItem } from '@zarify/shared-types';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { useAdminI18n, LOCALES } from '@/lib/i18n';
+import { useAdminI18n, LOCALES, flowArrow, intlLocale } from '@/lib/i18n';
 
 const { Header: AntHeader } = Layout;
 const { Text } = Typography;
@@ -66,7 +66,7 @@ function formatTotal(n: number, currencyCode?: string): string {
   return symbol ? `${grouped}.${dec} ${symbol}` : `${grouped}.${dec}`;
 }
 
-function buildAdminBody(item: Notification, t: (k: string) => string): string | null {
+function buildAdminBody(item: Notification, t: (k: string) => string, arrow: string): string | null {
   const meta = (item.metadata as Record<string, unknown> | null) ?? {};
   const orderNum = meta.orderNumber as string | undefined;
   const isPayment = meta.isPaymentUpdate === true;
@@ -76,14 +76,14 @@ function buildAdminBody(item: Notification, t: (k: string) => string): string | 
 
     if (isPayment && toStatus) {
       const label = t(ADMIN_PAYMENT_STATUS_MAP[toStatus] ?? `orders.paymentStatus.${toStatus}`);
-      return `${t('notifications.order')} ${orderNum}: ${t('notifications.paymentStatusLabel')} → ${label}`;
+      return `${t('notifications.order')} ${orderNum}: ${t('notifications.paymentStatusLabel')} ${arrow} ${label}`;
     }
 
     const fromStatus = meta.fromStatus as string | undefined;
     if (fromStatus && toStatus) {
       const from = t(ADMIN_ORDER_STATUS_MAP[fromStatus] ?? `orders.statusLabels.${fromStatus}`);
       const to = t(ADMIN_ORDER_STATUS_MAP[toStatus] ?? `orders.statusLabels.${toStatus}`);
-      return `${t('notifications.order')} ${orderNum}: ${from} → ${to}`;
+      return `${t('notifications.order')} ${orderNum}: ${from} ${arrow} ${to}`;
     }
 
     const total = meta.total as number | undefined;
@@ -113,7 +113,7 @@ function buildAdminBody(item: Notification, t: (k: string) => string): string | 
 
 export default function Header() {
   const { user, logout } = useAuth();
-  const { t, locale, setLocale } = useAdminI18n();
+  const { t, locale, dir, setLocale } = useAdminI18n();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -159,9 +159,9 @@ export default function Header() {
     const date = new Date(d);
     const now = new Date();
     if (date.toDateString() === now.toDateString()) {
-      return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' });
     }
-    return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+    return date.toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
   };
 
   const notificationContent = (
@@ -206,7 +206,7 @@ export default function Header() {
                 description={
                   <div>
                     <Text style={{ fontSize: 12, color: '#A09880' }}>
-                      {buildAdminBody(item, t)}
+                      {buildAdminBody(item, t, flowArrow(dir))}
                     </Text>
                     <br />
                     <Text style={{ fontSize: 11, color: '#6B6355' }}>{formatTime(item.createdAt)}</Text>
@@ -292,7 +292,7 @@ export default function Header() {
           trigger="click"
           open={popoverOpen}
           onOpenChange={setPopoverOpen}
-          placement="bottomRight"
+          placement={dir === 'rtl' ? 'bottomLeft' : 'bottomRight'}
         >
           <Badge count={unreadCount} size="small" offset={[-2, 2]}>
             <BellOutlined style={{ fontSize: 18, cursor: 'pointer' }} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { CategoryNav } from '@/components/catalog/CategoryNav';
+import { HomeBanners } from '@/components/home/HomeBanners';
 import { HomeMobile } from '@/components/home/HomeMobile';
 import { ProductCardSkeleton, ProductGrid } from '@/components/catalog/ProductCardSkeleton';
 import { useShell } from '@/components/shell/ShellProvider';
@@ -28,5 +29,11 @@ export default function HomePage() {
     );
   }
 
-  return isMobile ? <HomeMobile /> : <CategoryNav />;
+  if (isMobile) return <HomeMobile />;
+  return (
+    <>
+      <HomeBanners variant="desktop" />
+      <CategoryNav />
+    </>
+  );
 }

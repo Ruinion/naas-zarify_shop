@@ -21,6 +21,7 @@ import type {
   ChatThread,
   CompanyLookupResponse,
   Country,
+  HomeBanner,
   CreatedPayment,
   CreatePaymentDto,
   DashboardMetrics,
@@ -360,6 +361,14 @@ export const productsApi = {
 export const categoriesApi = {
   list: async (): Promise<CategoryItem[]> => {
     const res = await api.get<CategoryItem[]>('/categories');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
+export const bannersApi = {
+  /** The banners live now for the storefront language. */
+  list: async (): Promise<HomeBanner[]> => {
+    const res = await api.get<HomeBanner[]>('/banners');
     return Array.isArray(res.data) ? res.data : [];
   },
 };

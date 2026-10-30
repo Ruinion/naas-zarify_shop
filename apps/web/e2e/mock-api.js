@@ -6,6 +6,17 @@ const http = require('http');
 
 const PORT = Number(process.env.MOCK_PORT || 3999);
 const IMG = (seed, w = 600, h = 700) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+// Nothing serves it here (the tests check the player, not playback); point
+// MOCK_VIDEO_URL at a real clip to watch it by hand.
+const VIDEO = process.env.MOCK_VIDEO_URL || `http://127.0.0.1:${PORT}/media/clip.mp4`;
+
+// Home banners. b2 has no phone picture (phones letterbox the wide one); b3 is
+// for Russian only — GET /banners filters by Accept-Language like the API.
+const banners = [
+  { id: 'b1', title: 'Осенняя распродажа', imageUrl: IMG('banner1', 1920, 480), mobileImageUrl: IMG('banner1m', 1080, 540), linkUrl: '/product/p2', languages: [] },
+  { id: 'b2', title: null, imageUrl: IMG('banner2', 1920, 480), mobileImageUrl: null, linkUrl: '/catalog/list?search=%D0%BF%D0%BB%D0%B0%D1%82%D1%8C%D0%B5', languages: [] },
+  { id: 'b3', title: 'Только по-русски', imageUrl: IMG('banner3', 1920, 480), mobileImageUrl: IMG('banner3m', 1080, 540), linkUrl: 'https://example.com/', languages: ['ru'] },
+];
 
 const categories = [
   { id: 'c1', name: 'Женская одежда', nameLang: 'ru', iconUrl: null, sortOrder: 1, subcategories: [
@@ -97,7 +108,10 @@ const detail = (p) => ({
   subSubcategoryId: 'ss1',
   media: [
     { id: 'm1', url: IMG(`${p.id}a`, 900, 900), type: 'photo', sortOrder: 0 },
-    { id: 'm2', url: IMG(`${p.id}b`, 900, 900), type: 'photo', sortOrder: 1 },
+    // p5's second gallery item is a video.
+    p.id === 'p5'
+      ? { id: 'm2', url: VIDEO, type: 'video', sortOrder: 1 }
+      : { id: 'm2', url: IMG(`${p.id}b`, 900, 900), type: 'photo', sortOrder: 1 },
     { id: 'm3', url: IMG(`${p.id}c`, 900, 900), type: 'photo', sortOrder: 2 },
   ],
   characteristics: [
@@ -233,6 +247,11 @@ http.createServer(async (req, res) => {
     return send(res, 200, { deleted: true, ordersKept: 0 });
   }
   if (p === '/categories') return send(res, 200, categories);
+  if (p === '/banners') {
+    const lang = String(req.headers['accept-language'] || 'ru').split(/[-,;]/)[0];
+    const live = banners.filter((b) => b.languages.length === 0 || b.languages.includes(lang));
+    return send(res, 200, live.map(({ languages, ...b }) => b));
+  }
   if (p === '/products') {
     let list = [...products];
     const search = url.searchParams.get('search');

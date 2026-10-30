@@ -10,6 +10,13 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as sharp from 'sharp';
 import * as crypto from 'crypto';
 import * as path from 'path';
+import {
+  BANNER_IMAGE_MAX_BYTES,
+  BANNER_IMAGE_TYPES,
+  PRODUCT_PHOTO_TYPES,
+  PRODUCT_VIDEO_TYPES,
+  productMediaMaxBytes,
+} from '@zarify/shared-types';
 import { forcePathStyle, publicBaseUrl } from '../../common/storage/public-url';
 
 export interface UploadResult {
@@ -19,12 +26,15 @@ export interface UploadResult {
   thumbnailUrl?: string;
 }
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm'];
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
-const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
+// The product gallery's rules (shared-types/product-media.ts) — the only
+// callers of uploadImage/uploadVideo are product media.
+const ALLOWED_IMAGE_TYPES = [...PRODUCT_PHOTO_TYPES];
+const ALLOWED_VIDEO_TYPES = [...PRODUCT_VIDEO_TYPES];
+const MAX_IMAGE_SIZE = productMediaMaxBytes('photo'); // 10 MB
+const MAX_VIDEO_SIZE = productMediaMaxBytes('video'); // 100 MB
 const THUMBNAIL_WIDTH = 300;
 const FULL_WIDTH = 1200;
+const BANNER_MAX_WIDTH = 1920;
 const PRESIGNED_URL_EXPIRY = 3600; // 1 hour
 
 @Injectable()
@@ -117,7 +127,36 @@ export class StorageService {
     };
   }
 
-  // ─── Upload generic file (icons, banners) ───
+  // ─── Upload banner picture (wide, re-encoded to WebP) ───
+
+  /**
+   * Banners are drawn up to 1920 px wide on desktop (twice that on a retina
+   * screen would cost every visitor megabytes), so they are capped at
+   * BANNER_MAX_WIDTH, not product photos' 1200. Re-encoding also drops
+   * metadata and refuses a file that only claims to be an image.
+   */
+  async uploadBannerImage(file: Express.Multer.File, folder: string): Promise<UploadResult> {
+    this.validateFile(file, [...BANNER_IMAGE_TYPES], BANNER_IMAGE_MAX_BYTES);
+
+    let buffer: Buffer;
+    try {
+      buffer = await sharp(file.buffer)
+        .rotate()
+        .resize(BANNER_MAX_WIDTH, null, { withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException('The file is not a readable image');
+    }
+
+    const key = `${folder}/${crypto.randomUUID()}.webp`;
+    await this.putObject(key, buffer, 'image/webp');
+    this.logger.log(`Banner image uploaded: ${key}`);
+
+    return { key, url: this.getPublicUrl(key) };
+  }
+
+  // ─── Upload generic file (icons) ───
 
   async uploadFile(
     file: Express.Multer.File,

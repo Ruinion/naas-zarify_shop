@@ -159,7 +159,7 @@ export function DateRangePicker({
         onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border-light)')}
       >
         <CalendarOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)', flexShrink: 0 }} />
-        <span style={{ flex: 1, textAlign: 'left', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ flex: 1, textAlign: 'start', fontVariantNumeric: 'tabular-nums' }}>
           {triggerLabel || placeholder}
         </span>
         {(from || to) && (
@@ -173,7 +173,7 @@ export function DateRangePicker({
       {/* ── Popup calendar ──────────────────────────────────────────────────── */}
       {open && (
         <div style={{
-          position: 'absolute', top: 'calc(100% + 4px)', left: 0, zIndex: 1050,
+          position: 'absolute', top: 'calc(100% + 4px)', insetInlineStart: 0, zIndex: 1050,
           width: 272, borderRadius: 12,
           border: '1px solid var(--border-light)',
           background: 'var(--bg-card)',
@@ -184,7 +184,7 @@ export function DateRangePicker({
           {/* Month navigation */}
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
             <button type="button" onClick={prevMonth} style={NAV_BTN}>
-              <LeftOutlined style={{ fontSize: 11 }} />
+              <LeftOutlined className="rtl-mirror" style={{ fontSize: 11 }} />
             </button>
             <span style={{
               flex: 1, textAlign: 'center', fontSize: 12, fontWeight: 500,
@@ -196,7 +196,7 @@ export function DateRangePicker({
               type="button" onClick={nextMonth} disabled={atCurrentMonth}
               style={{ ...NAV_BTN, opacity: atCurrentMonth ? 0.2 : 1, cursor: atCurrentMonth ? 'not-allowed' : 'pointer' }}
             >
-              <RightOutlined style={{ fontSize: 11 }} />
+              <RightOutlined className="rtl-mirror" style={{ fontSize: 11 }} />
             </button>
           </div>
 

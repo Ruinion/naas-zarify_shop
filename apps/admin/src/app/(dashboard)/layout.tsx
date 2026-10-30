@@ -38,9 +38,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sidebar />
-      <Layout style={{ marginLeft: 240 }}>
+      {/* Logical sides, so Persian (dir=rtl) mirrors the shell: sidebar on the right. */}
+      <Layout style={{ marginInlineStart: 240 }}>
         <Header />
-        <Content style={{ padding: '16px 120px 16px 24px', minHeight: 'calc(100vh - 64px)' }}>
+        <Content style={{ padding: '16px 0', paddingInline: '24px 120px', minHeight: 'calc(100vh - 64px)' }}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </Content>
       </Layout>

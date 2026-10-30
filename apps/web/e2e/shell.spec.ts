@@ -85,6 +85,32 @@ test.describe('phone app shell', () => {
     await expect(page.locator('a[href="/settings"]')).toBeVisible();
   });
 
+  test('the gallery pages through photos and a video', async ({ page }) => {
+    // p5's gallery: photo, video, photo.
+    await page.goto('/product/p5');
+    const video = page.locator('video[controls]');
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute('preload', 'metadata');
+    // Three thumbnails; the second shows the video's first frame, not an <img>.
+    const thumbs = page.getByRole('button', { name: /^\d \/ 3$/ });
+    await expect(thumbs).toHaveCount(3);
+    await expect(thumbs.nth(1).locator('video')).toHaveCount(1);
+    await expect(thumbs.nth(1).locator('img')).toHaveCount(0);
+  });
+
+  test('the Home tab shows the phone banners and hides them while searching', async ({ page }) => {
+    await page.goto('/');
+    const track = page.getByTestId('home-banners');
+    await expect(track.locator('[aria-roledescription="slide"]')).toHaveCount(3);
+    // b1 has a phone picture; b2 has none, so its wide one is shown whole.
+    await expect(track.locator('img').nth(0)).toHaveAttribute('src', /banner1m/);
+    await expect(track.locator('img').nth(1)).toHaveAttribute('src', /banner2/);
+    await expect(track.locator('img').nth(1)).toHaveClass(/object-contain/);
+
+    await page.getByRole('searchbox').fill('платье');
+    await expect(track).toBeHidden();
+  });
+
   test('the variant list shows only the variants that can be ordered', async ({ page }) => {
     // p3's size axis lists 30 sizes; only 37 and 38 are orderable (39 is hidden).
     await page.goto('/product/p3');
@@ -177,6 +203,40 @@ test.describe('desktop storefront', () => {
     const mainBox = await main.boundingBox();
     const pageBox = await main.locator('> *').first().boundingBox();
     expect(pageBox && mainBox && pageBox.width >= mainBox.width - 1).toBeTruthy();
+  });
+
+  test('a gallery video plays in the main frame when its thumbnail is picked', async ({ page }) => {
+    // p5's gallery: photo, video, photo. The main frame starts on the photo.
+    await page.goto('/product/p5');
+    const main = page.locator('main').first();
+    await expect(main.locator('video[controls]')).toHaveCount(0);
+    await main.locator('button:has(video[aria-hidden])').click();
+    await expect(main.locator('video[controls]')).toHaveCount(1);
+  });
+
+  test('a home banner opens the product it links to', async ({ page }) => {
+    await page.goto('/');
+    const slides = page.getByTestId('home-banners').locator('[aria-roledescription="slide"]');
+    await expect(slides).toHaveCount(3);
+    await slides.first().getByRole('link', { name: 'Осенняя распродажа' }).click();
+    await expect(page).toHaveURL(/\/product\/p2$/);
+  });
+
+  test('the banner arrows page the carousel, and each language gets its own banners', async ({ page }) => {
+    await page.goto('/');
+    const carousel = page.getByRole('region', { name: 'Акции' });
+    const dots = carousel.getByRole('button', { name: /^Баннер \d из 3$/ });
+    await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+    await carousel.getByRole('button', { name: 'Следующий баннер' }).click();
+    await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+    // Autoplay can be stopped for good, and started again.
+    await carousel.getByRole('button', { name: 'Остановить баннеры' }).click();
+    await expect(carousel.getByRole('button', { name: 'Запустить баннеры' })).toBeVisible();
+
+    // b3 is for Russian only.
+    await useLocale(page, 'es');
+    await page.goto('/');
+    await expect(page.getByTestId('home-banners').locator('[aria-roledescription="slide"]')).toHaveCount(2);
   });
 
   test('the variant matrix lists only the sizes that can be ordered', async ({ page }) => {

@@ -30,6 +30,7 @@ import { maxLotQuantity, roundToLot, ceilToLot, stepLot } from '@zarify/shared-t
 import { useCatalogPrice } from '@/lib/usePrice';
 import { activeTierIndex, isDiscounted, lineTotal, resolveUnitPrice } from '@/lib/pricing';
 import { formatRating, ratingCountLabel } from '@/lib/rating';
+import { galleryMedia } from '@/lib/gallery';
 import { ImageGallery } from '@/components/ImageGallery';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { RatingStars } from '@/components/RatingStars';
@@ -260,7 +261,8 @@ export default function ProductScreen() {
   // whose minQty the selected quantity reaches (index 0 = base price).
   const tierChips = [{ minQty, price: product.price }, ...sortedTiers];
   const activeChip = activeTierIndex(product, quantity) + 1;
-  const hasThumbs = product.images.length > 1;
+  const gallery = galleryMedia(product);
+  const hasThumbs = gallery.length > 1;
   const hasDescription = product.description.trim().length > 0;
   const nameFont = contentFontFamily(product.nameLang);
   const descriptionFont = contentFontFamily(product.descriptionLang);
@@ -370,7 +372,7 @@ export default function ProductScreen() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <ImageGallery images={product.images} />
+        <ImageGallery media={gallery} />
 
         {/* Price at the selected quantity + "/pc" + discount pill; the
             second line carries the B2B minimum and the stock state. */}
@@ -408,9 +410,16 @@ export default function ProductScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.thumbStrip}
           >
-            {product.images.map((uri, i) => (
-              <View key={`${uri}-${i}`} style={[styles.thumb, i === 0 && styles.thumbActive]}>
-                <PlaceholderImage uri={uri} style={styles.thumbImage} />
+            {gallery.map((item, i) => (
+              <View key={`${item.url}-${i}`} style={[styles.thumb, i === 0 && styles.thumbActive]}>
+                {item.type === 'video' ? (
+                  // No frame grab without another native module: a play tile.
+                  <View style={styles.thumbVideo} accessibilityLabel={t('productPage.video')}>
+                    <Ionicons name="play-circle" size={28} color={COLORS.cream} />
+                  </View>
+                ) : (
+                  <PlaceholderImage uri={item.url} style={styles.thumbImage} />
+                )}
               </View>
             ))}
           </ScrollView>
@@ -574,6 +583,13 @@ const styles = StyleSheet.create({
   },
   thumbActive: { borderColor: COLORS.primary },
   thumbImage: { width: '100%', height: '100%' },
+  thumbVideo: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceDeep,
+  },
 
   // Soft cards: volume discount + "check the description" note.
   softCard: {

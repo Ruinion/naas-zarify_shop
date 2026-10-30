@@ -1,0 +1,225 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { App, Button, Card, Image, Modal, Popconfirm, Tag, Typography, Upload } from 'antd';
+import type { UploadProps } from 'antd';
+import { DeleteOutlined, PlayCircleFilled, UploadOutlined } from '@ant-design/icons';
+import {
+  PRODUCT_MEDIA_MAX,
+  PRODUCT_PHOTO_MAX_MB,
+  PRODUCT_PHOTO_TYPES,
+  PRODUCT_VIDEO_MAX_MB,
+  PRODUCT_VIDEO_TYPES,
+  productMediaKind,
+  productMediaMaxBytes,
+  type ProductMediaItem,
+} from '@zarify/shared-types';
+import { api, apiDelete, labelledApiError } from '@/lib/api';
+import { fill, useAdminI18n } from '@/lib/i18n';
+
+const TILE = 100;
+const ACCEPT = [...PRODUCT_PHOTO_TYPES, ...PRODUCT_VIDEO_TYPES].join(',');
+
+interface MediaBlockProps {
+  productId: string;
+  media: ProductMediaItem[];
+  onChange: (update: (prev: ProductMediaItem[]) => ProductMediaItem[]) => void;
+}
+
+/**
+ * The product's gallery: up to PRODUCT_MEDIA_MAX photos and videos in any mix
+ * (shared-types/product-media.ts). Files are checked here before they leave
+ * the browser — type, size, the gallery limit — so a 100 MB video is never
+ * uploaded only to be refused; the API checks again.
+ */
+export default function MediaBlock({ productId, media, onChange }: MediaBlockProps) {
+  const { message } = App.useApp();
+  const { t } = useAdminI18n();
+  const [uploading, setUploading] = useState(0);
+  const [playing, setPlaying] = useState<string | null>(null);
+  // Accepted files not yet in `media`. A ref, because antd calls beforeUpload
+  // for every file of a multi-select before any state update lands.
+  const pending = useRef(0);
+  // antd starts every selected file at once; they go one after another
+  // instead, so the gallery keeps the selection's order and the API never
+  // holds several 100 MB videos at a time.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  const beforeUpload: UploadProps['beforeUpload'] = (file) => {
+    const kind = productMediaKind(file.type);
+    if (!kind) {
+      message.error(fill(t('products.fileTypeInvalid'), { name: file.name }));
+      return Upload.LIST_IGNORE;
+    }
+    if (file.size > productMediaMaxBytes(kind)) {
+      const mb = kind === 'photo' ? PRODUCT_PHOTO_MAX_MB : PRODUCT_VIDEO_MAX_MB;
+      message.error(fill(t('products.fileTooLarge'), { name: file.name, mb }));
+      return Upload.LIST_IGNORE;
+    }
+    if (media.length + pending.current >= PRODUCT_MEDIA_MAX) {
+      // One notice for a whole over-full selection.
+      message.warning({ key: 'media-limit', content: fill(t('products.mediaLimit'), { max: PRODUCT_MEDIA_MAX }) });
+      return Upload.LIST_IGNORE;
+    }
+    pending.current += 1;
+    return true;
+  };
+
+  const upload: UploadProps['customRequest'] = (options) => {
+    setUploading((n) => n + 1);
+    queue.current = queue.current.then(() => send(options));
+  };
+
+  const send = async (options: Parameters<NonNullable<UploadProps['customRequest']>>[0]) => {
+    const file = options.file as File;
+    const formData = new FormData();
+    formData.append('files', file);
+    try {
+      const { data } = await api.post<ProductMediaItem[]>(`/products/${productId}/media`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      onChange((prev) => [...prev, ...data]);
+      message.success(t(data[0]?.type === 'video' ? 'products.videoUploaded' : 'products.photoUploaded'));
+      options.onSuccess?.(data);
+    } catch (err) {
+      message.error(labelledApiError(err, t('products.uploadError')));
+      options.onError?.(err as Error);
+    } finally {
+      pending.current -= 1;
+      setUploading((n) => n - 1);
+    }
+  };
+
+  const remove = async (mediaId: string) => {
+    try {
+      await apiDelete(`/products/${productId}/media/${mediaId}`);
+      onChange((prev) => prev.filter((m) => m.id !== mediaId));
+      message.success(t('products.fileDeleted'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('products.deleteError')));
+    }
+  };
+
+  const sorted = [...media].sort((a, b) => a.sortOrder - b.sortOrder);
+  const isFull = media.length >= PRODUCT_MEDIA_MAX;
+
+  return (
+    <Card
+      title={t('products.media')}
+      extra={
+        <Typography.Text type="secondary">
+          {fill(t('products.mediaCount'), { n: media.length, max: PRODUCT_MEDIA_MAX })}
+        </Typography.Text>
+      }
+      style={{ marginBottom: 24 }}
+    >
+      <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
+        {fill(t('products.mediaHint'), {
+          max: PRODUCT_MEDIA_MAX,
+          photoMb: PRODUCT_PHOTO_MAX_MB,
+          videoMb: PRODUCT_VIDEO_MAX_MB,
+        })}
+      </Typography.Paragraph>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        {sorted.map((m) => (
+          <div key={m.id} style={{ position: 'relative', width: TILE, height: TILE }}>
+            {m.type === 'video' ? (
+              <VideoTile url={m.url} label={t('products.playVideo')} onPlay={() => setPlaying(m.url)} />
+            ) : (
+              <Image
+                src={m.url}
+                alt=""
+                width={TILE}
+                height={TILE}
+                style={{ objectFit: 'cover', borderRadius: 6 }}
+              />
+            )}
+            {m.type === 'video' && (
+              <Tag
+                color="gold"
+                style={{ position: 'absolute', bottom: 4, insetInlineStart: 4, margin: 0, pointerEvents: 'none' }}
+              >
+                {t('products.video')}
+              </Tag>
+            )}
+            <Popconfirm title={t('products.deleteConfirm')} onConfirm={() => remove(m.id)}>
+              <Button
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                style={{
+                  position: 'absolute', top: 4, insetInlineEnd: 4,
+                  minWidth: 22, width: 22, height: 22, padding: 0,
+                }}
+              />
+            </Popconfirm>
+          </div>
+        ))}
+      </div>
+
+      <Upload
+        beforeUpload={beforeUpload}
+        customRequest={upload}
+        showUploadList={false}
+        accept={ACCEPT}
+        multiple
+        disabled={isFull}
+      >
+        <Button icon={<UploadOutlined />} disabled={isFull} loading={uploading > 0}>
+          {t('products.uploadMedia')}
+        </Button>
+      </Upload>
+
+      <Modal
+        open={playing !== null}
+        onCancel={() => setPlaying(null)}
+        footer={null}
+        width={720}
+        destroyOnHidden
+        centered
+      >
+        {playing && (
+          <video
+            src={playing}
+            controls
+            autoPlay
+            playsInline
+            style={{ width: '100%', maxHeight: '75vh', marginTop: 24, borderRadius: 8, background: '#000' }}
+          />
+        )}
+      </Modal>
+    </Card>
+  );
+}
+
+/** A video's first frame with a play button; opens the player. */
+function VideoTile({ url, label, onPlay }: { url: string; label: string; onPlay: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-label={label}
+      title={label}
+      style={{
+        width: TILE, height: TILE, padding: 0, border: 'none', borderRadius: 6,
+        overflow: 'hidden', position: 'relative', cursor: 'pointer', background: '#000',
+      }}
+    >
+      {/* `#t=0.1`: Safari draws no frame for preload="metadata" at time 0. */}
+      <video
+        src={`${url}#t=0.1`}
+        muted
+        playsInline
+        preload="metadata"
+        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+      />
+      <PlayCircleFilled
+        style={{
+          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+          fontSize: 32, color: 'rgba(255, 255, 255, 0.9)',
+        }}
+      />
+    </button>
+  );
+}

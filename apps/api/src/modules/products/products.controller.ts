@@ -5,7 +5,7 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import type { ContentLang } from '@zarify/shared-types';
+import { PRODUCT_MEDIA_MAX, productMediaMaxBytes, type ContentLang } from '@zarify/shared-types';
 import { ProductsService } from './products.service';
 import {
   CreateProductDto, UpdateProductDto, QueryProductsDto, FilterOptionsQueryDto,
@@ -74,13 +74,32 @@ export class ProductsController {
   }
 
   // ─── Media upload ───
+  // One gallery of photos and videos, PRODUCT_MEDIA_MAX items in all. Multer
+  // buffers uploads in memory, so a request carries at most ~100 MB: one
+  // video-sized file, or a batch of photo-sized ones. The admin sends one file
+  // per request; the single-kind endpoints stay for the catalog upload scripts.
+
+  @Post(':id/media')
+  @Roles(Role.MANAGER, Role.OWNER)
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FilesInterceptor('files', 1))
+  @ApiOperation({ summary: 'Upload one product photo or video (the gallery holds 10 in all)' })
+  async uploadMedia(
+    @Param('id') id: string,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    return this.productsService.uploadMedia(id, files);
+  }
 
   @Post(':id/photos')
   @Roles(Role.MANAGER, Role.OWNER)
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FilesInterceptor('files', 10))
-  @ApiOperation({ summary: 'Upload product photos (max 10 total)' })
+  @UseInterceptors(
+    FilesInterceptor('files', PRODUCT_MEDIA_MAX, { limits: { fileSize: productMediaMaxBytes('photo') } }),
+  )
+  @ApiOperation({ summary: 'Upload product photos (count towards the 10-item gallery)' })
   async uploadPhotos(
     @Param('id') id: string,
     @UploadedFiles() files: Express.Multer.File[],
@@ -93,7 +112,7 @@ export class ProductsController {
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FilesInterceptor('files', 1))
-  @ApiOperation({ summary: 'Upload product video (max 1)' })
+  @ApiOperation({ summary: 'Upload one product video (counts towards the 10-item gallery)' })
   async uploadVideo(
     @Param('id') id: string,
     @UploadedFiles() files: Express.Multer.File[],

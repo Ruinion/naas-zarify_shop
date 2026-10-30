@@ -85,7 +85,7 @@ function ValueRow({ displayName, deleteConfirm, onEdit, onDelete }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', minHeight: 32 }}>
       <span style={{ width: 24, flexShrink: 0 }} />
       <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)' }}>{displayName}</span>
-      <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
+      <Space size={2} style={{ marginInlineStart: 8, flexShrink: 0 }}>
         <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
         <Popconfirm title={deleteConfirm} onConfirm={onDelete} okType="danger">
           <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -133,7 +133,7 @@ function CharRow({
         <Tooltip title={valuesLabel}>
           <CountPill n={item.values.length} muted={item.values.length === 0} />
         </Tooltip>
-        <Space size={2} style={{ marginLeft: 8, flexShrink: 0 }}>
+        <Space size={2} style={{ marginInlineStart: 8, flexShrink: 0 }}>
           <Button type="text" size="small" icon={<EditOutlined />} onClick={onEdit} />
           <Popconfirm title={deleteCharConfirm} onConfirm={onDelete} okType="danger">
             <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -142,7 +142,7 @@ function CharRow({
       </div>
 
       {open && (
-        <div style={{ borderLeft: '2px solid #bae0ff', marginLeft: 20, paddingLeft: 10, paddingBottom: 4 }}>
+        <div style={{ borderInlineStart: '2px solid #bae0ff', marginInlineStart: 20, paddingInlineStart: 10, paddingBottom: 4 }}>
           {item.values.length === 0 ? (
             <div style={{ padding: '4px 8px', color: '#bfbfbf', fontSize: 12 }}>{valuesEmpty}</div>
           ) : item.values.map((v) => (

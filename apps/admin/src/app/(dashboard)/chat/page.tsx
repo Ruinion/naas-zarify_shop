@@ -9,7 +9,7 @@ import { io, Socket } from 'socket.io-client';
 import type { AdminUserListItem, ChatMessageView, ChatThread } from '@zarify/shared-types';
 import { apiGet, labelledApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAdminI18n } from '@/lib/i18n';
+import { useAdminI18n, intlLocale, type Locale } from '@/lib/i18n';
 import { CountryTag, ScopeNotice, scopeCovers, useMyScope } from '@/lib/regions';
 
 const { Text } = Typography;
@@ -23,9 +23,14 @@ function buyerName(u: AdminUserListItem): string {
   return (u.accountType === 'COMPANY' ? u.companyName || u.fullName : u.fullName || u.companyName) || u.email;
 }
 
-function formatTime(dateStr: string, locale: string): string {
+function formatTime(dateStr: string, locale: Locale): string {
   const d = new Date(dateStr);
-  const tag = locale === 'en' ? 'en-GB' : locale === 'tr' ? 'tr-TR' : locale === 'es' ? 'es-ES' : 'ru-RU';
+  const tag =
+    locale === 'en' ? 'en-GB'
+      : locale === 'tr' ? 'tr-TR'
+      : locale === 'es' ? 'es-ES'
+      : locale === 'fa' ? intlLocale(locale)
+      : 'ru-RU';
   const time = d.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === new Date().toDateString()) return time;
   return `${d.toLocaleDateString(tag, { day: 'numeric', month: 'short' })} ${time}`;
@@ -213,7 +218,7 @@ export default function ChatPage() {
 
       <Card styles={{ body: { padding: 0, display: 'flex', height: 'calc(100vh - 240px)', minHeight: 420 } }}>
         {/* Conversations */}
-        <div style={{ width: 320, borderRight: '1px solid var(--border-light)', overflowY: 'auto', flexShrink: 0 }}>
+        <div style={{ width: 320, borderInlineEnd: '1px solid var(--border-light)', overflowY: 'auto', flexShrink: 0 }}>
           {loading ? (
             <div style={{ padding: 40, textAlign: 'center' }}><Spin /></div>
           ) : threads.length === 0 ? (
@@ -278,7 +283,7 @@ export default function ChatPage() {
                   href={`/users/${selected.partnerId}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400 }}
+                  style={{ marginInlineStart: 'auto', fontSize: 12, fontWeight: 400 }}
                 >
                   {t('chat.openProfile')}
                 </a>
@@ -301,7 +306,7 @@ export default function ChatPage() {
                           {senderLabel(msg)}
                         </div>
                         <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{msg.text}</div>
-                        <div style={{ fontSize: 10, textAlign: 'right', marginTop: 2, opacity: 0.7 }}>
+                        <div style={{ fontSize: 10, textAlign: 'end', marginTop: 2, opacity: 0.7 }}>
                           {formatTime(msg.createdAt, locale)}
                           {ours && (msg.isRead ? ' · ✓✓' : ' · ✓')}
                         </div>

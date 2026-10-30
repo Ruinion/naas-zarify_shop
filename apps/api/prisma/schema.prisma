@@ -502,14 +502,25 @@ model ProductVariantValue {
 
 // ─── Banner ───
 
+// The home-screen carousel; the rules live in shared-types/banner.ts.
 model Banner {
-  id        String   @id @default(uuid())
-  imageUrl  String   @map("image_url")
-  linkUrl   String?  @map("link_url")
-  sortOrder Int      @default(0) @map("sort_order")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id             String    @id @default(uuid())
+  // Alt text for screen readers, and the banner's name in the admin.
+  title          String?
+  // The wide desktop picture.
+  imageUrl       String    @map("image_url")
+  // The taller picture for phones and the app; they fall back to imageUrl.
+  mobileImageUrl String?   @map("mobile_image_url")
+  // A store path (/product/…, /catalog/list?…) or an outside web address.
+  linkUrl        String?   @map("link_url")
+  // Content languages that see the banner; empty = everyone.
+  languages      String[]  @default([])
+  startsAt       DateTime? @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  sortOrder      Int       @default(0) @map("sort_order")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@map("banners")
 }

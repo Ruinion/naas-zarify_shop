@@ -305,7 +305,7 @@ export default function UserDetailPage() {
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{addressText}</span>
 
                 {/* Right side: coordinates + actions */}
-                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                   {coordEdits[a.id] ? (
                     <>
                       <Input
@@ -387,7 +387,7 @@ export default function UserDetailPage() {
       dataIndex: 'quantity',
       key: 'quantity',
       width: 70,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (q: number) => <span style={{ fontSize: 13 }}>{q}</span>,
     },
     {
@@ -395,7 +395,7 @@ export default function UserDetailPage() {
       dataIndex: 'unitPrice',
       key: 'unitPrice',
       width: 130,
-      align: 'right' as const,
+      align: 'end' as const,
       // Cart lines are catalog prices: yuan until an order converts them.
       render: (p: number) => (
         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
@@ -408,7 +408,7 @@ export default function UserDetailPage() {
       dataIndex: 'total',
       key: 'total',
       width: 130,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => (
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
           {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ¥
@@ -494,7 +494,7 @@ export default function UserDetailPage() {
       dataIndex: 'total',
       key: 'total',
       width: 140,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => (
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
           {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽
@@ -509,7 +509,7 @@ export default function UserDetailPage() {
           <Button
             type="text"
             size="small"
-            icon={<ArrowRightOutlined />}
+            icon={<ArrowRightOutlined className="rtl-mirror" />}
             onClick={(e) => { e.stopPropagation(); window.open(`/orders/${o.id}`, '_blank'); }}
           />
         </Tooltip>
@@ -560,7 +560,7 @@ export default function UserDetailPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
         <Button
           type="text"
-          icon={<ArrowLeftOutlined />}
+          icon={<ArrowLeftOutlined className="rtl-mirror" />}
           onClick={() => router.push('/users')}
           style={{ color: 'var(--text-tertiary)', padding: '4px 8px', flexShrink: 0 }}
         />
@@ -592,7 +592,7 @@ export default function UserDetailPage() {
             <CountryTag country={region} />
 
             {/* Action buttons — pushed to the right */}
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexShrink: 0 }}>
+            <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8, flexShrink: 0 }}>
               {canChat && (
                 <Button
                   icon={<MessageOutlined />}

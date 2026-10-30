@@ -58,7 +58,7 @@ export class CartService {
         product: {
           include: {
             priceTiers: { orderBy: { minQty: 'asc' } },
-            media: { orderBy: { sortOrder: 'asc' }, take: 1 },
+            media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 },
             subSubcategory: {
               include: { subcategory: { include: { category: true } } },
             },

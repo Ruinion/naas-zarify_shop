@@ -7,7 +7,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { EditOutlined, GlobalOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { apiGet, apiPost, apiErrorMessage, labelledApiError } from '@/lib/api';
-import { useAdminI18n, type Locale } from '@/lib/i18n';
+import { useAdminI18n, intlLocale, type Locale } from '@/lib/i18n';
 import ManualRateModal from './ManualRateModal';
 
 const { Text } = Typography;
@@ -45,6 +45,7 @@ const LOCALE_BCP47: Record<Locale, string> = {
   ru: 'ru-RU',
   tr: 'tr-TR',
   es: 'es-ES',
+  fa: intlLocale('fa'),
 };
 
 // Most ISO currency codes start with their ISO-3166 country code. A few need an
@@ -230,7 +231,7 @@ export default function CurrencyPage() {
       title: t('currency.colRateRub'),
       dataIndex: 'rateToRub',
       width: 220,
-      align: 'right',
+      align: 'end',
       render: (v: number, r) => (
         <Space size={8} align="center">
           {r.manual && (
@@ -250,7 +251,7 @@ export default function CurrencyPage() {
       title: t('currency.colRateCny'),
       dataIndex: 'rateToCny',
       width: 180,
-      align: 'right',
+      align: 'end',
       render: (v: number) => (
         <Text style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
           {fmtRate(v)}

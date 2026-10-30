@@ -45,6 +45,8 @@ export const queryKeys = {
       ['catalog', lang, 'products', query] as const,
     product: (lang: AppLanguage, id: string | undefined) =>
       ['catalog', lang, 'product', id] as const,
+    /** Each language has its own banners. */
+    banners: (lang: AppLanguage) => ['catalog', lang, 'banners'] as const,
   },
 
   // Payloads below carry no catalog text — ids, amounts, addresses and the

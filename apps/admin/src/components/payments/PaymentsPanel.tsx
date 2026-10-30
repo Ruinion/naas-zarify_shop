@@ -5,7 +5,7 @@ import { Alert, App, Button, Card, Space, Table, Tag, Tooltip } from 'antd';
 import { CheckOutlined, DollarOutlined, EditOutlined } from '@ant-design/icons';
 import type { OrderDetail, PaymentView } from '@zarify/shared-types';
 import { apiErrorMessage } from '@/lib/api';
-import { useAdminI18n } from '@/lib/i18n';
+import { intlLocale, useAdminI18n } from '@/lib/i18n';
 import {
   ATTEMPT_STATUS_COLORS,
   STAGE_COLORS,
@@ -168,8 +168,8 @@ function AttemptsTable({
   onMarkReceived: (payment: PaymentView) => void;
   onCancel: (payment: PaymentView) => void;
 }) {
-  const { t } = useAdminI18n();
-  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+  const { t, locale } = useAdminI18n();
+  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(intlLocale(locale)) : '—');
 
   return (
     <Table<PaymentView>
@@ -201,7 +201,7 @@ function AttemptsTable({
         {
           title: t('payments.col.amount'),
           dataIndex: 'amount',
-          align: 'right' as const,
+          align: 'end' as const,
           render: (amount: number) => (
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRubExact(amount)}</span>
           ),

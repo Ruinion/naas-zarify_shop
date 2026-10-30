@@ -145,7 +145,7 @@ export function UserDrawer({ userId, onClose }: Props) {
                 )}
               </div>
               {lines.map((line, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 21 }}>
+                <div key={i} style={{ fontSize: 12, color: 'var(--text-secondary)', paddingInlineStart: 21 }}>
                   {line}
                 </div>
               ))}
@@ -178,7 +178,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       dataIndex: 'quantity',
       key: 'quantity',
       width: 55,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (q: number) => <span style={{ fontSize: 13 }}>{q}</span>,
     },
     {
@@ -186,7 +186,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       dataIndex: 'unitPrice',
       key: 'unitPrice',
       width: 110,
-      align: 'right' as const,
+      align: 'end' as const,
       // Cart lines are catalog prices: yuan until an order converts them.
       render: (p: number) => (
         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
@@ -199,7 +199,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       dataIndex: 'total',
       key: 'total',
       width: 110,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => (
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
           {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ¥
@@ -275,7 +275,7 @@ export function UserDrawer({ userId, onClose }: Props) {
       dataIndex: 'total',
       key: 'total',
       width: 110,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => (
         <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>
           {v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽
@@ -290,7 +290,7 @@ export function UserDrawer({ userId, onClose }: Props) {
           <Button
             type="text"
             size="small"
-            icon={<ArrowRightOutlined />}
+            icon={<ArrowRightOutlined className="rtl-mirror" />}
             onClick={(e) => { e.stopPropagation(); router.push(`/orders/${o.id}`); }}
           />
         </Tooltip>

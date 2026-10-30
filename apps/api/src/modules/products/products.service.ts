@@ -1,11 +1,16 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Prisma, ProductStatus } from '@prisma/client';
 import {
+  PRODUCT_MEDIA_MAX,
   SOURCE_LANG,
+  productMediaKind,
+  productMediaMaxBytes,
   type ApiResponse,
   type ContentLang,
   type ProductDetail,
   type ProductListItem,
+  type ProductMediaItem,
+  type ProductMediaKind,
 } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -179,7 +184,8 @@ export class ProductsService {
       this.prisma.product.findMany({
         where,
         include: {
-          media: { orderBy: { sortOrder: 'asc' }, take: 1 }, // thumbnail only for list
+          // Thumbnail only for list: the first photo (a video cannot be one).
+          media: { where: { type: 'photo' }, orderBy: { sortOrder: 'asc' }, take: 1 },
           priceTiers: { orderBy: { minQty: 'asc' } },
           subSubcategory: {
             include: { subcategory: { include: { category: true } } },
@@ -490,42 +496,82 @@ export class ProductsService {
     return { deleted: true };
   }
 
-  // ─── Upload media (photos/video) ───
+  // ─── Upload media (photos and videos, one gallery) ───
 
-  async uploadMedia(productId: string, files: Express.Multer.File[], type: 'photo' | 'video') {
-    // Only the media counts are read from this — language is irrelevant.
-    const product = await this.findOne(productId, SOURCE_LANG);
+  /**
+   * Adds files to the end of the product's gallery: photos and videos in any
+   * mix, PRODUCT_MEDIA_MAX in all (shared-types/product-media.ts). Every file
+   * is checked before the first one is stored. The gallery's rows are written
+   * under a lock on the product, so two uploads at once (two tabs, a script)
+   * can neither share a sortOrder nor pass the limit together; a batch that
+   * fails after storing files removes them again. `only` keeps the older
+   * single-kind endpoints honest.
+   */
+  async uploadMedia(productId: string, files: Express.Multer.File[], only?: ProductMediaKind) {
+    if (!files?.length) throw new BadRequestException('No files uploaded');
+    const kinds = files.map((file) => this.mediaKindOf(file, only));
 
-    // Validate limits
-    const existingPhotos = product.media.filter((m) => m.type === 'photo').length;
-    const existingVideos = product.media.filter((m) => m.type === 'video').length;
+    // Refuse early, before a 100 MB video goes to storage; re-checked under the lock.
+    const product = await this.prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) throw new NotFoundException('Product not found');
+    this.assertGalleryRoom(await this.prisma.productMedia.count({ where: { productId } }), files.length);
 
-    if (type === 'photo' && existingPhotos + files.length > 10) {
-      throw new BadRequestException(`Maximum 10 photos per product. Currently: ${existingPhotos}`);
-    }
-    if (type === 'video' && existingVideos + files.length > 1) {
-      throw new BadRequestException('Maximum 1 video per product');
-    }
+    const stored: { key: string; thumbnailKey?: string; url: string }[] = [];
+    try {
+      for (const [i, file] of files.entries()) {
+        stored.push(
+          kinds[i] === 'photo'
+            ? await this.storage.uploadImage(file, `products/${productId}`)
+            : await this.storage.uploadVideo(file, `products/${productId}`),
+        );
+      }
 
-    const results: object[] = [];
-    for (const file of files) {
-      const uploadResult =
-        type === 'photo'
-          ? await this.storage.uploadImage(file, `products/${productId}`)
-          : await this.storage.uploadVideo(file, `products/${productId}`);
+      return await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "products" WHERE "id" = ${productId} FOR UPDATE`;
+        if (locked.length === 0) throw new NotFoundException('Product not found');
+        const existing = await tx.productMedia.findMany({ where: { productId }, select: { sortOrder: true } });
+        this.assertGalleryRoom(existing.length, files.length);
 
-      const media = await this.prisma.productMedia.create({
-        data: {
-          productId,
-          url: uploadResult.url,
-          type,
-          sortOrder: existingPhotos + results.length,
-        },
+        // After the last item, not after the count: a deleted item leaves a gap.
+        let nextSortOrder = existing.reduce((max, m) => Math.max(max, m.sortOrder + 1), 0);
+        const results: ProductMediaItem[] = [];
+        for (const [i, object] of stored.entries()) {
+          const media = await tx.productMedia.create({
+            data: { productId, url: object.url, type: kinds[i], sortOrder: nextSortOrder++ },
+          });
+          results.push({ id: media.id, url: media.url, type: kinds[i], sortOrder: media.sortOrder });
+        }
+        return results;
       });
-      results.push(media);
+    } catch (err) {
+      // No row points at these objects: remove them rather than leave orphans.
+      const keys = stored.flatMap((o) => (o.thumbnailKey ? [o.key, o.thumbnailKey] : [o.key]));
+      await Promise.all(keys.map((key) => this.storage.deleteFile(key).catch(() => undefined)));
+      throw err;
     }
+  }
 
-    return results;
+  private mediaKindOf(file: Express.Multer.File, only?: ProductMediaKind): ProductMediaKind {
+    const kind = productMediaKind(file.mimetype);
+    if (!kind || (only && kind !== only)) {
+      throw new BadRequestException(
+        `${file.originalname}: ${file.mimetype} is not a supported ${only ?? 'photo or video'} type`,
+      );
+    }
+    if (file.size > productMediaMaxBytes(kind)) {
+      throw new BadRequestException(
+        `${file.originalname} is larger than ${productMediaMaxBytes(kind) / 1024 / 1024} MB`,
+      );
+    }
+    return kind;
+  }
+
+  private assertGalleryRoom(existing: number, adding: number): void {
+    if (existing + adding > PRODUCT_MEDIA_MAX) {
+      throw new BadRequestException(
+        `A product holds at most ${PRODUCT_MEDIA_MAX} photos and videos. It has ${existing}.`,
+      );
+    }
   }
 
   // ─── Delete media ───

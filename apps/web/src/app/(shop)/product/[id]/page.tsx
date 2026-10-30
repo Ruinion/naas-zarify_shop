@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { ChevronLeft, ChevronRight, ShoppingCart, Plus, Minus } from 'lucide-react';
 import { Button } from '@zarify/ui';
 import { QuantityInput } from '@/components/ui/quantity-input';
@@ -21,6 +20,7 @@ import {
 } from '@zarify/shared-types';
 import { useI18n } from '@/lib/i18n';
 import { ProductMobile } from '@/components/product/ProductMobile';
+import { MediaSlide, MediaThumb, sortedMedia } from '@/components/product/ProductMedia';
 import { RatingSummary } from '@/components/rating/RatingStars';
 import { useShell } from '@/components/shell/ShellProvider';
 
@@ -154,7 +154,7 @@ function ProductDesktop({ id }: { id: string }) {
     }
   };
 
-  const mediaItems = product.media.map((m) => m.url);
+  const mediaItems = sortedMedia(product.media);
   const totalMedia = mediaItems.length;
 
   const effectivePrice =
@@ -209,15 +209,16 @@ function ProductDesktop({ id }: { id: string }) {
         {/* LEFT — media gallery + characteristics */}
         <div className="space-y-4">
 
-          {/* Main photo */}
+          {/* Main photo or video */}
           <div className="relative aspect-square overflow-hidden rounded-2xl border border-primary/10 bg-surface-deep">
             {mediaItems[activeMedia] ? (
-              <Image
-                src={mediaItems[activeMedia]}
+              <MediaSlide
+                key={mediaItems[activeMedia].id}
+                item={mediaItems[activeMedia]}
                 alt={product.name}
-                fill
-                className="object-cover"
+                sizes="(min-width: 768px) 50vw, 100vw"
                 priority
+                active
               />
             ) : (
               <div className="flex h-full items-center justify-center text-cream/15">
@@ -243,7 +244,8 @@ function ProductDesktop({ id }: { id: string }) {
               </button>
             )}
             {totalMedia > 1 && (
-              <div className="absolute bottom-3 right-3 rounded-full bg-surface/80 px-2 py-0.5 text-xs text-cream/40 backdrop-blur-sm tabular-nums">
+              // Over a video the counter moves up, clear of the player's controls.
+              <div className={`pointer-events-none absolute ${mediaItems[activeMedia]?.type === 'video' ? 'top-3' : 'bottom-3'} right-3 rounded-full bg-surface/80 px-2 py-0.5 text-xs text-cream/40 backdrop-blur-sm tabular-nums`}>
                 {activeMedia + 1} / {totalMedia}
               </div>
             )}
@@ -252,15 +254,15 @@ function ProductDesktop({ id }: { id: string }) {
           {/* Thumbnail strip */}
           {totalMedia > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {mediaItems.map((img, i) => (
+              {mediaItems.map((item, i) => (
                 <button
-                  key={i}
+                  key={item.id}
                   onClick={() => setActiveMedia(i)}
                   className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
                     activeMedia === i ? 'border-primary' : 'border-primary/10 hover:border-primary/30'
                   }`}
                 >
-                  <Image src={img} alt="" fill className="object-cover" />
+                  <MediaThumb item={item} sizes="64px" />
                 </button>
               ))}
             </div>

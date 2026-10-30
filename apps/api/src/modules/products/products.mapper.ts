@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { productRating } from '@zarify/shared-types';
+import { firstPhotoUrl, productRating } from '@zarify/shared-types';
 import type {
   ContentLang,
   PriceTierItem,
@@ -98,7 +98,9 @@ export function toProductListItem(p: ProductListRow, lang: ContentLang): Product
     sku: p.sku,
     basePrice: Number(p.basePrice),
     minOrderQty: p.minOrderQty,
-    thumbnailUrl: p.media[0]?.url ?? null,
+    // The first photo of whatever media the caller loaded: list queries load
+    // only that one, the detail query the whole gallery (videos included).
+    thumbnailUrl: firstPhotoUrl(p.media),
     stock: p.stock,
     // Prisma's `$Enums.ProductStatus` is structurally identical to the
     // shared-types enum but nominally distinct — cast to bridge.

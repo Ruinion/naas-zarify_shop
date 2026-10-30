@@ -166,15 +166,20 @@ describe('mapDetail', () => {
     ]);
   });
 
-  it('filters out video media', () => {
+  it('keeps videos out of images (cards need a photo) but in the gallery media, in order', () => {
     const detail = makeDetailWire({
       media: [
-        { id: 'v1', url: 'https://cdn/clip.mp4', type: 'video', sortOrder: 0 },
         { id: 'm1', url: 'https://cdn/1.jpg', type: 'photo', sortOrder: 1 },
+        { id: 'v1', url: 'https://cdn/clip.mp4', type: 'video', sortOrder: 0 },
       ],
     });
 
-    expect(mapDetail(detail).images).toEqual(['https://cdn/1.jpg']);
+    const product = mapDetail(detail);
+    expect(product.images).toEqual(['https://cdn/1.jpg']);
+    expect(product.media).toEqual([
+      { url: 'https://cdn/clip.mp4', type: 'video' },
+      { url: 'https://cdn/1.jpg', type: 'photo' },
+    ]);
   });
 
   it('falls back to thumbnailUrl when there are no photos', () => {

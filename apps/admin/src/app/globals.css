@@ -149,7 +149,7 @@ body {
 .price-currency {
   font-size: 14px;
   font-weight: 300;
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 
 .price-range {
@@ -162,7 +162,7 @@ body {
   color: var(--price-original);
   text-decoration: line-through;
   font-size: 13px;
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }
 
 .price-per-unit {
@@ -194,7 +194,7 @@ body {
 .tier-table th {
   background: #151210;
   padding: 6px 12px;
-  text-align: left;
+  text-align: start;
   font-weight: 500;
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-light);
@@ -362,7 +362,7 @@ body {
 .chat-time {
   font-size: 10px;
   opacity: 0.7;
-  text-align: right;
+  text-align: end;
   margin-top: 2px;
 }
 
@@ -482,3 +482,11 @@ html[data-theme='light'] .ant-tag-gold {
 .text-muted { color: var(--text-tertiary); }
 .font-bold { font-weight: 600; }
 .font-mono { font-family: 'SF Mono', 'Consolas', monospace; }
+
+/* Persian (dir=rtl): letter spacing is applied between every glyph and breaks
+   the cursive joining of Persian script, so tracking is off — inline styles too. */
+html[lang='fa'] * { letter-spacing: 0 !important; }
+
+/* Our own direction icons (back/next arrows, month steps) point the other way in
+   Persian. Antd mirrors the icons inside its own components itself. */
+html[dir='rtl'] .rtl-mirror { transform: scaleX(-1); }

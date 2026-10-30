@@ -313,7 +313,7 @@ export default function TranslationsPage() {
       title: t('common.actions'),
       key: 'actions',
       width: 150,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (_: unknown, item: QueueItem) => {
         const key = rowKeyOf(item);
         const dirty = drafts[key] !== undefined && drafts[key] !== (item.translated ?? '');

@@ -123,7 +123,7 @@ export default function DashboardPage() {
       title: 'Продано, шт',
       dataIndex: 'totalSold',
       width: 110,
-      align: 'right' as const,
+      align: 'end' as const,
       render: (v: number) => fmtNum(v),
     },
     {

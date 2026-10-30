@@ -10,6 +10,8 @@ export * from './account-deletion';
 export * from './order-qty';
 export * from './variant-options';
 export * from './characteristic-text';
+export * from './product-media';
+export * from './banner';
 export * from './legal';
 
 // ─── Enums ───

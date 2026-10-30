@@ -21,9 +21,7 @@ export interface DeliveryData {
   rates: DeliveryRateDto[];
 }
 
-/** `{n}`-style placeholders; the admin i18n has no interpolation of its own. */
-export const fill = (template: string, values: Record<string, string | number>): string =>
-  Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), template);
+export { fill } from '@/lib/i18n';
 
 // ─── CSV (one row per rate; names, not ids, so it can be edited in Excel) ───
 

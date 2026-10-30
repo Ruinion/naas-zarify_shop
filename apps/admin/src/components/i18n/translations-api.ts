@@ -207,9 +207,12 @@ export function isProviderUnavailable(error: unknown): boolean {
   return (error as { response?: { status?: number } })?.response?.status === 503;
 }
 
-/** Keywords travel as a comma-separated string in the UI, as on the product form. */
+/**
+ * Keywords travel as a comma-separated string in the UI, as on the product
+ * form. The Persian comma «،» (what a Persian keyboard types) separates too.
+ */
 export function splitKeywords(value: string): string[] {
-  return value.split(',').map((k) => k.trim()).filter(Boolean);
+  return value.split(/[,،]/).map((k) => k.trim()).filter(Boolean);
 }
 
 export function joinKeywords(values: string[] | undefined): string {

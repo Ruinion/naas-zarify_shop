@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import type { ProductVariantItem } from '@zarify/shared-types';
 import { apiGet, apiDelete, labelledApiError } from '@/lib/api';
 import { colors } from '@/theme';
-import { useAdminI18n } from '@/lib/i18n';
+import { useAdminI18n, flowArrow } from '@/lib/i18n';
 
 type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
 
@@ -55,7 +55,7 @@ interface Category {
 export default function ProductsPage() {
   const router = useRouter();
   const { message } = App.useApp();
-  const { t } = useAdminI18n();
+  const { t, dir } = useAdminI18n();
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,7 +178,7 @@ export default function ProductsPage() {
       }}>
         <span style={{ width: EXPAND_COL_W, flexShrink: 0 }} />
         {/* Артикул — 160px */}
-        <span style={{ width: 160, flexShrink: 0, paddingRight: 8 }}>
+        <span style={{ width: 160, flexShrink: 0, paddingInlineEnd: 8 }}>
           <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-tertiary)' }}>{variant.sku}</span>
         </span>
         {/* Thumbnail — 60px */}
@@ -191,15 +191,15 @@ export default function ProductsPage() {
           )}
         </span>
         {/* Товар — flex */}
-        <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)', paddingRight: 8 }}>{label || '—'}</span>
+        <span style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)', paddingInlineEnd: 8 }}>{label || '—'}</span>
         {/* Категория gap — 180px */}
         <span style={{ width: 180, flexShrink: 0 }} />
         {/* Вариантов gap — 90px */}
         <span style={{ width: 90, flexShrink: 0 }} />
         {/* Цена — 150px */}
-        <span style={{ width: 150, flexShrink: 0, paddingRight: 8 }}>{priceCell}</span>
+        <span style={{ width: 150, flexShrink: 0, paddingInlineEnd: 8 }}>{priceCell}</span>
         {/* Мин. партия — 150px */}
-        <span style={{ width: 150, flexShrink: 0, paddingRight: 8 }}>{moqCell}</span>
+        <span style={{ width: 150, flexShrink: 0, paddingInlineEnd: 8 }}>{moqCell}</span>
         {/* Статус — 110px */}
         <span style={{ width: 110, flexShrink: 0 }}>
           <Tag color={statusMeta.color} style={{ margin: 0 }}>{t(statusMeta.key)}</Tag>
@@ -220,7 +220,7 @@ export default function ProductsPage() {
       return <div style={{ padding: '6px 16px', color: 'var(--text-tertiary)', fontSize: 13 }}>Нет вариантов</div>;
     }
     return (
-      <div style={{ borderTop: '1px solid var(--border-light)', borderLeft: '3px solid #91caff', marginLeft: -8, paddingLeft: 8 }}>
+      <div style={{ borderTop: '1px solid var(--border-light)', borderInlineStart: '3px solid #91caff', marginInlineStart: -8, paddingInlineStart: 8 }}>
         {variants.map((v, i) => (
           <VariantRow key={v.id} variant={v} product={product} isLast={i === variants.length - 1} />
         ))}
@@ -264,7 +264,7 @@ export default function ProductsPage() {
       render: (_: unknown, r: ProductListItem) => (
         <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
           {r.categoryName && r.subcategoryName && r.subSubcategoryName
-            ? `${r.categoryName} → ${r.subcategoryName} → ${r.subSubcategoryName}`
+            ? `${r.categoryName} ${flowArrow(dir)} ${r.subcategoryName} ${flowArrow(dir)} ${r.subSubcategoryName}`
             : r.categoryName ?? '—'}
         </span>
       ),
@@ -286,12 +286,12 @@ export default function ProductsPage() {
         return (
           <div>
             <div style={{ lineHeight: 1.6 }}>
-              {max && <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginRight: 4 }}>от</span>}
+              {max && <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>от</span>}
               <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{min}</span>
             </div>
             {max && (
               <div style={{ lineHeight: 1.6 }}>
-                <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginRight: 4 }}>до</span>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>до</span>
                 <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{max}</span>
               </div>
             )}
