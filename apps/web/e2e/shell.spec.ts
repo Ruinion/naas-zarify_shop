@@ -111,6 +111,43 @@ test.describe('phone app shell', () => {
     await expect(track).toBeHidden();
   });
 
+  test('the «Написать» button rides above the tab bar and offers the chat and the messengers', async ({ page }) => {
+    await page.goto('/');
+    const button = page.getByTestId('contact-button');
+    await expect(button).toBeVisible();
+    const buttonBox = await button.boundingBox();
+    const barBox = await tabBar(page).boundingBox();
+    expect(buttonBox && barBox && buttonBox.y + buttonBox.height <= barBox.y).toBeTruthy();
+
+    await button.click();
+    const sheet = page.getByTestId('contact-sheet');
+    await expect(sheet.getByRole('link', { name: /Чат с менеджером/ })).toHaveAttribute('href', '/chat');
+    await expect(sheet.getByRole('link', { name: /Telegram/ })).toHaveAttribute('href', 'https://t.me/naas_zarify');
+    await expect(sheet.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/79991234567\?text=/);
+    // WeChat opens no chat from a link: the ID to copy and the QR code.
+    await expect(sheet.getByTestId('contact-wechat')).toContainText('naas-zarify');
+    await expect(sheet.getByRole('img', { name: 'QR-код WeChat' })).toBeVisible();
+  });
+
+  test('the «Написать» button stays off the chat and checkout, and out of the way while typing', async ({ page }) => {
+    await page.goto('/chat');
+    await expect(page.getByTestId('tab-bar')).toBeVisible();
+    await expect(page.getByTestId('contact-button')).toHaveCount(0);
+
+    await signIn(page);
+    await page.goto('/checkout/address');
+    await expect(page.getByRole('radio').first()).toBeVisible();
+    await expect(page.getByTestId('contact-button')).toHaveCount(0);
+
+    // On the Home tab it steps aside while the search field has the keyboard.
+    await page.goto('/');
+    await expect(page.getByTestId('contact-button')).toBeVisible();
+    await page.getByRole('searchbox').focus();
+    await expect(page.getByTestId('contact-button')).toHaveCount(0);
+    await page.getByRole('searchbox').blur();
+    await expect(page.getByTestId('contact-button')).toBeVisible();
+  });
+
   test('the variant list shows only the variants that can be ordered', async ({ page }) => {
     // p3's size axis lists 30 sizes; only 37 and 38 are orderable (39 is hidden).
     await page.goto('/product/p3');
@@ -237,6 +274,14 @@ test.describe('desktop storefront', () => {
     await useLocale(page, 'es');
     await page.goto('/');
     await expect(page.getByTestId('home-banners').locator('[aria-roledescription="slide"]')).toHaveCount(2);
+  });
+
+  test('on a product page, WhatsApp opens with that product in the first message', async ({ page }) => {
+    await page.goto('/product/p1');
+    await page.getByTestId('contact-button').click();
+    const whatsapp = page.getByTestId('contact-sheet').getByRole('link', { name: /WhatsApp/ });
+    const href = await whatsapp.getAttribute('href');
+    expect(decodeURIComponent(href?.split('?text=')[1] ?? '')).toContain('/product/p1');
   });
 
   test('the variant matrix lists only the sizes that can be ordered', async ({ page }) => {

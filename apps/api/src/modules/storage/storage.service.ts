@@ -34,7 +34,7 @@ const MAX_IMAGE_SIZE = productMediaMaxBytes('photo'); // 10 MB
 const MAX_VIDEO_SIZE = productMediaMaxBytes('video'); // 100 MB
 const THUMBNAIL_WIDTH = 300;
 const FULL_WIDTH = 1200;
-const BANNER_MAX_WIDTH = 1920;
+const PICTURE_MAX_WIDTH = 1920;
 const PRESIGNED_URL_EXPIRY = 3600; // 1 hour
 
 @Injectable()
@@ -127,23 +127,28 @@ export class StorageService {
     };
   }
 
-  // ─── Upload banner picture (wide, re-encoded to WebP) ───
+  // ─── Upload a store picture (banners, the WeChat QR; re-encoded to WebP) ───
 
   /**
    * Banners are drawn up to 1920 px wide on desktop (twice that on a retina
-   * screen would cost every visitor megabytes), so they are capped at
-   * BANNER_MAX_WIDTH, not product photos' 1200. Re-encoding also drops
-   * metadata and refuses a file that only claims to be an image.
+   * screen would cost every visitor megabytes), so pictures are capped at
+   * PICTURE_MAX_WIDTH, not product photos' 1200. Re-encoding also drops
+   * metadata and refuses a file that only claims to be an image. `lossless`
+   * keeps hard edges exact — a QR code blurred by compression may not scan.
    */
-  async uploadBannerImage(file: Express.Multer.File, folder: string): Promise<UploadResult> {
+  async uploadPicture(
+    file: Express.Multer.File,
+    folder: string,
+    { lossless = false }: { lossless?: boolean } = {},
+  ): Promise<UploadResult> {
     this.validateFile(file, [...BANNER_IMAGE_TYPES], BANNER_IMAGE_MAX_BYTES);
 
     let buffer: Buffer;
     try {
       buffer = await sharp(file.buffer)
         .rotate()
-        .resize(BANNER_MAX_WIDTH, null, { withoutEnlargement: true })
-        .webp({ quality: 85 })
+        .resize(PICTURE_MAX_WIDTH, null, { withoutEnlargement: true })
+        .webp(lossless ? { lossless: true } : { quality: 85 })
         .toBuffer();
     } catch {
       throw new BadRequestException('The file is not a readable image');
@@ -151,7 +156,7 @@ export class StorageService {
 
     const key = `${folder}/${crypto.randomUUID()}.webp`;
     await this.putObject(key, buffer, 'image/webp');
-    this.logger.log(`Banner image uploaded: ${key}`);
+    this.logger.log(`Picture uploaded: ${key}`);
 
     return { key, url: this.getPublicUrl(key) };
   }

@@ -722,6 +722,24 @@ model PaymentSettings {
   @@map("payment_settings")
 }
 
+// ─── Contacts: the messengers behind the storefronts' «Написать» button ───
+
+/// Singleton (id = 1), OWNER-editable; a missing row = nothing filled in.
+/// Canonical values only (shared-types/contacts.ts); null = not offered.
+model ContactSettings {
+  id          Int      @id @default(1)
+  // A username without @, or a phone "+79991234567".
+  telegram    String?
+  // A phone "+79991234567".
+  whatsapp    String?
+  // A WeChat ID or a phone; buyers copy it or scan the QR picture.
+  wechatId    String?  @map("wechat_id")
+  wechatQrUrl String?  @map("wechat_qr_url")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("contact_settings")
+}
+
 // ─── Delivery: warehouses × destination zones × transport ───
 //
 // A product ships from the warehouses it is assigned to, or from the default

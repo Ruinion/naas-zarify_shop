@@ -4,6 +4,7 @@ import {
   changePasswordProblem,
   type AccountDeletionFailure,
   type ChangePasswordDto,
+  type ContactChannels,
   type HomeBanner,
   type PasswordChangeProblem,
 } from '@zarify/shared-types';
@@ -304,6 +305,14 @@ export const categoriesApi = {
   list: async (): Promise<Category[]> => {
     const res = await api.get<Category[]>('/categories');
     return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
+export const contactsApi = {
+  /** The messengers behind the «Написать» button; empty ones are null. */
+  get: async (): Promise<ContactChannels> => {
+    const res = await api.get<ContactChannels>('/contacts');
+    return res.data;
   },
 };
 

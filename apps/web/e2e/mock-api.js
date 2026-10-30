@@ -247,6 +247,11 @@ http.createServer(async (req, res) => {
     return send(res, 200, { deleted: true, ordersKept: 0 });
   }
   if (p === '/categories') return send(res, 200, categories);
+  if (p === '/contacts') {
+    return send(res, 200, {
+      telegram: 'naas_zarify', whatsapp: '+79991234567', wechatId: 'naas-zarify', wechatQrUrl: IMG('wechat-qr', 300, 300),
+    });
+  }
   if (p === '/banners') {
     const lang = String(req.headers['accept-language'] || 'ru').split(/[-,;]/)[0];
     const live = banners.filter((b) => b.languages.length === 0 || b.languages.includes(lang));

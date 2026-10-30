@@ -24,6 +24,7 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { ContactsModule } from './modules/contacts/contacts.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CurrencyModule } from './modules/currency/currency.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
@@ -99,6 +100,7 @@ import { RatingsModule } from './modules/ratings/ratings.module';
     OrdersModule,
     PaymentsModule,
     ChatModule,
+    ContactsModule,
     CurrencyModule,
     DashboardModule,
     UsersModule,

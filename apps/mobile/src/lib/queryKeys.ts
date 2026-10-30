@@ -52,6 +52,8 @@ export const queryKeys = {
   // Payloads below carry no catalog text — ids, amounts, addresses and the
   // buyer's own input — so they survive a language switch untouched.
   me: () => ['me'] as const,
+  /** The «Написать» messengers: store-wide, the same in every language. */
+  contacts: () => ['contacts'] as const,
   addresses: () => ['addresses'] as const,
   orders: () => ['orders'] as const,
   order: (id: string | undefined) => ['order', id] as const,

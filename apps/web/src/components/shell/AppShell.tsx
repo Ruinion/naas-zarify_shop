@@ -7,6 +7,7 @@ import { isPrivatePath } from '@/lib/site';
 import { useCheckoutStore } from '@/store/checkout';
 import { useFavoritesStore } from '@/store/favorites';
 import { useSearchStore } from '@/store/search';
+import { ContactButton, isContactButtonShown } from '@/components/contact/ContactButton';
 import { BottomTabBar, isTabRoute } from './BottomTabBar';
 
 /**
@@ -70,14 +71,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Account, cart, checkout, chat and sign-in screens hold the buyer's
           personal data: Metrica's session recordings (Webvisor) show them
           masked (ym-hide-content), as the privacy policy §4.7 promises. */}
+      {/* Where the floating «Написать» button shows, the page ends with room
+          for it, so it never sits on the last card's buttons or a form's submit. */}
       <main
         className={cn(
-          'flex flex-1 flex-col pb-[var(--shell-bottom-inset)] md:block md:pb-0',
+          'flex flex-1 flex-col md:block',
+          isContactButtonShown(pathname ?? '/')
+            ? 'pb-[calc(var(--shell-bottom-inset)+72px)] md:pb-20'
+            : 'pb-[var(--shell-bottom-inset)] md:pb-0',
           isPrivatePath(pathname) && 'ym-hide-content',
         )}
       >
         {children}
       </main>
+      <ContactButton />
       {tabRoot ? <BottomTabBar /> : null}
     </>
   );

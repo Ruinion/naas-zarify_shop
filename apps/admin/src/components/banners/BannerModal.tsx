@@ -85,7 +85,12 @@ export function BannerModal({ open, banner, categories, onClose, onSaved }: Bann
   }, [open, banner, form]);
 
   const submit = async () => {
-    const values = await form.validateFields();
+    let values: BannerFormValues;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return; // the form shows what is wrong
+    }
     if (!banner && !image) {
       message.warning(t('banners.imageRequired'));
       return;

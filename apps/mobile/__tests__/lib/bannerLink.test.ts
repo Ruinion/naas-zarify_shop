@@ -1,3 +1,4 @@
+import '../helpers/disable-expo-lazy-fetch';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { bannerTarget, openBannerTarget } from '@/lib/bannerLink';

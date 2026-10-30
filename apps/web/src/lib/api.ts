@@ -20,6 +20,7 @@ import type {
   ChatMessageView,
   ChatThread,
   CompanyLookupResponse,
+  ContactChannels,
   Country,
   HomeBanner,
   CreatedPayment,
@@ -362,6 +363,14 @@ export const categoriesApi = {
   list: async (): Promise<CategoryItem[]> => {
     const res = await api.get<CategoryItem[]>('/categories');
     return Array.isArray(res.data) ? res.data : [];
+  },
+};
+
+export const contactsApi = {
+  /** The messengers behind the «Написать» button; empty ones are null. */
+  get: async (): Promise<ContactChannels> => {
+    const res = await api.get<ContactChannels>('/contacts');
+    return res.data;
   },
 };
 

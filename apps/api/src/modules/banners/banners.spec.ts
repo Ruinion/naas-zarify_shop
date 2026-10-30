@@ -117,7 +117,7 @@ describe('BannersService', () => {
   let prisma: {
     banner: { findMany: jest.Mock; findUnique: jest.Mock; create: jest.Mock; update: jest.Mock; delete: jest.Mock };
   };
-  let storage: { uploadBannerImage: jest.Mock; deleteFile: jest.Mock; keyFromUrl: jest.Mock };
+  let storage: { uploadPicture: jest.Mock; deleteFile: jest.Mock; keyFromUrl: jest.Mock };
 
   const existing = {
     id: 'b1',
@@ -143,7 +143,7 @@ describe('BannersService', () => {
       },
     };
     storage = {
-      uploadBannerImage: jest.fn(async (f: Express.Multer.File) => ({
+      uploadPicture: jest.fn(async (f: Express.Multer.File) => ({
         key: `banners/${f.originalname}`,
         url: `${CDN}/banners/${f.originalname}`,
       })),
@@ -203,7 +203,7 @@ describe('BannersService', () => {
   });
 
   test('a phone picture that fails to store takes the desktop one with it', async () => {
-    storage.uploadBannerImage
+    storage.uploadPicture
       .mockImplementationOnce(async () => ({ key: 'banners/wide.webp', url: `${CDN}/banners/wide.webp` }))
       .mockRejectedValueOnce(new BadRequestException('not an image'));
     await expect(
@@ -219,7 +219,7 @@ describe('BannersService', () => {
     ).rejects.toThrow(BadRequestException);
     // The saved banner starts on 1 November.
     await expect(service.update('b1', { endsAt: '2026-10-31T00:00:00Z' }, {})).rejects.toThrow(BadRequestException);
-    expect(storage.uploadBannerImage).not.toHaveBeenCalled();
+    expect(storage.uploadPicture).not.toHaveBeenCalled();
   });
 
   test('a replaced picture is deleted once the row points at the new one', async () => {

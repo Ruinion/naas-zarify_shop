@@ -145,8 +145,8 @@ export class BannersService {
   private async storeImages(image?: Express.Multer.File, mobile?: Express.Multer.File): Promise<StoredImages> {
     const stored: StoredImages = {};
     try {
-      if (image) stored.image = await this.storage.uploadBannerImage(image, FOLDER);
-      if (mobile) stored.mobile = await this.storage.uploadBannerImage(mobile, FOLDER);
+      if (image) stored.image = await this.storage.uploadPicture(image, FOLDER);
+      if (mobile) stored.mobile = await this.storage.uploadPicture(mobile, FOLDER);
       return stored;
     } catch (err) {
       await this.discard([stored.image?.url]);

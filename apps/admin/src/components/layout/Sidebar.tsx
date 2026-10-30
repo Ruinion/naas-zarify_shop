@@ -5,6 +5,7 @@ import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
   FilterOutlined, TeamOutlined, TranslationOutlined, WalletOutlined, PictureOutlined,
+  CustomerServiceOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -41,6 +42,7 @@ export default function Sidebar() {
     { key: '/payments',   icon: <WalletOutlined />,       label: t('nav.payments') },
     ...(isOwner ? [
       { key: '/currency', icon: <SwapOutlined />, label: t('nav.currencies') },
+      { key: '/contacts', icon: <CustomerServiceOutlined />, label: t('nav.contacts') },
     ] : []),
   ];
 

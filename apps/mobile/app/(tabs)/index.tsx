@@ -26,6 +26,7 @@ import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/curren
 import { useFavoritesStore } from '@/store/favorites';
 import { useNotificationsStore } from '@/store/notifications';
 import { useSearchStore } from '@/store/search';
+import { ContactButton } from '@/components/ContactButton';
 import { HomeBanners } from '@/components/HomeBanners';
 import { ProductCard } from '@/components/ProductCard';
 import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
@@ -343,6 +344,9 @@ export default function HomeScreen() {
         )}
       />
 
+      {/* Off while typing a search: it would float over the recent-searches panel. */}
+      {focused ? null : <ContactButton />}
+
       <LanguageSheet visible={languageOpen} onClose={() => setLanguageOpen(false)} />
       <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
 
@@ -572,7 +576,8 @@ const styles = StyleSheet.create({
   // every card (including a lone card in the last row) gets the same width.
   grid: { flex: 1 },
   headerLayer: { zIndex: 20 },
-  list: { paddingHorizontal: 5, paddingBottom: 24 },
+  // The bottom room keeps the last row clear of the floating «Написать» button.
+  list: { paddingHorizontal: 5, paddingBottom: 88 },
   listEmpty: { flexGrow: 1 },
   cardWrap: { width: '50%', padding: 5 },
   emptyText: { fontSize: 16, fontFamily: FONTS.serifSemiBold, color: COLORS.creamDim, marginTop: 6 },
