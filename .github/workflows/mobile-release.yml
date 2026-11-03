@@ -1,10 +1,12 @@
-name: Mobile release (Android, RuStore)
+name: Mobile release (Android, RuStore + Google Play)
 
-# Builds the signed Android APK of apps/mobile against the production API
-# and keeps it as a run artifact; optionally uploads it to RuStore as a draft
-# or straight into moderation (updates only: the first version of the app is
-# uploaded by hand in the RuStore Console, see
-# docs/plans/2026-10-12-rustore-release.md).
+# Builds the signed Android APK (RuStore) and App Bundle (Google Play) of
+# apps/mobile against the production API and keeps both as run artifacts;
+# optionally uploads the APK to RuStore as a draft or straight into
+# moderation (updates only: the first version of the app is uploaded by hand
+# in the RuStore Console, see docs/plans/2026-10-12-rustore-release.md).
+# The AAB goes to the Play Console by hand: Play App Signing re-signs it with
+# Google's app signing key, our keystore is the upload key.
 #
 # Secrets (GitHub environment `production`): ANDROID_KEYSTORE_BASE64,
 # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
@@ -121,7 +123,18 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - name: Name and verify the APK
+      # Google Play only accepts App Bundles for new apps.
+      - name: Build the signed release App Bundle
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:bundleRelease --no-daemon
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Name and verify the APK and AAB
         id: apk
         run: |
           src=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
@@ -129,6 +142,16 @@ jobs:
           cp "$src" "$out"
           echo "path=$out" >> "$GITHUB_OUTPUT"
           ls -l "$out"
+          aab="naas-zarify-${{ inputs.version_name }}-${{ steps.version.outputs.code }}.aab"
+          cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$aab"
+          echo "aab=$aab" >> "$GITHUB_OUTPUT"
+          ls -l "$aab"
+          # Bundles carry a JAR (v1) signature, which keytool can read.
+          keytool -printcert -jarfile "$aab" | tee /tmp/aab-signer.txt
+          grep -q 'Owner: CN=Naas-Zarify' /tmp/aab-signer.txt || {
+            echo "AAB is not signed by the Naas-Zarify upload key" >&2
+            exit 1
+          }
           # The signer must be our upload key, never the debug key. keytool
           # only reads v1 JAR signatures; Android signs with v2/v3, so apksigner.
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
@@ -141,6 +164,8 @@ jobs:
           # Permissions the app does not use and RuStore would ask to justify
           # (blocked in app.config.js); print the rest for the listing.
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          # Google Play enforces a minimum targetSdkVersion.
+          "$aapt2" dump badging "$out" | grep -E '^(package|sdkVersion|targetSdkVersion)' || true
           "$aapt2" dump permissions "$out" | tee /tmp/permissions.txt
           if grep -E 'SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE' /tmp/permissions.txt; then
             echo "APK declares a blocked permission (see app.config.js blockedPermissions)" >&2
@@ -152,6 +177,13 @@ jobs:
         with:
           name: ${{ steps.apk.outputs.path }}
           path: ${{ steps.apk.outputs.path }}
+          retention-days: 30
+
+      - name: Keep the AAB as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.aab }}
+          path: ${{ steps.apk.outputs.aab }}
           retention-days: 30
 
       - name: Upload to RuStore
