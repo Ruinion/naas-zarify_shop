@@ -25,6 +25,11 @@ interface BuyerFilters {
 
 const EMPTY_FILTERS: BuyerFilters = { type: 'ALL', region: 'ALL', name: '', inn: '', phone: '', email: '' };
 
+// The email column's ellipsis makes the buyers table fixed-layout, so the name
+// column, the only one without a width, gets just what the others leave. Below
+// this width the table scrolls sideways instead of squeezing the name.
+const BUYER_TABLE_MIN_WIDTH = 1180;
+
 function getDisplayName(u: AdminUserListItem): string {
   return (u.accountType === 'COMPANY'
     ? (u.companyName || u.fullName || '')
@@ -114,7 +119,7 @@ export default function UsersPage() {
       title: t('users.colType'),
       dataIndex: 'accountType',
       key: 'accountType',
-      width: 110,
+      width: 90,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) => a.accountType.localeCompare(b.accountType),
       render: (type: string) => (
         <Tag color={type === 'COMPANY' ? 'blue' : 'gold'}>
@@ -139,7 +144,7 @@ export default function UsersPage() {
       title: t('regions.colRegion'),
       dataIndex: 'region',
       key: 'region',
-      width: 130,
+      width: 110,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) =>
         (a.region ?? '').localeCompare(b.region ?? ''),
       render: (region: Country | null | undefined) => <CountryTag country={region} />,
@@ -148,7 +153,7 @@ export default function UsersPage() {
       title: t('users.colInn'),
       dataIndex: 'inn',
       key: 'inn',
-      width: 130,
+      width: 120,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) =>
         (a.inn ?? '').localeCompare(b.inn ?? ''),
       render: (inn: string | null) => inn
@@ -159,7 +164,7 @@ export default function UsersPage() {
       title: t('users.colPhone'),
       dataIndex: 'phone',
       key: 'phone',
-      width: 180,
+      width: 150,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) =>
         (a.phone ?? '').localeCompare(b.phone ?? ''),
       render: (phone: string | null) => {
@@ -173,7 +178,7 @@ export default function UsersPage() {
       title: t('users.colEmail'),
       dataIndex: 'email',
       key: 'email',
-      width: 200,
+      width: 150,
       ellipsis: true,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) => a.email.localeCompare(b.email),
       render: (email: string) => (
@@ -340,6 +345,7 @@ export default function UsersPage() {
             loading={loading}
             size="small"
             className="users-table"
+            scroll={{ x: BUYER_TABLE_MIN_WIDTH }}
             pagination={{ pageSize: 20, showSizeChanger: false }}
             rowClassName={(u) => u.isBlocked ? 'row-blocked' : ''}
             onRow={(u) => ({ onClick: () => window.open(`/users/${u.id}`, '_blank'), style: { cursor: 'pointer' } })}
@@ -375,7 +381,6 @@ export default function UsersPage() {
       <style>{`
         .row-blocked td { opacity: 0.5; }
         .users-table .ant-table-thead th { white-space: nowrap; }
-        .users-table .ant-table-tbody tr:hover td { background: var(--bg-hover, #f5f5f5) !important; }
       `}</style>
     </div>
   );
