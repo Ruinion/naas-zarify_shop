@@ -124,6 +124,8 @@ test.describe('phone app shell', () => {
     await expect(sheet.getByRole('link', { name: /Чат с менеджером/ })).toHaveAttribute('href', '/chat');
     await expect(sheet.getByRole('link', { name: /Telegram/ })).toHaveAttribute('href', 'https://t.me/naas_zarify');
     await expect(sheet.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/79991234567\?text=/);
+    // Naming WhatsApp needs Meta's status stated next to it.
+    await expect(sheet.getByTestId('contact-meta-disclaimer')).toContainText('Meta');
     // WeChat opens no chat from a link: the ID to copy and the QR code.
     await expect(sheet.getByTestId('contact-wechat')).toContainText('naas-zarify');
     await expect(sheet.getByRole('img', { name: 'QR-код WeChat' })).toBeVisible();

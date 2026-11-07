@@ -104,9 +104,16 @@ function OptionView({ option, onChat, onOpen, onCopy, copied }: OptionViewProps)
           title="Telegram" note={isolateLTR(option.handle)} onPress={() => onOpen(option.url)} />
       );
     case 'whatsapp':
+      // RuStore moderation (and Russian practice) wants Meta's status stated
+      // wherever WhatsApp is named.
       return (
-        <OptionRow icon="logo-whatsapp" tint="rgba(37, 211, 102, 0.15)" color="#25D366"
-          title="WhatsApp" note={isolateLTR(option.phone)} onPress={() => onOpen(option.url)} />
+        <View>
+          <OptionRow icon="logo-whatsapp" tint="rgba(37, 211, 102, 0.15)" color="#25D366"
+            title="WhatsApp*" note={isolateLTR(option.phone)} onPress={() => onOpen(option.url)} />
+          <Text style={styles.disclaimer} testID="contact-meta-disclaimer">
+            {t('home.contactMetaDisclaimer')}
+          </Text>
+        </View>
       );
     case 'wechat':
       return (
@@ -223,6 +230,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0 },
   title: { fontSize: 15, fontFamily: FONTS.serifSemiBold, color: COLORS.cream },
   note: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  disclaimer: { paddingHorizontal: 20, paddingBottom: 8, fontSize: 11, lineHeight: 15, fontFamily: FONTS.serif, color: COLORS.creamDim },
 
   wechat: { paddingHorizontal: 20, paddingVertical: 12 },
   idBox: {

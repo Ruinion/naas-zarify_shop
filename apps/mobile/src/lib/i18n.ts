@@ -120,6 +120,7 @@ const resources = {
         contactCopied: 'ID copied',
         contactGreeting: 'Hello!',
         contactQrAlt: 'WeChat QR code',
+        contactMetaDisclaimer: '*WhatsApp is owned by Meta, which is recognized as extremist and banned in Russia.',
       },
       product: {
         addToCart: 'Add to Cart',
@@ -607,6 +608,7 @@ const resources = {
         contactCopied: 'ID скопирован',
         contactGreeting: 'Здравствуйте!',
         contactQrAlt: 'QR-код WeChat',
+        contactMetaDisclaimer: '*WhatsApp принадлежит компании Meta, которая признана экстремистской и запрещена на территории РФ.',
       },
       product: {
         addToCart: 'В корзину',
@@ -1094,6 +1096,7 @@ const resources = {
         contactCopied: 'ID kopyalandı',
         contactGreeting: 'Merhaba!',
         contactQrAlt: 'WeChat QR kodu',
+        contactMetaDisclaimer: '*WhatsApp, Rusya’da aşırıcı olarak tanınan ve yasaklanan Meta şirketine aittir.',
       },
       product: {
         addToCart: 'Sepete Ekle',
@@ -1581,6 +1584,7 @@ const resources = {
         contactCopied: 'شناسه کپی شد',
         contactGreeting: 'سلام!',
         contactQrAlt: 'کد QR در WeChat',
+        contactMetaDisclaimer: '*WhatsApp متعلق به شرکت Meta است که در روسیه افراط‌گرا شناخته شده و ممنوع است.',
       },
       product: {
         addToCart: 'افزودن به سبد',
@@ -2068,6 +2072,7 @@ const resources = {
         contactCopied: 'ID copiado',
         contactGreeting: '¡Hola!',
         contactQrAlt: 'Código QR de WeChat',
+        contactMetaDisclaimer: '*WhatsApp pertenece a Meta, empresa reconocida como extremista y prohibida en Rusia.',
       },
       product: {
         addToCart: 'Añadir al carrito',

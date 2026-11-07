@@ -155,10 +155,16 @@ function ContactOptions({
         </OptionLink>
       ) : null}
 
+      {/* Meta's status must be stated wherever WhatsApp is named (RuStore moderation, Russian practice). */}
       {channels?.whatsapp ? (
-        <OptionLink href={whatsappUrl(channels.whatsapp, firstMessage)} external onClick={onDone} icon="logo-whatsapp" iconClass="bg-[#25D366]/15 text-[#25D366]">
-          <OptionText title="WhatsApp" note={isolateLTR(channels.whatsapp)} />
-        </OptionLink>
+        <>
+          <OptionLink href={whatsappUrl(channels.whatsapp, firstMessage)} external onClick={onDone} icon="logo-whatsapp" iconClass="bg-[#25D366]/15 text-[#25D366]">
+            <OptionText title="WhatsApp*" note={isolateLTR(channels.whatsapp)} />
+          </OptionLink>
+          <p className="t-body px-5 pb-2 text-[12px] leading-snug text-cream-dim" data-testid="contact-meta-disclaimer">
+            {t('shell.contactMetaDisclaimer')}
+          </p>
+        </>
       ) : null}
 
       {wechat ? (
