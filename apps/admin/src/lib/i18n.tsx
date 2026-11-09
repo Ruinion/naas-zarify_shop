@@ -211,6 +211,8 @@ const translations = {
       selectValue: 'Select value',
       charMaxWarning: 'Maximum 20 characteristics',
       noCharacteristics: 'No characteristics',
+      variantsAfterSave: 'Save the product first — then you can add variants (size, colour) here.',
+      mediaAfterSave: 'Save the product first — then you can upload photos and videos here.',
     },
     variants: {
       title: 'Variants',
@@ -1010,6 +1012,8 @@ const translations = {
       selectValue: 'Выберите значение',
       charMaxWarning: 'Максимум 20 характеристик',
       noCharacteristics: 'Нет характеристик',
+      variantsAfterSave: 'Сохраните товар — после этого здесь можно будет добавить варианты (размер, цвет).',
+      mediaAfterSave: 'Сохраните товар — после этого здесь можно будет загрузить фото и видео.',
     },
     variants: {
       title: 'Варианты',
@@ -1809,6 +1813,8 @@ const translations = {
       selectValue: 'Değer seçin',
       charMaxWarning: 'Maksimum 20 özellik',
       noCharacteristics: 'Özellik yok',
+      variantsAfterSave: 'Önce ürünü kaydedin — ardından buraya varyant (beden, renk) ekleyebilirsiniz.',
+      mediaAfterSave: 'Önce ürünü kaydedin — ardından buraya fotoğraf ve video yükleyebilirsiniz.',
     },
     variants: {
       title: 'Varyantlar',
@@ -2608,6 +2614,8 @@ const translations = {
       selectValue: 'Seleccione un valor',
       charMaxWarning: 'Máximo 20 características',
       noCharacteristics: 'Sin características',
+      variantsAfterSave: 'Guarde primero el producto; después podrá añadir aquí variantes (talla, color).',
+      mediaAfterSave: 'Guarde primero el producto; después podrá subir aquí fotos y vídeos.',
     },
     variants: {
       title: 'Variantes',
@@ -3407,6 +3415,8 @@ const translations = {
       selectValue: 'انتخاب مقدار',
       charMaxWarning: 'حداکثر 20 مشخصه',
       noCharacteristics: 'بدون مشخصه',
+      variantsAfterSave: 'ابتدا کالا را ذخیره کنید؛ پس از آن می‌توانید گونه‌ها (سایز، رنگ) را اینجا اضافه کنید.',
+      mediaAfterSave: 'ابتدا کالا را ذخیره کنید؛ پس از آن می‌توانید عکس و ویدیو را اینجا بارگذاری کنید.',
     },
     variants: {
       title: 'گونه‌ها',

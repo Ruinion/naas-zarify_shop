@@ -587,14 +587,22 @@ export default function ProductForm({ productId }: ProductFormProps) {
           )}
         </Card>
 
-        {/* ─── Block 4: Variants (edit mode only — needs a saved product) ─── */}
-        {isEdit && productId && (
+        {/* ─── Block 4: Variants (needs a saved product: the API builds variant SKUs from it) ─── */}
+        {isEdit && productId ? (
           <VariantsBlock productId={productId} allChars={allChars} />
+        ) : (
+          <Card title={t('variants.title')} style={{ marginBottom: 24 }}>
+            <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>{t('products.variantsAfterSave')}</span>
+          </Card>
         )}
 
-        {/* ─── Block 5: Photos and videos (edit mode only — needs a saved product) ─── */}
-        {isEdit && productId && (
+        {/* ─── Block 5: Photos and videos (needs a saved product to upload to) ─── */}
+        {isEdit && productId ? (
           <MediaBlock productId={productId} media={media} onChange={setMedia} />
+        ) : (
+          <Card title={t('products.media')} style={{ marginBottom: 24 }}>
+            <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>{t('products.mediaAfterSave')}</span>
+          </Card>
         )}
       </Form>
     </>
