@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/store/toast';
+import { AvatarEditor } from '@/components/profile/AvatarEditor';
 import { FormField, PrimaryButton } from '@/components/shell/FormField';
 import { StackHeader } from '@/components/shell/StackHeader';
 import { StickyFooter } from '@/components/shell/StickyFooter';
@@ -29,13 +30,15 @@ export default function EditProfilePage() {
     if (!isAuthenticated) router.replace('/login');
   }, [isReady, isAuthenticated, router]);
 
-  // Seed the form when the profile arrives.
+  // Seed once when the profile first arrives. Depend on user.id only so an
+  // avatar upload (which refreshes the auth store) does not wipe in-progress edits.
   useEffect(() => {
     if (!user) return;
     setFullName(user.fullName ?? '');
     setCompanyName(user.companyName ?? '');
     setPhone(user.phone ?? '');
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: seed on identity, not every profile refresh
+  }, [user?.id]);
 
   const save = async () => {
     setBusy(true);
@@ -69,9 +72,7 @@ export default function EditProfilePage() {
       <h1 className="t-hero hidden pb-4 text-cream md:block">{t('shell.profileEditProfile')}</h1>
 
       <div className="flex justify-center pb-2 pt-6">
-        <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-primary">
-          <span className="t-strong text-[28px] text-ink">{initial}</span>
-        </div>
+        <AvatarEditor avatarUrl={user?.avatarUrl} initial={initial} size={72} editable />
       </div>
 
       <div className="space-y-4 px-4 pb-6 pt-4">

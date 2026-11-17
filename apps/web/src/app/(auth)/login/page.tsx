@@ -2,22 +2,33 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
 import { Button } from '@zarify/ui';
 import { Input } from '@zarify/ui';
 import { Label } from '@zarify/ui';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@zarify/ui';
 import { useI18n } from '@/lib/i18n';
+import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
+
+function safeReturnTo(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/login') || raw.startsWith('/register')) {
+    return '/catalog';
+  }
+  return raw;
+}
 
 export default function LoginPage() {
   const { t } = useI18n();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.get('returnTo'));
   const login = useAuthStore((s) => s.login);
   const isLoading = useAuthStore((s) => s.isLoading);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -25,7 +36,7 @@ export default function LoginPage() {
     setError('');
     try {
       await login(email, password);
-      router.push('/catalog');
+      router.push(returnTo);
     } catch {
       setError(t('auth.loginError'));
     }
@@ -60,20 +71,37 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">{t('auth.password')}</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="pe-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showPassword}
+                  className="absolute end-0 top-0 flex h-full w-11 items-center justify-center text-cream/50 hover:text-cream"
+                >
+                  <IonIcon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} />
+                </button>
+              </div>
             </div>
           </CardContent>
           <CardFooter className="flex-col gap-4">
             <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
               {isLoading ? t('auth.signingIn') : t('auth.signIn')}
             </Button>
+            <p className="text-sm text-cream/40">
+              <Link href="/forgot-password" className="font-semibold text-primary hover:text-primary-light">
+                {t('auth.forgotPassword')}
+              </Link>
+            </p>
             <p className="text-sm text-cream/40">
               {t('auth.noAccount')}{' '}
               <Link href="/register" className="font-semibold text-primary hover:text-primary-light">

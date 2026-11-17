@@ -43,6 +43,8 @@ enum Country {
   RU
   BY
   TR
+  AF
+  CN
 }
 
 enum Language {
@@ -75,6 +77,8 @@ enum PaymentProvider {
   TEST           // fake hosted checkout, dev/staging only
   BANK_TRANSFER  // invoice paid by bank transfer, confirmed by a manager
   YOOKASSA
+  ALFA_BANK_RU   // Alfa-Bank Russia acquiring (RBS hosted page)
+  ALFA_BANK_BY   // Alfa-Bank Belarus acquiring (RBS hosted page)
 }
 
 enum PaymentPurpose {
@@ -107,6 +111,8 @@ model User {
   fullName    String?  @map("full_name")
   companyName String?  @map("company_name")
   phone       String?  @unique
+  // Public profile picture URL (S3/MinIO); null = letter avatar on clients.
+  avatarUrl   String?  @map("avatar_url")
   inn         String?  // Tax ID: ИНН (Russia) or УНП (Belarus), by `country`
   kpp         String?  // Tax registration reason code
   legalName   String?  @map("legal_name")
@@ -119,6 +125,8 @@ model User {
   companyStatus     String?   @map("company_status")   // ACTIVE, LIQUIDATED… (CompanyStatus)
   companySource     String?   @map("company_source")   // DADATA | BY_MNS; null = typed by the user
   companyVerifiedAt DateTime? @map("company_verified_at") // null = not verified by a register
+  // Soft email verify: null = not confirmed yet; login is never blocked on this.
+  emailVerifiedAt DateTime? @map("email_verified_at")
   language    Language @default(RU)
   currency    Currency @default(RUB)
 
@@ -722,12 +730,13 @@ model PaymentSettings {
   @@map("payment_settings")
 }
 
-// ─── Contacts: the messengers behind the storefronts' «Написать» button ───
+// ─── Contacts: chat messengers + public social networks for buyers ───
 
 /// Singleton (id = 1), OWNER-editable; a missing row = nothing filled in.
 /// Canonical values only (shared-types/contacts.ts); null = not offered.
 model ContactSettings {
   id          Int      @id @default(1)
+  // Chat messengers (Telegram DM, WhatsApp, WeChat).
   // A username without @, or a phone "+79991234567".
   telegram    String?
   // A phone "+79991234567".
@@ -735,6 +744,11 @@ model ContactSettings {
   // A WeChat ID or a phone; buyers copy it or scan the QR picture.
   wechatId    String?  @map("wechat_id")
   wechatQrUrl String?  @map("wechat_qr_url")
+  // Public social badges («Наши соцсети»): handles / page slugs, no @.
+  instagram        String?
+  facebook         String?
+  telegramChannel  String?  @map("telegram_channel")
+  vkontakte        String?
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("contact_settings")

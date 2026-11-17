@@ -26,7 +26,7 @@ async function main() {
 
   const manager = await prisma.user.upsert({
     where: { email: 'manager@zarify.test' },
-    update: {},
+    update: { managedCountries: [Country.RU, Country.BY, Country.TR] },
     create: {
       email: 'manager@zarify.test',
       password: passwordHash,
@@ -34,6 +34,7 @@ async function main() {
       fullName: 'Анна Сидорова',
       language: Language.RU,
       currency: Currency.RUB,
+      managedCountries: [Country.RU, Country.BY, Country.TR],
     },
   });
 
@@ -50,7 +51,36 @@ async function main() {
     },
   });
 
-  console.log('  ✓ Users created:', { buyer: buyer.email, manager: manager.email, owner: owner.email });
+  // One manager per storefront country: {country}@naas-zarify.shop / Test1234
+  const countryManagers: Array<{ email: string; country: Country; name: string }> = [
+    { email: 'ru@naas-zarify.shop', country: Country.RU, name: 'Manager RU' },
+    { email: 'by@naas-zarify.shop', country: Country.BY, name: 'Manager BY' },
+    { email: 'tr@naas-zarify.shop', country: Country.TR, name: 'Manager TR' },
+    { email: 'af@naas-zarify.shop', country: Country.AF, name: 'Manager AF' },
+    { email: 'cn@naas-zarify.shop', country: Country.CN, name: 'Manager CN' },
+  ];
+  for (const m of countryManagers) {
+    await prisma.user.upsert({
+      where: { email: m.email },
+      update: { password: passwordHash, managedCountries: [m.country], role: Role.MANAGER },
+      create: {
+        email: m.email,
+        password: passwordHash,
+        role: Role.MANAGER,
+        fullName: m.name,
+        language: Language.RU,
+        currency: Currency.RUB,
+        managedCountries: [m.country],
+      },
+    });
+  }
+
+  console.log('  ✓ Users created:', {
+    buyer: buyer.email,
+    manager: manager.email,
+    owner: owner.email,
+    countryManagers: countryManagers.map((m) => m.email),
+  });
 
   // ─── Addresses for buyer ───
   await prisma.address.createMany({
@@ -266,8 +296,9 @@ async function main() {
   console.log('\n✅ Seed complete!');
   console.log('   Test accounts (password: Test1234):');
   console.log('   buyer@zarify.test   — Покупатель');
-  console.log('   manager@zarify.test — Менеджер');
+  console.log('   manager@zarify.test — Менеджер (RU/BY/TR)');
   console.log('   owner@zarify.test   — Владелец');
+  console.log('   ru@ / by@ / tr@ / af@ / cn@naas-zarify.shop — менеджеры по странам');
 }
 
 main()

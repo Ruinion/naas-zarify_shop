@@ -12,6 +12,8 @@ export const COUNTRY_FLAG: Record<Country, string> = {
   [Country.RU]: '🇷🇺',
   [Country.BY]: '🇧🇾',
   [Country.TR]: '🇹🇷',
+  [Country.AF]: '🇦🇫',
+  [Country.CN]: '🇨🇳',
 };
 
 export interface MyScope {

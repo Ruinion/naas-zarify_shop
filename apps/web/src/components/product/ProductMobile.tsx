@@ -88,7 +88,7 @@ function Gallery({ media, alt }: { media: ProductMediaItem[]; alt: string }) {
               <span
                 key={i}
                 className={cn(
-                  'h-1.5 rounded-full transition-all',
+                  'motion-gallery-dot h-1.5 rounded-full',
                   i === index ? 'w-4 bg-primary' : 'w-1.5 bg-border-strong',
                 )}
               />
@@ -101,9 +101,10 @@ function Gallery({ media, alt }: { media: ProductMediaItem[]; alt: string }) {
                 type="button"
                 onClick={() => scrollTo(i)}
                 className={cn(
-                  'relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border-2 bg-surface-elevated',
-                  i === index ? 'border-primary' : 'border-transparent',
+                  'motion-thumb relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border-2 bg-surface-elevated',
+                  i === index ? 'is-active border-primary' : 'border-transparent',
                 )}
+                aria-current={i === index ? 'true' : undefined}
                 aria-label={`${i + 1} / ${media.length}`}
               >
                 <MediaThumb item={item} sizes="72px" />
@@ -300,7 +301,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
           type="button"
           onClick={addVariantsToCart}
           disabled={totalVariantQty === 0 || isAddingVariants}
-          className="t-strong flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink disabled:bg-surface-elevated disabled:text-cream-dim"
+          className="motion-cta t-strong flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink disabled:bg-surface-elevated disabled:text-cream-dim"
         >
           <span className="text-[15px] leading-[18px]">
             {t('shell.productAddToCart')}
@@ -318,7 +319,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
           type="button"
           onClick={() => router.push('/cart')}
           data-testid="go-to-cart"
-          className="t-strong flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-[17px] text-ink active:opacity-85"
+          className="motion-cta t-strong flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-[17px] text-ink"
         >
           {t('shell.productGoToCart')}
           <IonIcon name="chevron-forward" size={18} className="rtl:-scale-x-100" />
@@ -331,7 +332,7 @@ export function ProductMobile({ id }: ProductMobileProps) {
         onClick={handleAddToCart}
         aria-label={`${t('shell.productAddToCart')}, ${formatCatalogPrice(total)}`}
         data-testid="add-to-cart"
-        className="flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink active:opacity-85"
+        className="motion-cta flex min-h-[52px] flex-1 flex-col items-center justify-center rounded-xl bg-primary px-3 py-1 text-ink"
       >
         {/* Stacked: label / total / "qty × unit", so an 8-digit amount never truncates. */}
         <span className="t-strong text-[15px] leading-[18px]">{t('shell.productAddToCart')}</span>

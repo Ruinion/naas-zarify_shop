@@ -188,3 +188,62 @@ describe('ProductsService.uploadMedia — one gallery of photos and videos', () 
     expect(storage.uploadImage).not.toHaveBeenCalled();
   });
 });
+
+describe('ProductsService.reorderMedia', () => {
+  let service: ProductsService;
+  let updates: Array<{ id: string; sortOrder: number }>;
+  let existing: Array<{ id: string; url: string; type: string }>;
+  let queryRaw: jest.Mock;
+
+  beforeEach(async () => {
+    updates = [];
+    existing = [
+      { id: 'a', url: 'https://cdn/a.jpg', type: 'photo' },
+      { id: 'b', url: 'https://cdn/b.mp4', type: 'video' },
+      { id: 'c', url: 'https://cdn/c.jpg', type: 'photo' },
+    ];
+    queryRaw = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+    const tx = {
+      $queryRaw: queryRaw,
+      productMedia: {
+        findMany: jest.fn(async () => existing),
+        update: jest.fn(async ({ where, data }: { where: { id: string }; data: { sortOrder: number } }) => {
+          updates.push({ id: where.id, sortOrder: data.sortOrder });
+          const row = existing.find((m) => m.id === where.id)!;
+          return { ...row, sortOrder: data.sortOrder };
+        }),
+      },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        ProductsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: StorageService, useValue: {} },
+        { provide: WarehousesService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get(ProductsService);
+  });
+
+  test('rewrites sortOrder to match the given id list', async () => {
+    const result = await service.reorderMedia('p1', ['c', 'a', 'b']);
+
+    expect(result.map((m) => m.id)).toEqual(['c', 'a', 'b']);
+    expect(result.map((m) => m.sortOrder)).toEqual([0, 1, 2]);
+    // Two passes: negatives first, then 0..n-1.
+    expect(updates.filter((u) => u.sortOrder >= 0)).toEqual([
+      { id: 'c', sortOrder: 0 },
+      { id: 'a', sortOrder: 1 },
+      { id: 'b', sortOrder: 2 },
+    ]);
+  });
+
+  test('refuses a partial or foreign id list', async () => {
+    await expect(service.reorderMedia('p1', ['a', 'b'])).rejects.toThrow(BadRequestException);
+    await expect(service.reorderMedia('p1', ['a', 'b', 'x'])).rejects.toThrow(BadRequestException);
+    await expect(service.reorderMedia('p1', ['a', 'a', 'b'])).rejects.toThrow(BadRequestException);
+  });
+});

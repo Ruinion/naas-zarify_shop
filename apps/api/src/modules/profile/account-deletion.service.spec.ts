@@ -3,6 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { AccountDeletionService } from './account-deletion.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
+import type { StorageService } from '../storage/storage.service';
 import type { ChatSessions } from '../chat/chat-sessions';
 
 type Row = Record<string, unknown>;
@@ -34,6 +35,7 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
     address: { deleteMany: jest.Mock };
   };
   let redis: { checkRateLimit: jest.Mock; deleteAllRefreshTokens: jest.Mock; revokeAccessTokens: jest.Mock };
+  let storage: { deleteFile: jest.Mock; keyFromUrl: jest.Mock };
   let sessions: { endSessions: jest.Mock; applyCountries: jest.Mock };
   let service: AccountDeletionService;
 
@@ -98,9 +100,14 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
       revokeAccessTokens: jest.fn().mockResolvedValue(undefined),
     };
     sessions = { endSessions: jest.fn(), applyCountries: jest.fn() };
+    storage = {
+      deleteFile: jest.fn(async () => undefined),
+      keyFromUrl: jest.fn((url: string) => (url?.includes('cdn.example') ? url.replace('https://cdn.example/', '') : null)),
+    };
     service = new AccountDeletionService(
       prisma as unknown as PrismaService,
       redis as unknown as RedisService,
+      storage as unknown as StorageService,
       sessions as unknown as ChatSessions,
     );
   });
@@ -118,6 +125,15 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
     for (const table of [prisma.notification, prisma.cartItem, prisma.refreshToken, prisma.address]) {
       expect(table.deleteMany).toHaveBeenCalledWith({ where: { userId: 'b1' } });
     }
+  });
+
+  test('deletes the profile picture from storage after the account is erased', async () => {
+    users.b1 = buyer('b1', { avatarUrl: 'https://cdn.example/avatars/me.webp' });
+
+    await service.deleteOwnAccount('b1', PASSWORD);
+
+    expect(storage.keyFromUrl).toHaveBeenCalledWith('https://cdn.example/avatars/me.webp');
+    expect(storage.deleteFile).toHaveBeenCalledWith('avatars/me.webp');
   });
 
   test("the managers' notifications quoting the buyer go too", async () => {

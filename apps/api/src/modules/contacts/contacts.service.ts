@@ -1,22 +1,32 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { ContactSettings } from '@prisma/client';
-import { normalizeContact, type ContactChannels, type ContactField } from '@zarify/shared-types';
+import {
+  MESSENGER_FIELDS,
+  SOCIAL_FIELDS,
+  normalizeContact,
+  type ContactChannels,
+  type ContactField,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { UpdateContactsDto } from './dto/contacts.dto';
 
 const SETTINGS_ID = 1;
 const FOLDER = 'contacts';
-const FIELDS: ContactField[] = ['telegram', 'whatsapp', 'wechatId'];
+const FIELDS: ContactField[] = [...MESSENGER_FIELDS, ...SOCIAL_FIELDS];
 
 const toView = (row: ContactSettings | null): ContactChannels => ({
   telegram: row?.telegram ?? null,
   whatsapp: row?.whatsapp ?? null,
   wechatId: row?.wechatId ?? null,
   wechatQrUrl: row?.wechatQrUrl ?? null,
+  instagram: row?.instagram ?? null,
+  facebook: row?.facebook ?? null,
+  telegramChannel: row?.telegramChannel ?? null,
+  vkontakte: row?.vkontakte ?? null,
 });
 
-/** The messengers behind the storefronts' «Написать» button (shared-types/contacts.ts). */
+/** Chat messengers + public social badges (shared-types/contacts.ts). */
 @Injectable()
 export class ContactsService {
   private readonly logger = new Logger(ContactsService.name);

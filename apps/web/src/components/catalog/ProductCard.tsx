@@ -61,7 +61,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
   };
 
   return (
-    <article className="relative flex flex-col" data-testid="product-card">
+    <article className="motion-card relative flex flex-col" data-testid="product-card">
       <div className="relative aspect-[0.86] w-full overflow-hidden rounded-[14px] border border-border bg-surface-elevated">
         {imageUrl ? (
           <Image
@@ -133,7 +133,7 @@ export function ProductCard({ product, variant = 'home', priority = false }: Pro
           aria-label={t('shell.productAddToCart')}
           data-testid="quick-add"
           className={cn(
-            'absolute bottom-2 end-2 z-[2] flex h-[42px] w-[42px] items-center justify-center rounded-full transition-transform active:scale-90',
+            'motion-quick-add absolute bottom-2 end-2 z-[2] flex h-[42px] w-[42px] items-center justify-center rounded-full',
             inStock
               ? 'bg-primary text-ink shadow-[0_4px_12px_rgba(212,175,55,0.45)]'
               : 'bg-surface-elevated text-muted',

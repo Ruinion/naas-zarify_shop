@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { CONFIG } from './config';
 import type { AuthTokens } from '@/types';
+import { useAuthStore } from '@/store/auth';
 
 const isWeb = Platform.OS === 'web';
 
@@ -45,6 +46,7 @@ export async function setTokens(tokens: AuthTokens): Promise<void> {
     storageSet(CONFIG.TOKEN_KEY, tokens.accessToken),
     storageSet(CONFIG.REFRESH_TOKEN_KEY, tokens.refreshToken),
   ]);
+  useAuthStore.getState().setStatus('authenticated');
 }
 
 export async function clearTokens(): Promise<void> {
@@ -52,11 +54,14 @@ export async function clearTokens(): Promise<void> {
     storageDelete(CONFIG.TOKEN_KEY),
     storageDelete(CONFIG.REFRESH_TOKEN_KEY),
   ]);
+  useAuthStore.getState().setStatus('anonymous');
 }
 
 export async function isAuthenticated(): Promise<boolean> {
   const token = await getAccessToken();
-  return token !== null;
+  const authenticated = token !== null;
+  useAuthStore.getState().setStatus(authenticated ? 'authenticated' : 'anonymous');
+  return authenticated;
 }
 
 export async function canUseBiometrics(): Promise<boolean> {

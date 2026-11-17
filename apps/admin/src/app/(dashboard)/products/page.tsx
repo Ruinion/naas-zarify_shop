@@ -61,6 +61,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string>();
+  const [hasVariants, setHasVariants] = useState<boolean | undefined>();
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -77,6 +78,7 @@ export default function ProductsPage() {
       const params: Record<string, unknown> = { page, pageSize, isActive: undefined };
       if (search) params.search = search;
       if (categoryId) params.categoryId = categoryId;
+      if (hasVariants !== undefined) params.hasVariants = hasVariants;
       if (sortField) params.sortBy = sortField;
       if (sortField && sortDir) params.sortOrder = sortDir === 'ascend' ? 'asc' : 'desc';
       const res = await apiGet<ProductsResponse>('/products', params);
@@ -90,7 +92,7 @@ export default function ProductsPage() {
   };
 
   useEffect(() => { apiGet<Category[]>('/categories').then(setCategories).catch(() => {}); }, []);
-  useEffect(() => { fetchProducts(); }, [page, search, categoryId, viewMode, sortField, sortDir]);
+  useEffect(() => { fetchProducts(); }, [page, search, categoryId, hasVariants, viewMode, sortField, sortDir]);
 
   const handleTableChange = (_: unknown, __: unknown, sorter: any) => {
     const s = Array.isArray(sorter) ? sorter[0] : sorter;
@@ -384,6 +386,22 @@ export default function ProductsPage() {
               value={categoryId}
               onChange={(v) => { setCategoryId(v); setPage(1); }}
               options={categories.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </Col>
+          <Col>
+            <Select
+              placeholder="Варианты"
+              allowClear
+              style={{ width: 160 }}
+              value={hasVariants === undefined ? undefined : hasVariants ? 'yes' : 'no'}
+              onChange={(v) => {
+                setHasVariants(v === 'yes' ? true : v === 'no' ? false : undefined);
+                setPage(1);
+              }}
+              options={[
+                { value: 'yes', label: 'С вариантами' },
+                { value: 'no', label: 'Без вариантов' },
+              ]}
             />
           </Col>
           <Col>

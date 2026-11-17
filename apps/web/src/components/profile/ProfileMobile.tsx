@@ -7,7 +7,9 @@ import { cn } from '@zarify/ui';
 import { useI18n, LOCALES } from '@/lib/i18n';
 import { useAuthStore } from '@/store/auth';
 import { useFavoritesStore } from '@/store/favorites';
+import { SocialNetworks } from '@/components/contact/SocialNetworks';
 import { Flag } from '@/components/layout/LocaleControls';
+import { AvatarEditor } from '@/components/profile/AvatarEditor';
 import { IonIcon, type IonIconName } from '@/components/shell/IonIcon';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
 import { CurrencySheet, LANGUAGE_NAMES, LanguageSheet, languageNameClass } from '@/components/shell/SelectorSheets';
@@ -101,9 +103,11 @@ export function ProfileMobile() {
       <ScreenTitle>{t('shell.tabProfile')}</ScreenTitle>
 
       <div className="mx-[14px] mt-2 flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-4">
-        <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-primary">
-          <span className="t-strong text-xl text-ink">{isReady ? initial : '…'}</span>
-        </div>
+        <AvatarEditor
+          avatarUrl={user?.avatarUrl}
+          initial={isReady ? initial : '…'}
+          size={50}
+        />
         <div className="min-w-0 flex-1">
           <p className="t-strong truncate text-[17px] text-cream">{displayName}</p>
           {subline ? <p className="t-body mt-0.5 truncate text-[15px] text-cream-dim">{subline}</p> : null}
@@ -128,6 +132,8 @@ export function ProfileMobile() {
           </Link>
         </div>
       ) : null}
+
+      <SocialNetworks />
 
       <MenuGroup>
         <MenuRow

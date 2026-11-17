@@ -5,7 +5,7 @@ import {
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ProductStatus } from '@prisma/client';
-import { CONTENT_LANGS, type ContentLang } from '@zarify/shared-types';
+import { CONTENT_LANGS, PRODUCT_MEDIA_MAX, type ContentLang } from '@zarify/shared-types';
 
 // ─── Characteristic assignment (inline on create/update) ───
 
@@ -173,6 +173,13 @@ export class QueryProductsDto {
   @IsBoolean()
   isActive?: boolean;
 
+  /** true = only products with ≥1 variant; false = only simple products (0 variants). */
+  @ApiPropertyOptional({ description: 'Filter by whether the product has variants' })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' || value === true ? true : value === 'false' || value === false ? false : undefined))
+  @IsBoolean()
+  hasVariants?: boolean;
+
   @ApiPropertyOptional({ description: 'Page number', default: 1 })
   @IsOptional()
   @Type(() => Number)
@@ -228,4 +235,17 @@ export class FilterOptionsQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() categoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() subcategoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() subSubcategoryId?: string;
+}
+
+/** Full new gallery order: every media id of the product, first to last. */
+export class ReorderProductMediaDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Every media id of this product, in the desired gallery order',
+    example: ['media-uuid-1', 'media-uuid-2'],
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(PRODUCT_MEDIA_MAX)
+  orderedIds: string[];
 }

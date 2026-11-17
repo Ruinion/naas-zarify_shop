@@ -1,6 +1,7 @@
-import { HttpException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import type { PrismaService } from '../prisma/prisma.service';
+import type { StorageService } from '../storage/storage.service';
 
 /** Status and API `code` of a rejected call. */
 async function errorOf(promise: Promise<unknown>): Promise<{ status: number; code?: string }> {
@@ -26,8 +27,19 @@ const verifiedCompany = {
   companyVerifiedAt: new Date('2026-10-10T10:00:00Z'),
 };
 
+const profileRow = {
+  ...verifiedCompany,
+  fullName: 'Иван',
+  avatarUrl: null as string | null,
+  emailVerifiedAt: null as Date | null,
+  language: 'RU',
+  currency: 'RUB',
+  managedCountries: [],
+};
+
 describe('ProfileService.updateProfile', () => {
   let prisma: { user: { findUnique: jest.Mock; update: jest.Mock } };
+  let storage: { uploadPicture: jest.Mock; deleteFile: jest.Mock; keyFromUrl: jest.Mock };
   let service: ProfileService;
 
   const lookups = (others: Record<string, unknown> = {}) =>
@@ -38,8 +50,16 @@ describe('ProfileService.updateProfile', () => {
     });
 
   beforeEach(() => {
-    prisma = { user: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue(verifiedCompany) } };
-    service = new ProfileService(prisma as unknown as PrismaService);
+    prisma = { user: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue(profileRow) } };
+    storage = {
+      uploadPicture: jest.fn(async () => ({ url: 'https://cdn.example/avatars/new.webp', key: 'avatars/new.webp' })),
+      deleteFile: jest.fn(async () => undefined),
+      keyFromUrl: jest.fn((url: string) => (url.includes('cdn.example') ? url.split('.com/')[1] : null)),
+    };
+    service = new ProfileService(
+      prisma as unknown as PrismaService,
+      storage as unknown as StorageService,
+    );
     lookups();
   });
 
@@ -111,5 +131,64 @@ describe('ProfileService.updateProfile', () => {
       status: 409,
       code: 'EMAIL_TAKEN',
     });
+  });
+});
+
+describe('ProfileService.setAvatar / removeAvatar', () => {
+  let prisma: { user: { findUnique: jest.Mock; update: jest.Mock } };
+  let storage: { uploadPicture: jest.Mock; deleteFile: jest.Mock; keyFromUrl: jest.Mock };
+  let service: ProfileService;
+
+  const file = {
+    originalname: 'me.jpg',
+    mimetype: 'image/jpeg',
+    size: 1000,
+    buffer: Buffer.alloc(0),
+  } as Express.Multer.File;
+
+  beforeEach(() => {
+    prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'u1', avatarUrl: 'https://cdn.example/avatars/old.webp' }),
+        update: jest.fn().mockResolvedValue({ ...profileRow, avatarUrl: 'https://cdn.example/avatars/new.webp' }),
+      },
+    };
+    storage = {
+      uploadPicture: jest.fn(async () => ({ url: 'https://cdn.example/avatars/new.webp', key: 'avatars/new.webp' })),
+      deleteFile: jest.fn(async () => undefined),
+      keyFromUrl: jest.fn((url: string) => url.replace('https://cdn.example/', '')),
+    };
+    service = new ProfileService(
+      prisma as unknown as PrismaService,
+      storage as unknown as StorageService,
+    );
+  });
+
+  it('refuses an empty upload', async () => {
+    await expect(service.setAvatar('u1', undefined)).rejects.toThrow(BadRequestException);
+    expect(storage.uploadPicture).not.toHaveBeenCalled();
+  });
+
+  it('stores the new picture and deletes the previous one', async () => {
+    const result = await service.setAvatar('u1', file);
+
+    expect(storage.uploadPicture).toHaveBeenCalledWith(file, 'avatars');
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { avatarUrl: 'https://cdn.example/avatars/new.webp' } }),
+    );
+    expect(storage.deleteFile).toHaveBeenCalledWith('avatars/old.webp');
+    expect(result.avatarUrl).toBe('https://cdn.example/avatars/new.webp');
+  });
+
+  it('clears avatarUrl and deletes the stored file', async () => {
+    prisma.user.update.mockResolvedValue({ ...profileRow, avatarUrl: null });
+
+    const result = await service.removeAvatar('u1');
+
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { avatarUrl: null } }),
+    );
+    expect(storage.deleteFile).toHaveBeenCalledWith('avatars/old.webp');
+    expect(result.avatarUrl).toBeNull();
   });
 });

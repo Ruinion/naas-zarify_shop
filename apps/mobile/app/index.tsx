@@ -3,29 +3,32 @@ import { ActivityIndicator, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { isAuthenticated } from '@/lib/auth';
 import { COLORS } from '@/lib/config';
+import { getSelectedCountry, type StoreCountry } from '@/lib/country';
+import { useAuthStore } from '@/store/auth';
 
-/**
- * Entry gate: reads the stored session before routing. Unauthenticated users
- * go to login instead of landing in (tabs) and being ejected by the first 401.
- */
+/** Entry gate: country first, then the public storefront for guests and members. */
 export default function Index() {
-  const [authState, setAuthState] = useState<'checking' | 'authed' | 'anonymous'>('checking');
+  const authStatus = useAuthStore((state) => state.status);
+  const [countryState, setCountryState] = useState<'checking' | StoreCountry | null>('checking');
 
   useEffect(() => {
     let cancelled = false;
-    isAuthenticated()
-      .then((authed) => {
-        if (!cancelled) setAuthState(authed ? 'authed' : 'anonymous');
+    isAuthenticated().catch(() => {
+      useAuthStore.getState().setStatus('anonymous');
+    });
+    getSelectedCountry()
+      .then((country) => {
+        if (!cancelled) setCountryState(country);
       })
       .catch(() => {
-        if (!cancelled) setAuthState('anonymous');
+        if (!cancelled) setCountryState(null);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (authState === 'checking') {
+  if (authStatus === 'unknown' || countryState === 'checking') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surfaceDeep }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -33,5 +36,5 @@ export default function Index() {
     );
   }
 
-  return <Redirect href={authState === 'authed' ? '/(tabs)' : '/(auth)/login'} />;
+  return <Redirect href={countryState ? '/(tabs)' : '/country'} />;
 }

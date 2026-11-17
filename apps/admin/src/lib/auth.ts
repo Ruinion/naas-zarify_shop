@@ -7,6 +7,8 @@ interface User {
   email: string;
   role: 'BUYER' | 'MANAGER' | 'OWNER';
   fullName: string | null;
+  /** Public profile picture URL; null shows the default glyph. */
+  avatarUrl: string | null;
   /** The countries this staff member works with (the owner: all). */
   managedCountries?: Country[];
 }

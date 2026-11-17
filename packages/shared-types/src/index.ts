@@ -65,6 +65,8 @@ export enum Country {
   RU = 'RU',
   BY = 'BY',
   TR = 'TR',
+  AF = 'AF',
+  CN = 'CN',
 }
 
 /**
@@ -188,6 +190,10 @@ export interface UserProfile {
   fullName: string | null;
   companyName: string | null;
   phone: string | null;
+  /** Public profile picture URL; null shows a letter avatar on clients. */
+  avatarUrl: string | null;
+  /** ISO timestamp when the email was confirmed; null = soft-unverified (login still allowed). */
+  emailVerifiedAt: string | null;
   inn: string | null;
   kpp: string | null;
   legalName: string | null;
@@ -750,7 +756,12 @@ export type PaymentStage =
   | 'REFUND_REVIEW'
   | 'NONE';
 
-export type PaymentProviderCode = 'TEST' | 'BANK_TRANSFER' | 'YOOKASSA';
+export type PaymentProviderCode =
+  | 'TEST'
+  | 'BANK_TRANSFER'
+  | 'YOOKASSA'
+  | 'ALFA_BANK_RU'
+  | 'ALFA_BANK_BY';
 /** The database `AccountType` values (note: the admin user types above say COMPANY for LEGAL). */
 export type PaymentAccountType = 'INDIVIDUAL' | 'LEGAL';
 export type PaymentPurpose = 'DEPOSIT' | 'BALANCE';

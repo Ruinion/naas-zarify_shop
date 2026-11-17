@@ -34,7 +34,10 @@ describe('registration countries', () => {
   it('recognises only enabled countries as sign-up countries', () => {
     expect(isSignupCountry('RU')).toBe(true);
     expect(isSignupCountry('BY')).toBe(true);
-    expect(isSignupCountry('TR')).toBe(false);
+    expect(isSignupCountry('TR')).toBe(true);
+    expect(isSignupCountry('AF')).toBe(true);
+    expect(isSignupCountry('CN')).toBe(true);
+    expect(isSignupCountry('KZ')).toBe(false);
     expect(isSignupCountry(undefined)).toBe(false);
   });
 });
@@ -64,6 +67,12 @@ describe('Belarusian УНП', () => {
     expect(isValidTaxId('RU', '7707083893')).toBe(true);
     expect(isValidTaxId('BY', '7707083893')).toBe(false);
     expect(isValidTaxId('BY', '190657494')).toBe(true);
+    expect(isValidTaxId('TR', '1234567890')).toBe(true);
+    expect(isValidTaxId('TR', '123456789')).toBe(false);
+    expect(isValidTaxId('CN', '91110000000000000X')).toBe(true);
+    expect(isValidTaxId('CN', '9111000000000000')).toBe(false);
+    expect(isValidTaxId('AF', '123456789')).toBe(true);
+    expect(isValidTaxId('AF', '12345678')).toBe(false);
   });
 });
 
@@ -185,7 +194,9 @@ describe('phones', () => {
   it('finds the country of a number', () => {
     expect(normalizeAnyPhone('8 (999) 123-45-67')).toBe('+79991234567');
     expect(normalizeAnyPhone('+375 29 123 45 67')).toBe('+375291234567');
-    expect(normalizeAnyPhone('+90 555 123 45 67')).toBeNull();
+    expect(normalizeAnyPhone('+90 555 123 45 67')).toBe('+905551234567');
+    expect(normalizeAnyPhone('+86 138 0013 8000')).toBe('+8613800138000');
+    expect(normalizeAnyPhone('+1 555 000 1212')).toBeNull();
   });
 
   it('formats stored numbers for display', () => {

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   isSignupCountry,
   normalizeAnyPhone,
@@ -6,9 +6,12 @@ import {
   type UserProfile,
 } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { toUserProfile } from './user.mapper';
+
+const AVATAR_FOLDER = 'avatars';
 
 // Single source of truth for the profile column set — every endpoint that
 // returns a UserProfile selects exactly these columns.
@@ -19,6 +22,8 @@ const PROFILE_SELECT = {
   fullName: true,
   companyName: true,
   phone: true,
+  avatarUrl: true,
+  emailVerifiedAt: true,
   inn: true,
   kpp: true,
   legalName: true,
@@ -44,7 +49,12 @@ interface ProfileOwner {
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(ProfileService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async getProfile(userId: string): Promise<UserProfile> {
     const user = await this.prisma.user.findUnique({
@@ -102,6 +112,59 @@ export class ProfileService {
       select: PROFILE_SELECT,
     });
     return toUserProfile(updated);
+  }
+
+  /** Upload or replace the profile picture for any signed-in role. */
+  async setAvatar(userId: string, file?: Express.Multer.File): Promise<UserProfile> {
+    if (!file) throw new BadRequestException('Avatar picture is required');
+    const before = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, avatarUrl: true },
+    });
+    if (!before) throw new NotFoundException('User not found');
+
+    const stored = await this.storage.uploadPicture(file, AVATAR_FOLDER);
+    let updated;
+    try {
+      updated = await this.prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl: stored.url },
+        select: PROFILE_SELECT,
+      });
+    } catch (err) {
+      await this.discard(stored.url);
+      throw err;
+    }
+    await this.discard(before.avatarUrl);
+    return toUserProfile(updated);
+  }
+
+  async removeAvatar(userId: string): Promise<UserProfile> {
+    const before = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, avatarUrl: true },
+    });
+    if (!before) throw new NotFoundException('User not found');
+    if (!before.avatarUrl) {
+      return this.getProfile(userId);
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl: null },
+      select: PROFILE_SELECT,
+    });
+    await this.discard(before.avatarUrl);
+    return toUserProfile(updated);
+  }
+
+  private async discard(url: string | null | undefined) {
+    const key = url ? this.storage.keyFromUrl(url) : null;
+    if (!key) return;
+    try {
+      await this.storage.deleteFile(key);
+    } catch (err) {
+      this.logger.warn(`Could not delete avatar ${key}: ${(err as Error).message}`);
+    }
   }
 
   /**

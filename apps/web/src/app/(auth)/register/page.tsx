@@ -21,6 +21,7 @@ import { CountryFlag } from '@/components/ui/CountryFlag';
 import { PhoneField } from '@/components/auth/register/PhoneField';
 import { CompanyLookup } from '@/components/auth/register/CompanyLookup';
 import { registrationErrorView } from '@/components/auth/register/registration-errors';
+import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
 
 interface TextFieldProps {
@@ -35,10 +36,36 @@ interface TextFieldProps {
 }
 
 function TextField({ id, label, required, type = 'text', value, onChange, placeholder, error }: TextFieldProps) {
+  const { t } = useI18n();
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === 'password';
+  const inputType = isPassword ? (visible ? 'text' : 'password') : type;
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}{required && ' *'}</Label>
-      <Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-invalid={!!error} />
+      <div className="relative">
+        <Input
+          id={id}
+          type={inputType}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          aria-invalid={!!error}
+          className={isPassword ? 'pe-11' : undefined}
+        />
+        {isPassword ? (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-pressed={visible}
+            className="absolute end-0 top-0 flex h-full w-11 items-center justify-center text-cream/50 hover:text-cream"
+          >
+            <IonIcon name={visible ? 'eye-off-outline' : 'eye-outline'} size={20} />
+          </button>
+        ) : null}
+      </div>
       {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );

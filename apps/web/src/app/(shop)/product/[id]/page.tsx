@@ -258,7 +258,7 @@ function ProductDesktop({ id }: { id: string }) {
                 <button
                   key={item.id}
                   onClick={() => setActiveMedia(i)}
-                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
+                  className={`motion-thumb relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
                     activeMedia === i ? 'border-primary' : 'border-primary/10 hover:border-primary/30'
                   }`}
                 >

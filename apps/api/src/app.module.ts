@@ -8,6 +8,7 @@ import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { MailModule } from './modules/mail/mail.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
@@ -73,6 +74,7 @@ import { RatingsModule } from './modules/ratings/ratings.module';
     PrismaModule,
     RedisModule,
     StorageModule,
+    MailModule,
     CommonModule,
 
     // ─── Feature modules ───

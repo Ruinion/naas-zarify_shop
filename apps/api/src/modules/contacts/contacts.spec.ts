@@ -4,12 +4,32 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { Role } from '@prisma/client';
 import {
+  facebookUrl,
+  instagramUrl,
+  normalizeFacebook,
+  normalizeInstagram,
   normalizeIntlPhone,
   normalizeTelegram,
+  normalizeTelegramChannel,
+  normalizeVkontakte,
   normalizeWechatId,
+  socialNetworkLinks,
+  telegramChannelUrl,
   telegramUrl,
+  vkontakteUrl,
   whatsappUrl,
 } from '@zarify/shared-types';
+
+const EMPTY_CHANNELS = {
+  telegram: null,
+  whatsapp: null,
+  wechatId: null,
+  wechatQrUrl: null,
+  instagram: null,
+  facebook: null,
+  telegramChannel: null,
+  vkontakte: null,
+};
 import { ContactsController } from './contacts.controller';
 import { ContactsService } from './contacts.service';
 import { UpdateContactsDto } from './dto/contacts.dto';
@@ -60,6 +80,34 @@ describe('contact rules (shared-types/contacts.ts)', () => {
     );
   });
 
+  test('public social handles accept usernames or profile URLs', () => {
+    expect(normalizeInstagram('@naas.zarify')).toBe('naas.zarify');
+    expect(normalizeInstagram('https://www.instagram.com/naas.zarify/')).toBe('naas.zarify');
+    expect(normalizeInstagram('bad..user')).toBeNull();
+    expect(normalizeFacebook('https://facebook.com/NaasZarify')).toBe('NaasZarify');
+    expect(normalizeFacebook('profile.php?id=1')).toBeNull();
+    expect(normalizeTelegramChannel('@naas_news')).toBe('naas_news');
+    expect(normalizeTelegramChannel('+79991234567')).toBeNull();
+    expect(normalizeVkontakte('https://vk.com/club123')).toBe('club123');
+    expect(normalizeVkontakte('naas_zarify')).toBe('naas_zarify');
+    expect(instagramUrl('naas.zarify')).toBe('https://instagram.com/naas.zarify');
+    expect(facebookUrl('NaasZarify')).toBe('https://facebook.com/NaasZarify');
+    expect(telegramChannelUrl('naas_news')).toBe('https://t.me/naas_news');
+    expect(vkontakteUrl('club123')).toBe('https://vk.com/club123');
+  });
+
+  test('social badges list only filled public networks, chat messengers excluded', () => {
+    expect(socialNetworkLinks(null)).toEqual([]);
+    expect(
+      socialNetworkLinks({
+        ...EMPTY_CHANNELS,
+        telegram: 'dm_handle',
+        instagram: 'shop',
+        telegramChannel: 'news',
+        vkontakte: 'club1',
+      }).map((l) => l.kind),
+    ).toEqual(['instagram', 'telegramChannel', 'vkontakte']);
+  });
 });
 
 describe('ContactsController access', () => {
@@ -138,18 +186,24 @@ describe('ContactsService', () => {
   const qr = (name: string) =>
     ({ originalname: name, mimetype: 'image/png', size: 100, buffer: Buffer.alloc(0) }) as Express.Multer.File;
 
-  test('nothing saved yet: every messenger is off', async () => {
-    await expect(service.get()).resolves.toEqual({
-      telegram: null, whatsapp: null, wechatId: null, wechatQrUrl: null,
-    });
+  test('nothing saved yet: every channel is off', async () => {
+    await expect(service.get()).resolves.toEqual(EMPTY_CHANNELS);
   });
 
   test('values are stored canonical; a field left out keeps its value', async () => {
     await service.update({ telegram: '@naas_zarify', whatsapp: '+7 (999) 123-45-67' });
-    expect(await service.update({ wechatId: 'naas-zarify' })).toEqual({
-      telegram: 'naas_zarify', whatsapp: '+79991234567', wechatId: 'naas-zarify', wechatQrUrl: null,
+    expect(await service.update({ wechatId: 'naas-zarify', instagram: '@naas.shop' })).toEqual({
+      ...EMPTY_CHANNELS,
+      telegram: 'naas_zarify',
+      whatsapp: '+79991234567',
+      wechatId: 'naas-zarify',
+      instagram: 'naas.shop',
     });
-    expect(await service.update({ telegram: null })).toMatchObject({ telegram: null, whatsapp: '+79991234567' });
+    expect(await service.update({ telegram: null, telegramChannel: 't.me/naas_news' })).toMatchObject({
+      telegram: null,
+      whatsapp: '+79991234567',
+      telegramChannel: 'naas_news',
+    });
   });
 
   test('a value that slips past the form is still refused', async () => {

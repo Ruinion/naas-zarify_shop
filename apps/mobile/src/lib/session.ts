@@ -21,7 +21,7 @@ let isLoggingOut = false;
  * Single logout path shared by the profile screen and the API interceptor's
  * forced-logout: revoke the refresh token server-side (best effort), clear
  * local tokens, drop the socket, reset every store, clear the query cache,
- * and land on the login screen.
+ * and return to the public storefront.
  */
 export async function performLogout(options: { revoke?: boolean } = {}): Promise<void> {
   if (isLoggingOut) return;
@@ -54,7 +54,7 @@ export async function performLogout(options: { revoke?: boolean } = {}): Promise
     useNotificationsStore.getState().reset();
     useSearchStore.getState().reset();
 
-    router.replace('/(auth)/login');
+    router.replace('/(tabs)');
   } finally {
     isLoggingOut = false;
   }

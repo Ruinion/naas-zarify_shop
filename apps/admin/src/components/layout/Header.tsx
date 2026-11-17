@@ -6,10 +6,11 @@ import {
   Space, Typography,
 } from 'antd';
 import {
-  BellOutlined, CheckOutlined, KeyOutlined, LogoutOutlined, UserOutlined,
+  BellOutlined, CameraOutlined, CheckOutlined, KeyOutlined, LogoutOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import ChangeAvatarModal from './ChangeAvatarModal';
 import ChangePasswordModal from './ChangePasswordModal';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import type { NotificationItem } from '@zarify/shared-types';
@@ -118,6 +119,7 @@ export default function Header() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const router = useRouter();
 
   const fetchNotifications = async () => {
@@ -245,6 +247,12 @@ export default function Header() {
       },
       { type: 'divider' as const },
       {
+        key: 'avatar',
+        icon: <CameraOutlined />,
+        label: t('header.changePhoto'),
+        onClick: () => setAvatarOpen(true),
+      },
+      {
         key: 'password',
         icon: <KeyOutlined />,
         label: t('password.title'),
@@ -301,12 +309,17 @@ export default function Header() {
 
         <Dropdown menu={profileMenu} trigger={['click']}>
           <Space style={{ cursor: 'pointer' }}>
-            <Avatar icon={<UserOutlined />} size="small" />
+            <Avatar
+              src={user?.avatarUrl || undefined}
+              icon={!user?.avatarUrl ? <UserOutlined /> : undefined}
+              size="small"
+            />
             <Text>{user?.fullName || user?.email}</Text>
           </Space>
         </Dropdown>
       </Space>
       <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <ChangeAvatarModal open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </AntHeader>
   );
 }

@@ -40,6 +40,8 @@ import {
   checkColdStartOrderTap,
 } from '@/lib/notifications';
 import { useNotificationsStore } from '@/store/notifications';
+import { useAuthStore } from '@/store/auth';
+import { isAuthenticated } from '@/lib/auth';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash may already be hidden (e.g. Fast Refresh) — nothing to do.
@@ -72,6 +74,7 @@ const FONT_ASSETS: Record<string, number> = isRTL()
 export default function RootLayout() {
   const { t } = useTranslation();
   const incrementOrderBadge = useNotificationsStore((s) => s.incrementOrderBadge);
+  const authStatus = useAuthStore((s) => s.status);
 
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
 
@@ -87,6 +90,13 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError]);
 
   useEffect(() => {
+    if (authStatus === 'unknown') {
+      isAuthenticated().catch(() => useAuthStore.getState().setStatus('anonymous'));
+      return undefined;
+    }
+    // Guests never register a device token or subscribe to private orders.
+    if (authStatus !== 'authenticated') return undefined;
+
     registerForPushNotificationsAsync()
       .then((token) => {
         if (token) return sendPushTokenToServer(token);
@@ -120,7 +130,7 @@ export default function RootLayout() {
     checkColdStartOrderTap(() => router.push('/orders'));
 
     return removeListeners;
-  }, [incrementOrderBadge]);
+  }, [authStatus, incrementOrderBadge]);
 
   // Hold the (already visible) native splash until fonts resolve so no text
   // renders with fallback fonts.

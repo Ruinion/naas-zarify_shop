@@ -33,7 +33,12 @@ export class CompanyLookupService {
 
   async lookup(country: SignupCountry, taxId: string): Promise<CompanyLookupResponse> {
     if (!isValidTaxId(country, taxId)) {
-      throw new BadRequestException(country === 'RU' ? 'Invalid ИНН' : 'Invalid УНП');
+      throw new BadRequestException(`Invalid tax id for ${country}`);
+    }
+
+    // TR / AF / CN: no live register wired yet — manual company name on sign-up.
+    if (country !== 'RU' && country !== 'BY') {
+      return { status: 'UNAVAILABLE' };
     }
 
     const cacheKey = `registry:${country}:${taxId}`;

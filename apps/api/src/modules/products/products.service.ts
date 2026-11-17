@@ -128,6 +128,9 @@ export class ProductsService {
       });
     }
 
+    if (query.hasVariants === true) where.variants = { some: {} };
+    else if (query.hasVariants === false) where.variants = { none: {} };
+
     // Characteristic value filter — group by characteristic, then AND across distinct characteristics.
     if (query.characteristicValueIds?.length) {
       const values = await this.prisma.characteristicValue.findMany({
@@ -593,5 +596,58 @@ export class ProductsService {
 
     await this.prisma.productMedia.delete({ where: { id: mediaId } });
     return { deleted: true };
+  }
+
+  /**
+   * Rewrites the gallery order. `orderedIds` must list every media row of the
+   * product exactly once; sortOrder becomes 0..n-1 in that sequence.
+   */
+  async reorderMedia(productId: string, orderedIds: string[]): Promise<ProductMediaItem[]> {
+    if (!orderedIds?.length) {
+      throw new BadRequestException('orderedIds must list every media item');
+    }
+    const unique = new Set(orderedIds);
+    if (unique.size !== orderedIds.length) {
+      throw new BadRequestException('orderedIds must not contain duplicates');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "products" WHERE "id" = ${productId} FOR UPDATE`;
+      if (locked.length === 0) throw new NotFoundException('Product not found');
+
+      const existing = await tx.productMedia.findMany({
+        where: { productId },
+        select: { id: true, url: true, type: true },
+      });
+      if (existing.length !== orderedIds.length) {
+        throw new BadRequestException(
+          `orderedIds must list all ${existing.length} media items (got ${orderedIds.length})`,
+        );
+      }
+      const byId = new Map(existing.map((m) => [m.id, m]));
+      for (const id of orderedIds) {
+        if (!byId.has(id)) {
+          throw new BadRequestException(`Media ${id} does not belong to this product`);
+        }
+      }
+
+      // Two-pass update avoids unique (productId, sortOrder) clashes mid-swap.
+      for (let i = 0; i < orderedIds.length; i++) {
+        await tx.productMedia.update({
+          where: { id: orderedIds[i] },
+          data: { sortOrder: -(i + 1) },
+        });
+      }
+      const results: ProductMediaItem[] = [];
+      for (let i = 0; i < orderedIds.length; i++) {
+        const row = await tx.productMedia.update({
+          where: { id: orderedIds[i] },
+          data: { sortOrder: i },
+        });
+        const kind = (row.type === 'video' ? 'video' : 'photo') as ProductMediaKind;
+        results.push({ id: row.id, url: row.url, type: kind, sortOrder: row.sortOrder });
+      }
+      return results;
+    });
   }
 }

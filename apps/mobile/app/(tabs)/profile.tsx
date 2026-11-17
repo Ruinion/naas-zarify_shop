@@ -18,11 +18,14 @@ import { authApi } from '@/lib/api';
 import { performLogout } from '@/lib/session';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { directional, leading, mirrored, tracking } from '@/lib/rtl';
+import { useAuthStore } from '@/store/auth';
 import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/currency';
 import { useFavoritesStore } from '@/store/favorites';
 import { resolveAppLanguage } from '@/lib/language';
 import { queryKeys } from '@/lib/queryKeys';
 import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
+import { AvatarEditor } from '@/components/AvatarEditor';
+import { SocialNetworks } from '@/components/SocialNetworks';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 type SheetKind = 'language' | 'currency' | null;
@@ -38,11 +41,14 @@ export default function ProfileScreen() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const currencyCode = useCurrencyStore((s) => s.code);
   const favoritesCount = useFavoritesStore((s) => s.items.length);
+  const authStatus = useAuthStore((s) => s.status);
+  const isAuthenticated = authStatus === 'authenticated';
 
   const { data: user, isLoading } = useQuery({
     queryKey: queryKeys.me(),
     queryFn: authApi.me,
     retry: false,
+    enabled: isAuthenticated,
   });
 
   const handleLogout = () => {
@@ -84,13 +90,13 @@ export default function ProfileScreen() {
         <Text style={styles.title}>{t('profile.title')}</Text>
 
         <View style={styles.userCard}>
-          <View style={styles.avatar}>
-            {isLoading ? (
+          {isLoading ? (
+            <View style={styles.avatar}>
               <ActivityIndicator color={COLORS.ink} />
-            ) : (
-              <Text style={styles.avatarText}>{initial}</Text>
-            )}
-          </View>
+            </View>
+          ) : (
+            <AvatarEditor avatarUrl={user?.avatarUrl} initial={initial} size={50} />
+          )}
           <View style={styles.userInfo}>
             <Text style={styles.userName} numberOfLines={1}>
               {displayName}
@@ -101,16 +107,33 @@ export default function ProfileScreen() {
               </Text>
             ) : null}
           </View>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            hitSlop={GEAR_HIT_SLOP}
-            style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={t('profile.settings')}
-          >
-            <Ionicons name="settings-outline" size={24} color={COLORS.cream} />
-          </Pressable>
+          {isAuthenticated ? (
+            <Pressable
+              onPress={() => router.push('/settings')}
+              hitSlop={GEAR_HIT_SLOP}
+              style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={t('profile.settings')}
+            >
+              <Ionicons name="settings-outline" size={24} color={COLORS.cream} />
+            </Pressable>
+          ) : null}
         </View>
+
+        {!isAuthenticated && authStatus !== 'unknown' ? (
+          <View style={styles.signInCard}>
+            <Text style={styles.signInText}>{t('profile.signInHint')}</Text>
+            <Pressable
+              onPress={() => router.push('/(auth)/login')}
+              style={({ pressed }) => [styles.signInBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.signInBtnText}>{t('auth.login')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <SocialNetworks />
 
         <View style={styles.group}>
           <MenuRow
@@ -129,11 +152,13 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.group}>
-          <MenuRow
-            icon="notifications-outline"
-            label={t('profileMenu.notifications')}
-            onPress={() => router.push('/orders')}
-          />
+          {isAuthenticated ? (
+            <MenuRow
+              icon="notifications-outline"
+              label={t('profileMenu.notifications')}
+              onPress={() => router.push('/orders')}
+            />
+          ) : null}
           <MenuRow
             icon="heart-outline"
             label={t('profileMenu.favorites')}
@@ -145,58 +170,86 @@ export default function ProfileScreen() {
             label={t('profileMenu.chats')}
             onPress={() => router.push('/(tabs)/chat')}
           />
-          <MenuRow
-            icon="cube-outline"
-            label={t('profileMenu.orders')}
-            onPress={() => router.push('/orders')}
-          />
-          <MenuRow
-            icon="location-outline"
-            label={t('profile.addresses')}
-            onPress={() => router.push('/profile/addresses')}
-          />
-          <MenuRow
-            icon="create-outline"
-            label={t('profile.editProfile')}
-            onPress={() => router.push('/profile/edit')}
-            isLast
-          />
+          {isAuthenticated ? (
+            <>
+              <MenuRow
+                icon="cube-outline"
+                label={t('profileMenu.orders')}
+                onPress={() => router.push('/orders')}
+              />
+              <MenuRow
+                icon="location-outline"
+                label={t('profile.addresses')}
+                onPress={() => router.push('/profile/addresses')}
+              />
+              <MenuRow
+                icon="create-outline"
+                label={t('profile.editProfile')}
+                onPress={() => router.push('/profile/edit')}
+                isLast
+              />
+            </>
+          ) : (
+            <MenuRow
+              icon="information-circle-outline"
+              label={t('profileMenu.version')}
+              value={appVersion}
+              muted
+              isLast
+            />
+          )}
         </View>
 
-        <View style={styles.group}>
-          <MenuRow
-            icon="chatbox-ellipses-outline"
-            label={t('profileMenu.support')}
-            onPress={() => router.push('/(tabs)/chat')}
-          />
-          {/* Bundled with the app, the same text as naas-zarify.shop/privacy. */}
-          <MenuRow
-            icon="shield-checkmark-outline"
-            label={t('profileMenu.privacy')}
-            onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}
-          />
-          <MenuRow
-            icon="document-text-outline"
-            label={t('legal.title')}
-            onPress={() => router.push('/legal')}
-          />
-          <MenuRow
-            icon="information-circle-outline"
-            label={t('profileMenu.version')}
-            value={appVersion}
-            muted
-          />
-          {/* The door-and-arrow glyph has no back/forward pair in Ionicons, so
-              it is flipped by hand in right-to-left sessions. */}
-          <MenuRow
-            icon="log-out-outline"
-            mirrorIcon
-            label={t('auth.logout')}
-            onPress={handleLogout}
-            danger
-            isLast
-          />
-        </View>
+        {isAuthenticated ? (
+          <View style={styles.group}>
+            <MenuRow
+              icon="chatbox-ellipses-outline"
+              label={t('profileMenu.support')}
+              onPress={() => router.push('/(tabs)/chat')}
+            />
+            {/* Bundled with the app, the same text as naas-zarify.shop/privacy. */}
+            <MenuRow
+              icon="shield-checkmark-outline"
+              label={t('profileMenu.privacy')}
+              onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}
+            />
+            <MenuRow
+              icon="document-text-outline"
+              label={t('legal.title')}
+              onPress={() => router.push('/legal')}
+            />
+            <MenuRow
+              icon="information-circle-outline"
+              label={t('profileMenu.version')}
+              value={appVersion}
+              muted
+            />
+            {/* The door-and-arrow glyph has no back/forward pair in Ionicons, so
+                it is flipped by hand in right-to-left sessions. */}
+            <MenuRow
+              icon="log-out-outline"
+              mirrorIcon
+              label={t('auth.logout')}
+              onPress={handleLogout}
+              danger
+              isLast
+            />
+          </View>
+        ) : (
+          <View style={styles.group}>
+            <MenuRow
+              icon="shield-checkmark-outline"
+              label={t('profileMenu.privacy')}
+              onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}
+            />
+            <MenuRow
+              icon="document-text-outline"
+              label={t('legal.title')}
+              onPress={() => router.push('/legal')}
+              isLast
+            />
+          </View>
+        )}
       </ScrollView>
 
       <LanguageSheet visible={sheet === 'language'} onClose={() => setSheet(null)} />
@@ -285,10 +338,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 20, fontFamily: FONTS.serifBold, color: COLORS.ink },
   userInfo: { flex: 1 },
   userName: { fontSize: 17, fontFamily: FONTS.serifBold, color: COLORS.cream },
   userContact: { fontSize: 15, fontFamily: FONTS.serif, color: COLORS.creamDim, marginTop: 2 },
+  signInCard: {
+    marginHorizontal: 14,
+    marginTop: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.32)',
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    padding: 16,
+  },
+  signInText: { fontSize: 14, fontFamily: FONTS.serif, color: COLORS.cream, lineHeight: 20 },
+  signInBtn: {
+    marginTop: 12,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signInBtnText: { fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.ink },
   // 44pt box around the 24pt glyph; the negative margin keeps the glyph on
   // the card's 16pt padding line instead of pushing it inward.
   gear: {

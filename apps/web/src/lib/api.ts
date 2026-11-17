@@ -229,6 +229,20 @@ export const authApi = {
   deleteAccount: async (password: string): Promise<void> => {
     await api.post('/profile/delete-account', { password });
   },
+  /** Upload or replace the signed-in user's profile picture (`image` field). */
+  setAvatar: async (file: File): Promise<UserProfile> => {
+    const body = new FormData();
+    body.append('image', file);
+    const res = await api.post<UserProfile>('/profile/avatar', body, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data;
+  },
+  removeAvatar: async (): Promise<UserProfile> => {
+    const res = await api.delete<UserProfile>('/profile/avatar');
+    return res.data;
+  },
 };
 
 /** Why POST /auth/change-password refused the change, read from its answer. */

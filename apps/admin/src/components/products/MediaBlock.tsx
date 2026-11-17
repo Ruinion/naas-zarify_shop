@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { App, Button, Card, Image, Modal, Popconfirm, Tag, Typography, Upload } from 'antd';
 import type { UploadProps } from 'antd';
-import { DeleteOutlined, PlayCircleFilled, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, HolderOutlined, PlayCircleFilled, UploadOutlined } from '@ant-design/icons';
 import {
   PRODUCT_MEDIA_MAX,
   PRODUCT_PHOTO_MAX_MB,
@@ -14,7 +14,7 @@ import {
   productMediaMaxBytes,
   type ProductMediaItem,
 } from '@zarify/shared-types';
-import { api, apiDelete, labelledApiError } from '@/lib/api';
+import { api, apiDelete, apiPut, labelledApiError } from '@/lib/api';
 import { fill, useAdminI18n } from '@/lib/i18n';
 
 const TILE = 100;
@@ -28,15 +28,17 @@ interface MediaBlockProps {
 
 /**
  * The product's gallery: up to PRODUCT_MEDIA_MAX photos and videos in any mix
- * (shared-types/product-media.ts). Files are checked here before they leave
- * the browser — type, size, the gallery limit — so a 100 MB video is never
- * uploaded only to be refused; the API checks again.
+ * (shared-types/product-media.ts). Drag tiles to reorder; the first photo is
+ * the catalog thumbnail. Files are checked here before they leave the browser.
  */
 export default function MediaBlock({ productId, media, onChange }: MediaBlockProps) {
   const { message } = App.useApp();
   const { t } = useAdminI18n();
   const [uploading, setUploading] = useState(0);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const dragFromIndex = useRef<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   // Accepted files not yet in `media`. A ref, because antd calls beforeUpload
   // for every file of a multi-select before any state update lands.
   const pending = useRef(0);
@@ -101,6 +103,35 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
   };
 
   const sorted = [...media].sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const handleDrop = async (toIndex: number) => {
+    const from = dragFromIndex.current;
+    dragFromIndex.current = null;
+    setDragOverIndex(null);
+    if (from === null || from === toIndex || reordering) return;
+
+    const reordered = [...sorted];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(toIndex, 0, moved);
+    const withOrder = reordered.map((m, i) => ({ ...m, sortOrder: i }));
+    onChange(() => withOrder);
+
+    setReordering(true);
+    try {
+      const data = await apiPut<ProductMediaItem[]>(`/products/${productId}/media/order`, {
+        orderedIds: withOrder.map((m) => m.id),
+      });
+      onChange(() => data);
+      message.success(t('products.mediaReordered'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('products.reorderError')));
+      // Reload from last known good order would need a parent refetch; keep
+      // optimistic order and let the manager refresh if the put failed.
+    } finally {
+      setReordering(false);
+    }
+  };
+
   const isFull = media.length >= PRODUCT_MEDIA_MAX;
 
   return (
@@ -122,8 +153,47 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
       </Typography.Paragraph>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        {sorted.map((m) => (
-          <div key={m.id} style={{ position: 'relative', width: TILE, height: TILE }}>
+        {sorted.map((m, index) => (
+          <div
+            key={m.id}
+            draggable={!reordering}
+            onDragStart={() => { dragFromIndex.current = index; }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOverIndex(index);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              void handleDrop(index);
+            }}
+            onDragEnd={() => { dragFromIndex.current = null; setDragOverIndex(null); }}
+            style={{
+              position: 'relative',
+              width: TILE,
+              height: TILE,
+              outline: dragOverIndex === index ? '2px solid #1677ff' : undefined,
+              outlineOffset: 2,
+              borderRadius: 6,
+              cursor: reordering ? 'wait' : 'grab',
+              opacity: reordering ? 0.7 : 1,
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                top: 4,
+                insetInlineStart: 4,
+                zIndex: 1,
+                color: '#fff',
+                background: 'rgba(0,0,0,0.45)',
+                borderRadius: 4,
+                padding: '0 2px',
+                lineHeight: 1,
+                pointerEvents: 'none',
+              }}
+            >
+              <HolderOutlined style={{ fontSize: 12 }} />
+            </span>
             {m.type === 'video' ? (
               <VideoTile url={m.url} label={t('products.playVideo')} onPlay={() => setPlaying(m.url)} />
             ) : (

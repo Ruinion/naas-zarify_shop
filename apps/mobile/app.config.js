@@ -53,6 +53,13 @@ module.exports = {
       'expo-secure-store',
       'expo-localization',
       [
+        'expo-image-picker',
+        {
+          // Gallery-only: the Android Photo Picker needs no storage permission.
+          photosPermission: 'Allow Naas-Zarify to use a photo for your profile picture.',
+        },
+      ],
+      [
         'expo-splash-screen',
         {
           image: './assets/splash-icon.png',

@@ -25,7 +25,7 @@ const mockRouterReplace = jest.mocked(router.replace);
 // tests below assert everything up to that point (revoke decision, token
 // cleanup, socket teardown, query-cache clear, re-entrancy guard) and treat
 // the rejection as the expected terminal state. Store resets and the final
-// router.replace('/(auth)/login') are unreachable here without a src change.
+// router.replace('/(tabs)') are unreachable here without a src change.
 
 let clearSpy: jest.SpyInstance;
 

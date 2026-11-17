@@ -26,8 +26,11 @@ import { CURRENCY_FLAGS, currencySymbol, useCurrencyStore } from '@/store/curren
 import { useFavoritesStore } from '@/store/favorites';
 import { useNotificationsStore } from '@/store/notifications';
 import { useSearchStore } from '@/store/search';
+import { useAuthStore } from '@/store/auth';
+import { openProtectedRoute, requireAuthentication } from '@/lib/authGate';
 import { ContactButton } from '@/components/ContactButton';
 import { HomeBanners } from '@/components/HomeBanners';
+import { SocialNetworks } from '@/components/SocialNetworks';
 import { ProductCard } from '@/components/ProductCard';
 import { CurrencySheet, LANGUAGE_META, LanguageSheet } from '@/components/SelectorSheets';
 import { ProductCardSkeleton } from '@/components/Skeleton';
@@ -78,6 +81,7 @@ export default function HomeScreen() {
   const { recent, addRecent, removeRecent, clearAll } = useSearchStore();
   const { toast, showToast } = useToast();
   const queryClient = useQueryClient();
+  const isAuthed = useAuthStore((s) => s.status === 'authenticated');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
@@ -88,6 +92,7 @@ export default function HomeScreen() {
     queryKey: queryKeys.orders(),
     queryFn: ordersApi.list,
     retry: false,
+    enabled: isAuthed,
   });
 
   // The input keeps whatever the user typed; the query itself runs on the
@@ -121,7 +126,8 @@ export default function HomeScreen() {
 
   const ordersCount = orders?.length ?? 0;
 
-  const handleQuickAdd = (product: Product) => {
+  const handleQuickAdd = async (product: Product) => {
+    if (!(await requireAuthentication('/(tabs)'))) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product);
     showToast(t('product.addedToCart'));
@@ -131,7 +137,7 @@ export default function HomeScreen() {
     setRefreshing(true);
     await Promise.all([
       refetch(),
-      refetchOrders(),
+      ...(isAuthed ? [refetchOrders()] : []),
       queryClient.invalidateQueries({ queryKey: queryKeys.catalog.banners(language) }),
     ]);
     setRefreshing(false);
@@ -177,7 +183,7 @@ export default function HomeScreen() {
           />
           <TouchableOpacity
             style={styles.bell}
-            onPress={() => router.push('/orders')}
+            onPress={() => void openProtectedRoute('/orders')}
             hitSlop={ICON_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={
@@ -268,6 +274,7 @@ export default function HomeScreen() {
       ) : (
         <>
           <HomeBanners language={language} />
+          <SocialNetworks />
 
           {/* Quick tiles: Categories · Favorites · Orders */}
           <View style={styles.tilesRow}>
@@ -285,9 +292,9 @@ export default function HomeScreen() {
             <QuickTile
               icon="cube-outline"
               label={t('homeQuick.orders')}
-              count={ordersCount}
-              highlight={orderBadge > 0}
-              onPress={() => router.push('/orders')}
+              count={isAuthed ? ordersCount : undefined}
+              highlight={isAuthed && orderBadge > 0}
+              onPress={() => void openProtectedRoute('/orders')}
             />
           </View>
 

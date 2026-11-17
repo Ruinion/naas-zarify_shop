@@ -156,6 +156,63 @@ button, a, [role='button'], input, select, textarea {
   0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
 }
+
+/* Storefront motion — short, tactile; no motion library. */
+.motion-cta {
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease,
+    box-shadow 160ms ease;
+}
+.motion-cta:active:not(:disabled) {
+  transform: scale(0.94);
+  opacity: 0.9;
+  box-shadow: 0 0 0 0 transparent;
+}
+.motion-thumb {
+  transition: border-color 180ms ease, opacity 180ms ease, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-thumb[aria-current='true'],
+.motion-thumb.is-active {
+  transform: scale(1.06);
+}
+.motion-gallery-dot {
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 220ms ease,
+    opacity 220ms ease;
+}
+.motion-card {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease;
+  animation: card-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.motion-card:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+}
+.motion-quick-add {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-quick-add:active:not(:disabled) {
+  transform: scale(0.86);
+}
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-fade-in { animation: fade-in 280ms ease both; }
+.animate-sheet-up { animation: sheet-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-toast-in { animation: toast-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-sheet-up, .animate-fade-in, .animate-toast-in { animation: none; }
+  .animate-sheet-up, .animate-fade-in, .animate-toast-in, .motion-card { animation: none; }
+  .motion-cta,
+  .motion-cta:active:not(:disabled),
+  .motion-thumb,
+  .motion-thumb[aria-current='true'],
+  .motion-thumb.is-active,
+  .motion-gallery-dot,
+  .motion-card,
+  .motion-card:active,
+  .motion-quick-add,
+  .motion-quick-add:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
 }

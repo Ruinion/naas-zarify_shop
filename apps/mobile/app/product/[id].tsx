@@ -18,6 +18,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '@/lib/api';
+import { requireAuthentication } from '@/lib/authGate';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
@@ -288,7 +289,8 @@ export default function ProductScreen() {
 
   const handleIncrement = () => setQuantity(stepLot(quantity, minQty, 1));
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
+    if (!(await requireAuthentication(`/product/${product.id}`))) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product, quantity);
     showToast(t('product.addedToCart'));

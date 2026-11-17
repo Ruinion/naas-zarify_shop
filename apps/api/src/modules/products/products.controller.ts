@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, Param, Patch, Post, Query,
+  Body, Controller, Delete, Get, Param, Patch, Put, Post, Query,
   UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
@@ -9,6 +9,7 @@ import { PRODUCT_MEDIA_MAX, productMediaMaxBytes, type ContentLang } from '@zari
 import { ProductsService } from './products.service';
 import {
   CreateProductDto, UpdateProductDto, QueryProductsDto, FilterOptionsQueryDto,
+  ReorderProductMediaDto,
 } from './dto/product.dto';
 import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -118,6 +119,17 @@ export class ProductsController {
     @UploadedFiles() files: Express.Multer.File[],
   ) {
     return this.productsService.uploadMedia(id, files, 'video');
+  }
+
+  @Put(':id/media/order')
+  @Roles(Role.MANAGER, Role.OWNER)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Reorder product photos and videos (full gallery order)' })
+  async reorderMedia(
+    @Param('id') id: string,
+    @Body() dto: ReorderProductMediaDto,
+  ) {
+    return this.productsService.reorderMedia(id, dto.orderedIds);
   }
 
   @Delete(':id/media/:mediaId')

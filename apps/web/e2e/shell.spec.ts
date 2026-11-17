@@ -121,7 +121,7 @@ test.describe('phone app shell', () => {
 
     await button.click();
     const sheet = page.getByTestId('contact-sheet');
-    await expect(sheet.getByRole('link', { name: /Чат с менеджером/ })).toHaveAttribute('href', '/chat');
+    await expect(sheet.getByRole('link', { name: /Чат с администратором/ })).toHaveAttribute('href', '/chat');
     await expect(sheet.getByRole('link', { name: /Telegram/ })).toHaveAttribute('href', 'https://t.me/naas_zarify');
     await expect(sheet.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/79991234567\?text=/);
     // Naming WhatsApp needs Meta's status stated next to it.

@@ -99,8 +99,12 @@ export const ProductCard = memo(function ProductCard({
             <Text style={styles.ratingChipText}>{rating}</Text>
           </View>
         ) : null}
-        <TouchableOpacity
-          style={[styles.quickAdd, !product.inStock && styles.quickAddDisabled]}
+        <Pressable
+          style={({ pressed }) => [
+            styles.quickAdd,
+            !product.inStock && styles.quickAddDisabled,
+            pressed && product.inStock && styles.quickAddPressed,
+          ]}
           onPress={onQuickAdd}
           disabled={!product.inStock}
           hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
@@ -108,7 +112,7 @@ export const ProductCard = memo(function ProductCard({
           accessibilityLabel={t('product.addToCart')}
         >
           <Ionicons name="cart-outline" size={20} color={product.inStock ? COLORS.ink : COLORS.textMuted} />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <View style={styles.body}>
@@ -134,7 +138,7 @@ export const ProductCard = memo(function ProductCard({
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'column' },
-  cardPressed: { opacity: 0.85 },
+  cardPressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
   imageWrap: {
     width: '100%',
     aspectRatio: 0.86,
@@ -173,6 +177,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   quickAddDisabled: { backgroundColor: COLORS.surfaceElevated, shadowOpacity: 0, elevation: 0 },
+  quickAddPressed: { transform: [{ scale: 0.9 }], opacity: 0.9 },
   ratingChip: {
     position: 'absolute',
     bottom: 8,

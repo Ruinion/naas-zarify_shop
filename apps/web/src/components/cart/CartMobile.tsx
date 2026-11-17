@@ -154,7 +154,7 @@ export function CartMobile() {
             <button
               type="button"
               onClick={() => router.push(isAuthenticated ? '/checkout' : '/login')}
-              className="t-strong flex h-[54px] min-w-[140px] flex-1 items-center justify-center rounded-xl bg-primary px-3 text-base text-ink active:opacity-85"
+              className="motion-cta t-strong flex h-[54px] min-w-[140px] flex-1 items-center justify-center rounded-xl bg-primary px-3 text-base text-ink"
             >
               {isAuthenticated ? t('shell.cartCheckout') : t('cart.signInCheckout')}
             </button>

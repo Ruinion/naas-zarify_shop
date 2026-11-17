@@ -39,6 +39,7 @@ export function MediaSlide({ item, alt, sizes, priority, active }: SlideProps) {
         src={`${item.url}#t=0.1`}
         controls
         playsInline
+        // Sound on: no muted attribute; playback starts only after the buyer taps play.
         preload="metadata"
         aria-label={alt}
         className="absolute inset-0 h-full w-full bg-black object-contain"

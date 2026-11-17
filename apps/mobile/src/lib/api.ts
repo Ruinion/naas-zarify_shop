@@ -250,6 +250,24 @@ export const authApi = {
     const res = await api.patch<UserProfile>('/profile', dto);
     return res.data;
   },
+  /**
+   * Upload or replace the signed-in user's profile picture. `uri` is a local
+   * file from the image picker; the field name must stay `image` (API).
+   */
+  setAvatar: async (uri: string, mimeType = 'image/jpeg', fileName = 'avatar.jpg'): Promise<UserProfile> => {
+    const body = new FormData();
+    body.append('image', { uri, name: fileName, type: mimeType } as unknown as Blob);
+    const res = await api.post<UserProfile>('/profile/avatar', body, {
+      // Drop the JSON default so RN sets the multipart boundary.
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data;
+  },
+  removeAvatar: async (): Promise<UserProfile> => {
+    const res = await api.delete<UserProfile>('/profile/avatar');
+    return res.data;
+  },
 };
 
 /** Why POST /auth/change-password refused the change, read from its answer. */

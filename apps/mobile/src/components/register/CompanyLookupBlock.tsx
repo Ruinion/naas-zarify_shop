@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
+  TAX_ID_LABELS,
   TAX_ID_MAX_LENGTH,
   TAX_ID_PLACEHOLDERS,
   companySignupVerdict,
@@ -10,6 +11,14 @@ import {
   type CompanyLookupResponse,
   type SignupCountry,
 } from '@zarify/shared-types';
+
+const TAX_HINT_KEY: Record<SignupCountry, string> = {
+  RU: 'auth.taxIdHintRu',
+  BY: 'auth.taxIdHintBy',
+  TR: 'auth.taxIdHintTr',
+  AF: 'auth.taxIdHintAf',
+  CN: 'auth.taxIdHintCn',
+};
 import { registryApi } from '@/lib/api';
 import { getApiErrorInfo } from '@/lib/errors';
 import { toAsciiDigits } from '@/lib/formatters';
@@ -75,23 +84,26 @@ export function CompanyLookupBlock(props: CompanyLookupBlockProps) {
       <View style={styles.row}>
         <TextInput
           style={[styles.input, styles.taxInput, !!error && styles.inputError]}
-          placeholder={`${country === 'RU' ? t('auth.taxIdRu') : t('auth.taxIdBy')} · ${TAX_ID_PLACEHOLDERS[country]}`}
+          placeholder={`${TAX_ID_LABELS[country]} · ${TAX_ID_PLACEHOLDERS[country]}`}
           placeholderTextColor={COLORS.textMuted}
           value={taxId}
-          // Persian keyboards emit ۰–۹; the register expects ASCII digits.
+          // Persian keyboards emit ۰–۹; the register expects ASCII. CN allows letters.
           onChangeText={(v) => {
             // A new number invalidates the previous answer and any lookup in flight.
             latest.current += 1;
             setLoading(false);
-            props.onTaxIdChange(toAsciiDigits(v).replace(/\D/g, '').slice(0, TAX_ID_MAX_LENGTH[country]));
+            const raw = toAsciiDigits(v).toUpperCase();
+            const cleaned = country === 'CN' ? raw.replace(/[^0-9A-Z]/g, '') : raw.replace(/\D/g, '');
+            props.onTaxIdChange(cleaned.slice(0, TAX_ID_MAX_LENGTH[country]));
             props.onResult(null);
             setRequestError('');
           }}
-          keyboardType="number-pad"
+          keyboardType={country === 'CN' ? 'default' : 'number-pad'}
+          autoCapitalize={country === 'CN' ? 'characters' : 'none'}
           maxLength={TAX_ID_MAX_LENGTH[country]}
           returnKeyType="search"
           onSubmitEditing={() => void find()}
-          accessibilityLabel={country === 'RU' ? t('auth.taxIdRu') : t('auth.taxIdBy')}
+          accessibilityLabel={TAX_ID_LABELS[country]}
         />
         <TouchableOpacity
           style={[styles.findButton, (loading || !taxId) && styles.disabled]}
@@ -103,7 +115,7 @@ export function CompanyLookupBlock(props: CompanyLookupBlockProps) {
         </TouchableOpacity>
       </View>
       <Text style={error ? styles.error : styles.hint}>
-        {error || (country === 'RU' ? t('auth.taxIdHintRu') : t('auth.taxIdHintBy'))}
+        {error || t(TAX_HINT_KEY[country])}
       </Text>
 
       {result?.status === 'FOUND' && <CompanyCard company={result.company} />}

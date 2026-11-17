@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Label } from '@zarify/ui';
 import {
+  TAX_ID_LABELS,
   TAX_ID_MAX_LENGTH,
   TAX_ID_PLACEHOLDERS,
   companySignupVerdict,
@@ -13,6 +14,14 @@ import {
 } from '@zarify/shared-types';
 import { apiErrorInfo, registryApi } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+
+const TAX_HINT_KEY: Record<SignupCountry, string> = {
+  RU: 'auth.taxIdHintRu',
+  BY: 'auth.taxIdHintBy',
+  TR: 'auth.taxIdHintTr',
+  AF: 'auth.taxIdHintAf',
+  CN: 'auth.taxIdHintCn',
+};
 
 interface CompanyLookupProps {
   country: SignupCountry;
@@ -46,8 +55,8 @@ export function CompanyLookup(props: CompanyLookupProps) {
     latest.current += 1;
   }, []);
 
-  const label = country === 'RU' ? t('auth.taxIdRu') : t('auth.taxIdBy');
-  const hint = country === 'RU' ? t('auth.taxIdHintRu') : t('auth.taxIdHintBy');
+  const label = TAX_ID_LABELS[country];
+  const hint = t(TAX_HINT_KEY[country]);
 
   async function find() {
     if (loading) return;
@@ -80,7 +89,8 @@ export function CompanyLookup(props: CompanyLookupProps) {
           <Input
             id="taxId"
             value={taxId}
-            inputMode="numeric"
+            inputMode={country === 'CN' ? 'text' : 'numeric'}
+            autoCapitalize={country === 'CN' ? 'characters' : undefined}
             maxLength={TAX_ID_MAX_LENGTH[country]}
             placeholder={TAX_ID_PLACEHOLDERS[country]}
             aria-invalid={!!error}
@@ -88,7 +98,9 @@ export function CompanyLookup(props: CompanyLookupProps) {
               // A new number invalidates the previous answer and any lookup in flight.
               latest.current += 1;
               setLoading(false);
-              props.onTaxIdChange(e.target.value.replace(/\D/g, '').slice(0, TAX_ID_MAX_LENGTH[country]));
+              const raw = e.target.value.toUpperCase();
+              const cleaned = country === 'CN' ? raw.replace(/[^0-9A-Z]/g, '') : raw.replace(/\D/g, '');
+              props.onTaxIdChange(cleaned.slice(0, TAX_ID_MAX_LENGTH[country]));
               props.onResult(null);
               setRequestError('');
             }}

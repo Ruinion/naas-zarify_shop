@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { contactsApi } from '@/lib/api';
+import { requireAuthentication } from '@/lib/authGate';
 import { COLORS, FONTS } from '@/lib/config';
 import { contactOptions, type ContactOption } from '@/lib/contactOptions';
 import { queryKeys } from '@/lib/queryKeys';
@@ -69,7 +70,9 @@ export function ContactButton() {
             option={option}
             onChat={() => {
               close();
-              router.push('/(tabs)/chat');
+              void (async () => {
+                if (await requireAuthentication('/(tabs)/chat')) router.push('/(tabs)/chat');
+              })();
             }}
             onOpen={openUrl}
             onCopy={copy}

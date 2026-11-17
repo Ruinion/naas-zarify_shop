@@ -16,6 +16,7 @@ import { randomBytes } from 'crypto';
 import { ACCOUNT_DELETION_CODES, FINAL_ORDER_STATUSES } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { StorageService } from '../storage/storage.service';
 import { CHAT_SESSIONS, type ChatSessions } from '../chat/chat-sessions';
 import { derivePaymentState } from '../payments/payment-state';
 
@@ -63,6 +64,7 @@ export class AccountDeletionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly storage: StorageService,
     @Inject(CHAT_SESSIONS) private readonly sessions: ChatSessions,
   ) {}
 
@@ -71,7 +73,7 @@ export class AccountDeletionService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, role: true, password: true, accountType: true, deletedAt: true },
+      select: { id: true, role: true, password: true, accountType: true, deletedAt: true, avatarUrl: true },
     });
     if (!user || user.deletedAt) throw new NotFoundException('Account not found');
     if (user.role !== Role.BUYER) {
@@ -84,6 +86,7 @@ export class AccountDeletionService {
 
     // Prepared outside the transaction: hashing is slow and holds no lock.
     const placeholderPassword = await bcrypt.hash(randomBytes(32).toString('hex'), PLACEHOLDER_BCRYPT_ROUNDS);
+    const avatarUrl = user.avatarUrl;
 
     const ordersKept = await this.prisma.$transaction(async (tx) => {
       // Lock the account first: an order placed meanwhile waits for this
@@ -143,6 +146,9 @@ export class AccountDeletionService {
       return orders.length;
     });
 
+    // Drop the public profile picture after the row no longer points at it.
+    await this.discardAvatar(avatarUrl);
+
     // Sessions end now: access and refresh tokens, live chat sockets. If Redis
     // fails here the deletion stands: refreshing is refused anyway (the account
     // is gone or blocked) and access tokens expire within minutes.
@@ -166,6 +172,16 @@ export class AccountDeletionService {
    * Fails closed: without the limit a stolen session could guess the password
    * freely, and nothing about a deletion is urgent enough to skip it.
    */
+  private async discardAvatar(url: string | null | undefined): Promise<void> {
+    const key = url ? this.storage.keyFromUrl(url) : null;
+    if (!key) return;
+    try {
+      await this.storage.deleteFile(key);
+    } catch (err) {
+      this.logger.warn(`Could not delete avatar ${key} after account deletion: ${errMsg(err)}`);
+    }
+  }
+
   private async limitAttempts(userId: string): Promise<void> {
     let allowed: boolean;
     try {
@@ -222,6 +238,7 @@ export function erasedAccount(
     middleName: null,
     fullName: null,
     phone: null,
+    avatarUrl: null,
     country: null,
     isBlocked: true,
     deletedAt: new Date(),

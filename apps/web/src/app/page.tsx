@@ -1,6 +1,7 @@
 'use client';
 
 import { CategoryNav } from '@/components/catalog/CategoryNav';
+import { SocialNetworks } from '@/components/contact/SocialNetworks';
 import { HomeBanners } from '@/components/home/HomeBanners';
 import { HomeMobile } from '@/components/home/HomeMobile';
 import { ProductCardSkeleton, ProductGrid } from '@/components/catalog/ProductCardSkeleton';
@@ -33,6 +34,9 @@ export default function HomePage() {
   return (
     <>
       <HomeBanners variant="desktop" />
+      <div className="mx-auto max-w-[95rem] px-4 sm:px-6 lg:px-8">
+        <SocialNetworks className="mt-6 rounded-2xl border border-border bg-surface p-5" />
+      </div>
       <CategoryNav />
     </>
   );

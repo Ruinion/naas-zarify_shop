@@ -92,6 +92,33 @@ class EnvironmentVariables {
   @IsString()
   PAYMENT_RETURN_URL_PREFIXES?: string;
 
+  /** Alfa-Bank Russia RBS merchant login. Both username + password required to offer. */
+  @IsOptional()
+  @IsString()
+  ALFA_BANK_RU_USERNAME?: string;
+
+  @IsOptional()
+  @IsString()
+  ALFA_BANK_RU_PASSWORD?: string;
+
+  /** Override gateway base (default production RU REST). Use the UAT host in staging. */
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  ALFA_BANK_RU_GATEWAY_URL?: string;
+
+  /** Alfa-Bank Belarus RBS merchant login. */
+  @IsOptional()
+  @IsString()
+  ALFA_BANK_BY_USERNAME?: string;
+
+  @IsOptional()
+  @IsString()
+  ALFA_BANK_BY_PASSWORD?: string;
+
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  ALFA_BANK_BY_GATEWAY_URL?: string;
+
   // ─── HTTP ───
 
   /** Comma list of browser origins (web storefront, admin). Required in production. */

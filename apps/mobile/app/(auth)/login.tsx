@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  BackHandler,
   ScrollView,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { normalizePostAuthRoute } from '@/lib/authGate';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PasswordField } from '@/components/PasswordField';
 import { authApi } from '@/lib/api';
 import {
   setTokens,
@@ -34,21 +35,13 @@ const FORM_BOTTOM_PADDING = 24;
 export default function LoginScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = normalizePostAuthRoute(params.returnTo);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const passwordRef = useRef<TextInput>(null);
-
-  // Prevent Android hardware back from leaving the auth screen — only while it
-  // is focused, so back still closes sign-up and the legal pages opened from here.
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== 'android') return undefined;
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
-      return () => sub.remove();
-    }, []),
-  );
 
   // Show biometric button when hardware is ready AND a refresh token exists
   useEffect(() => {
@@ -63,9 +56,7 @@ export default function LoginScreen() {
 
   const handleBiometricLogin = async () => {
     const confirmed = await authenticateWithBiometrics();
-    if (confirmed) {
-      router.replace('/(tabs)');
-    }
+    if (confirmed) router.replace(returnTo as never);
   };
 
   const handleLogin = async () => {
@@ -74,7 +65,7 @@ export default function LoginScreen() {
     try {
       const tokens = await authApi.login({ email: email.trim(), password });
       await setTokens(tokens);
-      router.replace('/(tabs)');
+      router.replace(returnTo as never);
     } catch {
       Alert.alert(t('common.errorTitle'), t('auth.loginError'));
     } finally {
@@ -115,14 +106,11 @@ export default function LoginScreen() {
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
         />
-        <TextInput
+        <PasswordField
           ref={passwordRef}
-          style={styles.input}
           placeholder={t('auth.password')}
-          placeholderTextColor={COLORS.textMuted}
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
           autoComplete="password"
           textContentType="password"
           returnKeyType="go"
@@ -142,7 +130,7 @@ export default function LoginScreen() {
         {/* The whole row is a 44pt-tall touchable, not just the 14px text. */}
         <TouchableOpacity
           style={styles.linkButton}
-          onPress={() => router.push('/(auth)/register')}
+          onPress={() => router.push({ pathname: '/(auth)/register', params: { returnTo } })}
           accessibilityRole="link"
         >
           <Text style={styles.link}>
@@ -150,6 +138,16 @@ export default function LoginScreen() {
             <Text style={styles.linkBold}>{t('auth.register')}</Text>
           </Text>
         </TouchableOpacity>
+
+        {params.returnTo ? (
+          <TouchableOpacity
+            style={styles.linkButton}
+            onPress={() => router.replace('/(tabs)')}
+            accessibilityRole="link"
+          >
+            <Text style={styles.link}>{t('cart.continueShopping')}</Text>
+          </TouchableOpacity>
+        ) : null}
 
         {biometricAvailable && (
           <TouchableOpacity

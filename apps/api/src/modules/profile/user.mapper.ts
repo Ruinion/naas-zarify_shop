@@ -18,6 +18,8 @@ export type UserProfileRow = {
   fullName: string | null;
   companyName: string | null;
   phone: string | null;
+  avatarUrl: string | null;
+  emailVerifiedAt: Date | null;
   inn: string | null;
   kpp: string | null;
   legalName: string | null;
@@ -47,6 +49,8 @@ export function toUserProfile(u: UserProfileRow): UserProfile {
     fullName: u.fullName,
     companyName: u.companyName,
     phone: u.phone,
+    avatarUrl: u.avatarUrl,
+    emailVerifiedAt: u.emailVerifiedAt ? u.emailVerifiedAt.toISOString() : null,
     inn: u.inn,
     kpp: u.kpp,
     legalName: u.legalName,

@@ -1,5 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, UploadedFile, UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { BANNER_IMAGE_MAX_BYTES } from '@zarify/shared-types';
 import { ProfileService } from './profile.service';
 import { AccountDeletionService } from './account-deletion.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -53,5 +57,24 @@ export class ProfileController {
     @Body() dto: UpdateSettingsDto,
   ) {
     return this.profileService.updateSettings(user.sub, dto);
+  }
+
+  @Post('avatar')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image', { limits: { fileSize: BANNER_IMAGE_MAX_BYTES } }))
+  @ApiOperation({ summary: 'Upload or replace my profile picture (any role)' })
+  @ApiResponse({ status: 200, description: 'Avatar updated' })
+  async setAvatar(
+    @CurrentUser() user: JwtUser,
+    @UploadedFile() image?: Express.Multer.File,
+  ) {
+    return this.profileService.setAvatar(user.sub, image);
+  }
+
+  @Delete('avatar')
+  @ApiOperation({ summary: 'Remove my profile picture (any role)' })
+  @ApiResponse({ status: 200, description: 'Avatar removed' })
+  async removeAvatar(@CurrentUser() user: JwtUser) {
+    return this.profileService.removeAvatar(user.sub);
   }
 }

@@ -11,6 +11,10 @@ import { PAYMENT_PROVIDERS, type PaymentProviderAdapter } from './providers/paym
 import { BankTransferProvider } from './providers/bank-transfer/bank-transfer.provider';
 import { TestProvider } from './providers/test/test.provider';
 import { TestCheckoutService } from './providers/test/test-checkout.service';
+import {
+  AlfaBankByProvider,
+  AlfaBankRuProvider,
+} from './providers/alfa-bank/alfa-bank.provider';
 import { OrderPaymentsController } from './controllers/order-payments.controller';
 import { PaymentsAdminController } from './controllers/payments-admin.controller';
 import {
@@ -43,17 +47,30 @@ import { TestCheckoutController } from './controllers/test-checkout.controller';
     TestCheckoutService,
     BankTransferProvider,
     TestProvider,
+    AlfaBankRuProvider,
+    AlfaBankByProvider,
     {
       // The adapters this environment offers. The fake TEST checkout must never
       // be reachable in production, so it is registered only on request.
+      // Alfa adapters are always registered; isConfigured() hides them without keys.
       provide: PAYMENT_PROVIDERS,
-      inject: [ConfigService, BankTransferProvider, TestProvider],
+      inject: [
+        ConfigService,
+        BankTransferProvider,
+        TestProvider,
+        AlfaBankRuProvider,
+        AlfaBankByProvider,
+      ],
       useFactory: (
         config: ConfigService,
         bankTransfer: BankTransferProvider,
         test: TestProvider,
+        alfaRu: AlfaBankRuProvider,
+        alfaBy: AlfaBankByProvider,
       ): PaymentProviderAdapter[] => [
         bankTransfer,
+        alfaRu,
+        alfaBy,
         ...(config.get<string>('PAYMENTS_TEST_PROVIDER_ENABLED') === 'true' ? [test] : []),
       ],
     },

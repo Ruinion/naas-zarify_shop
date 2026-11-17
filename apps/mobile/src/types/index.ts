@@ -71,6 +71,9 @@ export interface UserProfile {
   fullName: string | null;
   companyName: string | null;
   phone: string | null;
+  /** Public profile picture URL; null shows a letter avatar. */
+  avatarUrl: string | null;
+  emailVerifiedAt: string | null;
   inn: string | null;
   kpp: string | null;
   legalName: string | null;
@@ -155,7 +158,12 @@ export type PaymentStage =
   | 'NONE';
 export type PaymentPurpose = 'DEPOSIT' | 'BALANCE';
 export type PaymentTxStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
-export type PaymentProviderCode = 'TEST' | 'BANK_TRANSFER' | 'YOOKASSA';
+export type PaymentProviderCode =
+  | 'TEST'
+  | 'BANK_TRANSFER'
+  | 'YOOKASSA'
+  | 'ALFA_BANK_RU'
+  | 'ALFA_BANK_BY';
 // The database Currency enum; orders and payments are always RUB in practice.
 export type MoneyCurrency = 'CNY' | 'RUB' | 'USD' | 'TRY';
 

@@ -10,7 +10,7 @@ import {
   type PaymentMethodChanges,
 } from '@/lib/payments';
 
-const COUNTRIES = ['RU', 'BY', 'TR'] as const;
+const COUNTRIES = ['RU', 'BY', 'TR', 'AF', 'CN'] as const;
 const ACCOUNT_TYPES = ['INDIVIDUAL', 'LEGAL'] as const;
 const PURPOSES = ['DEPOSIT', 'BALANCE'] as const;
 const REQUISITES = ['recipient', 'inn', 'kpp', 'bankName', 'bik', 'account', 'corrAccount', 'swift', 'iban'] as const;

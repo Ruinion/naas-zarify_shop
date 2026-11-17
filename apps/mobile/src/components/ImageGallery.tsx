@@ -1,5 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions, type ViewToken } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  FlatList,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ViewToken,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -13,6 +21,7 @@ import type { ProductMedia } from '@/types';
  */
 export const GALLERY_ASPECT = 0.78;
 const DOT_SIZE = 7;
+const DOT_ACTIVE_WIDTH = 16;
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 
 interface ImageGalleryProps {
@@ -65,13 +74,40 @@ export function ImageGallery({ media }: ImageGalleryProps) {
         pointerEvents="none"
       >
         {media.map((_, i) => (
-          <View
-            key={i}
-            style={[styles.dot, i === activeIndex && styles.dotActive]}
-          />
+          <GalleryDot key={i} active={i === activeIndex} />
         ))}
       </View>
     </View>
+  );
+}
+
+/** Page indicator that widens onto the active slide; skips motion when reduced. */
+function GalleryDot({ active }: { active: boolean }) {
+  const width = useRef(new Animated.Value(active ? DOT_ACTIVE_WIDTH : DOT_SIZE)).current;
+
+  useEffect(() => {
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (cancelled) return;
+      if (reduce) {
+        width.setValue(active ? DOT_ACTIVE_WIDTH : DOT_SIZE);
+        return;
+      }
+      Animated.timing(width, {
+        toValue: active ? DOT_ACTIVE_WIDTH : DOT_SIZE,
+        duration: 180,
+        useNativeDriver: false,
+      }).start();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, width]);
+
+  return (
+    <Animated.View
+      style={[styles.dot, { width }, active ? styles.dotActive : null]}
+    />
   );
 }
 
@@ -101,6 +137,10 @@ function GallerySlide({ item, style, active }: SlideProps) {
 function GalleryVideo({ uri, style }: { uri: string; style: SlideProps['style'] }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
+    // Buyer-tapped play must have sound (iOS silent switch still applies).
+    p.muted = false;
+    p.volume = 1;
+    p.audioMixingMode = 'doNotMix';
   });
 
   // On blur. Unmounting (swiping away, leaving) releases the player itself, so
@@ -142,7 +182,6 @@ const styles = StyleSheet.create({
     top: 12,
   },
   dot: {
-    width: DOT_SIZE,
     height: DOT_SIZE,
     borderRadius: DOT_SIZE / 2,
     backgroundColor: COLORS.creamDim,

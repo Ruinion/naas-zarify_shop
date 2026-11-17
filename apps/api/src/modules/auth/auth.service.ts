@@ -15,9 +15,10 @@ import * as crypto from 'crypto';
 import { companySignupVerdict, isValidTaxId, normalizePhone, type RegistrationErrorCode } from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { MailService } from '../mail/mail.service';
 import { CompanyLookupService } from '../registry/company-lookup.service';
 import { rateLimitClientKey } from '../../common/http/client-key';
-import { RegisterDto, LoginDto, ChangePasswordDto } from './dto';
+import { RegisterDto, LoginDto, ChangePasswordDto, ResetPasswordDto } from './dto';
 import { AccountType } from './dto/register.dto';
 
 export interface TokenPair {
@@ -68,6 +69,8 @@ const BCRYPT_ROUNDS = 12;
 const LOGIN_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 300 }; // 5 attempts per 5 min
 const REGISTER_RATE_LIMIT = { maxAttempts: 10, windowSeconds: 60 * 60 }; // per client address (IPv6: /64)
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
+const EMAIL_TOKEN_TTL = 60 * 60; // 1 hour
+const FORGOT_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 60 * 60 };
 
 @Injectable()
 export class AuthService {
@@ -78,6 +81,7 @@ export class AuthService {
     private readonly redis: RedisService,
     private readonly config: ConfigService,
     private readonly companyLookup: CompanyLookupService,
+    private readonly mail: MailService,
   ) {}
 
   // ─── Register ───
@@ -157,6 +161,11 @@ export class AuthService {
         ` | consents logged at ${user.consentAt?.toISOString()}`,
     );
 
+    // Soft verify: tokens are issued now; the mail is a stub until SMTP is wired.
+    await this.issueVerificationEmail(user.id, user.email).catch((err) => {
+      this.logger.warn(`Verification mail not queued for ${user.id}: ${(err as Error).message}`);
+    });
+
     return this.generateTokenPair(user.id, user.email, user.role);
   }
 
@@ -171,7 +180,7 @@ export class AuthService {
       throw registrationError(
         HttpStatus.BAD_REQUEST,
         'INVALID_TAX_ID',
-        dto.country === 'RU' ? 'Invalid ИНН' : 'Invalid УНП',
+        `Invalid tax id for ${dto.country}`,
       );
     }
 
@@ -342,6 +351,95 @@ export class AuthService {
     await this.redis.deleteAllRefreshTokens(userId);
 
     this.logger.log(`Password changed for user: ${userId}`);
+  }
+
+  // ─── Soft email verify + password recover (mail hooks) ───
+
+  /**
+   * Always returns the same shape so callers cannot enumerate accounts.
+   * Mail is stubbed in MailService until a provider is configured.
+   */
+  async requestPasswordReset(email: string): Promise<{ ok: true }> {
+    const normalized = email.trim().toLowerCase();
+    const limit = await this.redis.checkRateLimit(
+      `rate:forgot:${normalized}`,
+      FORGOT_RATE_LIMIT.maxAttempts,
+      FORGOT_RATE_LIMIT.windowSeconds,
+    );
+    if (!limit.allowed) {
+      throw new HttpException(
+        { statusCode: HttpStatus.TOO_MANY_REQUESTS, message: 'Too many reset requests, try again later' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalized },
+      select: { id: true, email: true, deletedAt: true, isBlocked: true },
+    });
+    if (user && !user.deletedAt && !user.isBlocked) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await this.redis.set(`auth:reset:${token}`, user.id, EMAIL_TOKEN_TTL);
+      const url = `${this.webOrigin()}/reset-password?token=${token}`;
+      await this.mail.sendPasswordResetEmail(user.email, url);
+    }
+    return { ok: true };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ ok: true }> {
+    const userId = await this.redis.get(`auth:reset:${dto.token}`);
+    if (!userId) {
+      throw new BadRequestException('Reset link is invalid or expired');
+    }
+    const hashedPassword = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+    await this.redis.del(`auth:reset:${dto.token}`);
+    await this.redis.deleteAllRefreshTokens(userId);
+    this.logger.log(`Password reset via email for user: ${userId}`);
+    return { ok: true };
+  }
+
+  /** Resend verification for the signed-in account (soft: never required). */
+  async requestEmailVerification(userId: string): Promise<{ ok: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, emailVerifiedAt: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt) throw new UnauthorizedException('User not found');
+    if (user.emailVerifiedAt) return { ok: true };
+    await this.issueVerificationEmail(user.id, user.email);
+    return { ok: true };
+  }
+
+  async confirmEmailVerification(token: string): Promise<{ ok: true }> {
+    const userId = await this.redis.get(`auth:verify:${token}`);
+    if (!userId) {
+      throw new BadRequestException('Verification link is invalid or expired');
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await this.redis.del(`auth:verify:${token}`);
+    this.logger.log(`Email verified for user: ${userId}`);
+    return { ok: true };
+  }
+
+  private async issueVerificationEmail(userId: string, email: string): Promise<void> {
+    const token = crypto.randomBytes(32).toString('hex');
+    await this.redis.set(`auth:verify:${token}`, userId, EMAIL_TOKEN_TTL);
+    const url = `${this.webOrigin()}/verify-email?token=${token}`;
+    await this.mail.sendVerificationEmail(email, url);
+  }
+
+  /** First CORS origin, or localhost web in development. */
+  private webOrigin(): string {
+    const raw = this.config.get<string>('CORS_ORIGINS') ?? '';
+    const first = raw.split(',').map((s) => s.trim()).find(Boolean);
+    return first || 'http://localhost:3000';
   }
 
   // ─── Token generation helpers ───

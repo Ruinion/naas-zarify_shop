@@ -8,6 +8,7 @@ import { AccountType, type RegisterDto } from './dto/register.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CompanyLookupService } from '../registry/company-lookup.service';
+import { MailService } from '../mail/mail.service';
 
 /** The `code` an HttpException carries for the clients, or the thrown value. */
 async function errorOf(promise: Promise<unknown>): Promise<{ status: number; code?: string } | unknown> {
@@ -72,6 +73,9 @@ describe('AuthService', () => {
       getRefreshToken: jest.fn(),
       deleteRefreshToken: jest.fn().mockResolvedValue(undefined),
       deleteAllRefreshTokens: jest.fn().mockResolvedValue(undefined),
+      set: jest.fn().mockResolvedValue(undefined),
+      get: jest.fn().mockResolvedValue(null),
+      del: jest.fn().mockResolvedValue(undefined),
     };
 
     config = {
@@ -95,6 +99,13 @@ describe('AuthService', () => {
         { provide: RedisService, useValue: redis },
         { provide: ConfigService, useValue: config },
         { provide: CompanyLookupService, useValue: companyLookup },
+        {
+          provide: MailService,
+          useValue: {
+            sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+            sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
 

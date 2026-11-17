@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/auth';
 import { addressApi, type Address } from '@/lib/api';
 import { buildAddressPayload } from '@/lib/address';
 import { useI18n } from '@/lib/i18n';
+import { SocialNetworks } from '@/components/contact/SocialNetworks';
 import { ProfileMobile } from '@/components/profile/ProfileMobile';
 import { useShell } from '@/components/shell/ShellProvider';
 
@@ -86,8 +87,9 @@ function ProfileDesktop() {
 
       <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
 
-        {/* ── Left column: account info + sign-out ── */}
+        {/* ── Left column: account info + socials + sign-out ── */}
         <div className="space-y-6">
+          <SocialNetworks className="rounded-2xl border border-border bg-surface p-5" />
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS } from '@/lib/config';
+import { requireAuthentication } from '@/lib/authGate';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -32,6 +33,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      listeners={({ navigation, route }) => ({
+        tabPress: (event) => {
+          // Profile is open to guests (sign-in card); chat still needs an account.
+          if (route.name !== 'chat') return;
+          event.preventDefault();
+          void (async () => {
+            if (await requireAuthentication('/(tabs)/chat')) navigation.navigate(route.name);
+          })();
+        },
+      })}
       screenOptions={{
         tabBarActiveTintColor: COLORS.primary,
         // Idle glyphs stay clearly present (8.6:1), only the active one is gold.

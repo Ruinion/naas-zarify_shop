@@ -11,7 +11,8 @@ import {
   ScrollView,
   type TextInputProps,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { normalizePostAuthRoute } from '@/lib/authGate';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -31,6 +32,7 @@ import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { toAsciiDigits } from '@/lib/formatters';
 import { currentAppLanguage } from '@/lib/language';
 import { tracking } from '@/lib/rtl';
+import { PasswordField } from '@/components/PasswordField';
 import { CountryPicker } from '@/components/register/CountryPicker';
 import { CompanyLookupBlock } from '@/components/register/CompanyLookupBlock';
 import { ConsentRow } from '@/components/register/ConsentRow';
@@ -58,6 +60,8 @@ function Field({ error, style, ...input }: TextInputProps & { error?: string }) 
 export default function RegisterScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = normalizePostAuthRoute(params.returnTo);
   const [country, setCountry] = useState<SignupCountry | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -127,7 +131,7 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await setTokens(await authApi.register(buildDto(country)));
-      router.replace('/(tabs)');
+      router.replace(returnTo as never);
     } catch (err) {
       const known = REGISTRATION_ERRORS[getApiErrorInfo(err).code ?? ''];
       if (known) setErrors({ [known.field]: t(`auth.${known.textKey}`) });
@@ -198,8 +202,8 @@ export default function RegisterScreen() {
               error={errors.phone}
             />
             <Field placeholder={t('auth.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" error={errors.email} />
-            <Field placeholder={t('auth.password')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={errors.password} />
-            <Field placeholder={t('auth.confirmPassword')} value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={errors.confirm} />
+            <PasswordField placeholder={t('auth.password')} value={password} onChangeText={setPassword} autoComplete="new-password" textContentType="newPassword" error={errors.password} />
+            <PasswordField placeholder={t('auth.confirmPassword')} value={confirm} onChangeText={setConfirm} autoComplete="new-password" textContentType="newPassword" error={errors.confirm} />
 
             <View style={styles.consents}>
               {errors.consents ? <Text style={styles.errorText}>{errors.consents}</Text> : null}

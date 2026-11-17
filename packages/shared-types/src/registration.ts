@@ -15,9 +15,9 @@ export type RegistrationCountryCode =
   | 'AM' | 'GE' | 'AZ';
 
 /** Countries that can sign up today. Phone masks and tax rules exist for these. */
-export type SignupCountry = 'RU' | 'BY';
+export type SignupCountry = 'RU' | 'BY' | 'TR' | 'AF' | 'CN';
 
-export const SIGNUP_COUNTRIES: readonly SignupCountry[] = ['RU', 'BY'];
+export const SIGNUP_COUNTRIES: readonly SignupCountry[] = ['RU', 'BY', 'TR', 'AF', 'CN'];
 
 export interface RegistrationCountry {
   code: RegistrationCountryCode;
@@ -30,9 +30,9 @@ export interface RegistrationCountry {
 export const REGISTRATION_COUNTRIES: readonly RegistrationCountry[] = [
   { code: 'RU', flag: '🇷🇺', enabled: true, names: { ru: 'Россия', en: 'Russia', tr: 'Rusya', fa: 'روسیه', es: 'Rusia' } },
   { code: 'BY', flag: '🇧🇾', enabled: true, names: { ru: 'Беларусь', en: 'Belarus', tr: 'Belarus', fa: 'بلاروس', es: 'Bielorrusia' } },
-  { code: 'TR', flag: '🇹🇷', enabled: false, names: { ru: 'Турция', en: 'Turkey', tr: 'Türkiye', fa: 'ترکیه', es: 'Turquía' } },
-  { code: 'AF', flag: '🇦🇫', enabled: false, names: { ru: 'Афганистан', en: 'Afghanistan', tr: 'Afganistan', fa: 'افغانستان', es: 'Afganistán' } },
-  { code: 'CN', flag: '🇨🇳', enabled: false, names: { ru: 'Китай', en: 'China', tr: 'Çin', fa: 'چین', es: 'China' } },
+  { code: 'TR', flag: '🇹🇷', enabled: true, names: { ru: 'Турция', en: 'Turkey', tr: 'Türkiye', fa: 'ترکیه', es: 'Turquía' } },
+  { code: 'AF', flag: '🇦🇫', enabled: true, names: { ru: 'Афганистан', en: 'Afghanistan', tr: 'Afganistan', fa: 'افغانستان', es: 'Afganistán' } },
+  { code: 'CN', flag: '🇨🇳', enabled: true, names: { ru: 'Китай', en: 'China', tr: 'Çin', fa: 'چین', es: 'China' } },
   { code: 'VN', flag: '🇻🇳', enabled: false, names: { ru: 'Вьетнам', en: 'Vietnam', tr: 'Vietnam', fa: 'ویتنام', es: 'Vietnam' } },
   { code: 'KZ', flag: '🇰🇿', enabled: false, names: { ru: 'Казахстан', en: 'Kazakhstan', tr: 'Kazakistan', fa: 'قزاقستان', es: 'Kazajistán' } },
   { code: 'UZ', flag: '🇺🇿', enabled: false, names: { ru: 'Узбекистан', en: 'Uzbekistan', tr: 'Özbekistan', fa: 'ازبکستان', es: 'Uzbekistán' } },
@@ -95,11 +95,57 @@ const PHONE_PLANS: Record<SignupCountry, PhonePlan> = {
       return r;
     },
   },
+  // +90 532 123 45 67 — mobile 5xx (10 national digits).
+  TR: {
+    dialCode: '90',
+    nationalLength: 10,
+    nationalPattern: /^5\d{9}$/,
+    placeholder: '+90 532 123 45 67',
+    format: (n) => {
+      let r = '+90';
+      if (n.length > 0) r += ` ${n.slice(0, 3)}`;
+      if (n.length > 3) r += ` ${n.slice(3, 6)}`;
+      if (n.length > 6) r += ` ${n.slice(6, 8)}`;
+      if (n.length > 8) r += ` ${n.slice(8, 10)}`;
+      return r;
+    },
+  },
+  // +93 70 123 4567 — mobile 7x (9 national digits).
+  AF: {
+    dialCode: '93',
+    nationalLength: 9,
+    nationalPattern: /^7\d{8}$/,
+    placeholder: '+93 70 123 4567',
+    format: (n) => {
+      let r = '+93';
+      if (n.length > 0) r += ` ${n.slice(0, 2)}`;
+      if (n.length > 2) r += ` ${n.slice(2, 5)}`;
+      if (n.length > 5) r += ` ${n.slice(5, 9)}`;
+      return r;
+    },
+  },
+  // +86 138 0013 8000 — mainland mobile 1xxxxxxxxxx (11 digits).
+  CN: {
+    dialCode: '86',
+    nationalLength: 11,
+    nationalPattern: /^1\d{10}$/,
+    placeholder: '+86 138 0013 8000',
+    format: (n) => {
+      let r = '+86';
+      if (n.length > 0) r += ` ${n.slice(0, 3)}`;
+      if (n.length > 3) r += ` ${n.slice(3, 7)}`;
+      if (n.length > 7) r += ` ${n.slice(7, 11)}`;
+      return r;
+    },
+  },
 };
 
 export const PHONE_PLACEHOLDERS: Record<SignupCountry, string> = {
   RU: PHONE_PLANS.RU.placeholder,
   BY: PHONE_PLANS.BY.placeholder,
+  TR: PHONE_PLANS.TR.placeholder,
+  AF: PHONE_PLANS.AF.placeholder,
+  CN: PHONE_PLANS.CN.placeholder,
 };
 
 /** Calling code with "+", e.g. "+7" — handy as the initial value of a phone field. */
@@ -211,17 +257,68 @@ export function isValidByUnp(value: string): boolean {
   return /^\d{9}$/.test(value);
 }
 
+/**
+ * Turkish Vergi Kimlik No (VKN): 10 digits. Check-digit rules vary by issuer;
+ * length is enforced here, the register (when wired) confirms the number.
+ */
+export function isValidTrVkn(value: string): boolean {
+  return /^\d{10}$/.test(value);
+}
+
+/**
+ * China Unified Social Credit Code (USCC): 18 alphanumeric characters.
+ * Full GB 32100 checksum is not re-implemented here — length and charset only;
+ * the live register (when wired) confirms the number.
+ */
+export function isValidCnUscc(value: string): boolean {
+  return /^[0-9A-Z]{18}$/.test(value);
+}
+
+/** Afghanistan TIN / license number: 9–15 digits as used on trade licenses. */
+export function isValidAfTin(value: string): boolean {
+  return /^\d{9,15}$/.test(value);
+}
+
 export function isValidTaxId(country: SignupCountry, value: string): boolean {
-  return country === 'RU' ? isValidRuInn(value) : isValidByUnp(value);
+  switch (country) {
+    case 'RU':
+      return isValidRuInn(value);
+    case 'BY':
+      return isValidByUnp(value);
+    case 'TR':
+      return isValidTrVkn(value);
+    case 'CN':
+      return isValidCnUscc(value);
+    case 'AF':
+      return isValidAfTin(value);
+  }
 }
 
 /** Name of the tax number on forms. */
-export const TAX_ID_LABELS: Record<SignupCountry, string> = { RU: 'ИНН', BY: 'УНП' };
+export const TAX_ID_LABELS: Record<SignupCountry, string> = {
+  RU: 'ИНН',
+  BY: 'УНП',
+  TR: 'VKN',
+  AF: 'TIN',
+  CN: 'USCC',
+};
 
-export const TAX_ID_PLACEHOLDERS: Record<SignupCountry, string> = { RU: '7707083893', BY: '190657494' };
+export const TAX_ID_PLACEHOLDERS: Record<SignupCountry, string> = {
+  RU: '7707083893',
+  BY: '190657494',
+  TR: '1234567890',
+  AF: '123456789',
+  CN: '91110000000000000X',
+};
 
-/** Max digits a tax-number field accepts. */
-export const TAX_ID_MAX_LENGTH: Record<SignupCountry, number> = { RU: 12, BY: 9 };
+/** Max characters a tax-number field accepts. */
+export const TAX_ID_MAX_LENGTH: Record<SignupCountry, number> = {
+  RU: 12,
+  BY: 9,
+  TR: 10,
+  AF: 15,
+  CN: 18,
+};
 
 // ─── Company lookup ───
 

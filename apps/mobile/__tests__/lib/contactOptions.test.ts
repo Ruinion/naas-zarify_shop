@@ -1,7 +1,16 @@
 import '../helpers/disable-expo-lazy-fetch';
 import { contactOptions } from '@/lib/contactOptions';
 
-const none = { telegram: null, whatsapp: null, wechatId: null, wechatQrUrl: null };
+const none = {
+  telegram: null,
+  whatsapp: null,
+  wechatId: null,
+  wechatQrUrl: null,
+  instagram: null,
+  facebook: null,
+  telegramChannel: null,
+  vkontakte: null,
+};
 
 describe('contactOptions — the rows of the «Написать» sheet', () => {
   test('with nothing filled in (or not loaded yet), only the in-app chat', () => {
@@ -11,7 +20,13 @@ describe('contactOptions — the rows of the «Написать» sheet', () => 
 
   test('every filled-in messenger follows the chat, in a fixed order', () => {
     const options = contactOptions(
-      { telegram: 'naas_zarify', whatsapp: '+79991234567', wechatId: 'naas-zarify', wechatQrUrl: 'https://cdn/qr.webp' },
+      {
+        ...none,
+        telegram: 'naas_zarify',
+        whatsapp: '+79991234567',
+        wechatId: 'naas-zarify',
+        wechatQrUrl: 'https://cdn/qr.webp',
+      },
       'Здравствуйте!',
     );
     expect(options.map((o) => o.kind)).toEqual(['chat', 'telegram', 'whatsapp', 'wechat']);

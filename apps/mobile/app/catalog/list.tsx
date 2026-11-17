@@ -7,6 +7,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { categoriesApi, productsApi } from '@/lib/api';
+import { requireAuthentication } from '@/lib/authGate';
 import { useCartStore } from '@/store/cart';
 import { findCatalogLevelName } from '@/lib/catalogTree';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
@@ -93,7 +94,8 @@ export default function CatalogListScreen() {
 
   const products: Product[] = data?.products ?? [];
 
-  const handleQuickAdd = (product: Product) => {
+  const handleQuickAdd = async (product: Product) => {
+    if (!(await requireAuthentication('/(tabs)/catalog'))) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product);
     showToast(t('product.addedToCart'));

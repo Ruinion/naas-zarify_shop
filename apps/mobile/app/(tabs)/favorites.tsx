@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '@/lib/config';
+import { requireAuthentication } from '@/lib/authGate';
 import { leading, tracking } from '@/lib/rtl';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
@@ -34,7 +35,8 @@ export default function FavoritesScreen() {
   const addItem = useCartStore((s) => s.addItem);
   const { toast, showToast } = useToast();
 
-  const handleQuickAdd = (product: Product) => {
+  const handleQuickAdd = async (product: Product) => {
+    if (!(await requireAuthentication('/(tabs)/favorites'))) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addItem(product);
     showToast(t('product.addedToCart'));
