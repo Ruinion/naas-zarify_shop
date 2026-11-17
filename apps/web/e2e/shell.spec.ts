@@ -15,8 +15,24 @@ async function useLocale(page: Page, locale: string) {
   await page.addInitScript((code) => window.localStorage.setItem('zarify-locale', code), locale);
 }
 
+test.describe('auth gate', () => {
+  test('guests are sent to login from the storefront', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test('guests are sent to login from a product page', async ({ page }) => {
+    await page.goto('/product/p1');
+    await expect(page).toHaveURL(/\/login/);
+  });
+});
+
 test.describe('phone app shell', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone only');
+
+  test.beforeEach(async ({ page }) => {
+    await signIn(page);
+  });
 
   test('home shows the tab bar instead of the desktop header', async ({ page }) => {
     await page.goto('/');
@@ -62,7 +78,6 @@ test.describe('phone app shell', () => {
   });
 
   test('checkout runs through the three steps', async ({ page }) => {
-    await signIn(page);
     await page.goto('/checkout');
     await expect(page).toHaveURL(/\/checkout\/address$/);
     await expect(page.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
@@ -78,7 +93,6 @@ test.describe('phone app shell', () => {
   });
 
   test('profile tab lists the account rows when signed in', async ({ page }) => {
-    await signIn(page);
     await page.goto('/profile');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('a[href="/profile/addresses"]')).toBeVisible();
@@ -136,7 +150,6 @@ test.describe('phone app shell', () => {
     await expect(page.getByTestId('tab-bar')).toBeVisible();
     await expect(page.getByTestId('contact-button')).toHaveCount(0);
 
-    await signIn(page);
     await page.goto('/checkout/address');
     await expect(page.getByRole('radio').first()).toBeVisible();
     await expect(page.getByTestId('contact-button')).toHaveCount(0);
@@ -182,7 +195,6 @@ test.describe('phone app shell', () => {
   });
 
   test('a delivered order lets the buyer rate each product once', async ({ page }) => {
-    await signIn(page);
     await page.goto('/orders/o3');
     const card = page.getByTestId('rate-order-card');
     await expect(card).toBeVisible();
@@ -199,7 +211,6 @@ test.describe('phone app shell', () => {
   });
 
   test('a new address is standardised from a suggestion and saved', async ({ page }) => {
-    await signIn(page);
     await page.goto('/profile/addresses');
     await page.getByTestId('address-add').click();
 
@@ -228,6 +239,10 @@ test.describe('phone app shell', () => {
 
 test.describe('desktop storefront', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop only');
+
+  test.beforeEach(async ({ page }) => {
+    await signIn(page);
+  });
 
   test('home keeps the desktop header and shows no tab bar', async ({ page }) => {
     await page.goto('/');
@@ -332,7 +347,6 @@ test.describe('desktop storefront', () => {
   });
 
   test('cart page keeps its desktop layout', async ({ page }) => {
-    await signIn(page);
     await page.goto('/cart');
     await expect(page.locator('table').first()).toBeVisible();
   });

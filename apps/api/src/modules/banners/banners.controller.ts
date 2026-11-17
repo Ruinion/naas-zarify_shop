@@ -10,7 +10,6 @@ import { BannersService, type BannerFiles } from './banners.service';
 import { CreateBannerDto, UpdateBannerDto } from './dto/banner.dto';
 import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 
 // Multer buffers uploads in memory, so the size limit is enforced while reading.
 const bannerFiles = () =>
@@ -28,7 +27,7 @@ export class BannersController {
   constructor(private readonly bannersService: BannersService) {}
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @UseInterceptors(VaryLanguageInterceptor)
   @ApiHeader(ACCEPT_LANGUAGE)
   @ApiOperation({ summary: 'Banners live now for this language (sorted)' })

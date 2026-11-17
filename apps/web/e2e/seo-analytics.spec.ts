@@ -98,6 +98,11 @@ test.describe('analytics consent', () => {
   let metrikaRequests: string[];
 
   test.beforeEach(async ({ page }) => {
+    // Catalog is members-only; consent still shows on the first authenticated paint.
+    await page.addInitScript(() => {
+      window.localStorage.setItem('access_token', 'e2e-token');
+      window.localStorage.setItem('refresh_token', 'e2e-refresh');
+    });
     metrikaRequests = [];
     page.on('request', (r) => {
       if (r.url().startsWith('https://mc.yandex.ru/')) metrikaRequests.push(r.url());

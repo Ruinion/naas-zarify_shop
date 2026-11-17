@@ -1,11 +1,14 @@
-import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Redirect, Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useCartStore } from '@/store/cart';
 import { COLORS, FONTS } from '@/lib/config';
-import { requireAuthentication } from '@/lib/authGate';
+import { isAuthenticated } from '@/lib/auth';
+import { useAuthStore } from '@/store/auth';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -25,24 +28,34 @@ function TabIcon({ focused, color, active, idle }: TabIconProps) {
  * Six tabs, mirroring the prototype: Home · Categories · Chat · Favorites ·
  * Cart · Profile. Orders moved to a stack route (/orders) reached from the
  * Home quick tile, the Profile menu and order push notifications.
+ * The whole tab shell is members-only.
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
   const itemCount = useCartStore((s) => s.itemCount());
   const insets = useSafeAreaInsets();
+  const authStatus = useAuthStore((s) => s.status);
+
+  useEffect(() => {
+    if (authStatus === 'unknown') {
+      isAuthenticated().catch(() => useAuthStore.getState().setStatus('anonymous'));
+    }
+  }, [authStatus]);
+
+  if (authStatus === 'unknown') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surfaceDeep }}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  if (authStatus !== 'authenticated') {
+    return <Redirect href="/(auth)/login" />;
+  }
 
   return (
     <Tabs
-      listeners={({ navigation, route }) => ({
-        tabPress: (event) => {
-          // Profile is open to guests (sign-in card); chat still needs an account.
-          if (route.name !== 'chat') return;
-          event.preventDefault();
-          void (async () => {
-            if (await requireAuthentication('/(tabs)/chat')) navigation.navigate(route.name);
-          })();
-        },
-      })}
       screenOptions={{
         tabBarActiveTintColor: COLORS.primary,
         // Idle glyphs stay clearly present (8.6:1), only the active one is gold.

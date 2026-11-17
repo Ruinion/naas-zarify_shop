@@ -140,6 +140,15 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   DADATA_API_KEY?: string;
+
+  /**
+   * Shared secret for Next.js server-side catalog reads (sitemap, OG metadata).
+   * Sent as `x-catalog-ssr-key`. Unset = those reads need a buyer JWT (or fail).
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(16)
+  CATALOG_SSR_KEY?: string;
 }
 
 /** The value shipped in docker-compose.yml / .env.example for local development. */

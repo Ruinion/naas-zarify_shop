@@ -63,6 +63,8 @@ services:
       # Server-side catalog reads (titles, structured data, sitemap) go to the
       # API on this network, not out through the public address and back.
       API_INTERNAL_URL: http://api:3000
+      # Same secret as the API (host .env / GitHub secret) for SSR catalog GETs.
+      CATALOG_SSR_KEY: ${CATALOG_SSR_KEY:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/"]
       interval: 30s

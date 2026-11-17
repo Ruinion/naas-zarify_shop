@@ -3,6 +3,7 @@ import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { Toaster } from '@/components/ui/Toaster';
+import { AuthBoundary } from '@/components/auth/AuthBoundary';
 import { AppShell } from '@/components/shell/AppShell';
 import { ShellProvider } from '@/components/shell/ShellProvider';
 import { CookieConsent } from '@/components/analytics/CookieConsent';
@@ -84,7 +85,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="hidden md:contents">
               <Header />
             </div>
-            <AppShell>{children}</AppShell>
+            <AuthBoundary>
+              <AppShell>{children}</AppShell>
+            </AuthBoundary>
             <div className="hidden md:contents">
               <Footer />
             </div>

@@ -6,7 +6,6 @@ import { Role } from '@prisma/client';
 import { VariantsService } from './variants.service';
 import { GenerateVariantsDto, UpdateVariantDto } from './dto/variant.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('variants')
 @Controller('products/:productId/variants')
@@ -14,7 +13,7 @@ export class VariantsController {
   constructor(private readonly variants: VariantsService) {}
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'List variants and axes for a product' })
   async list(@Param('productId') productId: string) {
     return this.variants.listForProduct(productId);

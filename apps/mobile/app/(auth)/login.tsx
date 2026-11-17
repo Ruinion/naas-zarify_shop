@@ -139,16 +139,6 @@ export default function LoginScreen() {
           </Text>
         </TouchableOpacity>
 
-        {params.returnTo ? (
-          <TouchableOpacity
-            style={styles.linkButton}
-            onPress={() => router.replace('/(tabs)')}
-            accessibilityRole="link"
-          >
-            <Text style={styles.link}>{t('cart.continueShopping')}</Text>
-          </TouchableOpacity>
-        ) : null}
-
         {biometricAvailable && (
           <TouchableOpacity
             style={styles.bioButton}

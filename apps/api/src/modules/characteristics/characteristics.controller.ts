@@ -11,7 +11,6 @@ import {
   UpdateCharacteristicValueDto,
 } from './dto/characteristic.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('characteristics')
 @Controller('characteristics')
@@ -19,7 +18,7 @@ export class CharacteristicsController {
   constructor(private readonly characteristicsService: CharacteristicsService) {}
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'List all characteristics with their values' })
   @ApiQuery({ name: 'type', enum: CharacteristicType, required: false })
   async findAll(@Query('type') type?: CharacteristicType) {
@@ -27,7 +26,7 @@ export class CharacteristicsController {
   }
 
   @Get(':id')
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get characteristic by ID' })
   async findOne(@Param('id') id: string) {
     return this.characteristicsService.findOne(id);

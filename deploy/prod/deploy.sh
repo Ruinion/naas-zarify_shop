@@ -52,6 +52,10 @@ cd "$APP_DIR"
 # whatever .env named last: a deploy that failed at pull or migrate never ran.
 PREV_TAG="$(cat .last-healthy-tag 2>/dev/null || true)"
 
+# Shared by API + web for sitemap / OG metadata after catalog GETs require auth.
+# Derived so production needs no extra GitHub secret; not equal to the JWT secret.
+CATALOG_SSR_KEY="$(printf '%s' "zarify-catalog-ssr:${JWT_ACCESS_SECRET}" | sha256sum | awk '{print $1}')"
+
 umask 077
 cat > .env.next <<EOF
 # Rendered by deploy.sh at $(date -u +%FT%TZ). Do not edit: re-run the deploy.
@@ -82,6 +86,7 @@ JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+CATALOG_SSR_KEY=$CATALOG_SSR_KEY
 DADATA_API_KEY=${DADATA_API_KEY:-}
 TRANSLATE_PROVIDER=${TRANSLATE_PROVIDER:-libretranslate}
 TRANSLATE_API_KEY=${TRANSLATE_API_KEY:-}

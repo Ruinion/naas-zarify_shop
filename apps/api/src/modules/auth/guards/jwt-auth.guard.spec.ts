@@ -29,12 +29,17 @@ describe('JwtAuthGuard — stateless tokens, ended at once when an account is bl
 
   const now = () => Math.floor(Date.now() / 1000);
 
+  let ssrKey: string | undefined;
+
   beforeEach(() => {
     isPublic = false;
+    ssrKey = undefined;
     redis = { accessTokensRevokedAt: jest.fn().mockResolvedValue(null) };
     guard = new JwtAuthGuard(
       { getAllAndOverride: () => isPublic } as unknown as Reflector,
-      { get: () => SECRET } as unknown as ConfigService,
+      {
+        get: (key: string) => (key === 'JWT_ACCESS_SECRET' ? SECRET : key === 'CATALOG_SSR_KEY' ? ssrKey : undefined),
+      } as unknown as ConfigService,
       redis as unknown as RedisService,
     );
   });
@@ -93,5 +98,22 @@ describe('JwtAuthGuard — stateless tokens, ended at once when an account is bl
     isPublic = true;
 
     await expect(guard.canActivate(context().ctx)).resolves.toBe(true);
+  });
+
+  test('the catalog SSR key opens a protected route without a buyer token', async () => {
+    ssrKey = 'ssr-key-at-least-16';
+    const { ctx, request } = context();
+    request.headers['x-catalog-ssr-key'] = ssrKey;
+
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(request.user).toBeUndefined();
+  });
+
+  test('a wrong catalog SSR key is refused', async () => {
+    ssrKey = 'ssr-key-at-least-16';
+    const { ctx, request } = context();
+    request.headers['x-catalog-ssr-key'] = 'wrong-key-at-least-16';
+
+    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

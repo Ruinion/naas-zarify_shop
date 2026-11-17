@@ -13,7 +13,6 @@ import {
 } from './dto/product.dto';
 import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('products')
 @Controller('products')
@@ -21,10 +20,10 @@ import { Public } from '../auth/decorators/public.decorator';
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  // ─── Public endpoints (buyer) ───
+  // ─── Buyer endpoints (authenticated) ───
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'List products with search, filters, pagination' })
   @ApiHeader(ACCEPT_LANGUAGE)
   async findAll(@Query() query: QueryProductsDto, @Lang() lang: ContentLang) {
@@ -32,7 +31,7 @@ export class ProductsController {
   }
 
   @Get('filter-options')
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'List available characteristic filters (attributes + variant axes) for a scope',
   })
@@ -41,7 +40,7 @@ export class ProductsController {
   }
 
   @Get(':id')
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get product detail with media and price tiers' })
   @ApiHeader(ACCEPT_LANGUAGE)
   async findOne(@Param('id') id: string, @Lang() lang: ContentLang) {

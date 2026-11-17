@@ -10,7 +10,6 @@ import { SubcategoriesService } from './subcategories.service';
 import { CreateSubcategoryDto, UpdateSubcategoryDto } from './dto/subcategory.dto';
 import { ACCEPT_LANGUAGE, Lang, VaryLanguageInterceptor } from '../../common/i18n/lang.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('catalog')
 @Controller('subcategories')
@@ -19,7 +18,7 @@ export class SubcategoriesController {
   constructor(private readonly subcategoriesService: SubcategoriesService) {}
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'List subcategories by category' })
   @ApiQuery({ name: 'categoryId', required: true })
   @ApiHeader(ACCEPT_LANGUAGE)
@@ -28,7 +27,7 @@ export class SubcategoriesController {
   }
 
   @Get(':id')
-  @Public()
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get subcategory by ID' })
   @ApiHeader(ACCEPT_LANGUAGE)
   async findOne(@Param('id') id: string, @Lang() lang: ContentLang) {

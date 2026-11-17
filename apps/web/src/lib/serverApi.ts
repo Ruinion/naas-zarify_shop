@@ -23,11 +23,18 @@ export type Fetched<T> =
   /** The API failed or did not answer: nothing can be said about the record. */
   | { status: 'unavailable' };
 
+const SSR_KEY = (process.env.CATALOG_SSR_KEY ?? '').trim();
+
 async function getJson<T>(path: string): Promise<Fetched<T>> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
       // The Russian catalog: the language search engines index the shop in.
-      headers: { Accept: 'application/json', 'Accept-Language': 'ru' },
+      // CATALOG_SSR_KEY unlocks catalog GETs without a buyer session (API JWT guard).
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': 'ru',
+        ...(SSR_KEY ? { 'x-catalog-ssr-key': SSR_KEY } : {}),
+      },
       next: { revalidate: REVALIDATE_SECONDS },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

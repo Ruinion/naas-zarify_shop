@@ -14,7 +14,7 @@ import { StackHeader } from '@/components/shell/StackHeader';
 
 function safeReturnTo(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/login') || raw.startsWith('/register')) {
-    return '/catalog';
+    return '/';
   }
   return raw;
 }
@@ -115,7 +115,7 @@ export default function LoginPage() {
   return (
     <div className="flex flex-1 flex-col items-center justify-start px-0 pb-8 md:min-h-[calc(100vh-10rem)] md:justify-center md:px-4 md:py-12">
       {/* Phones: full-bleed form under the app's stack header; desktop: the card. */}
-      <StackHeader title={t('auth.loginTitle')} backHref="/" className="w-full" />
+      <StackHeader title={t('auth.loginTitle')} backHref="/login" className="w-full" />
       <Card className="w-full max-w-md max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">{t('auth.loginTitle')}</CardTitle>

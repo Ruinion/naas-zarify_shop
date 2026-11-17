@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { timingSafeEqual } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { RedisService } from '../../redis/redis.service';
@@ -8,6 +9,9 @@ import { RedisService } from '../../redis/redis.service';
 // A slow or absent Redis must not stall every request: past this the
 // revocation check is skipped (fail-open; tokens still expire on their own).
 const REVOCATION_CHECK_TIMEOUT_MS = 250;
+
+/** Header the Next.js server sends for sitemap / metadata catalog reads. */
+export const CATALOG_SSR_HEADER = 'x-catalog-ssr-key';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -28,6 +32,8 @@ export class JwtAuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
+    if (this.acceptsCatalogSsrKey(request)) return true;
+
     const token = this.extractToken(request);
 
     if (!token) {
@@ -78,5 +84,22 @@ export class JwtAuthGuard implements CanActivate {
     if (!authHeader) return null;
     const [type, token] = authHeader.split(' ');
     return type === 'Bearer' ? token : null;
+  }
+
+  /**
+   * Next.js SSR (sitemap, product metadata) calls the catalog without a buyer
+   * session. Same shared secret as web's CATALOG_SSR_KEY; unset = no bypass.
+   */
+  private acceptsCatalogSsrKey(request: { headers?: Record<string, string | string[] | undefined> }): boolean {
+    const expected = (this.config.get<string>('CATALOG_SSR_KEY') ?? '').trim();
+    if (!expected) return false;
+    const raw = request.headers?.[CATALOG_SSR_HEADER];
+    const provided = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? '';
+    if (!provided || provided.length !== expected.length) return false;
+    try {
+      return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+    } catch {
+      return false;
+    }
   }
 }
