@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
@@ -19,7 +19,7 @@ function safeReturnTo(raw: string | null): string {
   return raw;
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -43,6 +43,76 @@ export default function LoginPage() {
   };
 
   return (
+    <form onSubmit={handleSubmit}>
+      <CardContent className="space-y-4">
+        {error && (
+          <div className="rounded-lg bg-error/10 px-4 py-3 text-sm text-error">
+            {error}
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="email">{t('auth.email')}</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="buyer@zarify.test"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">{t('auth.password')}</Label>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="pe-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+              aria-pressed={showPassword}
+              className="absolute end-0 top-0 flex h-full w-11 items-center justify-center text-cream/50 hover:text-cream"
+            >
+              <IonIcon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} />
+            </button>
+          </div>
+        </div>
+      </CardContent>
+      <CardFooter className="flex-col gap-4">
+        <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+          {isLoading ? t('auth.signingIn') : t('auth.signIn')}
+        </Button>
+        <p className="text-sm text-cream/40">
+          <Link href="/forgot-password" className="font-semibold text-primary hover:text-primary-light">
+            {t('auth.forgotPassword')}
+          </Link>
+        </p>
+        <p className="text-sm text-cream/40">
+          {t('auth.noAccount')}{' '}
+          <Link href="/register" className="font-semibold text-primary hover:text-primary-light">
+            {t('auth.register')}
+          </Link>
+        </p>
+        {/* Reachable before signing in: store moderators check for them here. */}
+        <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-cream/40">
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-primary">{t('legal.docs.privacy')}</Link>
+          <Link href="/legal" className="underline underline-offset-2 hover:text-primary">{t('legal.title')}</Link>
+        </nav>
+      </CardFooter>
+    </form>
+  );
+}
+
+export default function LoginPage() {
+  const { t } = useI18n();
+  return (
     <div className="flex flex-1 flex-col items-center justify-start px-0 pb-8 md:min-h-[calc(100vh-10rem)] md:justify-center md:px-4 md:py-12">
       {/* Phones: full-bleed form under the app's stack header; desktop: the card. */}
       <StackHeader title={t('auth.loginTitle')} backHref="/" className="w-full" />
@@ -51,70 +121,9 @@ export default function LoginPage() {
           <CardTitle className="text-2xl">{t('auth.loginTitle')}</CardTitle>
           <CardDescription>{t('auth.loginDesc')}</CardDescription>
         </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {error && (
-              <div className="rounded-lg bg-error/10 px-4 py-3 text-sm text-error">
-                {error}
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email">{t('auth.email')}</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="buyer@zarify.test"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">{t('auth.password')}</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="pe-11"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                  aria-pressed={showPassword}
-                  className="absolute end-0 top-0 flex h-full w-11 items-center justify-center text-cream/50 hover:text-cream"
-                >
-                  <IonIcon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} />
-                </button>
-              </div>
-            </div>
-          </CardContent>
-          <CardFooter className="flex-col gap-4">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-              {isLoading ? t('auth.signingIn') : t('auth.signIn')}
-            </Button>
-            <p className="text-sm text-cream/40">
-              <Link href="/forgot-password" className="font-semibold text-primary hover:text-primary-light">
-                {t('auth.forgotPassword')}
-              </Link>
-            </p>
-            <p className="text-sm text-cream/40">
-              {t('auth.noAccount')}{' '}
-              <Link href="/register" className="font-semibold text-primary hover:text-primary-light">
-                {t('auth.register')}
-              </Link>
-            </p>
-            {/* Reachable before signing in: store moderators check for them here. */}
-            <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-cream/40">
-              <Link href="/privacy" className="underline underline-offset-2 hover:text-primary">{t('legal.docs.privacy')}</Link>
-              <Link href="/legal" className="underline underline-offset-2 hover:text-primary">{t('legal.title')}</Link>
-            </nav>
-          </CardFooter>
-        </form>
+        <Suspense fallback={null}>
+          <LoginForm />
+        </Suspense>
       </Card>
     </div>
   );
