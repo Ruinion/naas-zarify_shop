@@ -30,8 +30,13 @@ test.describe('auth gate', () => {
 test.describe('phone app shell', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone only');
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, request }) => {
     await signIn(page);
+    // The mock API keeps one cart for the whole suite; clear it so badge/qty
+    // assertions are not polluted by earlier tests.
+    await request.delete('http://127.0.0.1:3999/cart', {
+      headers: { Authorization: 'Bearer e2e-token' },
+    });
   });
 
   test('home shows the tab bar instead of the desktop header', async ({ page }) => {
@@ -240,8 +245,11 @@ test.describe('phone app shell', () => {
 test.describe('desktop storefront', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop only');
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, request }) => {
     await signIn(page);
+    await request.delete('http://127.0.0.1:3999/cart', {
+      headers: { Authorization: 'Bearer e2e-token' },
+    });
   });
 
   test('home keeps the desktop header and shows no tab bar', async ({ page }) => {

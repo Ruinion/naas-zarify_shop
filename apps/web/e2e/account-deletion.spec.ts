@@ -69,7 +69,8 @@ test.describe('account deletion', () => {
 
     await typePassword(page, 'Secret123');
 
-    await expect(page).toHaveURL(/\/$/);
+    // Catalog is members-only: after logout the gate sends guests to login.
+    await expect(page).toHaveURL(/\/login/);
     await expect(page.getByText('Your account has been deleted.')).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.getItem('access_token'))).toBeNull();
   });

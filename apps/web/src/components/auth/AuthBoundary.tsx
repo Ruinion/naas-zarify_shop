@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
 
@@ -26,8 +26,12 @@ function isPublicPath(pathname: string | null): boolean {
 
 /**
  * Members-only storefront: guests are sent to login (with a safe returnTo).
- * Legal and auth screens stay public. Waits for loadUser() so a reload with
- * a valid token is not bounced.
+ * Legal and auth screens stay public.
+ *
+ * Children always render on the server so product metadata, JSON-LD and
+ * notFound() keep working for crawlers. The client hides the tree only after
+ * the session check finishes — never during SSR (that used to strip Product
+ * markup and turn missing products into empty 200s).
  */
 export function AuthBoundary({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -35,6 +39,11 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   const isReady = useAuthStore((s) => s.isReady);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const loadUser = useAuthStore((s) => s.loadUser);
+  const [clientGate, setClientGate] = useState(false);
+
+  useEffect(() => {
+    setClientGate(true);
+  }, []);
 
   useEffect(() => {
     void loadUser();
@@ -49,7 +58,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
   }, [isReady, isAuthenticated, pathname, router]);
 
-  if (!isReady && !isPublicPath(pathname)) {
+  if (clientGate && !isReady && !isPublicPath(pathname)) {
     return (
       <div className="flex flex-1 items-center justify-center py-24" aria-busy="true">
         <div className="h-8 w-8 animate-pulse rounded-full bg-primary/40" />
@@ -57,7 +66,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!isAuthenticated && !isPublicPath(pathname)) {
+  if (clientGate && isReady && !isAuthenticated && !isPublicPath(pathname)) {
     return null;
   }
 

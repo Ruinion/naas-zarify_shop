@@ -72,7 +72,7 @@ export default function DeleteAccountPage() {
     useFavoritesStore.getState().clear();
     logout();
     toast.success(t('deleteAccount.done'));
-    router.replace('/');
+    router.replace('/login');
   };
 
   return (
