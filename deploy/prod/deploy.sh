@@ -125,6 +125,12 @@ docker compose up -d --wait postgres redis
 log "backing up the database before migrations"
 bash "$APP_DIR/backup.sh"
 log "applying migrations"
+# 2026-11-17: first Alfa migration failed mid-txn (PG 55P04: enum ADD VALUE
+# cannot be used in the same transaction). Mark it rolled back once so the
+# split migrations can apply; no-op when that failure is already cleared.
+docker compose run --rm migrate \
+  npx prisma migrate resolve --rolled-back 20261117200000_alfa_bank_providers \
+  >/dev/null 2>&1 || true
 docker compose run --rm migrate
 if [ -s owner.env ]; then
   log "ensuring the first owner exists"
