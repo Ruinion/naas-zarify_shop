@@ -21,7 +21,13 @@ export default function ProfilePage() {
   return isMobile ? <ProfileMobile /> : <ProfileDesktop />;
 }
 
-const COUNTRY_LABEL: Record<string, string> = { RU: 'Россия', BY: 'Беларусь', TR: 'Türkiye' };
+const COUNTRY_LABEL: Record<string, string> = {
+  RU: 'Россия',
+  BY: 'Беларусь',
+  TR: 'Türkiye',
+  AF: 'Afghanistan',
+  CN: 'China',
+};
 
 function ProfileDesktop() {
   const { t } = useI18n();

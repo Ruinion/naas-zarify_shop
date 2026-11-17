@@ -224,7 +224,7 @@ export default function CheckoutPage() {
                       <div className="flex-1 cursor-pointer" onClick={() => setSelectedAddress(addr.id)}>
                         <p className="text-sm font-semibold text-cream">{addr.label || t('profile.label')}</p>
                         <p className="text-sm text-cream/40">
-                          {[{ RU: 'Россия', BY: 'Беларусь', TR: 'Турция' }[addr.country] ?? addr.country, addr.city, addr.street, addr.building].filter(Boolean).join(', ')}
+                          {[{ RU: 'Россия', BY: 'Беларусь', TR: 'Турция', AF: 'Афганистан', CN: 'Китай' }[addr.country] ?? addr.country, addr.city, addr.street, addr.building].filter(Boolean).join(', ')}
                           {addr.apartment ? `, ${t('profile.apartment').toLowerCase()} ${addr.apartment}` : ''}
                         </p>
                       </div>
