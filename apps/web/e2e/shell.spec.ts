@@ -1,10 +1,25 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+const MOCK = 'http://127.0.0.1:3999';
+const AUTH = { Authorization: 'Bearer e2e-token' };
 
 // Any Bearer token signs in against the mock API (e2e/mock-api.js).
 async function signIn(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem('access_token', 'e2e-token');
     window.localStorage.setItem('refresh_token', 'e2e-refresh');
+  });
+}
+
+async function clearCart(request: APIRequestContext) {
+  await request.delete(`${MOCK}/cart`, { headers: AUTH });
+}
+
+async function seedCart(request: APIRequestContext) {
+  await clearCart(request);
+  await request.post(`${MOCK}/cart`, {
+    headers: { ...AUTH, 'Content-Type': 'application/json' },
+    data: { productId: 'p1', quantity: 10 },
   });
 }
 
@@ -34,9 +49,7 @@ test.describe('phone app shell', () => {
     await signIn(page);
     // The mock API keeps one cart for the whole suite; clear it so badge/qty
     // assertions are not polluted by earlier tests.
-    await request.delete('http://127.0.0.1:3999/cart', {
-      headers: { Authorization: 'Bearer e2e-token' },
-    });
+    await clearCart(request);
   });
 
   test('home shows the tab bar instead of the desktop header', async ({ page }) => {
@@ -82,7 +95,8 @@ test.describe('phone app shell', () => {
     await expect(page.getByTestId('go-to-cart')).toBeVisible();
   });
 
-  test('checkout runs through the three steps', async ({ page }) => {
+  test('checkout runs through the three steps', async ({ page, request }) => {
+    await seedCart(request);
     await page.goto('/checkout');
     await expect(page).toHaveURL(/\/checkout\/address$/);
     await expect(page.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
@@ -247,9 +261,7 @@ test.describe('desktop storefront', () => {
 
   test.beforeEach(async ({ page, request }) => {
     await signIn(page);
-    await request.delete('http://127.0.0.1:3999/cart', {
-      headers: { Authorization: 'Bearer e2e-token' },
-    });
+    await clearCart(request);
   });
 
   test('home keeps the desktop header and shows no tab bar', async ({ page }) => {
@@ -354,7 +366,8 @@ test.describe('desktop storefront', () => {
     await expect(main).not.toContainText(russianHeadings);
   });
 
-  test('cart page keeps its desktop layout', async ({ page }) => {
+  test('cart page keeps its desktop layout', async ({ page, request }) => {
+    await seedCart(request);
     await page.goto('/cart');
     await expect(page.locator('table').first()).toBeVisible();
   });
