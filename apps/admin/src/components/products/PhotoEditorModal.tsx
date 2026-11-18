@@ -9,7 +9,7 @@ import { fill, useAdminI18n } from '@/lib/i18n';
 const FilerobotImageEditor = dynamic(() => import('react-filerobot-image-editor'), {
   ssr: false,
   loading: () => (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 360 }}>
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 360, height: '100%' }}>
       <Spin size="large" />
     </div>
   ),
@@ -85,6 +85,8 @@ export default function PhotoEditorModal({
   const [editorLanguage, setEditorLanguage] = useState<'en' | 'es' | 'ru' | 'tr' | 'fa'>('en');
   const [editorSource, setEditorSource] = useState<string | null>(null);
   const [sourceReady, setSourceReady] = useState(false);
+  /** Wait for Ant Design modal open animation so Filerobot measures a non-zero canvas. */
+  const [modalLaidOut, setModalLaidOut] = useState(false);
 
   useEffect(() => {
     const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
@@ -163,6 +165,8 @@ export default function PhotoEditorModal({
     }
   };
 
+  const editorVisible = Boolean(open && modalLaidOut && sourceReady && editorSource);
+
   return (
     <Modal
       title={t('products.editPhoto')}
@@ -174,11 +178,30 @@ export default function PhotoEditorModal({
       centered
       maskClosable={!exporting}
       closable={!exporting}
-      styles={{ body: { padding: 0, height: 'min(82vh, 780px)', overflow: 'hidden' } }}
+      wrapClassName="photo-editor-modal-wrap"
+      afterOpenChange={(visible) => {
+        setModalLaidOut(visible);
+        if (!visible) return;
+        // rc-dialog wrap uses tabIndex=-1; Konva's contentEditable text editor and
+        // Scaleflex inputs need normal keyboard focus while the editor is open.
+        requestAnimationFrame(() => {
+          document
+            .querySelectorAll<HTMLElement>('.photo-editor-modal-wrap')
+            .forEach((el) => el.removeAttribute('tabindex'));
+        });
+      }}
+      styles={{
+        body: {
+          padding: 0,
+          height: 'min(82vh, 780px)',
+          // Hidden clips the Konva Html overlay used to edit Annotate → Text.
+          overflow: 'auto',
+        },
+      }}
     >
       {source ? (
-        <div style={{ height: '100%', width: '100%', position: 'relative' }}>
-          {(exporting || !sourceReady || !editorSource) && (
+        <div style={{ height: '100%', width: '100%', minHeight: 360, position: 'relative' }}>
+          {(exporting || !editorVisible) && (
             <div
               style={{
                 position: 'absolute',
@@ -193,13 +216,17 @@ export default function PhotoEditorModal({
               <Spin size="large" />
             </div>
           )}
-          {sourceReady && editorSource ? (
+          {editorVisible ? (
             <FilerobotImageEditor
-              source={editorSource}
+              source={editorSource!}
               language={editorLanguage}
               // Blob/data URLs are same-origin; remote URLs must use CORS so Konva
               // filters can read pixels (see VideoEditorModal for the same rule).
-              noCrossOrigin={isBlobOrDataUrl(editorSource)}
+              noCrossOrigin={isBlobOrDataUrl(editorSource!)}
+              // Product admin routes set COEP require-corp; Scaleflex i18n CDN has no CORP.
+              useBackendTranslations={false}
+              // Re-measure after Ant Design modal layout settles (Annotate draw tools need this).
+              observePluginContainerSize
               closeAfterSave
               savingPixelRatio={1}
               previewPixelRatio={1}
@@ -207,6 +234,25 @@ export default function PhotoEditorModal({
               defaultSavedImageType="jpeg"
               defaultSavedImageQuality={0.92}
               avoidChangesNotSavedAlertOnLeave
+              annotationsCommon={{
+                fill: '#ffffff',
+                stroke: '#111111',
+                strokeWidth: 0,
+              }}
+              Text={{
+                text: 'Text',
+                fontFamily: 'Arial',
+                fonts: [
+                  { label: 'Arial', value: 'Arial' },
+                  'Tahoma',
+                  'Sans-serif',
+                ],
+                // Image-space px; 14 is often invisible on large product photos.
+                fontSize: 48,
+                fill: '#ffffff',
+                stroke: '#111111',
+                strokeWidth: 0,
+              }}
               Crop={{
                 ratio: 'original',
                 presetsItems: [{ titleKey: '1:1', ratio: 1 }],
