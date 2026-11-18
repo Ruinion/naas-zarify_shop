@@ -14,8 +14,8 @@ export const PRODUCT_MEDIA_MAX = 10;
 
 /** Photos are re-encoded to JPEG by the API. */
 export const PRODUCT_PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
-/** Videos are stored as uploaded — MP4 (H.264) plays everywhere, WebM everywhere but old iPhones. */
-export const PRODUCT_VIDEO_TYPES: readonly string[] = ['video/mp4', 'video/webm'];
+/** Videos: gallery accepts MP4/WebM; MOV (quicktime) is allowed on upload and is edited to MP4 in admin. */
+export const PRODUCT_VIDEO_TYPES: readonly string[] = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 export const PRODUCT_PHOTO_MAX_MB = 10;
 export const PRODUCT_VIDEO_MAX_MB = 100;

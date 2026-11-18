@@ -23,7 +23,7 @@ describe('product media rules (shared-types/product-media.ts)', () => {
     expect(productMediaKind('image/webp')).toBe('photo');
     expect(productMediaKind('video/mp4')).toBe('video');
     expect(productMediaKind('video/webm')).toBe('video');
-    expect(productMediaKind('video/quicktime')).toBeNull();
+    expect(productMediaKind('video/quicktime')).toBe('video');
     expect(productMediaKind('application/pdf')).toBeNull();
   });
 
@@ -162,8 +162,8 @@ describe('ProductsService.uploadMedia — one gallery of photos and videos', () 
 
   test('one bad file refuses the whole batch: unknown type, or too large for its kind', async () => {
     await expect(
-      service.uploadMedia('p1', [file('a.jpg', 'image/jpeg'), file('clip.mov', 'video/quicktime')]),
-    ).rejects.toThrow(/clip\.mov/);
+      service.uploadMedia('p1', [file('a.jpg', 'image/jpeg'), file('doc.pdf', 'application/pdf')]),
+    ).rejects.toThrow(/doc\.pdf/);
     await expect(
       service.uploadMedia('p1', [file('huge.jpg', 'image/jpeg', 11 * MB)]),
     ).rejects.toThrow(/huge\.jpg is larger than 10 MB/);
@@ -245,5 +245,160 @@ describe('ProductsService.reorderMedia', () => {
     await expect(service.reorderMedia('p1', ['a', 'b'])).rejects.toThrow(BadRequestException);
     await expect(service.reorderMedia('p1', ['a', 'b', 'x'])).rejects.toThrow(BadRequestException);
     await expect(service.reorderMedia('p1', ['a', 'a', 'b'])).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('ProductsService.replaceMedia', () => {
+  let service: ProductsService;
+  let storage: {
+    uploadImage: jest.Mock;
+    uploadVideo: jest.Mock;
+    deleteFile: jest.Mock;
+    keyFromUrl: jest.Mock;
+  };
+  let findUnique: jest.Mock;
+  let update: jest.Mock;
+
+  const existingPhoto = {
+    id: 'm-photo',
+    productId: 'p1',
+    url: 'https://cdn/old.jpg',
+    type: 'photo',
+    sortOrder: 3,
+  };
+
+  beforeEach(async () => {
+    findUnique = jest.fn();
+    update = jest.fn();
+    storage = {
+      uploadImage: jest.fn(async (f: Express.Multer.File) => ({
+        key: `products/p1/${f.originalname}`,
+        thumbnailKey: `products/p1/thumb-${f.originalname}`,
+        url: `https://cdn/${f.originalname}`,
+      })),
+      uploadVideo: jest.fn(async (f: Express.Multer.File) => ({
+        key: `products/p1/${f.originalname}`,
+        url: `https://cdn/${f.originalname}`,
+      })),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+      keyFromUrl: jest.fn((url: string) => {
+        if (url === 'https://cdn/old.jpg') return 'products/p1/old.jpg';
+        if (url === 'https://cdn/old.mp4') return 'products/p1/old.mp4';
+        return null;
+      }),
+    };
+    const prisma = {
+      productMedia: { findUnique, update },
+    };
+
+    const module = await Test.createTestingModule({
+      providers: [
+        ProductsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: StorageService, useValue: storage },
+        { provide: WarehousesService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get(ProductsService);
+  });
+
+  test('replaces the file, keeps id/type/sortOrder, uploads via Sharp path, deletes old S3 keys', async () => {
+    findUnique.mockResolvedValue(existingPhoto);
+    update.mockResolvedValue({
+      ...existingPhoto,
+      url: 'https://cdn/new.jpg',
+    });
+
+    const result = await service.replaceMedia('p1', 'm-photo', file('new.jpg', 'image/jpeg'));
+
+    expect(result).toEqual({
+      id: 'm-photo',
+      url: 'https://cdn/new.jpg',
+      type: 'photo',
+      sortOrder: 3,
+    });
+    expect(storage.uploadImage).toHaveBeenCalledWith(
+      expect.objectContaining({ originalname: 'new.jpg' }),
+      'products/p1',
+    );
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'm-photo' },
+      data: { url: 'https://cdn/new.jpg' },
+    });
+    expect(storage.deleteFile.mock.calls.map(([key]) => key).sort()).toEqual([
+      'products/p1/old.jpg',
+      'products/p1/old_thumb.jpg',
+    ]);
+  });
+
+  test('replaces a video, keeps id/type/sortOrder, uploads via video path, deletes old S3 key', async () => {
+    const existingVideo = {
+      id: 'm-video',
+      productId: 'p1',
+      url: 'https://cdn/old.mp4',
+      type: 'video',
+      sortOrder: 1,
+    };
+    findUnique.mockResolvedValue(existingVideo);
+    update.mockResolvedValue({
+      ...existingVideo,
+      url: 'https://cdn/new.mp4',
+    });
+
+    const result = await service.replaceMedia('p1', 'm-video', file('new.mp4', 'video/mp4'));
+
+    expect(result).toEqual({
+      id: 'm-video',
+      url: 'https://cdn/new.mp4',
+      type: 'video',
+      sortOrder: 1,
+    });
+    expect(storage.uploadVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ originalname: 'new.mp4' }),
+      'products/p1',
+    );
+    expect(storage.uploadImage).not.toHaveBeenCalled();
+    expect(storage.deleteFile).toHaveBeenCalledWith('products/p1/old.mp4');
+  });
+
+  test('refuses type mismatches, missing media, wrong product, and bad uploads', async () => {
+    findUnique.mockResolvedValue({ ...existingPhoto, type: 'video', id: 'm-video', url: 'https://cdn/old.mp4' });
+    await expect(service.replaceMedia('p1', 'm-video', file('new.jpg', 'image/jpeg'))).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(storage.uploadVideo).not.toHaveBeenCalled();
+    expect(storage.uploadImage).not.toHaveBeenCalled();
+
+    findUnique.mockResolvedValue(existingPhoto);
+    await expect(service.replaceMedia('p1', 'm-photo', file('clip.mp4', 'video/mp4'))).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(storage.uploadImage).not.toHaveBeenCalled();
+
+    findUnique.mockResolvedValue({ ...existingPhoto, productId: 'other' });
+    await expect(service.replaceMedia('p1', 'm-photo', file('new.jpg', 'image/jpeg'))).rejects.toThrow(
+      NotFoundException,
+    );
+
+    findUnique.mockResolvedValue(null);
+    await expect(service.replaceMedia('p1', 'missing', file('new.jpg', 'image/jpeg'))).rejects.toThrow(
+      NotFoundException,
+    );
+
+    findUnique.mockResolvedValue(existingPhoto);
+    await expect(service.replaceMedia('p1', 'm-photo', undefined as unknown as Express.Multer.File)).rejects.toThrow(
+      /No file uploaded/,
+    );
+  });
+
+  test('a DB failure after upload removes the newly stored files', async () => {
+    findUnique.mockResolvedValue(existingPhoto);
+    update.mockRejectedValue(new Error('DB down'));
+
+    await expect(service.replaceMedia('p1', 'm-photo', file('new.jpg', 'image/jpeg'))).rejects.toThrow('DB down');
+    expect(storage.deleteFile.mock.calls.map(([key]) => key).sort()).toEqual([
+      'products/p1/new.jpg',
+      'products/p1/thumb-new.jpg',
+    ]);
   });
 });

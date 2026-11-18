@@ -104,6 +104,13 @@ export async function apiPatchUpload<T>(url: string, formData: FormData): Promis
   return data;
 }
 
+export async function apiPutUpload<T>(url: string, formData: FormData): Promise<T> {
+  const { data } = await api.put<T>(url, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
 // ─── Error text for toasts ───
 
 /** What Nest said: `message` is a string or, for validation, a list. */

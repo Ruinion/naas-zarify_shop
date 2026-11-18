@@ -21,7 +21,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+
+  // FFmpeg.wasm (video editor) needs cross-origin isolation on product admin routes.
+  if (pathname === '/products' || pathname.startsWith('/products/')) {
+    response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+    response.headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  }
+
+  return response;
 }
 
 export const config = {

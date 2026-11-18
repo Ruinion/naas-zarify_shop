@@ -1,9 +1,10 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
 import { App, Button, Card, Image, Modal, Popconfirm, Tag, Typography, Upload } from 'antd';
 import type { UploadProps } from 'antd';
-import { DeleteOutlined, HolderOutlined, PlayCircleFilled, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, HolderOutlined, PlayCircleFilled, UploadOutlined } from '@ant-design/icons';
 import {
   PRODUCT_MEDIA_MAX,
   PRODUCT_PHOTO_MAX_MB,
@@ -13,9 +14,12 @@ import {
   productMediaKind,
   productMediaMaxBytes,
   type ProductMediaItem,
+  type ProductMediaKind,
 } from '@zarify/shared-types';
-import { api, apiDelete, apiPut, labelledApiError } from '@/lib/api';
+import { api, apiDelete, apiPut, apiPutUpload, labelledApiError } from '@/lib/api';
 import { fill, useAdminI18n } from '@/lib/i18n';
+const PhotoEditorModal = dynamic(() => import('./PhotoEditorModal'), { ssr: false });
+const VideoEditorModal = dynamic(() => import('./VideoEditorModal'), { ssr: false });
 
 const TILE = 100;
 const ACCEPT = [...PRODUCT_PHOTO_TYPES, ...PRODUCT_VIDEO_TYPES].join(',');
@@ -26,6 +30,26 @@ interface MediaBlockProps {
   onChange: (update: (prev: ProductMediaItem[]) => ProductMediaItem[]) => void;
 }
 
+type EditorMode = 'upload' | 'replace';
+
+interface EditorState {
+  open: boolean;
+  source: string | null;
+  mode: EditorMode;
+  mediaId: string | null;
+  defaultFileName: string;
+  kind: ProductMediaKind;
+}
+
+const editorClosed: EditorState = {
+  open: false,
+  source: null,
+  mode: 'upload',
+  mediaId: null,
+  defaultFileName: 'photo',
+  kind: 'photo',
+};
+
 /**
  * The product's gallery: up to PRODUCT_MEDIA_MAX photos and videos in any mix
  * (shared-types/product-media.ts). Drag tiles to reorder; the first photo is
@@ -35,8 +59,10 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
   const { message } = App.useApp();
   const { t } = useAdminI18n();
   const [uploading, setUploading] = useState(0);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
+  const [editor, setEditor] = useState<EditorState>(editorClosed);
   const dragFromIndex = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   // Accepted files not yet in `media`. A ref, because antd calls beforeUpload
@@ -46,6 +72,12 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
   // instead, so the gallery keeps the selection's order and the API never
   // holds several 100 MB videos at a time.
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // Resolves when the user saves an edited file picked for upload (one file at a time).
+  const uploadEditorWait = useRef<{
+    resolve: (file: File) => void;
+    reject: (err: Error) => void;
+    objectUrl: string;
+  } | null>(null);
 
   const beforeUpload: UploadProps['beforeUpload'] = (file) => {
     const kind = productMediaKind(file.type);
@@ -72,16 +104,46 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
     queue.current = queue.current.then(() => send(options));
   };
 
-  const send = async (options: Parameters<NonNullable<UploadProps['customRequest']>>[0]) => {
-    const file = options.file as File;
+  const waitForMediaEdit = (file: File, kind: ProductMediaKind) =>
+    new Promise<File>((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      uploadEditorWait.current = { resolve, reject, objectUrl };
+      const base = file.name.replace(/\.[^.]+$/, '') || kind;
+      setEditor({
+        open: true,
+        source: objectUrl,
+        mode: 'upload',
+        mediaId: null,
+        defaultFileName: base,
+        kind,
+      });
+    });
+
+  const postMedia = async (file: File) => {
     const formData = new FormData();
     formData.append('files', file);
+    const { data } = await api.post<ProductMediaItem[]>(`/products/${productId}/media`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    onChange((prev) => [...prev, ...data]);
+    message.success(t(data[0]?.type === 'video' ? 'products.videoUploaded' : 'products.photoUploaded'));
+    return data;
+  };
+
+  const send = async (options: Parameters<NonNullable<UploadProps['customRequest']>>[0]) => {
+    const file = options.file as File;
+    const kind = productMediaKind(file.type);
     try {
-      const { data } = await api.post<ProductMediaItem[]>(`/products/${productId}/media`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      onChange((prev) => [...prev, ...data]);
-      message.success(t(data[0]?.type === 'video' ? 'products.videoUploaded' : 'products.photoUploaded'));
+      let toUpload = file;
+      if (kind === 'photo' || kind === 'video') {
+        try {
+          toUpload = await waitForMediaEdit(file, kind);
+        } catch {
+          options.onError?.(new Error('cancelled'));
+          return;
+        }
+      }
+      const data = await postMedia(toUpload);
       options.onSuccess?.(data);
     } catch (err) {
       message.error(labelledApiError(err, t('products.uploadError')));
@@ -99,6 +161,63 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
       message.success(t('products.fileDeleted'));
     } catch (err) {
       message.error(labelledApiError(err, t('products.deleteError')));
+    }
+  };
+
+  const startReplace = (item: ProductMediaItem) => {
+    const base =
+      item.url.split('/').pop()?.split('?')[0]?.replace(/\.[^.]+$/, '') ??
+      (item.type === 'video' ? 'video' : 'photo');
+    setEditor({
+      open: true,
+      source: item.url,
+      mode: 'replace',
+      mediaId: item.id,
+      defaultFileName: base,
+      kind: item.type === 'video' ? 'video' : 'photo',
+    });
+  };
+
+  const closeEditor = () => {
+    if (editor.mode === 'upload' && uploadEditorWait.current) {
+      URL.revokeObjectURL(uploadEditorWait.current.objectUrl);
+      uploadEditorWait.current.reject(new Error('cancelled'));
+      uploadEditorWait.current = null;
+    }
+    setEditor(editorClosed);
+  };
+
+  const handleEditorSave = async (file: File) => {
+    if (editor.mode === 'upload' && uploadEditorWait.current) {
+      const wait = uploadEditorWait.current;
+      uploadEditorWait.current = null;
+      URL.revokeObjectURL(wait.objectUrl);
+      setEditor(editorClosed);
+      wait.resolve(file);
+      return;
+    }
+
+    if (editor.mode === 'replace' && editor.mediaId) {
+      const mediaId = editor.mediaId;
+      const kind = editor.kind;
+      setEditor(editorClosed);
+      setReplacingId(mediaId);
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const updated = await apiPutUpload<ProductMediaItem>(
+          `/products/${productId}/media/${mediaId}`,
+          formData,
+        );
+        onChange((prev) => prev.map((m) => (m.id === mediaId ? updated : m)));
+        message.success(t(kind === 'video' ? 'products.videoEdited' : 'products.photoEdited'));
+      } catch (err) {
+        message.error(
+          labelledApiError(err, t(kind === 'video' ? 'products.videoEditError' : 'products.photoEditError')),
+        );
+      } finally {
+        setReplacingId(null);
+      }
     }
   };
 
@@ -156,7 +275,7 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
         {sorted.map((m, index) => (
           <div
             key={m.id}
-            draggable={!reordering}
+            draggable={!reordering && !editor.open}
             onDragStart={() => { dragFromIndex.current = index; }}
             onDragOver={(e) => {
               e.preventDefault();
@@ -213,6 +332,24 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
                 {t('products.video')}
               </Tag>
             )}
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              title={m.type === 'video' ? t('products.editVideo') : t('products.editPhoto')}
+              aria-label={m.type === 'video' ? t('products.editVideo') : t('products.editPhoto')}
+              loading={replacingId === m.id}
+              disabled={editor.open}
+              onClick={() => startReplace(m)}
+              style={{
+                position: 'absolute',
+                bottom: 4,
+                insetInlineEnd: 4,
+                minWidth: 22,
+                width: 22,
+                height: 22,
+                padding: 0,
+              }}
+            />
             <Popconfirm title={t('products.deleteConfirm')} onConfirm={() => remove(m.id)}>
               <Button
                 size="small"
@@ -234,12 +371,30 @@ export default function MediaBlock({ productId, media, onChange }: MediaBlockPro
         showUploadList={false}
         accept={ACCEPT}
         multiple
-        disabled={isFull}
+        disabled={isFull || editor.open}
       >
-        <Button icon={<UploadOutlined />} disabled={isFull} loading={uploading > 0}>
+        <Button icon={<UploadOutlined />} disabled={isFull || editor.open} loading={uploading > 0}>
           {t('products.uploadMedia')}
         </Button>
       </Upload>
+
+      {editor.kind === 'photo' ? (
+        <PhotoEditorModal
+          open={editor.open}
+          source={editor.source}
+          defaultFileName={editor.defaultFileName}
+          onSave={handleEditorSave}
+          onCancel={closeEditor}
+        />
+      ) : (
+        <VideoEditorModal
+          open={editor.open}
+          source={editor.source}
+          defaultFileName={editor.defaultFileName}
+          onSave={handleEditorSave}
+          onCancel={closeEditor}
+        />
+      )}
 
       <Modal
         open={playing !== null}

@@ -1,0 +1,190 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { App, Modal, Spin } from 'antd';
+import { TABS } from 'react-filerobot-video-editor';
+import { PRODUCT_VIDEO_MAX_MB, productMediaMaxBytes } from '@zarify/shared-types';
+import { fill, useAdminI18n } from '@/lib/i18n';
+
+const FilerobotVideoEditorClient = dynamic(() => import('react-filerobot-video-editor'), {
+  ssr: false,
+  loading: () => (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 360 }}>
+      <Spin size="large" />
+    </div>
+  ),
+});
+
+type SavedVideoData = {
+  name?: string;
+  extension?: string;
+  mimeType?: string;
+  videoBlob?: Blob;
+  videoUrl?: string;
+};
+
+export interface VideoEditorModalProps {
+  open: boolean;
+  /** Object URL for a local file or remote gallery URL. */
+  source: string | null;
+  defaultFileName?: string;
+  onSave: (file: File) => void | Promise<void>;
+  onCancel: () => void;
+}
+
+/** True when a file name or MIME hints at HEVC / Apple camera containers we may not decode in wasm. */
+function looksLikeHevcOrMov(fileName: string, mimeHint?: string): boolean {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.mov') || lower.endsWith('.hevc') || lower.endsWith('.h265')) return true;
+  if (!mimeHint) return false;
+  const m = mimeHint.toLowerCase();
+  return m.includes('hevc') || m.includes('h265') || m === 'video/quicktime';
+}
+
+/**
+ * Trim / adjust flow for product videos (Filerobot + FFmpeg.wasm). Export is always MP4.
+ */
+export default function VideoEditorModal({
+  open,
+  source,
+  defaultFileName = 'video',
+  onSave,
+  onCancel,
+}: VideoEditorModalProps) {
+  const { message } = App.useApp();
+  const { t, locale } = useAdminI18n();
+  const [exporting, setExporting] = useState(false);
+  const [editorLanguage, setEditorLanguage] = useState<'en' | 'es' | 'ru' | 'tr' | 'fa'>('en');
+  const [sourceError, setSourceError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
+      en: 'en',
+      ru: 'ru',
+      tr: 'tr',
+      es: 'es',
+      fa: 'en',
+    };
+    setEditorLanguage(map[locale] ?? 'en');
+  }, [locale]);
+
+  useEffect(() => {
+    if (!open || !source) {
+      setSourceError(null);
+      return;
+    }
+    if (looksLikeHevcOrMov(defaultFileName)) {
+      setSourceError(null);
+    }
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    const onError = () => {
+      setSourceError(t('products.videoCodecUnsupported'));
+    };
+    video.addEventListener('error', onError);
+    if (source.startsWith('blob:')) {
+      video.src = source;
+    } else {
+      video.crossOrigin = 'anonymous';
+      video.src = source;
+    }
+    return () => {
+      video.removeEventListener('error', onError);
+    };
+  }, [open, source, defaultFileName, t]);
+
+  const blobToFile = async (data: SavedVideoData): Promise<File> => {
+    let blob = data.videoBlob;
+    if (!blob && data.videoUrl) {
+      const res = await fetch(data.videoUrl);
+      blob = await res.blob();
+    }
+    if (!blob) {
+      throw new Error('export failed');
+    }
+    const ext = (data.extension ?? 'mp4').replace(/^\./, '');
+    const mime = data.mimeType ?? 'video/mp4';
+    const base = data.name ?? defaultFileName;
+    return new File([blob], `${base}.${ext}`, { type: mime });
+  };
+
+  const handleSave = async (savedData: SavedVideoData) => {
+    setExporting(true);
+    try {
+      const file = await blobToFile(savedData);
+      if (file.size > productMediaMaxBytes('video')) {
+        message.error(fill(t('products.fileTooLarge'), { name: file.name, mb: PRODUCT_VIDEO_MAX_MB }));
+        return;
+      }
+      await onSave(file);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('export failed') || looksLikeHevcOrMov(defaultFileName)) {
+        message.error(t('products.videoCodecUnsupported'));
+      } else {
+        message.error(t('products.videoEditError'));
+      }
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={t('products.editVideo')}
+      open={open}
+      onCancel={onCancel}
+      footer={null}
+      width="min(96vw, 1200px)"
+      destroyOnHidden
+      centered
+      maskClosable={!exporting}
+      closable={!exporting}
+      styles={{ body: { padding: 0, height: 'min(82vh, 780px)', overflow: 'hidden' } }}
+    >
+      {sourceError ? (
+        <div style={{ padding: 24, textAlign: 'center' }}>
+          <p>{sourceError}</p>
+        </div>
+      ) : null}
+      {source && !sourceError ? (
+        <div style={{ height: '100%', width: '100%', position: 'relative' }}>
+          {exporting && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 2,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(255,255,255,0.55)',
+              }}
+            >
+              <Spin size="large" />
+            </div>
+          )}
+          <FilerobotVideoEditorClient
+            source={source}
+            language={editorLanguage}
+            noCrossOrigin={source.startsWith('blob:')}
+            closeAfterSave
+            savingPixelRatio={1}
+            previewPixelRatio={1}
+            defaultSavedImageName={defaultFileName}
+            avoidChangesNotSavedAlertOnLeave
+            tabsIds={[TABS.ADJUST, TABS.TRIM, TABS.RESIZE]}
+            Crop={{ ratio: 'original' }}
+            onSave={(data) => void handleSave(data as SavedVideoData)}
+            onClose={(reason) => {
+              if (reason !== 'after-saving') onCancel();
+            }}
+          />
+        </div>
+      ) : null}
+    </Modal>
+  );
+}

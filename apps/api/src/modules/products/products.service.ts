@@ -577,6 +577,70 @@ export class ProductsService {
     }
   }
 
+  // ─── Replace photo or video (same id / sortOrder) ───
+
+  async replaceMedia(
+    productId: string,
+    mediaId: string,
+    file: Express.Multer.File,
+  ): Promise<ProductMediaItem> {
+    if (!file) throw new BadRequestException('No file uploaded');
+
+    const media = await this.prisma.productMedia.findUnique({ where: { id: mediaId } });
+    if (!media || media.productId !== productId) {
+      throw new NotFoundException('Media not found');
+    }
+
+    const kind = media.type as ProductMediaKind;
+    if (kind !== 'photo' && kind !== 'video') {
+      throw new BadRequestException('Unsupported media type');
+    }
+    this.mediaKindOf(file, kind);
+
+    const oldKey = this.storage.keyFromUrl(media.url);
+    let stored: { key: string; thumbnailKey?: string; url: string } | null = null;
+    try {
+      stored =
+        kind === 'photo'
+          ? await this.storage.uploadImage(file, `products/${productId}`)
+          : await this.storage.uploadVideo(file, `products/${productId}`);
+      const updated = await this.prisma.productMedia.update({
+        where: { id: mediaId },
+        data: { url: stored.url },
+      });
+      await this.deleteStoredObjectBestEffort(oldKey);
+      return {
+        id: updated.id,
+        url: updated.url,
+        type: kind,
+        sortOrder: updated.sortOrder,
+      };
+    } catch (err) {
+      if (stored) {
+        const keys = stored.thumbnailKey ? [stored.key, stored.thumbnailKey] : [stored.key];
+        await Promise.all(keys.map((key) => this.storage.deleteFile(key).catch(() => undefined)));
+      }
+      throw err;
+    }
+  }
+
+  private async deleteStoredObjectBestEffort(key: string | null): Promise<void> {
+    if (!key) return;
+    try {
+      await this.storage.deleteFile(key);
+    } catch {
+      // Non-critical
+    }
+    const thumbKey = key.replace(/(\.[^./]+)$/, '_thumb$1');
+    if (thumbKey !== key) {
+      try {
+        await this.storage.deleteFile(thumbKey);
+      } catch {
+        // Non-critical
+      }
+    }
+  }
+
   // ─── Delete media ───
 
   async deleteMedia(productId: string, mediaId: string) {

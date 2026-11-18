@@ -1,8 +1,8 @@
 import {
   Body, Controller, Delete, Get, Param, Patch, Put, Post, Query,
-  UploadedFiles, UseInterceptors,
+  UploadedFile, UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { PRODUCT_MEDIA_MAX, productMediaMaxBytes, type ContentLang } from '@zarify/shared-types';
@@ -129,6 +129,20 @@ export class ProductsController {
     @Body() dto: ReorderProductMediaDto,
   ) {
     return this.productsService.reorderMedia(id, dto.orderedIds);
+  }
+
+  @Put(':id/media/:mediaId')
+  @Roles(Role.MANAGER, Role.OWNER)
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: productMediaMaxBytes('video') } }))
+  @ApiOperation({ summary: 'Replace a product photo or video file (same id and sort order)' })
+  async replaceMedia(
+    @Param('id') id: string,
+    @Param('mediaId') mediaId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.productsService.replaceMedia(id, mediaId, file);
   }
 
   @Delete(':id/media/:mediaId')
