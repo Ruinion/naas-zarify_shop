@@ -38,6 +38,28 @@ function canvasToFile(
   });
 }
 
+function isBlobOrDataUrl(url: string): boolean {
+  return url.startsWith('blob:') || url.startsWith('data:');
+}
+
+/**
+ * Remote gallery URLs must become same-origin blob URLs before Filerobot/Konva
+ * applies filters (getImageData). Loading cross-origin images without CORS
+ * (`noCrossOrigin`) shows the photo but leaves the canvas tainted, so filters
+ * and finetune silently do nothing — matching the product-media bug report.
+ */
+async function resolveEditorSource(source: string): Promise<{ url: string; revoke: boolean }> {
+  if (isBlobOrDataUrl(source)) {
+    return { url: source, revoke: false };
+  }
+  const res = await fetch(source, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`photo source fetch failed: ${res.status}`);
+  }
+  const blob = await res.blob();
+  return { url: URL.createObjectURL(blob), revoke: true };
+}
+
 export interface PhotoEditorModalProps {
   open: boolean;
   /** Object URL for a local file or remote gallery URL. */
@@ -61,6 +83,8 @@ export default function PhotoEditorModal({
   const { t, locale } = useAdminI18n();
   const [exporting, setExporting] = useState(false);
   const [editorLanguage, setEditorLanguage] = useState<'en' | 'es' | 'ru' | 'tr' | 'fa'>('en');
+  const [editorSource, setEditorSource] = useState<string | null>(null);
+  const [sourceReady, setSourceReady] = useState(false);
 
   useEffect(() => {
     const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
@@ -72,6 +96,43 @@ export default function PhotoEditorModal({
     };
     setEditorLanguage(map[locale] ?? 'en');
   }, [locale]);
+
+  useEffect(() => {
+    if (!open || !source) {
+      setEditorSource(null);
+      setSourceReady(false);
+      return;
+    }
+
+    let cancelled = false;
+    let revokeUrl: string | null = null;
+    setSourceReady(false);
+    setEditorSource(null);
+
+    void (async () => {
+      try {
+        const resolved = await resolveEditorSource(source);
+        if (cancelled) {
+          if (resolved.revoke) URL.revokeObjectURL(resolved.url);
+          return;
+        }
+        if (resolved.revoke) revokeUrl = resolved.url;
+        setEditorSource(resolved.url);
+        setSourceReady(true);
+      } catch {
+        if (cancelled) return;
+        // Last resort: load with CORS enabled (never noCrossOrigin on remote URLs —
+        // that taints the canvas and breaks Filters / Finetune).
+        setEditorSource(source);
+        setSourceReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+    };
+  }, [open, source]);
 
   const handleSave = async (editedImageObject: {
     imageCanvas?: HTMLCanvasElement;
@@ -117,7 +178,7 @@ export default function PhotoEditorModal({
     >
       {source ? (
         <div style={{ height: '100%', width: '100%', position: 'relative' }}>
-          {exporting && (
+          {(exporting || !sourceReady || !editorSource) && (
             <div
               style={{
                 position: 'absolute',
@@ -132,26 +193,30 @@ export default function PhotoEditorModal({
               <Spin size="large" />
             </div>
           )}
-          <FilerobotImageEditor
-            source={source}
-            language={editorLanguage}
-            noCrossOrigin
-            closeAfterSave
-            savingPixelRatio={1}
-            previewPixelRatio={1}
-            defaultSavedImageName={defaultFileName}
-            defaultSavedImageType="jpeg"
-            defaultSavedImageQuality={0.92}
-            avoidChangesNotSavedAlertOnLeave
-            Crop={{
-              ratio: 'original',
-              presetsItems: [{ titleKey: '1:1', ratio: 1 }],
-            }}
-            onSave={(data) => void handleSave(data)}
-            onClose={(reason) => {
-              if (reason !== 'after-saving') onCancel();
-            }}
-          />
+          {sourceReady && editorSource ? (
+            <FilerobotImageEditor
+              source={editorSource}
+              language={editorLanguage}
+              // Blob/data URLs are same-origin; remote URLs must use CORS so Konva
+              // filters can read pixels (see VideoEditorModal for the same rule).
+              noCrossOrigin={isBlobOrDataUrl(editorSource)}
+              closeAfterSave
+              savingPixelRatio={1}
+              previewPixelRatio={1}
+              defaultSavedImageName={defaultFileName}
+              defaultSavedImageType="jpeg"
+              defaultSavedImageQuality={0.92}
+              avoidChangesNotSavedAlertOnLeave
+              Crop={{
+                ratio: 'original',
+                presetsItems: [{ titleKey: '1:1', ratio: 1 }],
+              }}
+              onSave={(data) => void handleSave(data)}
+              onClose={(reason) => {
+                if (reason !== 'after-saving') onCancel();
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
     </Modal>
