@@ -483,6 +483,21 @@ html[data-theme='light'] .ant-tag-gold {
 .font-bold { font-weight: 600; }
 .font-mono { font-family: 'SF Mono', 'Consolas', monospace; }
 
+/*
+  Filerobot Annotate → Text: react-konva-utils Html mounts #FIE_text-content-editor
+  inside .konvajs-content. Keep the overlay above the canvas and large enough to type
+  even when the drag-created annotation box is smaller than fontSize.
+*/
+.photo-editor-modal-wrap .konvajs-content > div {
+  z-index: 20 !important;
+  pointer-events: auto !important;
+}
+.photo-editor-modal-wrap #FIE_text-content-editor {
+  min-width: 4ch !important;
+  min-height: 1.2em !important;
+  caret-color: currentColor;
+}
+
 /* Persian (dir=rtl): letter spacing is applied between every glyph and breaks
    the cursive joining of Persian script, so tracking is off — inline styles too. */
 html[lang='fa'] * { letter-spacing: 0 !important; }

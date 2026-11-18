@@ -15,6 +15,32 @@ const FilerobotImageEditor = dynamic(() => import('react-filerobot-image-editor'
   ),
 });
 
+/** Filerobot custom event — see react-filerobot-image-editor EVENTS.TEXT_CONTENT_EDIT_STARTING */
+const FIE_TEXT_EDIT_STARTING = 'fie-text-content-edit-starting';
+const FIE_TEXT_EDITOR_ID = 'FIE_text-content-editor';
+
+/**
+ * Filerobot mounts a contentEditable via react-konva-utils Html but never calls
+ * .focus(). Inside Ant Design Modal the wrap keeps keyboard focus, so typing is
+ * swallowed until we focus the editor ourselves.
+ */
+function focusFilerobotTextEditor(attempts = 0) {
+  const el = document.getElementById(FIE_TEXT_EDITOR_ID);
+  if (el) {
+    el.focus({ preventScroll: true });
+    return;
+  }
+  if (attempts < 30) {
+    requestAnimationFrame(() => focusFilerobotTextEditor(attempts + 1));
+  }
+}
+
+function clearPhotoEditorModalTabIndex() {
+  document.querySelectorAll<HTMLElement>('.photo-editor-modal-wrap').forEach((el) => {
+    el.removeAttribute('tabindex');
+  });
+}
+
 function canvasToFile(
   canvas: HTMLCanvasElement,
   baseName: string,
@@ -136,6 +162,28 @@ export default function PhotoEditorModal({
     };
   }, [open, source]);
 
+  const editorVisible = Boolean(open && modalLaidOut && sourceReady && editorSource);
+
+  // rc-dialog re-applies tabindex=-1; keep it cleared while the photo editor is open
+  // so contentEditable / Scaleflex inputs can receive keyboard events.
+  useEffect(() => {
+    if (!open) return;
+    clearPhotoEditorModalTabIndex();
+    const wrap = document.querySelector('.photo-editor-modal-wrap');
+    if (!wrap) return;
+    const observer = new MutationObserver(() => clearPhotoEditorModalTabIndex());
+    observer.observe(wrap, { attributes: true, attributeFilter: ['tabindex'] });
+    return () => observer.disconnect();
+  }, [open, modalLaidOut]);
+
+  // Double-click text → Filerobot enables edit mode but does not focus the Html overlay.
+  useEffect(() => {
+    if (!editorVisible) return;
+    const onEditStarting = () => focusFilerobotTextEditor();
+    window.addEventListener(FIE_TEXT_EDIT_STARTING, onEditStarting);
+    return () => window.removeEventListener(FIE_TEXT_EDIT_STARTING, onEditStarting);
+  }, [editorVisible]);
+
   const handleSave = async (editedImageObject: {
     imageCanvas?: HTMLCanvasElement;
     mimeType?: string;
@@ -165,8 +213,6 @@ export default function PhotoEditorModal({
     }
   };
 
-  const editorVisible = Boolean(open && modalLaidOut && sourceReady && editorSource);
-
   return (
     <Modal
       title={t('products.editPhoto')}
@@ -178,24 +224,18 @@ export default function PhotoEditorModal({
       centered
       maskClosable={!exporting}
       closable={!exporting}
+      focusTriggerAfterClose={false}
       wrapClassName="photo-editor-modal-wrap"
       afterOpenChange={(visible) => {
         setModalLaidOut(visible);
-        if (!visible) return;
-        // rc-dialog wrap uses tabIndex=-1; Konva's contentEditable text editor and
-        // Scaleflex inputs need normal keyboard focus while the editor is open.
-        requestAnimationFrame(() => {
-          document
-            .querySelectorAll<HTMLElement>('.photo-editor-modal-wrap')
-            .forEach((el) => el.removeAttribute('tabindex'));
-        });
+        if (visible) requestAnimationFrame(() => clearPhotoEditorModalTabIndex());
       }}
       styles={{
         body: {
           padding: 0,
           height: 'min(82vh, 780px)',
-          // Hidden clips the Konva Html overlay used to edit Annotate → Text.
-          overflow: 'auto',
+          // visible: avoid clipping the Konva Html contentEditable text overlay.
+          overflow: 'visible',
         },
       }}
     >
@@ -252,6 +292,10 @@ export default function PhotoEditorModal({
                 fill: '#ffffff',
                 stroke: '#111111',
                 strokeWidth: 0,
+                // Without auto size, FormattedTextFIE clips glyphs that do not fit the
+                // drag box (fontSize 48 + small box → empty canvas text + tiny editor).
+                // autoWidth/autoHeight are handled by TextNode but omitted from public typings.
+                ...({ autoWidth: true, autoHeight: true } as Record<string, unknown>),
               }}
               Crop={{
                 ratio: 'original',
