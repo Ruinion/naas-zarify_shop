@@ -485,17 +485,23 @@ html[data-theme='light'] .ant-tag-gold {
 
 /*
   Filerobot Annotate → Text: react-konva-utils Html mounts #FIE_text-content-editor
-  inside .konvajs-content. Keep the overlay above the canvas and large enough to type
-  even when the drag-created annotation box is smaller than fontSize.
+  inside .konvajs-content. Keep the overlay above the canvas, receive pointer/keyboard
+  events inside Ant Design Modal, and grow with typed content (library sizes the div
+  from the drag box via styled width/height px — often too small for fontSize 48).
 */
 .photo-editor-modal-wrap .konvajs-content > div {
   z-index: 20 !important;
   pointer-events: auto !important;
 }
 .photo-editor-modal-wrap #FIE_text-content-editor {
-  min-width: 4ch !important;
-  min-height: 1.2em !important;
+  min-width: 8ch !important;
+  min-height: 1.4em !important;
+  width: max-content !important;
+  max-width: min(70vw, 640px) !important;
+  height: auto !important;
   caret-color: currentColor;
+  white-space: pre-wrap !important;
+  overflow: visible !important;
 }
 
 /* Persian (dir=rtl): letter spacing is applied between every glyph and breaks

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import dynamic from 'next/dynamic';
 import { App, Modal, Spin } from 'antd';
 import { PRODUCT_PHOTO_MAX_MB, productMediaMaxBytes } from '@zarify/shared-types';
@@ -15,9 +15,26 @@ const FilerobotImageEditor = dynamic(() => import('react-filerobot-image-editor'
   ),
 });
 
-/** Filerobot custom event — see react-filerobot-image-editor EVENTS.TEXT_CONTENT_EDIT_STARTING */
+/** Filerobot custom events — see react-filerobot-image-editor EVENTS.* */
+const FIE_ANNOTATION_ADD = 'fie-annotation-add';
 const FIE_TEXT_EDIT_STARTING = 'fie-text-content-edit-starting';
 const FIE_TEXT_EDITOR_ID = 'FIE_text-content-editor';
+const TEXT_TOOL_NAME = 'Text';
+
+type FilerobotUpdateState = (
+  patch: Record<string, unknown> | ((state: Record<string, unknown>) => Record<string, unknown> | null | undefined),
+) => void;
+
+type TextAnnotation = {
+  id?: string;
+  name?: string;
+  text?: unknown;
+  fontSize?: number;
+  width?: number;
+  height?: number;
+  autoWidth?: boolean;
+  autoHeight?: boolean;
+};
 
 /**
  * Filerobot mounts a contentEditable via react-konva-utils Html but never calls
@@ -28,9 +45,18 @@ function focusFilerobotTextEditor(attempts = 0) {
   const el = document.getElementById(FIE_TEXT_EDITOR_ID);
   if (el) {
     el.focus({ preventScroll: true });
+    // Place caret at end so the user can type immediately.
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
     return;
   }
-  if (attempts < 30) {
+  if (attempts < 40) {
     requestAnimationFrame(() => focusFilerobotTextEditor(attempts + 1));
   }
 }
@@ -39,6 +65,30 @@ function clearPhotoEditorModalTabIndex() {
   document.querySelectorAll<HTMLElement>('.photo-editor-modal-wrap').forEach((el) => {
     el.removeAttribute('tabindex');
   });
+}
+
+/**
+ * Estimate a box that fits the placeholder at the chosen fontSize.
+ * Filerobot's drag-create path uses MIN_PIXELS=10, so a click/tiny drag stores
+ * width/height far smaller than fontSize; FormattedTextFIE then clips every glyph
+ * (textLines stays empty → invisible text + only the rotation handle).
+ */
+function measureTextBox(text: string, fontSize: number): { width: number; height: number } {
+  const safeSize = Math.max(12, fontSize || 48);
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.font = `bold ${safeSize}px Arial`;
+      const metrics = ctx.measureText(text || 'Text');
+      return {
+        width: Math.ceil(Math.max(metrics.width, safeSize) + safeSize * 0.35),
+        height: Math.ceil(safeSize * 1.45),
+      };
+    }
+  }
+  const approx = Math.ceil((text || 'Text').length * safeSize * 0.62);
+  return { width: Math.max(approx, safeSize) + 16, height: Math.ceil(safeSize * 1.45) };
 }
 
 function canvasToFile(
@@ -113,6 +163,7 @@ export default function PhotoEditorModal({
   const [sourceReady, setSourceReady] = useState(false);
   /** Wait for Ant Design modal open animation so Filerobot measures a non-zero canvas. */
   const [modalLaidOut, setModalLaidOut] = useState(false);
+  const updateStateFnRef = useRef<FilerobotUpdateState | null>(null);
 
   useEffect(() => {
     const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
@@ -179,9 +230,79 @@ export default function PhotoEditorModal({
   // Double-click text → Filerobot enables edit mode but does not focus the Html overlay.
   useEffect(() => {
     if (!editorVisible) return;
-    const onEditStarting = () => focusFilerobotTextEditor();
+    const onEditStarting = () => {
+      clearPhotoEditorModalTabIndex();
+      focusFilerobotTextEditor();
+    };
     window.addEventListener(FIE_TEXT_EDIT_STARTING, onEditStarting);
     return () => window.removeEventListener(FIE_TEXT_EDIT_STARTING, onEditStarting);
+  }, [editorVisible]);
+
+  /**
+   * Structural text fix:
+   * 1) Expand the drag-created box so FormattedTextFIE can lay out glyphs
+   * 2) Guarantee a readable placeholder
+   * 3) Auto-enter edit mode + focus so typing works inside Ant Design Modal
+   *
+   * Do NOT rely on Filerobot autoWidth/autoHeight: TextNode passes width/height as
+   * `undefined`, which leaves Konva's default 0 and clips all text (empty textLines,
+   * rotation-handle-only selection — the Nov 19 screenshot).
+   */
+  useEffect(() => {
+    if (!editorVisible) return;
+
+    const onAnnotationAdd = (event: Event) => {
+      const detail = (event as CustomEvent<{ annotation?: TextAnnotation }>).detail;
+      const ann = detail?.annotation;
+      if (!ann?.id || ann.name !== TEXT_TOOL_NAME) return;
+
+      const update = updateStateFnRef.current;
+      if (!update) return;
+
+      const fontSize = Number(ann.fontSize) || 48;
+      const rawText =
+        typeof ann.text === 'string'
+          ? ann.text
+          : Array.isArray(ann.text)
+            ? (ann.text as { textContent?: string }[])
+                .map((part) => part?.textContent ?? '')
+                .join('')
+            : '';
+      const text = rawText.trim() ? rawText : 'Text';
+      const fitted = measureTextBox(text, fontSize);
+      const width = Math.max(Number(ann.width) || 0, fitted.width);
+      const height = Math.max(Number(ann.height) || 0, fitted.height);
+
+      update((state) => {
+        const annotations = (state.annotations ?? {}) as Record<string, TextAnnotation>;
+        const current = annotations[ann.id!];
+        if (!current) return null;
+        return {
+          annotations: {
+            [ann.id!]: {
+              ...current,
+              text,
+              width,
+              height,
+              autoWidth: false,
+              autoHeight: false,
+            },
+          },
+          // Same fields enableTextContentEdit sets — enter edit mode without a double-click.
+          textIdOfEditableContent: ann.id,
+          selectionsIds: [],
+        };
+      });
+
+      clearPhotoEditorModalTabIndex();
+      // Two rAFs: let React commit TextNodeContentTextarea, then focus it.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => focusFilerobotTextEditor());
+      });
+    };
+
+    window.addEventListener(FIE_ANNOTATION_ADD, onAnnotationAdd);
+    return () => window.removeEventListener(FIE_ANNOTATION_ADD, onAnnotationAdd);
   }, [editorVisible]);
 
   const handleSave = async (editedImageObject: {
@@ -248,8 +369,8 @@ export default function PhotoEditorModal({
                 inset: 0,
                 zIndex: 2,
                 display: 'flex',
-                alignItems: 'center',
                 justifyContent: 'center',
+                alignItems: 'center',
                 background: 'rgba(255,255,255,0.55)',
               }}
             >
@@ -274,6 +395,7 @@ export default function PhotoEditorModal({
               defaultSavedImageType="jpeg"
               defaultSavedImageQuality={0.92}
               avoidChangesNotSavedAlertOnLeave
+              updateStateFnRef={updateStateFnRef as MutableRefObject<FilerobotUpdateState | undefined>}
               annotationsCommon={{
                 fill: '#ffffff',
                 stroke: '#111111',
@@ -287,15 +409,12 @@ export default function PhotoEditorModal({
                   'Tahoma',
                   'Sans-serif',
                 ],
-                // Image-space px; 14 is often invisible on large product photos.
+                // Image-space px; keep large enough to read on 1200px product photos.
                 fontSize: 48,
                 fill: '#ffffff',
                 stroke: '#111111',
-                strokeWidth: 0,
-                // Without auto size, FormattedTextFIE clips glyphs that do not fit the
-                // drag box (fontSize 48 + small box → empty canvas text + tiny editor).
-                // autoWidth/autoHeight are handled by TextNode but omitted from public typings.
-                ...({ autoWidth: true, autoHeight: true } as Record<string, unknown>),
+                strokeWidth: 1,
+                // Intentionally NO autoWidth/autoHeight — see annotation-add handler above.
               }}
               Crop={{
                 ratio: 'original',
