@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Card, Col, Row, Segmented, Space, Table, Progress,
   Skeleton, Empty, Typography, Badge,
@@ -14,35 +14,39 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { apiGet } from '@/lib/api';
-import type { DashboardMetrics, TopProductItem } from '@zarify/shared-types';
+import type { DashboardMetrics } from '@zarify/shared-types';
+import { intlLocale, useAdminI18n } from '@/lib/i18n';
 
 const { Text } = Typography;
 
 type Period = DashboardMetrics['period'];
-type TopProduct = TopProductItem;
 type Metrics = DashboardMetrics;
 
-const PERIOD_LABELS: Record<Period, string> = {
-  day: 'Сегодня',
-  week: 'Неделя',
-  month: 'Месяц',
-};
-
-const fmtNum = (n: number) =>
-  new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(n);
-
-const fmtRub = (n: number) =>
-  new Intl.NumberFormat('ru-RU', {
-    style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
-  }).format(n);
-
 export default function DashboardPage() {
+  const { t, locale } = useAdminI18n();
   const [period, setPeriod] = useState<Period>('week');
   const [data, setData] = useState<Metrics | null>(null);
   const [allData, setAllData] = useState<Record<Period, Metrics | null>>({
     day: null, week: null, month: null,
   });
   const [loading, setLoading] = useState(true);
+
+  const periodLabels = useMemo(
+    () => ({
+      day: t('dashboard.periodDay'),
+      week: t('dashboard.periodWeek'),
+      month: t('dashboard.periodMonth'),
+    }),
+    [t],
+  );
+
+  const fmtNum = (n: number) =>
+    new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 0 }).format(n);
+
+  const fmtRub = (n: number) =>
+    new Intl.NumberFormat(intlLocale(locale), {
+      style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
+    }).format(n);
 
   // Fetch selected period (with cache)
   useEffect(() => {
@@ -73,30 +77,34 @@ export default function DashboardPage() {
     });
   }, []);
 
+  const dayKey = periodLabels.day;
+  const weekKey = periodLabels.week;
+  const monthKey = periodLabels.month;
+
   const chartData = [
     {
-      name: 'Выручка (тыс. ₽)',
-      Сегодня: allData.day  ? +(allData.day.revenue  / 1000).toFixed(1) : 0,
-      Неделя:  allData.week ? +(allData.week.revenue  / 1000).toFixed(1) : 0,
-      Месяц:   allData.month? +(allData.month.revenue / 1000).toFixed(1) : 0,
+      name: t('dashboard.revenueK'),
+      [dayKey]: allData.day ? +(allData.day.revenue / 1000).toFixed(1) : 0,
+      [weekKey]: allData.week ? +(allData.week.revenue / 1000).toFixed(1) : 0,
+      [monthKey]: allData.month ? +(allData.month.revenue / 1000).toFixed(1) : 0,
     },
     {
-      name: 'Заказы',
-      Сегодня: allData.day?.ordersCount  ?? 0,
-      Неделя:  allData.week?.ordersCount  ?? 0,
-      Месяц:   allData.month?.ordersCount ?? 0,
+      name: t('dashboard.ordersCount'),
+      [dayKey]: allData.day?.ordersCount ?? 0,
+      [weekKey]: allData.week?.ordersCount ?? 0,
+      [monthKey]: allData.month?.ordersCount ?? 0,
     },
     {
-      name: 'Покупатели',
-      Сегодня: allData.day?.uniqueBuyers  ?? 0,
-      Неделя:  allData.week?.uniqueBuyers  ?? 0,
-      Месяц:   allData.month?.uniqueBuyers ?? 0,
+      name: t('dashboard.buyers'),
+      [dayKey]: allData.day?.uniqueBuyers ?? 0,
+      [weekKey]: allData.week?.uniqueBuyers ?? 0,
+      [monthKey]: allData.month?.uniqueBuyers ?? 0,
     },
     {
-      name: 'Новые',
-      Сегодня: allData.day?.newBuyers  ?? 0,
-      Неделя:  allData.week?.newBuyers  ?? 0,
-      Месяц:   allData.month?.newBuyers ?? 0,
+      name: t('dashboard.newBuyers'),
+      [dayKey]: allData.day?.newBuyers ?? 0,
+      [weekKey]: allData.week?.newBuyers ?? 0,
+      [monthKey]: allData.month?.newBuyers ?? 0,
     },
   ];
 
@@ -118,16 +126,16 @@ export default function DashboardPage() {
         />
       ),
     },
-    { title: 'Товар', dataIndex: 'name', ellipsis: true },
+    { title: t('dashboard.product'), dataIndex: 'name', ellipsis: true },
     {
-      title: 'Продано, шт',
+      title: t('dashboard.soldPcs'),
       dataIndex: 'totalSold',
       width: 110,
       align: 'end' as const,
       render: (v: number) => fmtNum(v),
     },
     {
-      title: 'Выручка',
+      title: t('dashboard.revenue'),
       dataIndex: 'revenue',
       width: 200,
       render: (v: number) => (
@@ -150,14 +158,14 @@ export default function DashboardPage() {
     <div>
       {/* Header */}
       <div className="page-header">
-        <h1>Аналитика</h1>
+        <h1>{t('dashboard.title')}</h1>
         <Segmented
           value={period}
           onChange={(v) => setPeriod(v as Period)}
           options={[
-            { label: 'Сегодня', value: 'day' },
-            { label: 'Неделя',  value: 'week' },
-            { label: 'Месяц',   value: 'month' },
+            { label: periodLabels.day, value: 'day' },
+            { label: periodLabels.week, value: 'week' },
+            { label: periodLabels.month, value: 'month' },
           ]}
           size="large"
         />
@@ -166,10 +174,10 @@ export default function DashboardPage() {
       {/* KPI stat cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {([
-          { title: 'Выручка',          value: fmtRub(data?.revenue ?? 0),      icon: <RiseOutlined />,       color: '#F87171', bg: 'rgba(248,113,113,0.15)' },
-          { title: 'Заказов',          value: fmtNum(data?.ordersCount ?? 0),  icon: <ShoppingOutlined />,   color: '#FF8533', bg: 'rgba(255,133,51,0.15)' },
-          { title: 'Покупателей',      value: fmtNum(data?.uniqueBuyers ?? 0), icon: <TeamOutlined />,       color: '#60A5FA', bg: 'rgba(96,165,250,0.15)' },
-          { title: 'Новые покупатели', value: fmtNum(data?.newBuyers ?? 0),    icon: <UserAddOutlined />,    color: '#4ADE80', bg: 'rgba(74,222,128,0.15)' },
+          { title: t('dashboard.revenue'), value: fmtRub(data?.revenue ?? 0), icon: <RiseOutlined />, color: '#F87171', bg: 'rgba(248,113,113,0.15)' },
+          { title: t('dashboard.ordersCount'), value: fmtNum(data?.ordersCount ?? 0), icon: <ShoppingOutlined />, color: '#FF8533', bg: 'rgba(255,133,51,0.15)' },
+          { title: t('dashboard.buyers'), value: fmtNum(data?.uniqueBuyers ?? 0), icon: <TeamOutlined />, color: '#60A5FA', bg: 'rgba(96,165,250,0.15)' },
+          { title: t('dashboard.newBuyers'), value: fmtNum(data?.newBuyers ?? 0), icon: <UserAddOutlined />, color: '#4ADE80', bg: 'rgba(74,222,128,0.15)' },
         ] as { title: string; value: string; icon: React.ReactNode; color: string; bg: string }[]).map(
           ({ title, value, icon, color, bg }) => (
             <Col xs={24} sm={12} xl={6} key={title}>
@@ -195,7 +203,7 @@ export default function DashboardPage() {
                         {value}
                       </div>
                       <Text type="secondary" style={{ fontSize: 11 }}>
-                        {PERIOD_LABELS[period].toLowerCase()}
+                        {periodLabels[period].toLowerCase()}
                       </Text>
                     </div>
                   </div>
@@ -211,7 +219,7 @@ export default function DashboardPage() {
         {/* Grouped bar chart: day / week / month comparison */}
         <Col xs={24} xl={14}>
           <Card
-            title="Сравнение периодов"
+            title={t('dashboard.comparePeriods')}
             style={{ borderRadius: 12 }}
             styles={{ body: { padding: '16px 20px' } }}
           >
@@ -235,9 +243,9 @@ export default function DashboardPage() {
                     itemStyle={{ color: '#A09880' }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8, color: '#A09880' }} />
-                  <Bar dataKey="Сегодня" fill="#D4AF37" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Неделя"  fill="#FF8533" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Месяц"   fill="#F87171" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey={dayKey} fill="#D4AF37" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey={weekKey} fill="#FF8533" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey={monthKey} fill="#F87171" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -250,9 +258,9 @@ export default function DashboardPage() {
             title={
               <Space>
                 <TrophyOutlined style={{ color: '#FF8533' }} />
-                Топ-5 товаров
+                {t('dashboard.topProducts')}
                 <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-                  · {PERIOD_LABELS[period].toLowerCase()}
+                  · {periodLabels[period].toLowerCase()}
                 </Text>
               </Space>
             }
@@ -265,7 +273,7 @@ export default function DashboardPage() {
               </div>
             ) : !data?.topProducts.length ? (
               <Empty
-                description="Нет продаж за период"
+                description={t('dashboard.noSales')}
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 style={{ padding: '24px 0' }}
               />

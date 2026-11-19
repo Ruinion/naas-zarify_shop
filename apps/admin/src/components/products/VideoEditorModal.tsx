@@ -5,7 +5,8 @@ import dynamic from 'next/dynamic';
 import { App, Modal, Spin } from 'antd';
 import { TABS } from 'react-filerobot-video-editor';
 import { PRODUCT_VIDEO_MAX_MB, productMediaMaxBytes } from '@zarify/shared-types';
-import { fill, useAdminI18n } from '@/lib/i18n';
+import { fill, useAdminI18n, type Locale } from '@/lib/i18n';
+import { getVideoEditorTranslations } from '@/lib/filerobot-i18n';
 
 const FilerobotVideoEditorClient = dynamic(() => import('react-filerobot-video-editor'), {
   ssr: false,
@@ -55,19 +56,10 @@ export default function VideoEditorModal({
   const { message } = App.useApp();
   const { t, locale } = useAdminI18n();
   const [exporting, setExporting] = useState(false);
-  const [editorLanguage, setEditorLanguage] = useState<'en' | 'es' | 'ru' | 'tr' | 'fa'>('en');
   const [sourceError, setSourceError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
-      en: 'en',
-      ru: 'ru',
-      tr: 'tr',
-      es: 'es',
-      fa: 'en',
-    };
-    setEditorLanguage(map[locale] ?? 'en');
-  }, [locale]);
+  // Self-hosted packs (CDN blocked by COEP). fa stays LTR chrome with Persian strings.
+  const editorTranslations = getVideoEditorTranslations(locale);
+  const editorLanguage: Locale = locale === 'fa' ? 'en' : locale;
 
   useEffect(() => {
     if (!open || !source) {
@@ -170,6 +162,9 @@ export default function VideoEditorModal({
           <FilerobotVideoEditorClient
             source={source}
             language={editorLanguage}
+            translations={editorTranslations}
+            // Product admin routes set COEP require-corp; Scaleflex i18n CDN has no CORP.
+            useBackendTranslations={false}
             noCrossOrigin={source.startsWith('blob:')}
             closeAfterSave
             savingPixelRatio={1}

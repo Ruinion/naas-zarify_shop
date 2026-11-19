@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import type { ProductVariantItem } from '@zarify/shared-types';
 import { apiGet, apiDelete, labelledApiError } from '@/lib/api';
 import { colors } from '@/theme';
-import { useAdminI18n, flowArrow } from '@/lib/i18n';
+import { useAdminI18n, flowArrow, fill } from '@/lib/i18n';
 
 type ProductStatus = 'ACTIVE' | 'HIDDEN' | 'OUT_OF_STOCK' | 'ARCHIVED';
 
@@ -85,7 +85,7 @@ export default function ProductsPage() {
       setProducts(res.data);
       setTotal(res.meta.total);
     } catch (err) {
-      message.error(labelledApiError(err, 'Ошибка загрузки'));
+      message.error(labelledApiError(err, t('products.loadError')));
     } finally {
       setLoading(false);
     }
@@ -126,7 +126,7 @@ export default function ProductsPage() {
 
   const deleteProduct = async (id: string) => {
     await apiDelete(`/products/${id}`);
-    message.success('Товар удалён');
+    message.success(t('products.deleted'));
     fetchProducts();
   };
 
@@ -158,16 +158,16 @@ export default function ProductsPage() {
           {fmt(variant.price)} ¥
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 300, lineHeight: 1.4 }}>
-          от {fmt(Number(product.basePrice))} ¥
+          {t('products.priceFrom')} {fmt(Number(product.basePrice))} ¥
         </div>
       </div>
     ) : <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>—</span>;
 
     const moqCell = variant.hasMinOrderQtyOverride ? (
       <div>
-        <span className="moq-badge">{variant.minOrderQty} шт</span>
+        <span className="moq-badge">{variant.minOrderQty} {t('products.pcsShort')}</span>
         <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2, lineHeight: 1.4 }}>
-          от {product.minOrderQty} шт
+          {t('products.priceFrom')} {product.minOrderQty} {t('products.pcsShort')}
         </div>
       </div>
     ) : <span style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>—</span>;
@@ -219,7 +219,7 @@ export default function ProductsPage() {
       return <div style={{ padding: '8px 16px' }}><Spin size="small" /></div>;
     }
     if (!variants.length) {
-      return <div style={{ padding: '6px 16px', color: 'var(--text-tertiary)', fontSize: 13 }}>Нет вариантов</div>;
+      return <div style={{ padding: '6px 16px', color: 'var(--text-tertiary)', fontSize: 13 }}>{t('products.noVariantsShort')}</div>;
     }
     return (
       <div style={{ borderTop: '1px solid var(--border-light)', borderInlineStart: '3px solid #91caff', marginInlineStart: -8, paddingInlineStart: 8 }}>
@@ -232,7 +232,7 @@ export default function ProductsPage() {
 
   const columns = [
     {
-      title: 'Артикул', dataIndex: 'sku', key: 'sku', width: 160,
+      title: t('products.sku'), dataIndex: 'sku', key: 'sku', width: 160,
       sorter: true, sortOrder: sortField === 'sku' ? sortDir : null,
       render: (v: string) => (
         <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>{v}</span>
@@ -251,7 +251,7 @@ export default function ProductsPage() {
       },
     },
     {
-      title: 'Товар', key: 'name',
+      title: t('products.name'), key: 'name',
       sorter: true, sortOrder: sortField === 'name' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
         <div>
@@ -261,7 +261,7 @@ export default function ProductsPage() {
       ),
     },
     {
-      title: 'Категория', key: 'categoryName', width: 180,
+      title: t('products.category'), key: 'categoryName', width: 180,
       sorter: true, sortOrder: sortField === 'categoryName' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
         <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
@@ -272,28 +272,28 @@ export default function ProductsPage() {
       ),
     },
     {
-      title: 'Вариантов', key: 'variantsCount', width: 90,
+      title: t('products.variantsCountCol'), key: 'variantsCount', width: 90,
       sorter: true, sortOrder: sortField === 'variantsCount' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => (
         r.variantsCount != null
-          ? <span className="moq-badge">{r.variantsCount} шт</span>
+          ? <span className="moq-badge">{r.variantsCount} {t('products.pcsShort')}</span>
           : <span style={{ color: 'var(--text-tertiary)' }}>—</span>
       ),
     },
     {
-      title: 'Цена', key: 'basePrice', width: 150,
+      title: t('products.priceCol'), key: 'basePrice', width: 150,
       sorter: true, sortOrder: sortField === 'basePrice' ? sortDir : null,
       render: (_: unknown, r: ProductListItem) => {
         const { min, max } = getPrices(r);
         return (
           <div>
             <div style={{ lineHeight: 1.6 }}>
-              {max && <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>от</span>}
+              {max && <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>{t('products.priceFrom')}</span>}
               <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{min}</span>
             </div>
             {max && (
               <div style={{ lineHeight: 1.6 }}>
-                <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>до</span>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginInlineEnd: 4 }}>{t('products.priceTo')}</span>
                 <span style={{ color: 'var(--price-color)', fontWeight: 300 }}>{max}</span>
               </div>
             )}
@@ -302,12 +302,12 @@ export default function ProductsPage() {
       },
     },
     {
-      title: 'Мин. партия', dataIndex: 'minOrderQty', key: 'minOrderQty', width: 150,
+      title: t('products.minOrderQty'), dataIndex: 'minOrderQty', key: 'minOrderQty', width: 150,
       sorter: true, sortOrder: sortField === 'minOrderQty' ? sortDir : null,
-      render: (v: number) => <span className="moq-badge">{v} шт</span>,
+      render: (v: number) => <span className="moq-badge">{v} {t('products.pcsShort')}</span>,
     },
     {
-      title: 'Статус', dataIndex: 'status', key: 'status', width: 110,
+      title: t('products.statusCol'), dataIndex: 'status', key: 'status', width: 110,
       sorter: true, sortOrder: sortField === 'status' ? sortDir : null,
       render: (s: ProductStatus, r: ProductListItem) => {
         const meta = STATUS_TAG[s] ?? STATUS_TAG[r.isActive ? 'ACTIVE' : 'HIDDEN'];
@@ -318,11 +318,11 @@ export default function ProductsPage() {
       title: '', width: 80,
       render: (_: unknown, r: ProductListItem) => (
         <Space size={4}>
-          <Tooltip title="Редактировать">
+          <Tooltip title={t('common.edit')}>
             <Button size="small" type="text" icon={<EditOutlined />}
               onClick={() => router.push(`/products/${r.id}`)} />
           </Tooltip>
-          <Popconfirm title="Удалить товар?" onConfirm={() => deleteProduct(r.id)}>
+          <Popconfirm title={t('products.deleteProductConfirm')} onConfirm={() => deleteProduct(r.id)}>
             <Button size="small" type="text" danger icon={<DeleteOutlined />} />
           </Popconfirm>
         </Space>
@@ -350,7 +350,7 @@ export default function ProductsPage() {
               {max && <div className="product-card-price" style={{ fontSize: 13, opacity: 0.7 }}>{max}</div>}
             </div>
           ); })()}
-          <div className="product-card-moq">от {product.minOrderQty} шт.</div>
+          <div className="product-card-moq">{fill(t('products.moqFrom'), { n: product.minOrderQty })}</div>
         </div>
       </div>
     );
@@ -359,9 +359,9 @@ export default function ProductsPage() {
   return (
     <>
       <div className="page-header">
-        <h1>Товары <span style={{ fontSize: 14, color: 'var(--text-tertiary)', fontWeight: 400 }}>({total})</span></h1>
+        <h1>{t('products.title')} <span style={{ fontSize: 14, color: 'var(--text-tertiary)', fontWeight: 400 }}>({total})</span></h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => router.push('/products/new')}>
-          Добавить товар
+          {t('products.addProduct')}
         </Button>
       </div>
 
@@ -371,16 +371,16 @@ export default function ProductsPage() {
           <Col flex="auto">
             <div className="search-bar">
               <input
-                placeholder="Поиск по названию, артикулу, ключевым словам..."
+                placeholder={t('products.searchPlaceholder')}
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               />
-              <button><SearchOutlined /> Поиск</button>
+              <button><SearchOutlined /> {t('products.search')}</button>
             </div>
           </Col>
           <Col>
             <Select
-              placeholder="Категория"
+              placeholder={t('products.category')}
               allowClear
               style={{ width: 180 }}
               value={categoryId}
@@ -390,7 +390,7 @@ export default function ProductsPage() {
           </Col>
           <Col>
             <Select
-              placeholder="Варианты"
+              placeholder={t('products.filterVariants')}
               allowClear
               style={{ width: 160 }}
               value={hasVariants === undefined ? undefined : hasVariants ? 'yes' : 'no'}
@@ -399,8 +399,8 @@ export default function ProductsPage() {
                 setPage(1);
               }}
               options={[
-                { value: 'yes', label: 'С вариантами' },
-                { value: 'no', label: 'Без вариантов' },
+                { value: 'yes', label: t('products.withVariants') },
+                { value: 'no', label: t('products.withoutVariants') },
               ]}
             />
           </Col>
@@ -421,7 +421,7 @@ export default function ProductsPage() {
       {loading ? (
         <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>
       ) : products.length === 0 ? (
-        <Empty description="Товары не найдены" />
+        <Empty description={t('products.notFound')} />
       ) : viewMode === 'table' ? (
         <Table
           dataSource={products}
@@ -449,7 +449,7 @@ export default function ProductsPage() {
           pagination={{
             current: page, pageSize, total,
             onChange: setPage, showSizeChanger: false,
-            showTotal: (t) => `Всего: ${t}`,
+            showTotal: (n) => fill(t('products.totalCount'), { n }),
           }}
         />
       ) : (
@@ -463,7 +463,7 @@ export default function ProductsPage() {
               disabled={page * pageSize >= total}
               onClick={() => setPage(page + 1)}
             >
-              Показать ещё
+              {t('products.showMore')}
             </Button>
           </div>
         </>

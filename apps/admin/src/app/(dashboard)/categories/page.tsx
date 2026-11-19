@@ -88,14 +88,15 @@ function IconUploadField({ currentUrl, fileList, onChange, uploadLabel }: {
   onChange: (fl: UploadFile[]) => void;
   uploadLabel: string;
 }) {
+  const { t } = useAdminI18n();
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
       {currentUrl && fileList.length === 0 && (
         <div style={{ flexShrink: 0, textAlign: 'center' }}>
-          <img src={currentUrl} alt="current"
+          <img src={currentUrl} alt=""
             style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-light)' }}
           />
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>Current</div>
+          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>{t('categories.currentImage')}</div>
         </div>
       )}
       <Upload

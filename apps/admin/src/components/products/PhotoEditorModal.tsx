@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import dynamic from 'next/dynamic';
 import { App, Modal, Spin } from 'antd';
 import { PRODUCT_PHOTO_MAX_MB, productMediaMaxBytes } from '@zarify/shared-types';
-import { fill, useAdminI18n } from '@/lib/i18n';
+import { fill, useAdminI18n, type Locale } from '@/lib/i18n';
+import { getPhotoEditorTranslations } from '@/lib/filerobot-i18n';
 
 const FilerobotImageEditor = dynamic(() => import('react-filerobot-image-editor'), {
   ssr: false,
@@ -158,23 +159,15 @@ export default function PhotoEditorModal({
   const { message } = App.useApp();
   const { t, locale } = useAdminI18n();
   const [exporting, setExporting] = useState(false);
-  const [editorLanguage, setEditorLanguage] = useState<'en' | 'es' | 'ru' | 'tr' | 'fa'>('en');
   const [editorSource, setEditorSource] = useState<string | null>(null);
   const [sourceReady, setSourceReady] = useState(false);
   /** Wait for Ant Design modal open animation so Filerobot measures a non-zero canvas. */
   const [modalLaidOut, setModalLaidOut] = useState(false);
   const updateStateFnRef = useRef<FilerobotUpdateState | null>(null);
-
-  useEffect(() => {
-    const map: Record<string, 'en' | 'es' | 'ru' | 'tr' | 'fa'> = {
-      en: 'en',
-      ru: 'ru',
-      tr: 'tr',
-      es: 'es',
-      fa: 'en',
-    };
-    setEditorLanguage(map[locale] ?? 'en');
-  }, [locale]);
+  // Self-hosted packs (CDN blocked by COEP). fa stays LTR chrome with Persian strings.
+  const editorTranslations = getPhotoEditorTranslations(locale);
+  // language is unused when useBackendTranslations=false; keep a known code for safety.
+  const editorLanguage: Locale = locale === 'fa' ? 'en' : locale;
 
   useEffect(() => {
     if (!open || !source) {
@@ -381,6 +374,7 @@ export default function PhotoEditorModal({
             <FilerobotImageEditor
               source={editorSource!}
               language={editorLanguage}
+              translations={editorTranslations}
               // Blob/data URLs are same-origin; remote URLs must use CORS so Konva
               // filters can read pixels (see VideoEditorModal for the same rule).
               noCrossOrigin={isBlobOrDataUrl(editorSource!)}
@@ -402,7 +396,7 @@ export default function PhotoEditorModal({
                 strokeWidth: 0,
               }}
               Text={{
-                text: 'Text',
+                text: editorTranslations.textTool || 'Text',
                 fontFamily: 'Arial',
                 fonts: [
                   { label: 'Arial', value: 'Arial' },

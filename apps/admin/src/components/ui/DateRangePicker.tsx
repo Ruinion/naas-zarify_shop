@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CalendarOutlined, CloseOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
+import { intlLocale, useAdminI18n } from '@/lib/i18n';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -52,8 +53,10 @@ const NAV_BTN: React.CSSProperties = {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export function DateRangePicker({
-  from, to, onChange, placeholder = 'Период', size = 'small',
+  from, to, onChange, placeholder, size = 'small',
 }: DateRangePickerProps) {
+  const { t, locale } = useAdminI18n();
+  const resolvedPlaceholder = placeholder ?? t('common.datePeriod');
   const now = new Date();
   const todayISO = toISO(now);
 
@@ -125,11 +128,12 @@ export function DateRangePicker({
   };
 
   // ── Labels ───────────────────────────────────────────────────────────────────
-  const monthLabel = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' })
+  const dateLocale = intlLocale(locale);
+  const monthLabel = new Intl.DateTimeFormat(dateLocale, { month: 'long', year: 'numeric' })
     .format(new Date(viewYear, viewMonth, 1));
 
   const dayHeaders = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(new Date(2024, 0, 1 + i))
+    new Intl.DateTimeFormat(dateLocale, { weekday: 'short' }).format(new Date(2024, 0, 1 + i))
   );
 
   const triggerLabel = from
@@ -160,7 +164,7 @@ export function DateRangePicker({
       >
         <CalendarOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)', flexShrink: 0 }} />
         <span style={{ flex: 1, textAlign: 'start', fontVariantNumeric: 'tabular-nums' }}>
-          {triggerLabel || placeholder}
+          {triggerLabel || resolvedPlaceholder}
         </span>
         {(from || to) && (
           <CloseOutlined
@@ -288,7 +292,7 @@ export function DateRangePicker({
               marginTop: 10, textAlign: 'center',
               fontSize: 10, color: 'var(--text-tertiary)',
             }}>
-              Выберите конечную дату
+              {t('common.pickEndDate')}
             </p>
           )}
         </div>

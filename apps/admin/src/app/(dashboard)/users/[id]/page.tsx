@@ -142,15 +142,15 @@ export default function UserDetailPage() {
     const q = [a.city, a.street, a.building].filter(Boolean).join(', ');
     try {
       const { status, address } = await apiGet<AddressResolveResponse>('/addresses/resolve', { country: a.country, q });
-      if (status === 'UNAVAILABLE') { message.warning('Сервис адресов недоступен, введите координаты вручную'); return; }
-      if (address?.latitude === undefined || address.longitude === undefined) { message.warning('Адрес не найден'); return; }
+      if (status === 'UNAVAILABLE') { message.warning(t('users.geocodeUnavailable')); return; }
+      if (address?.latitude === undefined || address.longitude === undefined) { message.warning(t('users.geocodeNotFound')); return; }
       const { latitude, longitude } = address;
       setCoordEdits((prev) => ({
         ...prev,
         [a.id]: { lat: latitude.toFixed(6), lng: longitude.toFixed(6), saving: false },
       }));
     } catch (err) {
-      message.error(labelledApiError(err, 'Ошибка геокодирования'));
+      message.error(labelledApiError(err, t('users.geocodeError')));
     }
   };
 
@@ -160,7 +160,7 @@ export default function UserDetailPage() {
     const lat = edit.lat.trim() === '' ? null : parseFloat(edit.lat);
     const lng = edit.lng.trim() === '' ? null : parseFloat(edit.lng);
     if ((lat != null && isNaN(lat)) || (lng != null && isNaN(lng))) {
-      message.error('Некорректные координаты');
+      message.error(t('users.invalidCoords'));
       return;
     }
     setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], saving: true } }));
@@ -170,9 +170,9 @@ export default function UserDetailPage() {
         ? { ...prev, addresses: prev.addresses.map((x) => x.id === a.id ? { ...x, latitude: lat, longitude: lng } : x) }
         : prev);
       setCoordEdits((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
-      message.success('Координаты сохранены');
+      message.success(t('users.coordsSaved'));
     } catch (err) {
-      message.error(labelledApiError(err, 'Ошибка сохранения'));
+      message.error(labelledApiError(err, t('users.coordsSaveError')));
     } finally {
       setCoordEdits((prev) => prev[a.id] ? { ...prev, [a.id]: { ...prev[a.id], saving: false } } : prev);
     }
@@ -310,23 +310,23 @@ export default function UserDetailPage() {
                     <>
                       <Input
                         size="small"
-                        placeholder="Широта"
+                        placeholder={t('users.lat')}
                         value={coordEdits[a.id].lat}
                         onChange={(e) => setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], lat: e.target.value } }))}
                         style={{ width: 110, fontFamily: 'monospace', fontSize: 11 }}
                       />
                       <Input
                         size="small"
-                        placeholder="Долгота"
+                        placeholder={t('users.lng')}
                         value={coordEdits[a.id].lng}
                         onChange={(e) => setCoordEdits((prev) => ({ ...prev, [a.id]: { ...prev[a.id], lng: e.target.value } }))}
                         style={{ width: 110, fontFamily: 'monospace', fontSize: 11 }}
                       />
                       <Button size="small" onClick={() => geocodeAddress(a)}>
-                        Геокодировать
+                        {t('users.geocode')}
                       </Button>
                       <Button size="small" type="primary" loading={coordEdits[a.id].saving} onClick={() => saveCoords(a)}>
-                        Сохранить
+                        {t('common.save')}
                       </Button>
                       <Button size="small" onClick={() => setCoordEdits((prev) => { const next = { ...prev }; delete next[a.id]; return next; })}>
                         ✕
@@ -339,11 +339,11 @@ export default function UserDetailPage() {
                           {a.latitude.toFixed(5)}, {a.longitude.toFixed(5)}
                         </span>
                       ) : (
-                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>нет координат</span>
+                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{t('users.noCoords')}</span>
                       )}
                       {canChange && (
                         <Button type="link" size="small" style={{ padding: 0, fontSize: 11 }} onClick={() => initCoordEdit(a)}>
-                          изменить
+                          {t('users.editCoords')}
                         </Button>
                       )}
                       <a
@@ -352,7 +352,7 @@ export default function UserDetailPage() {
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#1677ff', textDecoration: 'none' }}
                       >
                         <EnvironmentOutlined />
-                        Открыть на карте
+                        {t('users.openOnMap')}
                       </a>
                     </>
                   )}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag, Mail, Lock, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useAdminI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,17 +17,18 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const router = useRouter();
   const login = useAuth((s) => s.login);
+  const { t } = useAdminI18n();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) { setError('Введите email и пароль'); return; }
+    if (!email || !password) { setError(t('login.fillRequired')); return; }
     setLoading(true);
     setError('');
     try {
       await login(email, password);
       router.push('/');
     } catch (err: unknown) {
-      const msg = (err as any)?.response?.data?.message || 'Ошибка входа';
+      const msg = (err as any)?.response?.data?.message || t('login.error');
       setError(Array.isArray(msg) ? msg[0] : msg);
     } finally {
       setLoading(false);
@@ -41,13 +43,13 @@ export default function LoginPage() {
             <ShoppingBag className="h-7 w-7 text-ink" />
           </div>
           <CardTitle>Naas-Zarify</CardTitle>
-          <CardDescription>Панель управления</CardDescription>
+          <CardDescription>{t('login.subtitle')}</CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t('login.email')}</Label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/30" />
                 <Input id="email" type="email" placeholder="manager@zarify.test"
@@ -57,7 +59,7 @@ export default function LoginPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">Пароль</Label>
+              <Label htmlFor="password">{t('login.password')}</Label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cream/30" />
                 <Input id="password" type="password" placeholder="••••••••"
@@ -74,7 +76,7 @@ export default function LoginPage() {
             )}
 
             <Button type="submit" size="lg" disabled={loading} className="mt-1 w-full">
-              {loading ? 'Вход...' : 'Войти'}
+              {loading ? t('login.signingIn') : t('login.signIn')}
             </Button>
           </form>
 
@@ -83,12 +85,12 @@ export default function LoginPage() {
           {process.env.NODE_ENV === 'development' ? (
             <div className="mt-6 border-t border-primary/10 pt-5">
               <p className="mb-2 text-center text-[11px] uppercase tracking-widest text-cream/25">
-                тестовые аккаунты
+                {t('login.demoAccounts')}
               </p>
               <div className="rounded-lg border border-primary/10 bg-surface-elevated px-4 py-3 text-xs leading-loose text-cream/50">
-                <div><span className="text-cream/70">Менеджер:</span> manager@zarify.test</div>
-                <div><span className="text-cream/70">Владелец:</span> owner@zarify.test</div>
-                <div><span className="text-cream/70">Пароль:</span> Test1234</div>
+                <div><span className="text-cream/70">{t('login.demoManager')}</span> manager@zarify.test</div>
+                <div><span className="text-cream/70">{t('login.demoOwner')}</span> owner@zarify.test</div>
+                <div><span className="text-cream/70">{t('login.demoPassword')}</span> Test1234</div>
               </div>
             </div>
           ) : null}

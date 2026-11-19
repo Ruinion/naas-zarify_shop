@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
+import { useAdminI18n } from '@/lib/i18n';
 
 type Theme = 'dark' | 'light';
 const THEME_KEY = 'zarify-theme';
 
 export function ThemeToggle() {
+  const { t } = useAdminI18n();
   const [theme, setTheme] = useState<Theme>('dark');
 
   useEffect(() => {
@@ -21,12 +23,14 @@ export function ThemeToggle() {
     try { localStorage.setItem(THEME_KEY, next); } catch {}
   };
 
+  const label = t('common.toggleTheme');
+
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label="Toggle color theme"
-      title="Toggle theme"
+      aria-label={label}
+      title={label}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: 32, height: 32, borderRadius: 8,
