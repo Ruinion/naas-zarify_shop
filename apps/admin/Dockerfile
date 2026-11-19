@@ -16,6 +16,8 @@ COPY apps/mobile/package.json apps/mobile/
 COPY apps/web/package.json apps/web/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/ui/package.json packages/ui/
+# Root postinstall runs patch-package; patches must exist before npm ci.
+COPY patches ./patches
 
 RUN npm ci -w apps/admin -w packages/shared-types -w packages/ui --include-workspace-root --no-audit --no-fund
 

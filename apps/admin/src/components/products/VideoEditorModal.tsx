@@ -3,10 +3,16 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { App, Modal, Spin } from 'antd';
-import { TABS } from 'react-filerobot-video-editor';
 import { PRODUCT_VIDEO_MAX_MB, productMediaMaxBytes } from '@zarify/shared-types';
 import { fill, useAdminI18n, type Locale } from '@/lib/i18n';
 import { getVideoEditorTranslations } from '@/lib/filerobot-i18n';
+
+/** Local tab ids — avoid static import of package entry (eager pull of editor bundle). */
+const VIDEO_EDITOR_TABS = {
+  ADJUST: 'Adjust',
+  TRIM: 'Trim',
+  RESIZE: 'Resize',
+} as const;
 
 const FilerobotVideoEditorClient = dynamic(() => import('react-filerobot-video-editor'), {
   ssr: false,
@@ -171,7 +177,7 @@ export default function VideoEditorModal({
             previewPixelRatio={1}
             defaultSavedImageName={defaultFileName}
             avoidChangesNotSavedAlertOnLeave
-            tabsIds={[TABS.ADJUST, TABS.TRIM, TABS.RESIZE]}
+            tabsIds={[VIDEO_EDITOR_TABS.ADJUST, VIDEO_EDITOR_TABS.TRIM, VIDEO_EDITOR_TABS.RESIZE]}
             Crop={{ ratio: 'original' }}
             onSave={(data) => void handleSave(data as SavedVideoData)}
             onClose={(reason) => {

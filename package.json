@@ -24,12 +24,14 @@
     "docker:logs": "docker compose logs -f",
     "db:migrate": "npm run prisma:migrate -w apps/api",
     "db:seed": "npm run prisma:seed -w apps/api",
-    "db:studio": "npm run prisma:studio -w apps/api"
+    "db:studio": "npm run prisma:studio -w apps/api",
+    "postinstall": "patch-package"
   },
   "engines": {
     "node": ">=22.0.0"
   },
   "devDependencies": {
+    "patch-package": "^8.0.1",
     "prettier": "^3.3.0"
   },
   "dependencies": {
