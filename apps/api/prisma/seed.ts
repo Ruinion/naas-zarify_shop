@@ -1,4 +1,12 @@
-import { PrismaClient, Role, Country, DeliveryType, Currency, Language } from '@prisma/client';
+import {
+  PrismaClient,
+  Role,
+  Country,
+  DeliveryType,
+  Currency,
+  Language,
+  RegistrationStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -11,7 +19,7 @@ async function main() {
 
   const buyer = await prisma.user.upsert({
     where: { email: 'buyer@zarify.test' },
-    update: {},
+    update: { registrationStatus: RegistrationStatus.APPROVED },
     create: {
       email: 'buyer@zarify.test',
       password: passwordHash,
@@ -21,12 +29,16 @@ async function main() {
       phone: '+79001234567',
       language: Language.RU,
       currency: Currency.RUB,
+      registrationStatus: RegistrationStatus.APPROVED,
     },
   });
 
   const manager = await prisma.user.upsert({
     where: { email: 'manager@zarify.test' },
-    update: { managedCountries: [Country.RU, Country.BY, Country.TR] },
+    update: {
+      managedCountries: [Country.RU, Country.BY, Country.TR],
+      registrationStatus: RegistrationStatus.APPROVED,
+    },
     create: {
       email: 'manager@zarify.test',
       password: passwordHash,
@@ -35,12 +47,13 @@ async function main() {
       language: Language.RU,
       currency: Currency.RUB,
       managedCountries: [Country.RU, Country.BY, Country.TR],
+      registrationStatus: RegistrationStatus.APPROVED,
     },
   });
 
   const owner = await prisma.user.upsert({
     where: { email: 'owner@zarify.test' },
-    update: {},
+    update: { registrationStatus: RegistrationStatus.APPROVED },
     create: {
       email: 'owner@zarify.test',
       password: passwordHash,
@@ -48,6 +61,7 @@ async function main() {
       fullName: 'Алексей Козлов',
       language: Language.RU,
       currency: Currency.RUB,
+      registrationStatus: RegistrationStatus.APPROVED,
     },
   });
 
@@ -62,7 +76,12 @@ async function main() {
   for (const m of countryManagers) {
     await prisma.user.upsert({
       where: { email: m.email },
-      update: { password: passwordHash, managedCountries: [m.country], role: Role.MANAGER },
+      update: {
+        password: passwordHash,
+        managedCountries: [m.country],
+        role: Role.MANAGER,
+        registrationStatus: RegistrationStatus.APPROVED,
+      },
       create: {
         email: m.email,
         password: passwordHash,
@@ -71,6 +90,7 @@ async function main() {
         language: Language.RU,
         currency: Currency.RUB,
         managedCountries: [m.country],
+        registrationStatus: RegistrationStatus.APPROVED,
       },
     });
   }

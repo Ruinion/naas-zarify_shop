@@ -65,6 +65,15 @@ enum AccountType {
   LEGAL
 }
 
+/// Buyer sign-up moderation. Staff (MANAGER/OWNER) skip the login gate by role.
+/// Existing rows are backfilled to APPROVED; only new registrations start PENDING.
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RESUBMIT_REQUIRED
+}
+
 // Derived from the payments ledger (payment-state.ts) — never set by hand.
 enum PaymentStatus {
   UNPAID
@@ -130,6 +139,13 @@ model User {
   language    Language @default(RU)
   currency    Currency @default(RUB)
 
+  // Sign-up approval (personal and company buyers). Login issues tokens only
+  // when APPROVED (and not isBlocked). Staff accounts are created APPROVED.
+  registrationStatus     RegistrationStatus @default(PENDING) @map("registration_status")
+  registrationNote       String?            @map("registration_note") // staff feedback (reject / resubmit)
+  registrationReviewedAt DateTime?          @map("registration_reviewed_at")
+  registrationReviewedById String?          @map("registration_reviewed_by_id")
+
   // Admin management
   isBlocked Boolean @default(false) @map("is_blocked")
   // The buyer deleted their account (POST /profile/delete-account). Only an
@@ -153,13 +169,33 @@ model User {
   orders        Order[]
   notifications Notification[]
   ratings       ProductRating[]
+  shopPhotos    ShopPhoto[]
 
   // Chat — buyer side
   chatMessages ChatMessage[] @relation("SenderMessages")
   // Chat — the buyer's own regional conversation with the shop
   conversation ChatMessage[] @relation("BuyerConversation")
 
+  registrationReviewedBy User?  @relation("RegistrationReviews", fields: [registrationReviewedById], references: [id], onDelete: SetNull)
+  registrationReviews    User[] @relation("RegistrationReviews")
+
+  @@index([registrationStatus, createdAt])
   @@map("users")
+}
+
+/// Shop exterior / premises photos captured at sign-up (min 2, max 5 in API).
+/// Required for new personal and company registrations; not backfilled for legacy users.
+model ShopPhoto {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("shop_photos")
 }
 
 // ─── Address ───

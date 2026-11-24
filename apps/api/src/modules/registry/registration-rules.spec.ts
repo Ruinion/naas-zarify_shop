@@ -9,6 +9,7 @@ import {
   isValidTaxId,
   normalizeAnyPhone,
   normalizePhone,
+  phoneBelongsToCountry,
   REGISTRATION_COUNTRIES,
   SIGNUP_COUNTRIES,
   type CompanyStatus,
@@ -191,17 +192,103 @@ describe('phones', () => {
     });
   });
 
+  describe('Turkey', () => {
+    it.each(['+90 532 123 45 67', '+905321234567', '905321234567', '5321234567'])(
+      'normalises %s',
+      (raw) => {
+        expect(normalizePhone('TR', raw)).toBe('+905321234567');
+      },
+    );
+
+    it.each([
+      ['+90 432 123 45 67', 'landline prefix'],
+      ['+90 532 123 45', 'incomplete'],
+      ['+79991234567', 'a Russian number'],
+    ])('rejects %s (%s)', (raw) => {
+      expect(normalizePhone('TR', raw)).toBeNull();
+    });
+
+    it('masks while typing', () => {
+      expect(formatPhoneInput('TR', '+90 5')).toBe('+90 5');
+      expect(formatPhoneInput('TR', '+90 532 1')).toBe('+90 532 1');
+      expect(formatPhoneInput('TR', '5321234567')).toBe('+90 532 123 45 67');
+    });
+
+    it('rejects an extra digit', () => {
+      expect(normalizePhone('TR', '+90 532 123 45 678')).toBeNull();
+    });
+  });
+
+  describe('Afghanistan', () => {
+    it.each(['+93 70 123 4567', '+93701234567', '93701234567', '701234567'])(
+      'normalises %s',
+      (raw) => {
+        expect(normalizePhone('AF', raw)).toBe('+93701234567');
+      },
+    );
+
+    it.each([
+      ['+93 20 123 4567', 'non-mobile prefix'],
+      ['+93 70 123 45', 'incomplete'],
+      ['+79991234567', 'a Russian number'],
+    ])('rejects %s (%s)', (raw) => {
+      expect(normalizePhone('AF', raw)).toBeNull();
+    });
+
+    it('masks while typing', () => {
+      expect(formatPhoneInput('AF', '+93 7')).toBe('+93 7');
+      expect(formatPhoneInput('AF', '+93 70 1')).toBe('+93 70 1');
+      expect(formatPhoneInput('AF', '701234567')).toBe('+93 70 123 4567');
+    });
+  });
+
+  describe('China', () => {
+    it.each(['+86 138 0013 8000', '+8613800138000', '8613800138000', '13800138000'])(
+      'normalises %s',
+      (raw) => {
+        expect(normalizePhone('CN', raw)).toBe('+8613800138000');
+      },
+    );
+
+    it.each([
+      ['+86 038 0013 8000', 'non-mobile prefix'],
+      ['+86 138 0013 80', 'incomplete'],
+      ['+79991234567', 'a Russian number'],
+    ])('rejects %s (%s)', (raw) => {
+      expect(normalizePhone('CN', raw)).toBeNull();
+    });
+
+    it('masks while typing', () => {
+      expect(formatPhoneInput('CN', '+86 1')).toBe('+86 1');
+      expect(formatPhoneInput('CN', '+86 138 0')).toBe('+86 138 0');
+      expect(formatPhoneInput('CN', '13800138000')).toBe('+86 138 0013 8000');
+    });
+  });
+
   it('finds the country of a number', () => {
     expect(normalizeAnyPhone('8 (999) 123-45-67')).toBe('+79991234567');
     expect(normalizeAnyPhone('+375 29 123 45 67')).toBe('+375291234567');
     expect(normalizeAnyPhone('+90 555 123 45 67')).toBe('+905551234567');
+    expect(normalizeAnyPhone('+93 70 123 4567')).toBe('+93701234567');
     expect(normalizeAnyPhone('+86 138 0013 8000')).toBe('+8613800138000');
     expect(normalizeAnyPhone('+1 555 000 1212')).toBeNull();
+  });
+
+  it('checks that a phone belongs to the chosen country', () => {
+    expect(phoneBelongsToCountry('RU', '+7 (999) 123-45-67')).toBe(true);
+    expect(phoneBelongsToCountry('BY', '+7 (999) 123-45-67')).toBe(false);
+    expect(phoneBelongsToCountry('TR', '+90 532 123 45 67')).toBe(true);
+    expect(phoneBelongsToCountry('AF', '+93 70 123 4567')).toBe(true);
+    expect(phoneBelongsToCountry('CN', '+86 138 0013 8000')).toBe(true);
+    expect(phoneBelongsToCountry('CN', '+90 532 123 45 67')).toBe(false);
   });
 
   it('formats stored numbers for display', () => {
     expect(formatStoredPhone('+79991234567')).toBe('+7 (999) 123-45-67');
     expect(formatStoredPhone('+375291234567')).toBe('+375 (29) 123-45-67');
+    expect(formatStoredPhone('+905321234567')).toBe('+90 532 123 45 67');
+    expect(formatStoredPhone('+93701234567')).toBe('+93 70 123 4567');
+    expect(formatStoredPhone('+8613800138000')).toBe('+86 138 0013 8000');
     expect(formatStoredPhone('+90 555 000')).toBe('+90 555 000');
     expect(formatStoredPhone(null)).toBe('');
   });

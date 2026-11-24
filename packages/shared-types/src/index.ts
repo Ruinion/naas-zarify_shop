@@ -1,7 +1,13 @@
 // ─── Zarify Shop — Shared Types ───
 // Used by: apps/api, apps/admin, apps/mobile
 
-import type { SignupCountry, CompanySource, CompanyStatus } from './registration';
+import type {
+  SignupCountry,
+  CompanySource,
+  CompanyStatus,
+  RegistrationStatus,
+  RegistrationReviewAction,
+} from './registration';
 
 export * from './registration';
 export * from './rating';
@@ -145,22 +151,29 @@ export interface LoginDto {
 
 /**
  * POST /auth/register — mirrors apps/api/src/modules/auth/dto/register.dto.ts.
- * Sign-up is for businesses only (sole proprietors and companies): the agency
- * agreement is a B2B contract. Older INDIVIDUAL accounts still sign in.
+ * Personal (INDIVIDUAL) and company (LEGAL) both wait for staff approval;
+ * the response is never a token pair.
  */
 export interface RegisterDto {
-  accountType: 'LEGAL';
+  accountType: 'INDIVIDUAL' | 'LEGAL';
   /** Sign-up country; decides the phone mask and the tax-number rules. */
   country: SignupCountry;
   email: string;
   password: string;
   /** Any accepted input format; the server stores E.164. */
   phone: string;
-  // The tax number (ИНН in Russia, УНП in Belarus). The server looks it up in
-  // the state register and fills the company data itself; companyName is used
-  // only when the register is unavailable.
-  inn: string;
+  /** Display name (personal accounts); optional for companies. */
+  fullName?: string;
+  // The tax number (ИНН in Russia, УНП in Belarus). Required for LEGAL.
+  // The server looks it up in the state register; companyName is used only
+  // when the register is unavailable.
+  inn?: string;
   companyName?: string;
+  /**
+   * Public URLs from POST /auth/register/photos (or equivalent).
+   * Required length: SHOP_PHOTOS_MIN … SHOP_PHOTOS_MAX.
+   */
+  shopPhotoUrls: string[];
   // Consents — all three required (see the legal documents' slugs):
   /** Read the privacy policy (/privacy). */
   consentPersonalData: boolean;
@@ -170,9 +183,41 @@ export interface RegisterDto {
   consentOffer: boolean;
 }
 
+/** Successful POST /auth/register — account created, awaiting approval. */
+export interface RegisterPendingResponse {
+  status: 'PENDING';
+  userId: string;
+}
+
+/** Body of POST /auth/resubmit — credentials + replacement shop photos. */
+export interface ResubmitRegistrationDto {
+  email: string;
+  password: string;
+  fullName?: string;
+  shopPhotoUrls: string[];
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
+}
+
+/** Body of PATCH /users/:id/registration. */
+export interface ReviewRegistrationDto {
+  action: RegistrationReviewAction;
+  note?: string;
+}
+
+/** GET /auth/registration-meta?country= */
+export interface RegistrationMetaResponse {
+  country: SignupCountry;
+  hasLocalManager: boolean;
+}
+
+export interface ShopPhotoDto {
+  id: string;
+  url: string;
+  sortOrder: number;
 }
 
 export interface JwtPayload {
@@ -249,6 +294,8 @@ export interface AdminUserListItem {
   phone: string | null;
   inn: string | null;
   isBlocked: boolean;
+  /** Buyer sign-up moderation; staff are typically APPROVED. */
+  registrationStatus?: RegistrationStatus;
   createdAt: string;
   ordersCount: number;
   ordersTotal: number;
@@ -294,6 +341,10 @@ export interface AdminUserDetail {
   /** When the state register confirmed the company; null = not verified. */
   companyVerifiedAt: string | null;
   isBlocked: boolean;
+  registrationStatus?: RegistrationStatus;
+  registrationNote?: string | null;
+  registrationReviewedAt?: string | null;
+  shopPhotos?: ShopPhotoDto[];
   createdAt: string;
   language: string;
   currency: string;

@@ -15,6 +15,7 @@ import { normalizePostAuthRoute } from '@/lib/authGate';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { REGISTRATION_ERRORS } from '@zarify/shared-types';
 import { PasswordField } from '@/components/PasswordField';
 import { authApi } from '@/lib/api';
 import {
@@ -24,6 +25,7 @@ import {
   authenticateWithBiometrics,
 } from '@/lib/auth';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
+import { getApiErrorInfo } from '@/lib/errors';
 import { tracking } from '@/lib/rtl';
 
 // Same hero height as register.tsx so the logo does not jump between the
@@ -66,8 +68,26 @@ export default function LoginScreen() {
       const tokens = await authApi.login({ email: email.trim(), password });
       await setTokens(tokens);
       router.replace(returnTo as never);
-    } catch {
-      Alert.alert(t('common.errorTitle'), t('auth.loginError'));
+    } catch (err) {
+      const code = getApiErrorInfo(err).code ?? '';
+      const known = REGISTRATION_ERRORS[code];
+      if (code === 'REGISTRATION_RESUBMIT') {
+        Alert.alert(t('common.errorTitle'), t('auth.registrationResubmit'), [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('auth.resubmitSubmit'),
+            onPress: () =>
+              router.push({
+                pathname: '/(auth)/resubmit',
+                params: { email: email.trim() },
+              }),
+          },
+        ]);
+      } else if (known?.field === 'account') {
+        Alert.alert(t('common.errorTitle'), t(`auth.${known.textKey}`));
+      } else {
+        Alert.alert(t('common.errorTitle'), t('auth.loginError'));
+      }
     } finally {
       setLoading(false);
     }

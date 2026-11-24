@@ -5,6 +5,7 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as sharp from 'sharp';
@@ -188,6 +189,32 @@ export class StorageService {
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
     this.logger.log(`File deleted: ${key}`);
+  }
+
+  /**
+   * Every object under `prefix` (paged). Used by orphan cleanups that need
+   * LastModified to apply a TTL before deleting unreferenced keys.
+   */
+  async listObjectsByPrefix(
+    prefix: string,
+  ): Promise<Array<{ key: string; lastModified: Date | undefined }>> {
+    const out: Array<{ key: string; lastModified: Date | undefined }> = [];
+    let token: string | undefined;
+    do {
+      const page = await this.s3.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      for (const object of page.Contents ?? []) {
+        if (!object.Key) continue;
+        out.push({ key: object.Key, lastModified: object.LastModified });
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return out;
   }
 
   // ─── Pre-signed URL for private access ───

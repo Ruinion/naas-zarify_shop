@@ -3,7 +3,9 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { REGISTRATION_ERRORS } from '@zarify/shared-types';
 import { useAuthStore } from '@/store/auth';
+import { apiErrorInfo } from '@/lib/api';
 import { Button } from '@zarify/ui';
 import { Input } from '@zarify/ui';
 import { Label } from '@zarify/ui';
@@ -30,14 +32,27 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [showResubmitLink, setShowResubmitLink] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setShowResubmitLink(false);
     try {
       await login(email, password);
       router.push(returnTo);
-    } catch {
+    } catch (err) {
+      const code = apiErrorInfo(err).code ?? '';
+      const known = REGISTRATION_ERRORS[code];
+      if (code === 'REGISTRATION_RESUBMIT') {
+        setError(t('auth.registrationResubmit'));
+        setShowResubmitLink(true);
+        return;
+      }
+      if (known?.field === 'account') {
+        setError(t(`auth.${known.textKey}`));
+        return;
+      }
       setError(t('auth.loginError'));
     }
   };
@@ -46,8 +61,16 @@ function LoginForm() {
     <form onSubmit={handleSubmit}>
       <CardContent className="space-y-4">
         {error && (
-          <div className="rounded-lg bg-error/10 px-4 py-3 text-sm text-error">
-            {error}
+          <div className="space-y-2 rounded-lg bg-error/10 px-4 py-3 text-sm text-error">
+            <p>{error}</p>
+            {showResubmitLink ? (
+              <Link
+                href={`/resubmit?email=${encodeURIComponent(email.trim())}`}
+                className="font-semibold underline underline-offset-2 hover:text-primary"
+              >
+                {t('auth.resubmitSubmit')}
+              </Link>
+            ) : null}
           </div>
         )}
         <div className="space-y-2">

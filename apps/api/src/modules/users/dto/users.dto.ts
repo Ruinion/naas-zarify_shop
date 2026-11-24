@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -19,6 +20,21 @@ export class SetBlockedDto {
   @ApiProperty({ example: true })
   @IsBoolean()
   isBlocked: boolean;
+}
+
+const REVIEW_ACTIONS = ['APPROVE', 'REJECT', 'REQUEST_RESUBMIT'] as const;
+
+/** PATCH /users/:id/registration — manager/owner moderation of a pending buyer. */
+export class ReviewRegistrationDto {
+  @ApiProperty({ enum: REVIEW_ACTIONS, example: 'APPROVE' })
+  @IsIn(REVIEW_ACTIONS as unknown as string[])
+  action: (typeof REVIEW_ACTIONS)[number];
+
+  @ApiPropertyOptional({ example: 'Please retake exterior photos in daylight' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
 }
 
 /** PATCH /users/addresses/:id/coordinates: a map pin, or null to remove it. */

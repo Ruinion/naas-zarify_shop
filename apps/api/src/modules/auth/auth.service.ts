@@ -9,17 +9,31 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RegistrationStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import * as crypto from 'crypto';
-import { companySignupVerdict, isValidTaxId, normalizePhone, type RegistrationErrorCode } from '@zarify/shared-types';
+import {
+  companySignupVerdict,
+  isSignupCountry,
+  isValidTaxId,
+  normalizePhone,
+  SHOP_PHOTOS_MAX,
+  SHOP_PHOTOS_MIN,
+  type RegisterPendingResponse,
+  type RegistrationErrorCode,
+  type RegistrationMetaResponse,
+  type SignupCountry,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { MailService } from '../mail/mail.service';
 import { CompanyLookupService } from '../registry/company-lookup.service';
+import { StorageService } from '../storage/storage.service';
 import { rateLimitClientKey } from '../../common/http/client-key';
-import { RegisterDto, LoginDto, ChangePasswordDto, ResetPasswordDto } from './dto';
+import { RegisterDto, LoginDto, ChangePasswordDto, ResetPasswordDto, ResubmitRegistrationDto } from './dto';
 import { AccountType } from './dto/register.dto';
+import { SHOP_PHOTOS_PENDING_FOLDER } from './shop-photos-pending';
 
 export interface TokenPair {
   accessToken: string;
@@ -28,10 +42,19 @@ export interface TokenPair {
 
 /** Sign-up failures the clients translate: the body carries `code` (shared REGISTRATION_ERRORS). */
 function registrationError(status: HttpStatus, code: RegistrationErrorCode, message: string): HttpException {
-  const error = status === HttpStatus.CONFLICT ? 'Conflict' : 'Bad Request';
-  return status === HttpStatus.CONFLICT
-    ? new ConflictException({ statusCode: status, error, message, code })
-    : new BadRequestException({ statusCode: status, error, message, code });
+  const error =
+    status === HttpStatus.CONFLICT
+      ? 'Conflict'
+      : status === HttpStatus.FORBIDDEN
+        ? 'Forbidden'
+        : 'Bad Request';
+  if (status === HttpStatus.CONFLICT) {
+    return new ConflictException({ statusCode: status, error, message, code });
+  }
+  if (status === HttpStatus.FORBIDDEN) {
+    return new ForbiddenException({ statusCode: status, error, message, code });
+  }
+  return new BadRequestException({ statusCode: status, error, message, code });
 }
 
 /** The company columns of a user row. */
@@ -82,11 +105,16 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly companyLookup: CompanyLookupService,
     private readonly mail: MailService,
+    private readonly storage: StorageService,
   ) {}
 
   // ─── Register ───
 
-  async register(dto: RegisterDto, clientIp?: string): Promise<TokenPair> {
+  /**
+   * Creates a PENDING buyer (personal or company). No tokens — login works
+   * only after a country manager or owner approves the registration.
+   */
+  async register(dto: RegisterDto, clientIp?: string): Promise<RegisterPendingResponse> {
     // Every attempt counts, failed ones too: a business sign-up asks the state
     // register (shared daily quota), and the email/phone checks must not turn
     // into an enumeration oracle.
@@ -102,17 +130,13 @@ export class AuthService {
       );
     }
 
-    // Businesses only: the agency agreement is a B2B contract, outside consumer
-    // law. Older private accounts keep signing in; no new ones are created.
-    if (dto.accountType !== AccountType.LEGAL) {
-      throw registrationError(HttpStatus.BAD_REQUEST, 'BUSINESS_ONLY', 'Sign-up is open to sole proprietors and companies only');
-    }
-
     // All three boxes: the privacy policy, the consent to processing (a
     // separate document, 152-ФЗ art. 9) and the terms with the agency agreement.
     if (!dto.consentPersonalData || !dto.consentProcessing || !dto.consentOffer) {
       throw registrationError(HttpStatus.BAD_REQUEST, 'CONSENT_REQUIRED', 'All three consents are required');
     }
+
+    this.assertShopPhotoCount(dto.shopPhotoUrls);
 
     const email = dto.email.toLowerCase();
 
@@ -135,7 +159,9 @@ export class AuthService {
       throw registrationError(HttpStatus.CONFLICT, 'PHONE_TAKEN', 'Phone number is already registered');
     }
 
-    const company = await this.resolveCompany(dto);
+    const isLegal = dto.accountType === AccountType.LEGAL;
+    const company = isLegal ? await this.resolveCompany(dto) : NO_COMPANY;
+    const fullName = dto.fullName?.trim() || null;
 
     const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
@@ -143,30 +169,135 @@ export class AuthService {
       data: {
         email,
         password: hashedPassword,
-        accountType: AccountType.LEGAL,
+        accountType: isLegal ? AccountType.LEGAL : AccountType.INDIVIDUAL,
+        fullName,
         country: dto.country,
         ...company,
         phone,
+        registrationStatus: RegistrationStatus.PENDING,
         consentPersonalData: true,
         consentProcessing: true,
         consentOffer: true,
         consentAt: new Date(),
+        shopPhotos: {
+          create: dto.shopPhotoUrls.map((url, index) => ({
+            url,
+            sortOrder: index,
+          })),
+        },
       },
     });
 
     // Logs carry the account id, not the e-mail (privacy policy, purpose 4.5).
     this.logger.log(
-      `User registered: ${user.id} | country=${dto.country}` +
-        ` | company ${company.companyVerifiedAt ? 'verified' : 'UNVERIFIED'}` +
+      `User registered (PENDING): ${user.id} | type=${user.accountType} | country=${dto.country}` +
+        (isLegal ? ` | company ${company.companyVerifiedAt ? 'verified' : 'UNVERIFIED'}` : '') +
+        ` | photos=${dto.shopPhotoUrls.length}` +
         ` | consents logged at ${user.consentAt?.toISOString()}`,
     );
 
-    // Soft verify: tokens are issued now; the mail is a stub until SMTP is wired.
+    // Soft verify: mail is a stub until SMTP is wired; login still waits on approval.
     await this.issueVerificationEmail(user.id, user.email).catch((err) => {
       this.logger.warn(`Verification mail not queued for ${user.id}: ${(err as Error).message}`);
     });
 
-    return this.generateTokenPair(user.id, user.email, user.role);
+    return { status: 'PENDING', userId: user.id };
+  }
+
+  /** Pre-account shop photos for the mobile camera flow (public, rate-limited by caller). */
+  async uploadRegisterPhotos(files: Express.Multer.File[]): Promise<{ urls: string[] }> {
+    if (!files?.length || files.length > SHOP_PHOTOS_MAX) {
+      throw registrationError(
+        HttpStatus.BAD_REQUEST,
+        'SHOP_PHOTOS_COUNT',
+        `Upload between 1 and ${SHOP_PHOTOS_MAX} shop photos`,
+      );
+    }
+    const urls: string[] = [];
+    for (const file of files) {
+      const stored = await this.storage.uploadPicture(file, SHOP_PHOTOS_PENDING_FOLDER);
+      urls.push(stored.url);
+    }
+    return { urls };
+  }
+
+  /** Whether a country has at least one manager with that country in managedCountries. */
+  async registrationMeta(countryRaw: string): Promise<RegistrationMetaResponse> {
+    if (!isSignupCountry(countryRaw)) {
+      throw new BadRequestException('Unknown sign-up country');
+    }
+    const country = countryRaw as SignupCountry;
+    const managers = await this.prisma.user.count({
+      where: {
+        role: Role.MANAGER,
+        isBlocked: false,
+        deletedAt: null,
+        managedCountries: { has: country },
+      },
+    });
+    return { country, hasLocalManager: managers > 0 };
+  }
+
+  /**
+   * Buyer with RESUBMIT_REQUIRED replaces shop photos and returns to PENDING.
+   * Authenticated by email+password (no shop JWT until approved again).
+   */
+  async resubmit(dto: ResubmitRegistrationDto): Promise<RegisterPendingResponse> {
+    this.assertShopPhotoCount(dto.shopPhotoUrls);
+
+    const email = dto.email.toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        password: true,
+        role: true,
+        registrationStatus: true,
+        deletedAt: true,
+        isBlocked: true,
+      },
+    });
+    if (!user || user.deletedAt || user.role !== Role.BUYER) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const ok = await bcrypt.compare(dto.password, user.password);
+    if (!ok) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (user.isBlocked) {
+      throw new ForbiddenException('Account is blocked');
+    }
+    if (user.registrationStatus !== RegistrationStatus.RESUBMIT_REQUIRED) {
+      throw registrationError(
+        HttpStatus.BAD_REQUEST,
+        'RESUBMIT_NOT_ALLOWED',
+        'This account is not waiting for a resubmission',
+      );
+    }
+
+    const fullName = dto.fullName?.trim();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.shopPhoto.deleteMany({ where: { userId: user.id } });
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          registrationStatus: RegistrationStatus.PENDING,
+          registrationNote: null,
+          registrationReviewedAt: null,
+          registrationReviewedById: null,
+          ...(fullName ? { fullName } : {}),
+          shopPhotos: {
+            create: dto.shopPhotoUrls.map((url, index) => ({
+              url,
+              sortOrder: index,
+            })),
+          },
+        },
+      });
+    });
+
+    this.logger.log(`Registration resubmitted (PENDING): ${user.id}`);
+    return { status: 'PENDING', userId: user.id };
   }
 
   /**
@@ -222,6 +353,37 @@ export class AuthService {
     return { ...NO_COMPANY, inn: taxId, companyName };
   }
 
+  private assertShopPhotoCount(urls: string[] | undefined): void {
+    const n = urls?.length ?? 0;
+    if (n < SHOP_PHOTOS_MIN || n > SHOP_PHOTOS_MAX) {
+      throw registrationError(
+        HttpStatus.BAD_REQUEST,
+        'SHOP_PHOTOS_COUNT',
+        `Provide between ${SHOP_PHOTOS_MIN} and ${SHOP_PHOTOS_MAX} shop photos`,
+      );
+    }
+  }
+
+  /** Buyers must be APPROVED before tokens are issued; staff skip this gate. */
+  private assertBuyerMayAuthenticate(user: {
+    role: string;
+    registrationStatus: RegistrationStatus;
+  }): void {
+    if (user.role !== Role.BUYER) return;
+    if (user.registrationStatus === RegistrationStatus.APPROVED) return;
+    if (user.registrationStatus === RegistrationStatus.PENDING) {
+      throw registrationError(HttpStatus.FORBIDDEN, 'REGISTRATION_PENDING', 'Registration is awaiting approval');
+    }
+    if (user.registrationStatus === RegistrationStatus.REJECTED) {
+      throw registrationError(HttpStatus.FORBIDDEN, 'REGISTRATION_REJECTED', 'Registration was rejected');
+    }
+    throw registrationError(
+      HttpStatus.FORBIDDEN,
+      'REGISTRATION_RESUBMIT',
+      'Registration needs to be resubmitted',
+    );
+  }
+
   // ─── Login ───
 
   async login(dto: LoginDto): Promise<TokenPair> {
@@ -258,6 +420,8 @@ export class AuthService {
     if (user.isBlocked) {
       throw new ForbiddenException('Account is blocked');
     }
+
+    this.assertBuyerMayAuthenticate(user);
 
     this.logger.log(`User logged in: ${user.id}`);
 
@@ -301,6 +465,13 @@ export class AuthService {
     if (user.isBlocked) {
       await this.redis.deleteAllRefreshTokens(user.id);
       throw new ForbiddenException('Account is blocked');
+    }
+
+    try {
+      this.assertBuyerMayAuthenticate(user);
+    } catch (err) {
+      await this.redis.deleteAllRefreshTokens(user.id);
+      throw err;
     }
 
     // Generate new pair

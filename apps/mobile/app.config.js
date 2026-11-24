@@ -55,8 +55,9 @@ module.exports = {
       [
         'expo-image-picker',
         {
-          // Gallery-only: the Android Photo Picker needs no storage permission.
+          // Gallery for profile avatar; camera for shop photos at sign-up.
           photosPermission: 'Allow Naas-Zarify to use a photo for your profile picture.',
+          cameraPermission: 'Allow Naas-Zarify to take shop photos for registration.',
         },
       ],
       [

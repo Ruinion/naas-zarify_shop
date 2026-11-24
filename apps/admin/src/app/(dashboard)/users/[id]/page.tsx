@@ -3,20 +3,22 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-  App, Button, Card, Descriptions, Empty, Input, Modal, Spin, Table, Tabs, Tag, Tooltip,
+  App, Button, Card, Descriptions, Empty, Image, Input, Modal, Spin, Table, Tabs, Tag, Tooltip,
 } from 'antd';
 import {
-  ArrowLeftOutlined, ArrowRightOutlined, EnvironmentOutlined,
-  KeyOutlined, LockOutlined, MessageOutlined, StarFilled, UnlockOutlined,
+  ArrowLeftOutlined, ArrowRightOutlined, CheckOutlined, CloseOutlined, EnvironmentOutlined,
+  KeyOutlined, LockOutlined, MessageOutlined, ReloadOutlined, StarFilled, UnlockOutlined,
 } from '@ant-design/icons';
 import {
   REGISTRATION_COUNTRIES,
-  type AddressResolveResponse, type AdminUserDetail, type AdminUserCartItem, type Country, type OrderListItem,
+  type AddressResolveResponse, type AdminUserDetail, type AdminUserCartItem, type Country,
+  type OrderListItem, type RegistrationReviewAction, type RegistrationStatus,
 } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
 import { CountryTag, scopeCovers, useMyScope } from '@/lib/regions';
+import { RegistrationStatusTag } from '@/components/users/RegistrationStatusTag';
 
 const STATUS_COLOR: Record<string, string> = {
   NEW: 'blue', CONFIRMED: 'geekblue', PAID: 'green', PROCESSING: 'orange',
@@ -49,6 +51,9 @@ export default function UserDetailPage() {
   const [unavailable, setUnavailable] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [coordEdits, setCoordEdits] = useState<Record<string, { lat: string; lng: string; saving: boolean }>>({});
+  const [reviewNote, setReviewNote] = useState('');
+  const [reviewOpen, setReviewOpen] = useState<RegistrationReviewAction | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const scope = useMyScope();
 
   useEffect(() => {
@@ -80,6 +85,9 @@ export default function UserDetailPage() {
   // Changing the account (block, password, pins) takes the buyer's region; a
   // manager may see a buyer of another country only through an order to theirs.
   const canChange = (scope.isOwner || inMyRegion) && !isDeleted;
+  const regStatus = detail?.registrationStatus as RegistrationStatus | undefined;
+  const needsReview = !!regStatus && regStatus !== 'APPROVED';
+  const canReview = canChange && detail?.role === 'BUYER' && needsReview;
 
   const displayName = detail
     ? (detail.accountType === 'COMPANY'
@@ -123,6 +131,42 @@ export default function UserDetailPage() {
         }
       },
     });
+  };
+
+  const openReview = (action: RegistrationReviewAction) => {
+    setReviewNote(detail?.registrationNote ?? '');
+    setReviewOpen(action);
+  };
+
+  const submitReview = async () => {
+    if (!reviewOpen) return;
+    setReviewLoading(true);
+    try {
+      const result = await apiPatch<{
+        id: string;
+        registrationStatus: RegistrationStatus;
+        registrationNote: string | null;
+        registrationReviewedAt: string | null;
+      }>(`/users/${id}/registration`, {
+        action: reviewOpen,
+        note: reviewNote.trim() || undefined,
+      });
+      setDetail((prev) => prev
+        ? {
+            ...prev,
+            registrationStatus: result.registrationStatus,
+            registrationNote: result.registrationNote,
+            registrationReviewedAt: result.registrationReviewedAt,
+          }
+        : prev);
+      setReviewOpen(null);
+      setReviewNote('');
+      message.success(t('users.registration.actionSuccess'));
+    } catch (err) {
+      message.error(labelledApiError(err, t('users.registration.actionError')));
+    } finally {
+      setReviewLoading(false);
+    }
   };
 
   const initCoordEdit = (a: AdminUserDetail['addresses'][number]) => {
@@ -255,8 +299,46 @@ export default function UserDetailPage() {
           ? <Tag color="red">{t('users.statusBlocked')}</Tag>
           : <Tag color="green">{t('users.statusActive')}</Tag>}
       </Descriptions.Item>
+      {detail.role === 'BUYER' && (
+        <Descriptions.Item label={t('users.registration.colRegStatus')}>
+          <RegistrationStatusTag status={detail.registrationStatus} />
+        </Descriptions.Item>
+      )}
+      {detail.registrationNote && (
+        <Descriptions.Item label={t('users.registration.note')}>
+          {detail.registrationNote}
+        </Descriptions.Item>
+      )}
+      {detail.registrationReviewedAt && (
+        <Descriptions.Item label={t('users.registration.reviewedAt')}>
+          {new Date(detail.registrationReviewedAt).toLocaleString(undefined, {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit',
+          })}
+        </Descriptions.Item>
+      )}
     </Descriptions>
   );
+
+  const shopPhotos = detail?.shopPhotos ?? [];
+  const shopPhotosTab = !detail ? null : shopPhotos.length === 0
+    ? <Empty description={t('users.registration.noPhotos')} style={{ padding: '40px 0' }} />
+    : (
+      <Image.PreviewGroup>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, paddingTop: 4 }}>
+          {shopPhotos.map((p) => (
+            <Image
+              key={p.id}
+              src={p.url}
+              alt={`Shop photo ${p.sortOrder + 1}`}
+              width={160}
+              height={160}
+              style={{ objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-light)' }}
+            />
+          ))}
+        </div>
+      </Image.PreviewGroup>
+    );
 
   // ── Addresses ─────────────────────────────────────────────────────────────────
   const addressesTab = !detail ? null : detail.addresses.length === 0
@@ -537,6 +619,15 @@ export default function UserDetailPage() {
       label: t('users.drawer.profile'),
       children: <div style={{ paddingTop: 16 }}>{profileTab}</div>,
     },
+    ...(detail?.role === 'BUYER'
+      ? [{
+          key: 'shopPhotos',
+          label: shopPhotos.length
+            ? `${t('users.registration.shopPhotos')} (${shopPhotos.length})`
+            : t('users.registration.shopPhotos'),
+          children: <div style={{ paddingTop: 16 }}>{shopPhotosTab}</div>,
+        }]
+      : []),
     {
       key: 'addresses',
       label: detail ? `${t('users.drawer.addresses')} (${detail.addresses.length})` : t('users.drawer.addresses'),
@@ -585,6 +676,9 @@ export default function UserDetailPage() {
               : detail.isBlocked
                 ? <Tag color="red" style={{ marginInlineEnd: 0 }}>{t('users.statusBlocked')}</Tag>
                 : <Tag color="green" style={{ marginInlineEnd: 0 }}>{t('users.statusActive')}</Tag>}
+            {detail.role === 'BUYER' && (
+              <RegistrationStatusTag status={detail.registrationStatus} />
+            )}
             {detail.email && detail.email !== displayName && (
               <span style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>{detail.email}</span>
             )}
@@ -592,12 +686,39 @@ export default function UserDetailPage() {
             <CountryTag country={region} />
 
             {/* Action buttons — pushed to the right */}
-            <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8, flexShrink: 0 }}>
+            <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {canReview && (
+                <>
+                  <Button
+                    icon={<CheckOutlined />}
+                    size="small"
+                    type="primary"
+                    onClick={() => openReview('APPROVE')}
+                  >
+                    {t('users.registration.approve')}
+                  </Button>
+                  <Button
+                    icon={<ReloadOutlined />}
+                    size="small"
+                    onClick={() => openReview('REQUEST_RESUBMIT')}
+                  >
+                    {t('users.registration.requestResubmit')}
+                  </Button>
+                  <Button
+                    icon={<CloseOutlined />}
+                    size="small"
+                    danger
+                    onClick={() => openReview('REJECT')}
+                  >
+                    {t('users.registration.reject')}
+                  </Button>
+                </>
+              )}
               {canChat && (
                 <Button
                   icon={<MessageOutlined />}
                   size="small"
-                  type="primary"
+                  type={canReview ? 'default' : 'primary'}
                   onClick={() => router.push(`/chat?buyer=${encodeURIComponent(detail.id)}`)}
                 >
                   {t('chat.write')}
@@ -657,6 +778,44 @@ export default function UserDetailPage() {
             <Tabs items={tabItems} />
           </Card>
         )}
+
+      <Modal
+        open={!!reviewOpen}
+        title={
+          reviewOpen === 'APPROVE'
+            ? t('users.registration.approveConfirm')
+            : reviewOpen === 'REJECT'
+              ? t('users.registration.rejectConfirm')
+              : t('users.registration.resubmitConfirm')
+        }
+        okText={
+          reviewOpen === 'APPROVE'
+            ? t('users.registration.approve')
+            : reviewOpen === 'REJECT'
+              ? t('users.registration.reject')
+              : t('users.registration.requestResubmit')
+        }
+        okButtonProps={{
+          danger: reviewOpen === 'REJECT',
+          type: reviewOpen === 'APPROVE' ? 'primary' : reviewOpen === 'REJECT' ? 'primary' : 'default',
+        }}
+        confirmLoading={reviewLoading}
+        onOk={submitReview}
+        onCancel={() => { setReviewOpen(null); setReviewNote(''); }}
+        destroyOnClose
+      >
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
+          {t('users.registration.noteHint')}
+        </p>
+        <Input.TextArea
+          rows={4}
+          maxLength={1000}
+          showCount
+          value={reviewNote}
+          onChange={(e) => setReviewNote(e.target.value)}
+          placeholder={t('users.registration.notePlaceholder')}
+        />
+      </Modal>
     </div>
   );
 }

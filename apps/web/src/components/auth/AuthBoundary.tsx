@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/auth';
 const PUBLIC_PREFIXES = [
   '/login',
   '/register',
+  '/resubmit',
   '/forgot-password',
   '/reset-password',
   '/verify-email',

@@ -5,7 +5,7 @@ import {
   AppstoreOutlined, ShoppingCartOutlined, TagsOutlined,
   CarOutlined, MessageOutlined, DashboardOutlined, ShopOutlined, SwapOutlined,
   FilterOutlined, TeamOutlined, TranslationOutlined, WalletOutlined, PictureOutlined,
-  CustomerServiceOutlined,
+  CustomerServiceOutlined, AuditOutlined,
 } from '@ant-design/icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -27,9 +27,10 @@ export default function Sidebar() {
       { key: '/dashboard', icon: <DashboardOutlined />, label: t('nav.analytics') },
       { type: 'divider' as const },
     ] : []),
-    { key: '/orders',     icon: <ShoppingCartOutlined />, label: t('nav.orders') },
-    { key: '/users',      icon: <TeamOutlined />,         label: t('nav.users') },
-    { key: '/chat',       icon: <MessageOutlined />,      label: t('nav.chat') },
+    { key: '/orders',         icon: <ShoppingCartOutlined />, label: t('nav.orders') },
+    { key: '/registrations',  icon: <AuditOutlined />,        label: t('nav.registrations') },
+    { key: '/users',          icon: <TeamOutlined />,         label: t('nav.users') },
+    { key: '/chat',           icon: <MessageOutlined />,      label: t('nav.chat') },
     { type: 'divider' as const },
     { key: '/categories',      icon: <AppstoreOutlined />, label: t('nav.categories') },
     { key: '/products',        icon: <TagsOutlined />,     label: t('nav.products') },

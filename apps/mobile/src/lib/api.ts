@@ -7,6 +7,9 @@ import {
   type ContactChannels,
   type HomeBanner,
   type PasswordChangeProblem,
+  type RegisterPendingResponse,
+  type RegistrationMetaResponse,
+  type ResubmitRegistrationDto,
 } from '@zarify/shared-types';
 import { CONFIG } from './config';
 import { getAccessToken, getRefreshToken, setTokens } from './auth';
@@ -223,8 +226,38 @@ export const authApi = {
     const res = await api.post<AuthTokens>('/auth/login', dto);
     return res.data;
   },
-  register: async (dto: RegisterDto): Promise<AuthTokens> => {
-    const res = await api.post<AuthTokens>('/auth/register', dto);
+  /** Creates a PENDING buyer — no tokens until staff approve. */
+  register: async (dto: RegisterDto): Promise<RegisterPendingResponse> => {
+    const res = await api.post<RegisterPendingResponse>('/auth/register', dto);
+    return res.data;
+  },
+  /**
+   * Pre-account shop photos (multipart `files`). Camera captures on device;
+   * returns public URLs for POST /auth/register or /auth/resubmit.
+   */
+  uploadRegisterPhotos: async (uris: string[]): Promise<string[]> => {
+    const body = new FormData();
+    uris.forEach((uri, index) => {
+      body.append('files', {
+        uri,
+        name: `shop-${index}.jpg`,
+        type: 'image/jpeg',
+      } as unknown as Blob);
+    });
+    const res = await api.post<{ urls: string[] }>('/auth/register/photos', body, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    });
+    return res.data.urls;
+  },
+  registrationMeta: async (country: SignupCountry): Promise<RegistrationMetaResponse> => {
+    const res = await api.get<RegistrationMetaResponse>('/auth/registration-meta', {
+      params: { country },
+    });
+    return res.data;
+  },
+  resubmit: async (dto: ResubmitRegistrationDto): Promise<RegisterPendingResponse> => {
+    const res = await api.post<RegisterPendingResponse>('/auth/resubmit', dto);
     return res.data;
   },
   logout: async (refreshToken: string): Promise<void> => {

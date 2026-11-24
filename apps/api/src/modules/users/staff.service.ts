@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, RegistrationStatus, Role } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { hash } from 'bcrypt';
 import type { CreatedStaffMember, StaffMember } from '@zarify/shared-types';
@@ -87,6 +87,8 @@ export class StaffService {
           password: await hash(temporaryPassword, BCRYPT_ROUNDS),
           role: Role.MANAGER,
           managedCountries: dto.countries,
+          // Staff must sign in immediately; buyer approval gate does not apply.
+          registrationStatus: RegistrationStatus.APPROVED,
         },
         select: STAFF_SELECT,
       });

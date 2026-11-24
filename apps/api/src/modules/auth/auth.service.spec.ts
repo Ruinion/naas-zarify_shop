@@ -9,6 +9,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CompanyLookupService } from '../registry/company-lookup.service';
 import { MailService } from '../mail/mail.service';
+import { StorageService } from '../storage/storage.service';
+
+const SHOP_PHOTOS = [
+  'https://cdn.example/shop-photos/pending/a.webp',
+  'https://cdn.example/shop-photos/pending/b.webp',
+];
 
 /** The `code` an HttpException carries for the clients, or the thrown value. */
 async function errorOf(promise: Promise<unknown>): Promise<{ status: number; code?: string } | unknown> {
@@ -49,6 +55,7 @@ describe('AuthService', () => {
     email: 'test@example.com',
     password: '', // will be set in beforeEach
     role: 'BUYER',
+    registrationStatus: 'APPROVED',
     fullName: 'Test User',
     companyName: null,
     phone: null,
@@ -106,6 +113,15 @@ describe('AuthService', () => {
             sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
           },
         },
+        {
+          provide: StorageService,
+          useValue: {
+            uploadPicture: jest.fn(async () => ({
+              url: 'https://cdn.example/shop-photos/pending/x.webp',
+              key: 'shop-photos/pending/x.webp',
+            })),
+          },
+        },
       ],
     }).compile();
 
@@ -120,6 +136,7 @@ describe('AuthService', () => {
       password: 'Test1234',
       phone: '+7 (999) 123-45-67',
       inn: '7707083893',
+      shopPhotoUrls: SHOP_PHOTOS,
       consentPersonalData: true,
       consentProcessing: true,
       consentOffer: true,
@@ -133,28 +150,47 @@ describe('AuthService', () => {
       prisma.user.create.mockResolvedValue(mockUser);
     });
 
-    it('stores a lower-case email, an E.164 phone and the three consents', async () => {
+    it('stores a lower-case email, an E.164 phone and the three consents; returns PENDING (no tokens)', async () => {
       const result = await service.register(legal({ email: 'New@Example.com', phone: '8 (999) 123-45-67' }));
 
-      expect(result).toHaveProperty('accessToken');
-      expect(result).toHaveProperty('refreshToken');
+      expect(result).toEqual({ status: 'PENDING', userId: mockUser.id });
       expect(created()).toMatchObject({
         email: 'new@example.com',
         country: 'RU',
         phone: '+79991234567',
+        registrationStatus: 'PENDING',
         consentPersonalData: true,
         consentProcessing: true,
         consentOffer: true,
         consentAt: expect.any(Date),
       });
+      expect(created().shopPhotos.create).toHaveLength(2);
     });
 
-    it('refuses a private person: sign-up is for businesses only', async () => {
-      await expect(errorOf(service.register(legal({ accountType: AccountType.INDIVIDUAL })))).resolves.toEqual({
-        status: 400,
-        code: 'BUSINESS_ONLY',
-      });
+    it('allows a personal account without company lookup', async () => {
+      const result = await service.register(
+        legal({
+          accountType: AccountType.INDIVIDUAL,
+          inn: undefined,
+          fullName: 'Иван Иванов',
+        }),
+      );
+
+      expect(result).toEqual({ status: 'PENDING', userId: mockUser.id });
       expect(companyLookup.lookup).not.toHaveBeenCalled();
+      expect(created()).toMatchObject({
+        accountType: AccountType.INDIVIDUAL,
+        fullName: 'Иван Иванов',
+        inn: null,
+        registrationStatus: 'PENDING',
+      });
+    });
+
+    it('rejects the wrong number of shop photos', async () => {
+      await expect(errorOf(service.register(legal({ shopPhotoUrls: [SHOP_PHOTOS[0]] })))).resolves.toEqual({
+        status: 400,
+        code: 'SHOP_PHOTOS_COUNT',
+      });
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
@@ -326,6 +362,18 @@ describe('AuthService', () => {
 
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
+    });
+
+    it('refuses a pending buyer with REGISTRATION_PENDING', async () => {
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        ...mockUser,
+        registrationStatus: 'PENDING',
+      });
+
+      await expect(errorOf(service.login({ email: 'test@example.com', password: 'Test1234' }))).resolves.toEqual({
+        status: 403,
+        code: 'REGISTRATION_PENDING',
+      });
     });
 
     it('should throw UnauthorizedException for wrong password', async () => {

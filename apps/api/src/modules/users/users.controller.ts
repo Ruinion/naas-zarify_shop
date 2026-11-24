@@ -1,9 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { UsersService } from './users.service';
 import { StaffService } from './staff.service';
-import { CreateStaffDto, SetBlockedDto, SetCoordinatesDto, UpdateStaffCountriesDto } from './dto/users.dto';
+import {
+  CreateStaffDto,
+  ReviewRegistrationDto,
+  SetBlockedDto,
+  SetCoordinatesDto,
+  UpdateStaffCountriesDto,
+} from './dto/users.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser, JwtUser } from '../auth/decorators/current-user.decorator';
 
@@ -25,6 +31,23 @@ export class UsersController {
   @ApiOperation({ summary: 'Buyers of the caller’s countries (owner: all)' })
   findBuyers(@CurrentUser() user: JwtUser) {
     return this.usersService.findBuyers(user);
+  }
+
+  @Get('registrations')
+  @ApiOperation({ summary: 'Buyer registrations in scope (default: PENDING)' })
+  @ApiQuery({ name: 'status', required: false, description: 'PENDING | APPROVED | REJECTED | RESUBMIT_REQUIRED | ALL' })
+  listRegistrations(@CurrentUser() user: JwtUser, @Query('status') status?: string) {
+    return this.usersService.findRegistrations(user, status);
+  }
+
+  @Patch(':id/registration')
+  @ApiOperation({ summary: 'Approve, reject, or request resubmit for a buyer registration' })
+  reviewRegistration(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() dto: ReviewRegistrationDto,
+  ) {
+    return this.usersService.reviewRegistration(user, id, dto);
   }
 
   @Get('staff')

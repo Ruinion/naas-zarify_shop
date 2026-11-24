@@ -63,6 +63,14 @@ class EnvironmentVariables {
   @IsIn(['true', 'false'])
   S3_FORCE_PATH_STYLE?: 'true' | 'false';
 
+  /**
+   * Hours before an unreferenced pre-auth shop photo under shop-photos/pending/
+   * may be deleted by the orphan cleanup cron. Default 48 when unset.
+   */
+  @IsOptional()
+  @IsString()
+  SHOP_PHOTOS_PENDING_TTL_HOURS?: string;
+
   @IsString()
   @MinLength(16)
   JWT_ACCESS_SECRET: string;

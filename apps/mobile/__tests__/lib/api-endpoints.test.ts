@@ -163,9 +163,9 @@ describe('authApi', () => {
     });
   });
 
-  it('register posts the registration dto and returns the token pair', async () => {
-    const tokens = { accessToken: 'a2', refreshToken: 'r2' };
-    installAdapter(() => tokens);
+  it('register posts the registration dto and returns a pending response', async () => {
+    const pending = { status: 'PENDING' as const, userId: 'user-1' };
+    installAdapter(() => pending);
     const dto = {
       accountType: 'LEGAL' as const,
       country: 'RU' as const,
@@ -173,6 +173,10 @@ describe('authApi', () => {
       password: 'secret123',
       phone: '+7 (999) 123-45-67',
       inn: '7707083893',
+      shopPhotoUrls: [
+        'https://cdn.example/shop-photos/pending/a.webp',
+        'https://cdn.example/shop-photos/pending/b.webp',
+      ],
       consentPersonalData: true,
       consentProcessing: true,
       consentOffer: true,
@@ -180,7 +184,7 @@ describe('authApi', () => {
 
     const result = await authApi.register(dto);
 
-    expect(result).toEqual(tokens);
+    expect(result).toEqual(pending);
     expect(calls[0]).toMatchObject({ method: 'post', url: '/auth/register', data: dto });
   });
 

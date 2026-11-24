@@ -45,9 +45,12 @@ export function CountryPicker({ onSelect }: { onSelect: (country: SignupCountry)
 
 const styles = StyleSheet.create({
   wrap: { gap: 16 },
-  openRow: { flexDirection: 'row', gap: 12 },
+  // Two columns so all five signup countries stay tappable on a phone.
+  openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   openCard: {
-    flex: 1,
+    // ~half row minus gap; do not flexGrow so a lone 5th card stays half-width.
+    width: '47%',
+    flexGrow: 0,
     borderWidth: 1,
     borderColor: COLORS.primaryDark,
     borderRadius: RADIUS.input,

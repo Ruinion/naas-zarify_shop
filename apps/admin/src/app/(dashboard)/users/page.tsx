@@ -6,11 +6,12 @@ import {
 } from 'antd';
 import type { MenuProps } from 'antd';
 import { CloseOutlined, MoreOutlined, LockOutlined, UnlockOutlined, KeyOutlined, SearchOutlined } from '@ant-design/icons';
-import type { AdminUserListItem, Country } from '@zarify/shared-types';
+import type { AdminUserListItem, Country, RegistrationStatus } from '@zarify/shared-types';
 import { apiGet, apiPatch, apiPost, labelledApiError } from '@/lib/api';
 import { useAdminI18n } from '@/lib/i18n';
 import { formatPhone } from '@/lib/formatPhone';
 import { ALL_COUNTRIES, COUNTRY_FLAG, CountryTag, ScopeNotice, scopeCovers, useMyScope } from '@/lib/regions';
+import { RegistrationStatusTag } from '@/components/users/RegistrationStatusTag';
 import StaffTab from './StaffTab';
 
 interface BuyerFilters {
@@ -214,12 +215,18 @@ export default function UsersPage() {
     {
       title: t('users.colStatus'),
       key: 'status',
-      width: 120,
+      width: 160,
       sorter: (a: AdminUserListItem, b: AdminUserListItem) =>
         Number(a.isBlocked) - Number(b.isBlocked),
-      render: (_: unknown, u: AdminUserListItem) => u.isBlocked
-        ? <Tag color="red">{t('users.statusBlocked')}</Tag>
-        : <Tag color="green">{t('users.statusActive')}</Tag>,
+      render: (_: unknown, u: AdminUserListItem) => {
+        const reg = u.registrationStatus as RegistrationStatus | undefined;
+        if (reg && reg !== 'APPROVED') {
+          return <RegistrationStatusTag status={reg} />;
+        }
+        return u.isBlocked
+          ? <Tag color="red">{t('users.statusBlocked')}</Tag>
+          : <Tag color="green">{t('users.statusActive')}</Tag>;
+      },
     },
     {
       key: 'actions',

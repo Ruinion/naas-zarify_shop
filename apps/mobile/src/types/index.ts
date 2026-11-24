@@ -15,7 +15,7 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
-export type Country = 'RU' | 'BY' | 'TR';
+export type Country = 'RU' | 'BY' | 'TR' | 'AF' | 'CN';
 export type DeliveryType = 'TRUCK' | 'RAILWAY' | 'AIR';
 
 /**

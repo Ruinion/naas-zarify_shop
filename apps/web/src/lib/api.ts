@@ -40,6 +40,9 @@ import type {
   ProductListItem,
   ProductRatingResult,
   RegisterDto,
+  RegisterPendingResponse,
+  RegistrationMetaResponse,
+  ResubmitRegistrationDto,
   SignupCountry,
   SubcategoryItem,
   SubSubcategoryItem,
@@ -209,8 +212,19 @@ export const authApi = {
     const res = await api.post<AuthTokens>('/auth/login', { email, password });
     return res.data;
   },
-  register: async (dto: RegisterDto): Promise<AuthTokens> => {
-    const res = await api.post<AuthTokens>('/auth/register', dto);
+  /** Creates a PENDING buyer — no tokens until staff approve. */
+  register: async (dto: RegisterDto): Promise<RegisterPendingResponse> => {
+    const res = await api.post<RegisterPendingResponse>('/auth/register', dto);
+    return res.data;
+  },
+  registrationMeta: async (country: SignupCountry): Promise<RegistrationMetaResponse> => {
+    const res = await api.get<RegistrationMetaResponse>('/auth/registration-meta', {
+      params: { country },
+    });
+    return res.data;
+  },
+  resubmit: async (dto: ResubmitRegistrationDto): Promise<RegisterPendingResponse> => {
+    const res = await api.post<RegisterPendingResponse>('/auth/resubmit', dto);
     return res.data;
   },
   me: async (): Promise<UserProfile> => {

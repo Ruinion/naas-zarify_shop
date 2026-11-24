@@ -1,13 +1,12 @@
 import { create } from 'zustand';
-import type { RegisterDto } from '@zarify/shared-types';
-import { reachGoal } from '@/lib/analytics';
-import { authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
+import { REGISTRATION_ERRORS, type RegisterDto, type RegisterPendingResponse } from '@zarify/shared-types';
+import { apiErrorInfo, authApi, setTokens, clearTokens, type User, type AuthTokens } from '@/lib/api';
 import { translate } from '@/lib/i18n';
 import { interpolate } from '@/lib/format';
 import { useCartStore } from './cart';
 import { toast } from './toast';
 
-export type { RegisterDto };
+export type { RegisterDto, RegisterPendingResponse };
 
 interface AuthState {
   user: User | null;
@@ -18,7 +17,8 @@ interface AuthState {
    *  signed-in reload gets redirected before loadUser() has finished. */
   isReady: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (dto: RegisterDto) => Promise<void>;
+  /** Creates PENDING account; does not sign the user in. */
+  register: (dto: RegisterDto) => Promise<RegisterPendingResponse>;
   logout: () => void;
   loadUser: () => Promise<void>;
 }
@@ -55,23 +55,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       );
     } catch (error) {
       set({ isLoading: false });
-      toast.error(translate('auth.loginError'));
+      // Registration gate codes are shown inline on the login form.
+      const code = apiErrorInfo(error).code ?? '';
+      if (!REGISTRATION_ERRORS[code] || REGISTRATION_ERRORS[code].field !== 'account') {
+        toast.error(translate('auth.loginError'));
+      }
       throw error;
     }
   },
 
   register: async (dto) => {
-    if (get().isAuthenticated) resetCart();
     set({ isLoading: true });
     try {
-      const tokens = await authApi.register(dto);
-      setTokens(tokens);
-      const user = await authApi.me();
-      set({ user, isAuthenticated: true, isLoading: false, isReady: true });
-      reachGoal('sign_up');
-      // Carry any guest cart into the now-authenticated server cart.
-      await useCartStore.getState().mergeLocalCartToServer();
-      toast.success(translate('shell.authAccountCreated'), 'Naas-Zarify');
+      // No tokens — buyer waits for manager/owner approval before login.
+      const pending = await authApi.register(dto);
+      set({ isLoading: false });
+      return pending;
     } catch (error) {
       set({ isLoading: false });
       // The sign-up page shows the reason (by the API's error code) next to the form.

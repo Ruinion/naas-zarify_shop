@@ -99,7 +99,7 @@ const PHONE_PLANS: Record<SignupCountry, PhonePlan> = {
   TR: {
     dialCode: '90',
     nationalLength: 10,
-    nationalPattern: /^5\d{9}$/,
+    nationalPattern: /^5/,
     placeholder: '+90 532 123 45 67',
     format: (n) => {
       let r = '+90';
@@ -110,11 +110,11 @@ const PHONE_PLANS: Record<SignupCountry, PhonePlan> = {
       return r;
     },
   },
-  // +93 70 123 4567 — mobile 7x (9 national digits).
+  // +93 70 123 4567 — mobile 70–79 (9 national digits).
   AF: {
     dialCode: '93',
     nationalLength: 9,
-    nationalPattern: /^7\d{8}$/,
+    nationalPattern: /^7/,
     placeholder: '+93 70 123 4567',
     format: (n) => {
       let r = '+93';
@@ -128,7 +128,7 @@ const PHONE_PLANS: Record<SignupCountry, PhonePlan> = {
   CN: {
     dialCode: '86',
     nationalLength: 11,
-    nationalPattern: /^1\d{10}$/,
+    nationalPattern: /^1/,
     placeholder: '+86 138 0013 8000',
     format: (n) => {
       let r = '+86';
@@ -210,6 +210,11 @@ export function normalizePhone(country: SignupCountry, raw: string): string | nu
   const national = nationalDigitsRaw(country, raw);
   if (national.length !== plan.nationalLength || !plan.nationalPattern.test(national)) return null;
   return `+${plan.dialCode}${national}`;
+}
+
+/** True when `raw` is a complete number that belongs to the sign-up country. */
+export function phoneBelongsToCountry(country: SignupCountry, raw: string): boolean {
+  return normalizePhone(country, raw) !== null;
 }
 
 /** E.164 for whichever sign-up country the number belongs to, or null. */
@@ -386,9 +391,16 @@ export function companySignupVerdict(company: Pick<CompanyInfo, 'status'>): Comp
 
 // ─── Sign-up errors ───
 
-export type RegistrationErrorField = 'phone' | 'email' | 'taxId' | 'companyName' | 'consents';
+export type RegistrationErrorField =
+  | 'phone'
+  | 'email'
+  | 'taxId'
+  | 'companyName'
+  | 'consents'
+  | 'shopPhotos'
+  | 'account';
 
-/** `code` in the body of a failed POST /auth/register. */
+/** `code` in the body of a failed POST /auth/register (or login approval gate). */
 export type RegistrationErrorCode =
   | 'INVALID_PHONE'
   | 'EMAIL_TAKEN'
@@ -397,10 +409,29 @@ export type RegistrationErrorCode =
   | 'COMPANY_NOT_FOUND'
   | 'COMPANY_INACTIVE'
   | 'COMPANY_NAME_REQUIRED'
-  /** A private person: sign-up is for sole proprietors and companies only. */
+  /** @deprecated Personal sign-up is allowed; kept so old clients still map the code. */
   | 'BUSINESS_ONLY'
   /** One of the three consent boxes was not ticked. */
-  | 'CONSENT_REQUIRED';
+  | 'CONSENT_REQUIRED'
+  /** Fewer than 2 or more than 5 shop photos. */
+  | 'SHOP_PHOTOS_COUNT'
+  /** Login blocked: awaiting manager/owner approval. */
+  | 'REGISTRATION_PENDING'
+  /** Login blocked: registration was rejected. */
+  | 'REGISTRATION_REJECTED'
+  /** Login blocked: staff asked the buyer to resubmit (photos / data). */
+  | 'REGISTRATION_RESUBMIT'
+  /** Resubmit endpoint called when status is not RESUBMIT_REQUIRED. */
+  | 'RESUBMIT_NOT_ALLOWED';
+
+/** Buyer account moderation after sign-up. Staff skip the login gate by role. */
+export type RegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESUBMIT_REQUIRED';
+
+export const SHOP_PHOTOS_MIN = 2;
+export const SHOP_PHOTOS_MAX = 5;
+
+/** Staff action on PATCH /users/:id/registration. */
+export type RegistrationReviewAction = 'APPROVE' | 'REJECT' | 'REQUEST_RESUBMIT';
 
 /**
  * Sign-up error code → the form field it belongs to and the `auth.<textKey>`
@@ -417,4 +448,9 @@ export const REGISTRATION_ERRORS: Readonly<Record<string, { field: RegistrationE
   COMPANY_NAME_REQUIRED: { field: 'companyName', textKey: 'registryUnavailable' },
   BUSINESS_ONLY: { field: 'taxId', textKey: 'businessOnly' },
   CONSENT_REQUIRED: { field: 'consents', textKey: 'required' },
+  SHOP_PHOTOS_COUNT: { field: 'shopPhotos', textKey: 'shopPhotosCount' },
+  REGISTRATION_PENDING: { field: 'account', textKey: 'registrationPending' },
+  REGISTRATION_REJECTED: { field: 'account', textKey: 'registrationRejected' },
+  REGISTRATION_RESUBMIT: { field: 'account', textKey: 'registrationResubmit' },
+  RESUBMIT_NOT_ALLOWED: { field: 'account', textKey: 'resubmitNotAllowed' },
 };
