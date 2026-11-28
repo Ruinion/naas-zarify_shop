@@ -223,7 +223,7 @@ export default function RegisterScreen() {
         ) : !accountType ? (
           <>
             <View style={styles.countryRow}>
-              <Text style={styles.countryName}>
+              <Text style={styles.countryName} numberOfLines={2}>
                 {selected.flag}  {selected.names[lang]}
               </Text>
               <TouchableOpacity
@@ -239,7 +239,7 @@ export default function RegisterScreen() {
         ) : (
           <>
             <View style={styles.countryRow}>
-              <Text style={styles.countryName}>
+              <Text style={styles.countryName} numberOfLines={2}>
                 {selected.flag}  {selected.names[lang]} ·{' '}
                 {accountType === 'INDIVIDUAL' ? t('auth.individual') : t('auth.legal')}
               </Text>
@@ -368,7 +368,7 @@ export default function RegisterScreen() {
               disabled={loading}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>
+              <Text style={styles.buttonText} numberOfLines={1}>
                 {loading ? t('common.loading') : t('auth.register')}
               </Text>
             </TouchableOpacity>
@@ -427,8 +427,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     paddingStart: 14,
   },
-  countryName: { flex: 1, fontSize: 15, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  changeButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
+  countryName: {
+    flex: 1,
+    flexShrink: 1,
+    paddingVertical: 12,
+    paddingEnd: 8,
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
+  changeButton: { flexShrink: 0, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
   changeText: { color: COLORS.primaryLight, fontFamily: FONTS.serifBold, fontSize: 14 },
   notice: {
     fontSize: 14,

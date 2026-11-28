@@ -135,7 +135,7 @@ export default function ResubmitScreen() {
               disabled={loading}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>
+              <Text style={styles.buttonText} numberOfLines={1}>
                 {loading ? t('common.loading') : t('auth.resubmitSubmit')}
               </Text>
             </TouchableOpacity>

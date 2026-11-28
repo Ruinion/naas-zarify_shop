@@ -23,8 +23,12 @@ export function AccountTypeStep({ onSelect }: AccountTypeStepProps) {
       >
         <Ionicons name="person-outline" size={24} color={COLORS.primary} />
         <View style={styles.copy}>
-          <Text style={styles.title}>{t('auth.individual')}</Text>
-          <Text style={styles.sub}>{t('auth.individualDesc')}</Text>
+          <Text style={styles.title} numberOfLines={2}>
+            {t('auth.individual')}
+          </Text>
+          <Text style={styles.sub} numberOfLines={3}>
+            {t('auth.individualDesc')}
+          </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={COLORS.creamDim} />
       </TouchableOpacity>
@@ -35,8 +39,12 @@ export function AccountTypeStep({ onSelect }: AccountTypeStepProps) {
       >
         <Ionicons name="business-outline" size={24} color={COLORS.primary} />
         <View style={styles.copy}>
-          <Text style={styles.title}>{t('auth.legal')}</Text>
-          <Text style={styles.sub}>{t('auth.legalDesc')}</Text>
+          <Text style={styles.title} numberOfLines={2}>
+            {t('auth.legal')}
+          </Text>
+          <Text style={styles.sub} numberOfLines={3}>
+            {t('auth.legalDesc')}
+          </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={COLORS.creamDim} />
       </TouchableOpacity>
@@ -66,7 +74,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     minHeight: 72,
   },
-  copy: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontFamily: FONTS.serifBold, color: COLORS.cream },
-  sub: { fontSize: 13, fontFamily: FONTS.serif, color: COLORS.creamDim },
+  copy: { flex: 1, flexShrink: 1, gap: 2 },
+  title: { fontSize: 16, lineHeight: 22, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  sub: { fontSize: 13, lineHeight: 18, fontFamily: FONTS.serif, color: COLORS.creamDim },
 });

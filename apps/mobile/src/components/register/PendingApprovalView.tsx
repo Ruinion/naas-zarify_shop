@@ -16,10 +16,14 @@ export function PendingApprovalView({ onGoLogin }: PendingApprovalViewProps) {
       <View style={styles.iconWrap}>
         <Ionicons name="time-outline" size={40} color={COLORS.primary} />
       </View>
-      <Text style={styles.title}>{t('auth.pendingTitle')}</Text>
+      <Text style={styles.title} numberOfLines={3}>
+        {t('auth.pendingTitle')}
+      </Text>
       <Text style={styles.desc}>{t('auth.pendingDesc')}</Text>
       <TouchableOpacity style={styles.button} onPress={onGoLogin} accessibilityRole="button">
-        <Text style={styles.buttonText}>{t('auth.goToLogin')}</Text>
+        <Text style={styles.buttonText} numberOfLines={2}>
+          {t('auth.goToLogin')}
+        </Text>
       </TouchableOpacity>
     </View>
   );

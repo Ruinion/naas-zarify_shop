@@ -90,7 +90,9 @@ export function ShopPhotosCapture({ uris, onChange, error }: ShopPhotosCapturePr
             ) : (
               <>
                 <Ionicons name="camera-outline" size={28} color={COLORS.primary} />
-                <Text style={styles.addText}>{t('auth.shopPhotosAdd')}</Text>
+                <Text style={styles.addText} numberOfLines={2}>
+                  {t('auth.shopPhotosAdd')}
+                </Text>
               </>
             )}
           </TouchableOpacity>
@@ -155,8 +157,10 @@ const styles = StyleSheet.create({
   addDisabled: { opacity: 0.6 },
   addText: {
     fontSize: 11,
+    lineHeight: 14,
     fontFamily: FONTS.serifBold,
     color: COLORS.primaryLight,
     textAlign: 'center',
+    alignSelf: 'stretch',
   },
 });

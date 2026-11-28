@@ -111,7 +111,13 @@ export function CompanyLookupBlock(props: CompanyLookupBlockProps) {
           disabled={loading || !taxId}
           accessibilityRole="button"
         >
-          {loading ? <ActivityIndicator color={COLORS.ink} /> : <Text style={styles.findText}>{t('auth.findCompany')}</Text>}
+          {loading ? (
+            <ActivityIndicator color={COLORS.ink} />
+          ) : (
+            <Text style={styles.findText} numberOfLines={1}>
+              {t('auth.findCompany')}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
       <Text style={error ? styles.error : styles.hint}>
@@ -189,15 +195,17 @@ const styles = StyleSheet.create({
   taxInput: { flex: 1, writingDirection: 'ltr' },
   inputError: { borderColor: COLORS.error },
   findButton: {
+    flexShrink: 0,
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.button,
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
     justifyContent: 'center',
     alignItems: 'center',
     minWidth: 88,
+    maxWidth: 120,
   },
   disabled: { opacity: 0.5 },
-  findText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold },
+  findText: { color: COLORS.ink, fontSize: 15, fontFamily: FONTS.serifBold, textAlign: 'center' },
   hint: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.textMuted },
   error: { fontSize: 12, fontFamily: FONTS.serif, color: COLORS.error },
   banner: {

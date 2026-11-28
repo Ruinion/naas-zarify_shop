@@ -1,4 +1,5 @@
-import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Text, TouchableOpacity, View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { REGISTRATION_COUNTRIES, isSignupCountry, type SignupCountry } from '@zarify/shared-types';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
@@ -8,24 +9,39 @@ import { tracking } from '@/lib/rtl';
 const open = REGISTRATION_COUNTRIES.filter((c) => c.enabled);
 const soon = REGISTRATION_COUNTRIES.filter((c) => !c.enabled);
 
-/** First sign-up step: where the buyer does business. */
+const OPEN_GAP = 12;
+/** Form padding in register.tsx — fallback before onLayout measures. */
+const FORM_GUTTER = 24;
+
+/** First sign-up step: country of residence or company registration. */
 export function CountryPicker({ onSelect }: { onSelect: (country: SignupCountry) => void }) {
   const { t } = useTranslation();
   const lang = currentAppLanguage();
+  const [rowWidth, setRowWidth] = useState(0);
+
+  function onRowLayout(e: LayoutChangeEvent) {
+    const next = Math.round(e.nativeEvent.layout.width);
+    if (next > 0 && next !== rowWidth) setRowWidth(next);
+  }
+
+  // Exact half-width (minus gap) so labels never collapse into a 5-up letter stack.
+  const cardWidth = rowWidth > 0 ? (rowWidth - OPEN_GAP) / 2 : undefined;
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.openRow}>
+      <View style={styles.openRow} onLayout={onRowLayout}>
         {open.map((c) => (
           <TouchableOpacity
             key={c.code}
-            style={styles.openCard}
+            style={[styles.openCard, cardWidth != null ? { width: cardWidth } : styles.openCardFallback]}
             onPress={() => isSignupCountry(c.code) && onSelect(c.code)}
             accessibilityRole="button"
             accessibilityLabel={c.names[lang]}
           >
             <Text style={styles.openFlag}>{c.flag}</Text>
-            <Text style={styles.openName}>{c.names[lang]}</Text>
+            <Text style={styles.openName} numberOfLines={2}>
+              {c.names[lang]}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -45,23 +61,36 @@ export function CountryPicker({ onSelect }: { onSelect: (country: SignupCountry)
 
 const styles = StyleSheet.create({
   wrap: { gap: 16 },
-  // Two columns so all five signup countries stay tappable on a phone.
-  openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  openRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: OPEN_GAP,
+  },
   openCard: {
-    // ~half row minus gap; do not flexGrow so a lone 5th card stays half-width.
-    width: '47%',
-    flexGrow: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     borderWidth: 1,
     borderColor: COLORS.primaryDark,
     borderRadius: RADIUS.input,
     backgroundColor: COLORS.surface,
-    padding: 16,
-    gap: 12,
-    minHeight: 110,
-    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    minHeight: 56,
   },
-  openFlag: { fontSize: 34 },
-  openName: { fontSize: 17, fontFamily: FONTS.serifBold, color: COLORS.cream },
+  // Before measure: ~half of a typical phone content width so we never paint 5-up.
+  openCardFallback: {
+    width: Math.max(140, (360 - FORM_GUTTER * 2 - OPEN_GAP) / 2),
+  },
+  openFlag: { fontSize: 22, lineHeight: 28 },
+  openName: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: FONTS.serifBold,
+    color: COLORS.cream,
+  },
   soonTitle: {
     marginTop: 8,
     fontSize: 11,
