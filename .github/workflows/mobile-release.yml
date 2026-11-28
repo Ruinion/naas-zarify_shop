@@ -38,6 +38,9 @@ on:
 
 concurrency: mobile-release
 
+permissions:
+  contents: write
+
 jobs:
   android:
     name: Signed APK
@@ -172,19 +175,43 @@ jobs:
             exit 1
           fi
 
+      # Artifact storage quota is often stuck for 6–12h after deletes.
+      # Prefer GitHub Release assets (separate storage) so buyers can download.
       - name: Keep the APK as a run artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.path }}
           path: ${{ steps.apk.outputs.path }}
-          retention-days: 30
+          retention-days: 14
 
       - name: Keep the AAB as a run artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.aab }}
           path: ${{ steps.apk.outputs.aab }}
-          retention-days: 30
+          retention-days: 14
+
+      - name: Publish APK and AAB to a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="mobile-${{ inputs.version_name }}-${{ steps.version.outputs.code }}"
+          title="Mobile ${{ inputs.version_name }} (${{ steps.version.outputs.code }})"
+          apk="${{ steps.apk.outputs.path }}"
+          aab="${{ steps.apk.outputs.aab }}"
+          body="Signed Android APK (RuStore) and AAB (Google Play) for ${{ inputs.version_name }} / versionCode ${{ steps.version.outputs.code }}."
+          if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" "$aab" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$tag" "$apk" "$aab" \
+              --repo "${{ github.repository }}" \
+              --title "$title" \
+              --notes "$body" \
+              --latest=false
+          fi
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$tag"
 
       - name: Upload to RuStore
         if: inputs.publish != 'artifact-only'
