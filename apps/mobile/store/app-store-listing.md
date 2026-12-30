@@ -120,7 +120,10 @@ Notes (paste; ≤ 4000 bytes):
 > bank transfer or on a bank's page (guideline 3.1.3(e)). Nothing digital is sold.
 >
 > ACCOUNT DELETION. Profile > Settings > Delete account. To try it, please use the
-> second account: [login and password of the second demo buyer].
+> second account: [login and password of the second demo buyer]. An applicant who
+> is not approved yet, or was rejected, can delete everything too: the button
+> "Cancel registration" is on the screen shown after registering, and in the
+> message shown when they try to sign in.
 >
 > CHAT connects a buyer with the store's managers only. Buyers cannot see or
 > message each other.

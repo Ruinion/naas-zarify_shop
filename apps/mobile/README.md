@@ -92,7 +92,9 @@ described step by step in `docs/plans/2026-10-12-rustore-release.md`:
 ## Release builds (App Store)
 
 `.github/workflows/mobile-release-ios.yml` builds the signed IPA on a macOS
-runner and can upload it to TestFlight. Setup, blockers and the device checklist
+runner and can upload it to TestFlight; the signing certificate is made for each
+run and revoked after it (`.github/scripts/app-store/`), with the key of the Apple
+account shared with `zarify-food`. Setup, blockers and the device checklist
 are in `docs/plans/2026-12-30-app-store-release.md`; store texts, review notes
 and privacy answers in `store/app-store-listing.md`.
 

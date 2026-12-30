@@ -42,7 +42,7 @@ Naas-Zarify — оптовый магазин одежды, обуви и акс
 • Чат с менеджером прямо в приложении.
 • Интерфейс на русском, английском, турецком и персидском языках.
 
-Покупателем может стать индивидуальный предприниматель или организация: при регистрации реквизиты подтягиваются из государственных реестров по ИНН (Россия) или УНП (Беларусь).
+Как начать: выберите страну и тип учётной записи, заполните данные и сфотографируйте свой магазин. Реквизиты компании подтягиваются из государственных реестров по ИНН (Россия) или УНП (Беларусь). Менеджер проверит заявку, после чего откроются каталог и цены.
 
 Вопросы и помощь: zashrafi@bk.ru, сайт https://naas-zarify.shop.
 
@@ -60,7 +60,7 @@ What the app does:
 • Chat with your manager inside the app.
 • Interface in Russian, English, Turkish and Persian.
 
-Buyers are businesses: at sign-up the company details are pulled from the state registers by tax number (INN for Russia, UNP for Belarus).
+Getting started: choose your country and account type, fill in your details and photograph your shop. Company details are pulled from the state registers by tax number (INN for Russia, UNP for Belarus). A manager reviews the application, and then the catalog and prices open.
 
 Help: zashrafi@bk.ru, https://naas-zarify.shop.
 
@@ -80,32 +80,35 @@ Save them to `apps/mobile/store/screenshots/` (not committed yet).
 
 Rejection of 2026-10 (п. 5.1: policy missing / not in Russian / no data
 categories, purposes, terms) was answered by putting the policy inside the app
-before sign-in and rewriting it per purpose. The RuStore publisher (ИП Куликов,
-ИНН 770771074343) is not the operator (ИП Ашрафи, ИНН 772433267315); the
-documents name both (policy п. 1.2.1, terms п. 1.1). Paste:
+before sign-in and rewriting it per purpose. The documents name only the operator
+(ИП Ашрафи): the former developer was removed on 2026-12-30. **If the app still
+sits in his RuStore account, transfer it to the operator's before the next
+submission**, or the publisher and the policy will not match. Paste, with the
+login of an approved demo buyer (in the Console only, never in this file):
 
 > Политика конфиденциальности доступна в приложении без входа: на экране входа
 > ссылка «Политика конфиденциальности» (также «Профиль» → «Правовая
 > информация»), и на сайте https://naas-zarify.shop/privacy. В разделе 4
 > политики для каждой цели указаны категории данных, основания и сроки
 > обработки. Оператор персональных данных — ИП Ашрафи Ахмад Зариф
-> (ИНН 772433267315); приложение публикует разработчик ИП Куликов А. В.
-> (ИНН 770771074343) по поручению оператора (п. 1.2.1 политики).
-> Регистрация доступна только ИП и организациям. Для проверки: «Регистрация» →
-> «Россия» → ИНН 770771074343 → «Найти», затем любой e-mail, телефон и пароль.
+> (ИНН 772433267315). Каталог и цены открываются после того, как менеджер
+> одобрит регистрацию, поэтому для проверки используйте готовую учётную запись:
+> [e-mail и пароль демо-покупателя]. Неодобренную регистрацию можно отменить в
+> приложении: кнопка «Отменить регистрацию» после отправки заявки и при входе.
 
 ## Data safety section (answers)
 
 | Question | Answer |
 |---|---|
 | Does the app collect or share user data? | Yes, collects; does not share for advertising. |
-| Personal data | Email, phone, name if given in the profile, company details (name, tax numbers, address; a sole proprietor's name). Purpose: account, orders under the agency agreement, legal obligations. Buyers are businesses only. |
+| Personal data | Email, phone, name (required for personal accounts), company details (name, tax numbers, address; a sole proprietor's name). Purpose: account, orders under the agency agreement, legal obligations. |
+| Photos | 2–5 photos of the shop at registration (a manager reviews the application by them) and an optional profile picture. Not shared. **Google Play's Data safety form needs the same answer.** |
 | Delivery addresses, map point | Purpose: order delivery. |
 | Orders, payments | Order history and bank-transfer details; no card data. |
 | Messages | Chat with the manager. |
 | Device / IDs | IP address and browser/device type (User-Agent) in rate-limit counters and server logs. No push token is sent to the server yet. |
 | Encrypted in transit | Yes (HTTPS). |
-| Deletion | In the app (Profile → Settings → Удаление аккаунта) and on the web at https://naas-zarify.shop/account/delete (also the page to give stores as the "account deletion URL"), or on request to the privacy contact (policy §9). Completed orders and a business's requisites on them are kept for accounting. |
+| Deletion | In the app (Profile → Settings → Удаление аккаунта) and on the web at https://naas-zarify.shop/account/delete (also the page to give stores as the "account deletion URL"); a buyer who is not approved cancels the registration on the waiting screen or after a refused sign-in; or on request to the privacy contact (policy §9). Completed orders and a business's requisites on them are kept for accounting. |
 | Third parties | Hosting (Selectel, RU), DaData (addresses, company registers), Yandex Maps (map pin on the website), Belarus MNS register (UNP only), carriers (delivery), banks (payments). |
 | Ads SDKs / analytics SDKs | None. |
 | In-app purchases | None (orders are paid by bank transfer outside the app). |

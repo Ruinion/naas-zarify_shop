@@ -6,80 +6,65 @@ name: Mobile release (iOS, TestFlight)
 # store card and "Submit for Review" are done by hand in App Store Connect:
 # docs/plans/2026-12-30-app-store-release.md.
 #
-# Secrets (GitHub environment `production`):
-#   IOS_DIST_CERT_P12_BASE64   "Apple Distribution" certificate + key, .p12
-#   IOS_DIST_CERT_PASSWORD     password of that .p12
-#   IOS_PROFILE_BASE64         App Store provisioning profile of com.zarify.shop
-#   ASC_KEY_ID, ASC_ISSUER_ID  App Store Connect API key (role App Manager)
-#   ASC_PRIVATE_KEY            contents of its AuthKey_<id>.p8
-# Variables: API_HOST. The ASC_* secrets are read only by the upload.
+# The signing certificate and the profile are made for each run with Apple's
+# API and revoked at its end (.github/scripts/app-store), so no signing files
+# are kept. Apps in the store and uploaded builds are not affected.
+#
+# Secrets (GitHub environment `production`), the same key and the same names as
+# in the zarify-food repository, whose Apple account this app uses:
+#   APP_STORE_KEY_ID, APP_STORE_ISSUER_ID   a team key with the role Admin
+#   APP_STORE_KEY                           the text of its AuthKey_<id>.p8
+# Variables: API_HOST.
 
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: 'What to do'
+        type: choice
+        options:
+          - check-only
+          - artifact-only
+          - testflight
+        default: check-only
       version_name:
-        description: 'Version shown to buyers, e.g. 1.6.1 (the same as on Android)'
-        required: true
+        description: 'Version shown to buyers, e.g. 1.6.1 (the same as on Android); not needed for check-only'
+        required: false
+        default: ''
       build_number:
         description: 'iOS build number; leave empty for the run number (must grow with every upload)'
         required: false
         default: ''
-      upload:
-        description: 'After the build'
-        type: choice
-        options:
-          - artifact-only
-          - testflight
-        default: artifact-only
 
 concurrency: mobile-release-ios
 
 permissions:
   contents: read
 
-jobs:
-  ios:
-    name: Signed IPA
-    # App Store Connect takes only Xcode 26+ builds (iOS 26 SDK, since
-    # 2026-04-28); Expo SDK 56 needs Xcode 26.4+.
-    runs-on: macos-26
-    environment: production
-    timeout-minutes: 90
+env:
+  BUNDLE_ID: com.zarify.shop
+  APP_VERSION: ${{ inputs.version_name }}
+  IOS_BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
 
-    env:
-      # Inlined into the JS bundle by the "Bundle React Native code" build phase.
-      EXPO_PUBLIC_API_URL: https://${{ vars.API_HOST }}
-      APP_VERSION: ${{ inputs.version_name }}
-      IOS_BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
-      BUNDLE_ID: com.zarify.shop
-      CI: 1
+jobs:
+  # Fails in a minute on Linux instead of after a half-hour macOS build.
+  check:
+    name: Ready for Apple
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Check the inputs, the secrets and Xcode
+      - name: Check the inputs
+        if: inputs.action != 'check-only'
         env:
-          UPLOAD: ${{ inputs.upload }}
-          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
-          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           API_HOST: ${{ vars.API_HOST }}
         run: |
-          # Fail in seconds, not after a half-hour build on a paid macOS runner.
-          required="API_HOST IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD IOS_PROFILE_BASE64"
-          if [ "$UPLOAD" = "testflight" ]; then
-            required="$required ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY"
-          fi
-          missing=""
-          for name in $required; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "Not set in the production environment:$missing" >&2
+          if [ -z "$API_HOST" ]; then
+            echo "The variable API_HOST is not set in the production environment" >&2
             exit 1
           fi
           if ! [[ "$APP_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
@@ -90,6 +75,44 @@ jobs:
             echo "build_number must be a positive integer, got '$IOS_BUILD_NUMBER'" >&2
             exit 1
           fi
+          echo "version $APP_VERSION, build $IOS_BUILD_NUMBER"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Check the key, the bundle ID and the app's record
+        env:
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+        run: node .github/scripts/app-store/check.mjs ${{ inputs.action == 'testflight' && '--upload' || '' }}
+
+  ios:
+    name: Signed IPA
+    needs: check
+    if: inputs.action != 'check-only'
+    # App Store Connect takes only Xcode 26+ builds (iOS 26 SDK, since
+    # 2026-04-28); Expo SDK 56 needs Xcode 26.4+.
+    runs-on: macos-26
+    environment: production
+    timeout-minutes: 90
+    outputs:
+      certificate_id: ${{ steps.signing.outputs.certificate_id }}
+
+    env:
+      # Inlined into the JS bundle by the "Bundle React Native code" build phase.
+      EXPO_PUBLIC_API_URL: https://${{ vars.API_HOST }}
+      CI: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check Xcode
+        run: |
           xcode="$(xcodebuild -version | awk 'NR==1 {print $2}')"
           major="${xcode%%.*}"
           minor="$(echo "$xcode" | cut -s -d. -f2)"
@@ -98,7 +121,7 @@ jobs:
             ls -d /Applications/Xcode*.app >&2
             exit 1
           fi
-          echo "version $APP_VERSION, build $IOS_BUILD_NUMBER, Xcode $xcode"
+          echo "Xcode $xcode"
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
@@ -112,37 +135,40 @@ jobs:
       - name: Build shared-types
         run: npm run types:build
 
-      - name: Import the signing certificate
+      # From here on the account holds this run's certificate; the job `finish`
+      # revokes it, whatever happens in between.
+      - name: Make the signing certificate and the profile
+        id: signing
         env:
-          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+        run: node .github/scripts/app-store/signing.mjs "$RUNNER_TEMP/signing"
+
+      - name: Import the signing certificate
         run: |
+          signing="$RUNNER_TEMP/signing"
           keychain="$RUNNER_TEMP/release.keychain-db"
           keychain_password="$(openssl rand -hex 24)"
-          # A secret pasted with a trailing newline (or CRLF) must still decode.
-          printf '%s' "$IOS_DIST_CERT_P12_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/dist.p12"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$RUNNER_TEMP/dist.p12" -k "$keychain" -P "$IOS_DIST_CERT_PASSWORD" \
+          security import "$signing/distribution.p12" -k "$keychain" -P "$(cat "$signing/p12-password")" \
             -T /usr/bin/codesign -T /usr/bin/security
-          rm "$RUNNER_TEMP/dist.p12"
+          rm "$signing/distribution.p12" "$signing/p12-password" "$signing/key.pem"
           # Lets codesign use the key without a password dialog.
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
           security find-identity -v -p codesigning "$keychain" | tee "$RUNNER_TEMP/identities.txt"
           grep -q 'Apple Distribution' "$RUNNER_TEMP/identities.txt" || {
-            echo "The .p12 holds no valid 'Apple Distribution' certificate with its private key" >&2
+            echo "The keychain holds no valid 'Apple Distribution' certificate with its private key" >&2
             exit 1
           }
 
       - name: Install the provisioning profile
-        env:
-          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
         run: |
-          profile="$RUNNER_TEMP/app-store.mobileprovision"
+          profile="$RUNNER_TEMP/signing/app-store.mobileprovision"
           plist="$RUNNER_TEMP/app-store.plist"
-          printf '%s' "$IOS_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode > "$profile"
           security cms -D -i "$profile" -o "$plist"
           read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2> /dev/null; }
           name="$(read_key Name)"
@@ -155,12 +181,12 @@ jobs:
             exit 1
           fi
           if read_key ProvisionedDevices > /dev/null; then
-            echo "This is a development or ad hoc profile; create one of type 'App Store Connect'" >&2
+            echo "This is a development or ad hoc profile, not one for the App Store" >&2
             exit 1
           fi
           # expo-notifications adds the push entitlement; the App ID must allow it.
           if [ "$(read_key Entitlements:aps-environment)" != "production" ]; then
-            echo "The App ID has no Push Notifications capability: enable it and regenerate the profile" >&2
+            echo "The profile has no Push Notifications: check.mjs should have enabled them for the bundle ID" >&2
             exit 1
           fi
           # Xcode 16+ reads the first folder, older tools the second.
@@ -264,22 +290,58 @@ jobs:
           retention-days: 14
 
       - name: Upload to App Store Connect (TestFlight)
-        if: inputs.upload == 'testflight'
+        if: inputs.action == 'testflight'
         env:
           IPA: ${{ steps.ipa.outputs.path }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
         run: |
+          # A value pasted with a trailing newline must still work.
+          key_id="$(printf '%s' "$APP_STORE_KEY_ID" | tr -d '[:space:]')"
+          issuer_id="$(printf '%s' "$APP_STORE_ISSUER_ID" | tr -d '[:space:]')"
           # altool looks the key up by id in this folder.
           keys="$HOME/.appstoreconnect/private_keys"
           mkdir -p "$keys"
-          (umask 077 && printf '%s\n' "$ASC_PRIVATE_KEY" > "$keys/AuthKey_$ASC_KEY_ID.p8")
-          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Uploaded. Processing takes a while; the build then appears in App Store Connect → TestFlight."
+          (umask 077 && printf '%s\n' "$APP_STORE_KEY" > "$keys/AuthKey_$key_id.p8")
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$key_id" --apiIssuer "$issuer_id"
 
       - name: Remove the signing material
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2> /dev/null || true
-          rm -rf "$HOME/.appstoreconnect/private_keys" "$RUNNER_TEMP/app-store.mobileprovision"
+          rm -rf "$HOME/.appstoreconnect/private_keys" "$RUNNER_TEMP/signing"
+
+  # On Linux: Apple may need a while to answer, and macOS minutes cost far more.
+  finish:
+    name: Apple's answer, then revoke the certificate
+    needs: ios
+    if: always() && needs.ios.outputs.certificate_id != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+
+    env:
+      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+      APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Wait until Apple has processed the build
+        if: inputs.action == 'testflight' && needs.ios.result == 'success'
+        run: node .github/scripts/app-store/processed.mjs "$APP_VERSION" "$IOS_BUILD_NUMBER"
+
+      - name: Revoke this run's certificate
+        if: always()
+        env:
+          CERTIFICATE_ID: ${{ needs.ios.outputs.certificate_id }}
+        run: node .github/scripts/app-store/revoke.mjs "$CERTIFICATE_ID"
