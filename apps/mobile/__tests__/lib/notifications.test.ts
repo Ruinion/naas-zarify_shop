@@ -112,12 +112,14 @@ describe('registerForPushNotificationsAsync', () => {
     expect(requestPermissionsMock).not.toHaveBeenCalled();
   });
 
-  it('returns null when no EAS projectId is configured', async () => {
+  it('returns null without asking for permission when no EAS projectId is configured', async () => {
     setProjectId(undefined);
 
     const token = await registerForPushNotificationsAsync();
 
     expect(token).toBeNull();
+    expect(getPermissionsMock).not.toHaveBeenCalled();
+    expect(requestPermissionsMock).not.toHaveBeenCalled();
     expect(getTokenMock).not.toHaveBeenCalled();
   });
 

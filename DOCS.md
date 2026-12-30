@@ -379,7 +379,7 @@ Zarify Shop is a **wholesale B2B online store** (single-vendor) serving buyers i
 | 17 | 17–18 | Mobile: product reviews, StarPicker | Done |
 | 18 | 18–19 | Mobile: ErrorBoundary, OfflineBanner, retry interceptor | Done |
 | **19** | **19–20** | **Yandex Cloud infra, CI/CD, staging deploy** | Next |
-| 20 | 20–21 | App Store + Play Store submission, TestFlight | Planned |
+| 20 | 20–21 | App Store + Play Store submission, TestFlight | Google Play live; App Store in preparation (`docs/plans/2026-12-30-app-store-release.md`) |
 | 21 | 21–22 | QA pass, Sentry, performance tuning | Planned |
 | 22 | 22–24 | Production launch, monitoring, hypercare | Planned |
 

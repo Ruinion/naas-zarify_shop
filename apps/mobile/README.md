@@ -89,6 +89,22 @@ described step by step in `docs/plans/2026-10-12-rustore-release.md`:
 - `scripts/rustore-publish.mjs` uploads an APK through the RuStore public
   API (updates only; the first version is uploaded in the Console).
 
+## Release builds (App Store)
+
+`.github/workflows/mobile-release-ios.yml` builds the signed IPA on a macOS
+runner and can upload it to TestFlight. Setup, blockers and the device checklist
+are in `docs/plans/2026-12-30-app-store-release.md`; store texts, review notes
+and privacy answers in `store/app-store-listing.md`.
+
+- `IOS_BUILD_NUMBER` sets the build number; `plugins/withIosReleaseSigning.js`
+  signs when `IOS_TEAM_ID` and `IOS_PROFILE_NAME` are set, otherwise the
+  generated project keeps Xcode's automatic signing.
+- Permission prompts live in `ios-locales/<lang>.json`. A new permission needs a
+  text in every file; `__tests__/config/ios-config.test.ts` checks them.
+- `npx expo prebuild --platform ios --no-install` works on Linux and macOS and is
+  enough to inspect `Info.plist`. It also rewrites two scripts in
+  `package.json`: do not commit that.
+
 Still open:
 
 1. **Push-token binding endpoint** — the backend has no route to bind an Expo

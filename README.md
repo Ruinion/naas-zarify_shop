@@ -131,7 +131,7 @@ make clean        # Remove containers + volumes
 | 17 | 17-18 | Mobile: product reviews — submit form, review cards, StarPicker | ✅ Done |
 | 18 | 18-19 | Mobile: ErrorBoundary, OfflineBanner, API retry interceptor | ✅ Done |
 | **19** | **19-20** | **Yandex Cloud infra, CI/CD pipeline, staging deploy** | 🔜 Next |
-| 20 | 20-21 | iOS App Store + Google Play submission, TestFlight beta | ⬜ |
+| 20 | 20-21 | iOS App Store + Google Play submission, TestFlight beta | Google Play ✅, App Store 🔜 ([plan](docs/plans/2026-12-30-app-store-release.md)) |
 | 21 | 21-22 | QA pass, crash analytics (Sentry), performance tuning | ⬜ |
 | 22 | 22-24 | Production launch, monitoring runbook, hypercare | ⬜ |
 

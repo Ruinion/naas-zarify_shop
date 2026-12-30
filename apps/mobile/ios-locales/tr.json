@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Naas-Zarify, kayıt sırasında mağazanızı fotoğraflamak için kamerayı kullanır; yönetici hesabınızı bu fotoğraflarla onaylar.",
+    "NSPhotoLibraryUsageDescription": "Naas-Zarify, seçtiğiniz fotoğrafı profil resminiz olarak kullanır.",
+    "NSFaceIDUsageDescription": "Naas-Zarify, şifrenizi yazmadan giriş yapabilmeniz için Face ID kullanır."
+  }
+}
