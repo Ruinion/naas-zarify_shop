@@ -1,9 +1,10 @@
 import '../helpers/disable-expo-lazy-fetch';
-import { AxiosError, AxiosHeaders } from 'axios';
+import axios, { AxiosError, AxiosHeaders } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import i18n from 'i18next';
 import api, {
   authApi,
+  cancelRegistrationFailure,
   changePasswordFailure,
   deleteAccountFailure,
   productsApi,
@@ -242,6 +243,39 @@ describe('authApi', () => {
     const error = await authApi.deleteAccount('Secret123').catch((e: unknown) => e);
 
     expect(deleteAccountFailure(error)).toEqual({ problem: 'activeOrders', orders: ['ZS-4'] });
+  });
+
+  it('cancelRegistration posts the credentials to /auth/cancel-registration', async () => {
+    await authApi.cancelRegistration({ email: 'shop@example.com', password: 'Secret123' });
+
+    expect(calls[0]).toMatchObject({ method: 'post', url: '/auth/cancel-registration' });
+    expect(calls[0].data).toEqual({ email: 'shop@example.com', password: 'Secret123' });
+  });
+
+  it('cancelRegistrationFailure reads why the API refused to cancel', async () => {
+    rejectWith(400, { statusCode: 400, code: 'CANCEL_NOT_ALLOWED', message: 'Already approved' });
+
+    const error = await authApi.cancelRegistration({ email: 'a@b.c', password: 'x' }).catch((e: unknown) => e);
+
+    expect(cancelRegistrationFailure(error)).toEqual({ problem: 'alreadyApproved', orders: [] });
+    expect(cancelRegistrationFailure(new Error('bug')).problem).toBe('unknown');
+  });
+
+  // The 401 says the password is wrong. Taking it for an expired session logged
+  // the buyer out and reset the screen they were typing in.
+  it.each([
+    ['login', () => authApi.login({ email: 'a@b.c', password: 'nope' })],
+    ['resubmit', () => authApi.resubmit({ email: 'a@b.c', password: 'nope', shopPhotoUrls: [] })],
+    ['cancelRegistration', () => authApi.cancelRegistration({ email: 'a@b.c', password: 'nope' })],
+  ])('a wrong password in %s neither refreshes the session nor ends it', async (_name, call) => {
+    const refresh = jest.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    rejectWith(401, { statusCode: 401, message: 'Invalid email or password' });
+
+    await expect(call()).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    refresh.mockRestore();
   });
 
   it('changePassword sends only the three fields even if handed more', async () => {

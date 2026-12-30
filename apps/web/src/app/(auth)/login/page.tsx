@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { REGISTRATION_ERRORS } from '@zarify/shared-types';
+import { REGISTRATION_ERRORS, canCancelRegistration, type CancelRegistrationDto } from '@zarify/shared-types';
 import { useAuthStore } from '@/store/auth';
 import { apiErrorInfo } from '@/lib/api';
 import { Button } from '@zarify/ui';
@@ -11,6 +11,7 @@ import { Input } from '@zarify/ui';
 import { Label } from '@zarify/ui';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@zarify/ui';
 import { useI18n } from '@/lib/i18n';
+import { CancelRegistration } from '@/components/auth/CancelRegistration';
 import { IonIcon } from '@/components/shell/IonIcon';
 import { StackHeader } from '@/components/shell/StackHeader';
 
@@ -33,22 +34,25 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [showResubmitLink, setShowResubmitLink] = useState(false);
+  // The credentials of a login refused only because the buyer is not approved:
+  // the fields may change afterwards, what gets cancelled may not.
+  const [cancellable, setCancellable] = useState<(CancelRegistrationDto & { rejected: boolean }) | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setShowResubmitLink(false);
+    setCancellable(null);
     try {
       await login(email, password);
       router.push(returnTo);
     } catch (err) {
       const code = apiErrorInfo(err).code ?? '';
       const known = REGISTRATION_ERRORS[code];
-      if (code === 'REGISTRATION_RESUBMIT') {
-        setError(t('auth.registrationResubmit'));
-        setShowResubmitLink(true);
-        return;
+      if (canCancelRegistration(code)) {
+        setCancellable({ email: email.trim(), password, rejected: code === 'REGISTRATION_REJECTED' });
       }
+      setShowResubmitLink(code === 'REGISTRATION_RESUBMIT');
       if (known?.field === 'account') {
         setError(t(`auth.${known.textKey}`));
         return;
@@ -70,6 +74,20 @@ function LoginForm() {
               >
                 {t('auth.resubmitSubmit')}
               </Link>
+            ) : null}
+            {cancellable ? (
+              <div>
+                <CancelRegistration
+                  credentials={{ email: cancellable.email, password: cancellable.password }}
+                  rejected={cancellable.rejected}
+                  onCancelled={() => {
+                    setCancellable(null);
+                    setError('');
+                    setShowResubmitLink(false);
+                    setPassword('');
+                  }}
+                />
+              </div>
             ) : null}
           </div>
         )}

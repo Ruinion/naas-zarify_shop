@@ -177,6 +177,7 @@ export default function DeleteAccountPage() {
           >
             {t('deleteAccount.signIn')}
           </Link>
+          <p className="t-body text-sm leading-5 text-cream-dim">{t('deleteAccount.pendingHint')}</p>
           <p className="t-body text-sm leading-5 text-cream-dim">
             {t('deleteAccount.noAccess').split('{{email}}').map((part, i) =>
               i === 0 ? part : (

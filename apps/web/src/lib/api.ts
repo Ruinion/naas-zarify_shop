@@ -4,9 +4,13 @@ import {
   NO_EXCHANGE_RATE,
   accountDeletionFailure,
   changePasswordProblem,
+  checksCredentials,
+  registrationCancelFailure,
   type AccountDeletionFailure,
+  type CancelRegistrationDto,
   type ChangePasswordDto,
   type PasswordChangeProblem,
+  type RegistrationCancelFailure,
 } from '@zarify/shared-types';
 import { getContentLocale } from '@/lib/i18n';
 import type {
@@ -151,7 +155,7 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-    if (error.response?.status !== 401 || original?._retry) {
+    if (error.response?.status !== 401 || original?._retry || checksCredentials(original?.url)) {
       return Promise.reject(error);
     }
 
@@ -227,6 +231,10 @@ export const authApi = {
     const res = await api.post<RegisterPendingResponse>('/auth/resubmit', dto);
     return res.data;
   },
+  /** Withdraws a registration that is not approved and deletes the account (no session needed). */
+  cancelRegistration: async (dto: CancelRegistrationDto): Promise<void> => {
+    await api.post('/auth/cancel-registration', dto);
+  },
   me: async (): Promise<UserProfile> => {
     const res = await api.get<UserProfile>('/profile');
     return res.data;
@@ -269,6 +277,12 @@ export function changePasswordFailure(err: unknown): PasswordChangeProblem {
 export function deleteAccountFailure(err: unknown): AccountDeletionFailure {
   if (!axios.isAxiosError(err)) return { problem: 'unknown', orders: [] };
   return accountDeletionFailure(err.response?.status, err.response?.data);
+}
+
+/** Why POST /auth/cancel-registration was refused. */
+export function cancelRegistrationFailure(err: unknown): RegistrationCancelFailure {
+  if (!axios.isAxiosError(err)) return { problem: 'unknown', orders: [] };
+  return registrationCancelFailure(err.response?.status, err.response?.data);
 }
 
 /** State company registers (business sign-up). */

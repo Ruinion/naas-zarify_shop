@@ -33,6 +33,7 @@ import { StorageService } from '../storage/storage.service';
 import { rateLimitClientKey } from '../../common/http/client-key';
 import { RegisterDto, LoginDto, ChangePasswordDto, ResetPasswordDto, ResubmitRegistrationDto } from './dto';
 import { AccountType } from './dto/register.dto';
+import { LOGIN_RATE_LIMIT, loginRateLimitKey } from './login-rate-limit';
 import { SHOP_PHOTOS_PENDING_FOLDER } from './shop-photos-pending';
 
 export interface TokenPair {
@@ -89,7 +90,6 @@ interface JwtPayload {
 }
 
 const BCRYPT_ROUNDS = 12;
-const LOGIN_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 300 }; // 5 attempts per 5 min
 const REGISTER_RATE_LIMIT = { maxAttempts: 10, windowSeconds: 60 * 60 }; // per client address (IPv6: /64)
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 const EMAIL_TOKEN_TTL = 60 * 60; // 1 hour
@@ -390,9 +390,8 @@ export class AuthService {
     const email = dto.email.toLowerCase();
 
     // Rate limiting
-    const rateLimitKey = `rate:login:${email}`;
     const rateLimit = await this.redis.checkRateLimit(
-      rateLimitKey,
+      loginRateLimitKey(email),
       LOGIN_RATE_LIMIT.maxAttempts,
       LOGIN_RATE_LIMIT.windowSeconds,
     );

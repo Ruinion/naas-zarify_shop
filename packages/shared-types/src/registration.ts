@@ -422,7 +422,9 @@ export type RegistrationErrorCode =
   /** Login blocked: staff asked the buyer to resubmit (photos / data). */
   | 'REGISTRATION_RESUBMIT'
   /** Resubmit endpoint called when status is not RESUBMIT_REQUIRED. */
-  | 'RESUBMIT_NOT_ALLOWED';
+  | 'RESUBMIT_NOT_ALLOWED'
+  /** Cancel endpoint called for an approved account: that one is deleted after signing in. */
+  | 'CANCEL_NOT_ALLOWED';
 
 /** Buyer account moderation after sign-up. Staff skip the login gate by role. */
 export type RegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESUBMIT_REQUIRED';
@@ -453,4 +455,5 @@ export const REGISTRATION_ERRORS: Readonly<Record<string, { field: RegistrationE
   REGISTRATION_REJECTED: { field: 'account', textKey: 'registrationRejected' },
   REGISTRATION_RESUBMIT: { field: 'account', textKey: 'registrationResubmit' },
   RESUBMIT_NOT_ALLOWED: { field: 'account', textKey: 'resubmitNotAllowed' },
+  CANCEL_NOT_ALLOWED: { field: 'account', textKey: 'cancelNotAllowed' },
 };

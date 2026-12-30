@@ -246,6 +246,25 @@ http.createServer(async (req, res) => {
     }
     return send(res, 200, { deleted: true, ordersKept: 0 });
   }
+  // Buyers who are not approved: the email picks the state, 'wrong-pass' a wrong
+  // password, and 'approved-meanwhile@' one approved after the refused login.
+  if (p === '/auth/login' && req.method === 'POST') {
+    const refusals = {
+      'pending@example.com': 'REGISTRATION_PENDING',
+      'approved-meanwhile@example.com': 'REGISTRATION_PENDING',
+      'rejected@example.com': 'REGISTRATION_REJECTED',
+      'resubmit@example.com': 'REGISTRATION_RESUBMIT',
+    };
+    const code = body.password === 'wrong-pass' ? undefined : refusals[body.email];
+    if (code) return send(res, 403, { statusCode: 403, code, message: 'Not approved' });
+    return send(res, 401, { statusCode: 401, message: 'Invalid email or password' });
+  }
+  if (p === '/auth/cancel-registration' && req.method === 'POST') {
+    if (body.email === 'approved-meanwhile@example.com') {
+      return send(res, 400, { statusCode: 400, code: 'CANCEL_NOT_ALLOWED', message: 'Already approved' });
+    }
+    return send(res, 200, { status: 'CANCELLED' });
+  }
   if (p === '/categories') return send(res, 200, categories);
   if (p === '/contacts') {
     return send(res, 200, {

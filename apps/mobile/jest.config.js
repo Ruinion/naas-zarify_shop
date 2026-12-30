@@ -6,6 +6,10 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
     // Shared contract from source, as metro.config.js bundles it.
     '^@zarify/shared-types$': '<rootDir>/../../packages/shared-types/src/index.ts',
+    // The app's own React: the renderer at the monorepo root needs exactly this
+    // version, while the root's own copy (for the websites) is newer.
+    '^react$': '<rootDir>/node_modules/react',
+    '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     // Use the official in-memory AsyncStorage mock
     '^@react-native-async-storage/async-storage$':
       '@react-native-async-storage/async-storage/jest/async-storage-mock',

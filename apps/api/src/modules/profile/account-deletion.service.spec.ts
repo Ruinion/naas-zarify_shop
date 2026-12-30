@@ -18,11 +18,18 @@ interface OrderRow {
   payments: Array<{ id: string }>;
 }
 
+/** A shop photo from sign-up: its address, and whose account shows it. */
+interface PhotoRow {
+  userId: string;
+  url: string;
+}
+
 describe('AccountDeletionService — a buyer deletes their own account', () => {
   const PASSWORD = 'Secret123';
   let passwordHash: string;
   let users: Record<string, Row>;
   let orders: OrderRow[];
+  let photos: PhotoRow[];
   let prisma: {
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
@@ -33,6 +40,7 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
     cartItem: { deleteMany: jest.Mock };
     refreshToken: { deleteMany: jest.Mock };
     address: { deleteMany: jest.Mock };
+    shopPhoto: { deleteMany: jest.Mock; findMany: jest.Mock; count: jest.Mock };
   };
   let redis: { checkRateLimit: jest.Mock; deleteAllRefreshTokens: jest.Mock; revokeAccessTokens: jest.Mock };
   let storage: { deleteFile: jest.Mock; keyFromUrl: jest.Mock };
@@ -73,6 +81,7 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
   beforeEach(() => {
     users = {};
     orders = [];
+    photos = [];
     const deleteMany = () => jest.fn().mockResolvedValue({ count: 0 });
     prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
@@ -81,7 +90,9 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
         users[id] ? [{ deleted_at: users[id].deletedAt ?? null }] : [],
       ),
       user: {
-        findUnique: jest.fn(async ({ where }) => users[where.id] ?? null),
+        findUnique: jest.fn(async ({ where }) =>
+          where.id ? (users[where.id] ?? null) : (Object.values(users).find((u) => u.email === where.email) ?? null),
+        ),
         update: jest.fn(async ({ where, data }) => ({ ...users[where.id], ...data })),
         delete: jest.fn(async ({ where }) => users[where.id]),
       },
@@ -93,6 +104,13 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
       cartItem: { deleteMany: deleteMany() },
       refreshToken: { deleteMany: deleteMany() },
       address: { deleteMany: deleteMany() },
+      shopPhoto: {
+        findMany: jest.fn(async ({ where }) => photos.filter((p) => p.userId === where.userId)),
+        deleteMany: jest.fn(async ({ where }) => {
+          photos = photos.filter((p) => p.userId !== where.userId);
+        }),
+        count: jest.fn(async ({ where }) => photos.filter((p) => p.url.includes(where.url.contains)).length),
+      },
     };
     redis = {
       checkRateLimit: jest.fn().mockResolvedValue({ allowed: true, remaining: 4, retryAfter: 0 }),
@@ -173,6 +191,7 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
     expect(data).toEqual(
       expect.objectContaining({
         email: 'deleted-b1@deleted.invalid',
+        registrationNote: null,
         fullName: null,
         firstName: null,
         lastName: null,
@@ -298,5 +317,151 @@ describe('AccountDeletionService — a buyer deletes their own account', () => {
 
     await expect(service.deleteOwnAccount('b1', PASSWORD)).resolves.toEqual({ deleted: true, ordersKept: 0 });
     expect(sessions.endSessions).toHaveBeenCalledWith('b1');
+  });
+
+  describe('shop photos from sign-up', () => {
+    const PHOTO = 'https://cdn.example/shop-photos/pending/1f0c-a.webp';
+    const deletedFiles = () => storage.deleteFile.mock.calls.map(([key]) => key);
+
+    test('go with the account, rows and files', async () => {
+      users.b1 = buyer('b1');
+      photos = [
+        { userId: 'b1', url: PHOTO },
+        { userId: 'b1', url: 'https://cdn.example/shop-photos/pending/1f0c-b.webp' },
+      ];
+
+      await service.deleteOwnAccount('b1', PASSWORD);
+
+      expect(prisma.shopPhoto.deleteMany).toHaveBeenCalledWith({ where: { userId: 'b1' } });
+      expect(deletedFiles()).toEqual(['shop-photos/pending/1f0c-a.webp', 'shop-photos/pending/1f0c-b.webp']);
+    });
+
+    test('go too when past orders keep the record', async () => {
+      users.b1 = buyer('b1');
+      orders = [order('b1', 'ZS-1')];
+      photos = [{ userId: 'b1', url: PHOTO }];
+
+      await service.deleteOwnAccount('b1', PASSWORD);
+
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+      expect(photos).toEqual([]);
+      expect(deletedFiles()).toEqual(['shop-photos/pending/1f0c-a.webp']);
+    });
+
+    // Sign-up stores whatever addresses the client sends: they must not become
+    // a way to delete somebody else's files.
+    test.each([
+      ['a product picture', 'https://cdn.example/products/p1.jpg'],
+      ['a path out of the sign-up folder', 'https://cdn.example/shop-photos/pending/../../products/p1.webp'],
+      ['a deeper path', 'https://cdn.example/shop-photos/pending/x/p1.webp'],
+      ['the folder itself', 'https://cdn.example/shop-photos/pending/'],
+      ['another site', 'https://evil.example/shop-photos/pending/1f0c-a.webp'],
+    ])('an address of %s deletes nothing', async (_what, url) => {
+      users.b1 = buyer('b1');
+      photos = [{ userId: 'b1', url }];
+
+      await service.deleteOwnAccount('b1', PASSWORD);
+
+      expect(prisma.user.delete).toHaveBeenCalled();
+      expect(storage.deleteFile).not.toHaveBeenCalled();
+    });
+
+    test("another buyer's photo stays, however its address is written", async () => {
+      users.b1 = buyer('b1');
+      photos = [
+        { userId: 'b2', url: PHOTO },
+        { userId: 'b1', url: `${PHOTO}?x=1` },
+      ];
+      storage.keyFromUrl.mockImplementation((url: string) => url.replace('https://cdn.example/', '').split('?')[0]);
+
+      await service.deleteOwnAccount('b1', PASSWORD);
+
+      expect(storage.deleteFile).not.toHaveBeenCalled();
+      expect(photos).toEqual([{ userId: 'b2', url: PHOTO }]);
+    });
+
+    test('a file that cannot be deleted does not undo the deletion', async () => {
+      users.b1 = buyer('b1');
+      photos = [{ userId: 'b1', url: PHOTO }];
+      storage.deleteFile.mockRejectedValue(new Error('S3 is down'));
+
+      await expect(service.deleteOwnAccount('b1', PASSWORD)).resolves.toEqual({ deleted: true, ordersKept: 0 });
+      expect(sessions.endSessions).toHaveBeenCalledWith('b1');
+    });
+  });
+
+  describe('cancelRegistration — an applicant who is not approved', () => {
+    const EMAIL = 'shop@example.com';
+    const applicant = (registrationStatus: string, extra: Row = {}): Row =>
+      buyer('a1', { email: EMAIL, isBlocked: false, registrationStatus, ...extra });
+
+    test.each(['PENDING', 'RESUBMIT_REQUIRED', 'REJECTED'])('%s: the account and its photos are deleted', async (status) => {
+      users.a1 = applicant(status);
+      photos = [{ userId: 'a1', url: 'https://cdn.example/shop-photos/pending/1f0c-a.webp' }];
+
+      await expect(service.cancelRegistration(' Shop@Example.com ', PASSWORD)).resolves.toEqual({ status: 'CANCELLED' });
+
+      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'a1' } });
+      expect(storage.deleteFile).toHaveBeenCalledWith('shop-photos/pending/1f0c-a.webp');
+    });
+
+    test('an approved account is not deleted without signing in', async () => {
+      users.a1 = applicant('APPROVED');
+
+      await refusedWith(service.cancelRegistration(EMAIL, PASSWORD), 400, 'CANCEL_NOT_ALLOWED');
+      nothingErased();
+    });
+
+    test('a blocked account is refused', async () => {
+      users.a1 = applicant('PENDING', { isBlocked: true });
+
+      await refusedWith(service.cancelRegistration(EMAIL, PASSWORD), 403);
+      nothingErased();
+    });
+
+    test('a wrong password, an unknown email, staff and a deleted account get the same answer', async () => {
+      users.a1 = applicant('PENDING');
+      const wrongPassword = await refusedWith(service.cancelRegistration(EMAIL, 'nope'), 401);
+      const unknownEmail = await refusedWith(service.cancelRegistration('nobody@example.com', PASSWORD), 401);
+      users.a1 = applicant('PENDING', { role: 'MANAGER' });
+      const staff = await refusedWith(service.cancelRegistration(EMAIL, PASSWORD), 401);
+      users.a1 = applicant('PENDING', { deletedAt: new Date() });
+      const deleted = await refusedWith(service.cancelRegistration(EMAIL, PASSWORD), 401);
+
+      expect(unknownEmail).toEqual(wrongPassword);
+      expect(staff).toEqual(wrongPassword);
+      expect(deleted).toEqual(wrongPassword);
+      nothingErased();
+    });
+
+    test('shares the login limit, so it gives no extra guesses at a password', async () => {
+      users.a1 = applicant('PENDING');
+      redis.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0, retryAfter: 60 });
+
+      await refusedWith(service.cancelRegistration('Shop@Example.com', PASSWORD), 429);
+
+      expect(redis.checkRateLimit).toHaveBeenCalledWith('rate:login:shop@example.com', 5, 300);
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      nothingErased();
+    });
+
+    test('is refused while the limit cannot be checked', async () => {
+      users.a1 = applicant('PENDING');
+      redis.checkRateLimit.mockRejectedValue(new Error('ECONNREFUSED'));
+
+      await expect(service.cancelRegistration(EMAIL, PASSWORD)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      nothingErased();
+    });
+
+    // Staff can send an approved buyer back to review, orders and all.
+    test('orders in progress refuse it here as well', async () => {
+      users.a1 = applicant('REJECTED');
+      orders = [order('a1', 'ZS-4', { status: 'SHIPPED' })];
+
+      const body = await refusedWith(service.cancelRegistration(EMAIL, PASSWORD), 409, 'ACTIVE_ORDERS');
+
+      expect(body.orders).toEqual(['ZS-4']);
+      nothingErased();
+    });
   });
 });

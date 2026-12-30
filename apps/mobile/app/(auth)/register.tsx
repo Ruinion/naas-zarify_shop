@@ -27,6 +27,7 @@ import {
 } from '@zarify/shared-types';
 import { authApi } from '@/lib/api';
 import { getApiErrorInfo, getUserErrorMessage } from '@/lib/errors';
+import { useCancelRegistration } from '@/lib/useCancelRegistration';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { toAsciiDigits } from '@/lib/formatters';
 import { currentAppLanguage } from '@/lib/language';
@@ -45,6 +46,8 @@ import type { CompanyLookupResponse, RegisterDto, SignupCountry } from '@/types'
 
 const HEADER_PADDING_BOTTOM = 32;
 const FORM_BOTTOM_PADDING = 24;
+
+const goToLogin = () => router.replace('/(auth)/login');
 
 function Field({ error, style, ...input }: TextInputProps & { error?: string }) {
   return (
@@ -82,6 +85,7 @@ export default function RegisterScreen() {
   const [lookup, setLookup] = useState<CompanyLookupResponse | null>(null);
   const [companyName, setCompanyName] = useState('');
   const [shopPhotoUris, setShopPhotoUris] = useState<string[]>([]);
+  const { cancelling, confirmCancel } = useCancelRegistration(goToLogin);
 
   useEffect(() => {
     if (!country) {
@@ -214,7 +218,11 @@ export default function RegisterScreen() {
         keyboardDismissMode="on-drag"
       >
         {submitted ? (
-          <PendingApprovalView onGoLogin={() => router.replace('/(auth)/login')} />
+          <PendingApprovalView
+            onGoLogin={goToLogin}
+            onCancel={() => confirmCancel({ email, password })}
+            cancelling={cancelling}
+          />
         ) : !country || !selected ? (
           <>
             <Text style={styles.stepDesc}>{t('auth.stepCountryDesc')}</Text>

@@ -3,9 +3,7 @@ import { formatInCurrency, formatMoney } from '@/lib/usePrice';
 import type { CurrencyRate } from '@/store/currency';
 
 // usePrice() is a thin zustand subscription around formatInCurrency(); the
-// pure function carries all the behaviour worth pinning down. (Rendering the
-// hook is not possible here: apps/mobile ships its own React copy, so the
-// root react-test-renderer and the hook would run on two React instances.)
+// pure function carries all the behaviour worth pinning down.
 
 const rub: CurrencyRate = { code: 'RUB', name: 'Российский рубль', rateToRub: 1, payable: true };
 const usd: CurrencyRate = { code: 'USD', name: 'US Dollar', rateToRub: 80, payable: true };

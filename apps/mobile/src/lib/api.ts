@@ -2,12 +2,16 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import {
   accountDeletionFailure,
   changePasswordProblem,
+  checksCredentials,
+  registrationCancelFailure,
   type AccountDeletionFailure,
+  type CancelRegistrationDto,
   type ChangePasswordDto,
   type ContactChannels,
   type HomeBanner,
   type PasswordChangeProblem,
   type RegisterPendingResponse,
+  type RegistrationCancelFailure,
   type RegistrationMetaResponse,
   type ResubmitRegistrationDto,
 } from '@zarify/shared-types';
@@ -61,7 +65,7 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status !== 401 || original?._retry) {
+    if (error.response?.status !== 401 || original?._retry || checksCredentials(original?.url)) {
       return Promise.reject(error);
     }
 
@@ -260,6 +264,10 @@ export const authApi = {
     const res = await api.post<RegisterPendingResponse>('/auth/resubmit', dto);
     return res.data;
   },
+  /** Withdraws a registration that is not approved and deletes the account (no session needed). */
+  cancelRegistration: async (dto: CancelRegistrationDto): Promise<void> => {
+    await api.post('/auth/cancel-registration', dto);
+  },
   logout: async (refreshToken: string): Promise<void> => {
     await api.post('/auth/logout', { refreshToken });
   },
@@ -313,6 +321,12 @@ export function changePasswordFailure(error: unknown): PasswordChangeProblem {
 export function deleteAccountFailure(error: unknown): AccountDeletionFailure {
   if (!axios.isAxiosError(error)) return { problem: 'unknown', orders: [] };
   return accountDeletionFailure(error.response?.status, error.response?.data);
+}
+
+/** Why POST /auth/cancel-registration was refused. */
+export function cancelRegistrationFailure(error: unknown): RegistrationCancelFailure {
+  if (!axios.isAxiosError(error)) return { problem: 'unknown', orders: [] };
+  return registrationCancelFailure(error.response?.status, error.response?.data);
 }
 
 // ─── Products / categories ───

@@ -197,6 +197,28 @@ export interface ResubmitRegistrationDto {
   shopPhotoUrls: string[];
 }
 
+/** Body of POST /auth/cancel-registration — the applicant has no session yet. */
+export interface CancelRegistrationDto {
+  email: string;
+  password: string;
+}
+
+/** Successful POST /auth/cancel-registration — the account no longer exists. */
+export interface RegistrationCancelledResponse {
+  status: 'CANCELLED';
+}
+
+/** Endpoints that take an email and a password instead of a session. */
+const CREDENTIAL_ENDPOINTS: readonly string[] = ['/auth/login', '/auth/resubmit', '/auth/cancel-registration'];
+
+/**
+ * True when a 401 from this request means "wrong email or password", not "the
+ * session has expired": the clients must show it, not refresh or log out.
+ */
+export function checksCredentials(url: string | undefined): boolean {
+  return url !== undefined && CREDENTIAL_ENDPOINTS.includes(url);
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;

@@ -9,21 +9,35 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { AccountType, OrderStatus, PaymentTxStatus, Prisma, Role } from '@prisma/client';
+import {
+  AccountType,
+  OrderStatus,
+  PaymentTxStatus,
+  Prisma,
+  RegistrationStatus,
+  Role,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
-import { ACCOUNT_DELETION_CODES, FINAL_ORDER_STATUSES } from '@zarify/shared-types';
+import {
+  ACCOUNT_DELETION_CODES,
+  FINAL_ORDER_STATUSES,
+  type RegistrationCancelledResponse,
+  type RegistrationErrorCode,
+} from '@zarify/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { StorageService } from '../storage/storage.service';
+import { LOGIN_RATE_LIMIT, loginRateLimitKey } from '../auth/login-rate-limit';
+import { isPendingShopPhotoKey } from '../auth/shop-photos-pending';
 import { CHAT_SESSIONS, type ChatSessions } from '../chat/chat-sessions';
 import { derivePaymentState } from '../payments/payment-state';
 
 // A wrong password is the only thing standing between a stolen session and a
 // deleted account: few tries, then a pause.
-const ATTEMPTS_PER_WINDOW = 5;
-const ATTEMPT_WINDOW_SECONDS = 15 * 60;
+const DELETE_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 15 * 60 };
 // The unusable password of an erased account: a random secret nobody holds.
 const PLACEHOLDER_BCRYPT_ROUNDS = 10;
 
@@ -35,7 +49,14 @@ export interface AccountDeleted {
   ordersKept: number;
 }
 
-/** A refusal the clients translate: the body carries `code` (ACCOUNT_DELETION_CODES). */
+/** The account to erase, as both entry points load it. */
+interface ErasableAccount {
+  id: string;
+  accountType: AccountType;
+  avatarUrl: string | null;
+}
+
+/** A refusal the clients translate: the body carries `code` (ACCOUNT_DELETION_CODES, REGISTRATION_ERRORS). */
 function refusal(status: HttpStatus, code: string, message: string, extra: Record<string, unknown> = {}) {
   const body = { statusCode: status, message, code, ...extra };
   if (status === HttpStatus.FORBIDDEN) return new ForbiddenException(body);
@@ -45,8 +66,9 @@ function refusal(status: HttpStatus, code: string, message: string, extra: Recor
 
 /**
  * A buyer deletes their own account (App Store 5.1.1(v), Google Play, 152-ФЗ
- * withdrawal of consent). Everything personal goes: profile, addresses, cart,
- * chat, notifications, sessions.
+ * withdrawal of consent). Everything personal goes: profile, shop photos,
+ * addresses, cart, chat, notifications, sessions. An applicant who is not
+ * approved yet has no session and does the same by cancelling the registration.
  *
  * - No orders: the user row is deleted outright.
  * - Past orders (all delivered or cancelled): orders must keep a buyer for
@@ -69,7 +91,7 @@ export class AccountDeletionService {
   ) {}
 
   async deleteOwnAccount(userId: string, password: string): Promise<AccountDeleted> {
-    await this.limitAttempts(userId);
+    await this.limitAttempts(`ratelimit:account-delete:${userId}`, DELETE_RATE_LIMIT);
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -84,11 +106,63 @@ export class AccountDeletionService {
       throw refusal(HttpStatus.BAD_REQUEST, ACCOUNT_DELETION_CODES.WRONG_PASSWORD, 'The password is incorrect');
     }
 
+    const ordersKept = await this.erase(user);
+    return { deleted: true, ordersKept };
+  }
+
+  /**
+   * An applicant withdraws a registration that is not approved: waiting, sent
+   * back for new photos, or rejected. They cannot sign in, so email and
+   * password identify them, as in /auth/resubmit. The email and the phone
+   * become free for a new registration.
+   */
+  async cancelRegistration(emailRaw: string, password: string): Promise<RegistrationCancelledResponse> {
+    const email = emailRaw.trim().toLowerCase();
+    await this.limitAttempts(loginRateLimitKey(email), LOGIN_RATE_LIMIT);
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        role: true,
+        password: true,
+        accountType: true,
+        deletedAt: true,
+        avatarUrl: true,
+        isBlocked: true,
+        registrationStatus: true,
+      },
+    });
+    // One answer for every miss, so nobody learns which emails are registered.
+    if (
+      !user ||
+      user.deletedAt ||
+      user.role !== Role.BUYER ||
+      !(await bcrypt.compare(password, user.password))
+    ) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (user.isBlocked) throw new ForbiddenException('Account is blocked');
+    if (user.registrationStatus === RegistrationStatus.APPROVED) {
+      const code: RegistrationErrorCode = 'CANCEL_NOT_ALLOWED';
+      throw refusal(HttpStatus.BAD_REQUEST, code, 'The registration is approved: sign in to delete the account');
+    }
+
+    await this.erase(user);
+    this.logger.log(`Registration cancelled by the applicant: ${user.id} (was ${user.registrationStatus})`);
+    return { status: 'CANCELLED' };
+  }
+
+  /**
+   * Erases an account whose owner has just proved it is theirs. Returns how
+   * many past orders were kept for accounting; unfinished ones refuse it.
+   */
+  private async erase(user: ErasableAccount): Promise<number> {
+    const userId = user.id;
     // Prepared outside the transaction: hashing is slow and holds no lock.
     const placeholderPassword = await bcrypt.hash(randomBytes(32).toString('hex'), PLACEHOLDER_BCRYPT_ROUNDS);
-    const avatarUrl = user.avatarUrl;
 
-    const ordersKept = await this.prisma.$transaction(async (tx) => {
+    const { ordersKept, photoUrls } = await this.prisma.$transaction(async (tx) => {
       // Lock the account first: an order placed meanwhile waits for this
       // transaction (its foreign key needs the row), so the check below sees
       // every order, and a second click finds the account already gone.
@@ -134,6 +208,8 @@ export class AccountDeletionService {
       await tx.refreshToken.deleteMany({ where: { userId } });
       // Orders keep their delivery snapshot; the address link becomes NULL (FK).
       await tx.address.deleteMany({ where: { userId } });
+      const photos = await tx.shopPhoto.findMany({ where: { userId }, select: { url: true } });
+      await tx.shopPhoto.deleteMany({ where: { userId } });
 
       if (orders.length === 0) {
         await tx.user.delete({ where: { id: userId } });
@@ -143,11 +219,12 @@ export class AccountDeletionService {
           data: erasedAccount(user.id, user.accountType, placeholderPassword),
         });
       }
-      return orders.length;
+      return { ordersKept: orders.length, photoUrls: photos.map((p) => p.url) };
     });
 
-    // Drop the public profile picture after the row no longer points at it.
-    await this.discardAvatar(avatarUrl);
+    // Drop the public pictures after no row points at them any more.
+    await this.discardAvatar(user.avatarUrl);
+    await this.discardShopPhotos(photoUrls);
 
     // Sessions end now: access and refresh tokens, live chat sockets. If Redis
     // fails here the deletion stands: refreshing is refused anyway (the account
@@ -165,13 +242,9 @@ export class AccountDeletionService {
         ? `Buyer ${userId} deleted their account (removed outright)`
         : `Buyer ${userId} deleted their account (personal data erased, ${ordersKept} orders kept for accounting)`,
     );
-    return { deleted: true, ordersKept };
+    return ordersKept;
   }
 
-  /**
-   * Fails closed: without the limit a stolen session could guess the password
-   * freely, and nothing about a deletion is urgent enough to skip it.
-   */
   private async discardAvatar(url: string | null | undefined): Promise<void> {
     const key = url ? this.storage.keyFromUrl(url) : null;
     if (!key) return;
@@ -182,14 +255,37 @@ export class AccountDeletionService {
     }
   }
 
-  private async limitAttempts(userId: string): Promise<void> {
+  /**
+   * The photo addresses came from the client at sign-up, so they prove nothing:
+   * only files of the sign-up folder go, and only those no other account shows.
+   * One that fails to go is unreferenced now, and the hourly cleanup
+   * (ShopPhotosOrphanCleanupService) takes it.
+   */
+  private async discardShopPhotos(urls: string[]): Promise<void> {
+    for (const url of new Set(urls)) {
+      try {
+        const key = this.storage.keyFromUrl(url);
+        if (!key || !isPendingShopPhotoKey(key)) continue;
+        // By key, not by address: the same file can be written as several URLs.
+        if ((await this.prisma.shopPhoto.count({ where: { url: { contains: key } } })) > 0) continue;
+        await this.storage.deleteFile(key);
+      } catch (err) {
+        this.logger.warn(`Could not delete a shop photo after account deletion: ${errMsg(err)}`);
+      }
+    }
+  }
+
+  /**
+   * Fails closed: without the limit a password could be guessed freely, and
+   * nothing about a deletion is urgent enough to skip it.
+   */
+  private async limitAttempts(
+    key: string,
+    { maxAttempts, windowSeconds }: { maxAttempts: number; windowSeconds: number },
+  ): Promise<void> {
     let allowed: boolean;
     try {
-      ({ allowed } = await this.redis.checkRateLimit(
-        `ratelimit:account-delete:${userId}`,
-        ATTEMPTS_PER_WINDOW,
-        ATTEMPT_WINDOW_SECONDS,
-      ));
+      ({ allowed } = await this.redis.checkRateLimit(key, maxAttempts, windowSeconds));
     } catch (err) {
       this.logger.warn(`Account deletion refused: rate limit unavailable: ${errMsg(err)}`);
       throw new ServiceUnavailableException('Account deletion is unavailable right now. Please try again later.');
@@ -240,6 +336,8 @@ export function erasedAccount(
     phone: null,
     avatarUrl: null,
     country: null,
+    // What staff wrote about the applicant when reviewing the registration.
+    registrationNote: null,
     isBlocked: true,
     deletedAt: new Date(),
     // A business's requisites are the counterparty of its deals in accounting;

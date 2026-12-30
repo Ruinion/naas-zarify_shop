@@ -14,10 +14,12 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { SHOP_PHOTOS_MAX } from '@zarify/shared-types';
+import { AccountDeletionService } from '../profile/account-deletion.service';
 import { AuthService } from './auth.service';
 import {
   RegisterDto,
   ResubmitRegistrationDto,
+  CancelRegistrationDto,
   LoginDto,
   RefreshTokenDto,
   ChangePasswordDto,
@@ -31,7 +33,10 @@ import { CurrentUser, JwtUser } from './decorators/current-user.decorator';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly accountDeletion: AccountDeletionService,
+  ) {}
 
   @Post('register')
   @Public()
@@ -68,6 +73,19 @@ export class AuthController {
   @ApiOperation({ summary: 'Resubmit shop photos after REQUEST_RESUBMIT (email + password; no tokens)' })
   async resubmit(@Body() dto: ResubmitRegistrationDto) {
     return this.authService.resubmit(dto);
+  }
+
+  @Post('cancel-registration')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel my registration before it is approved (email + password); erases the account' })
+  @ApiResponse({ status: 200, description: 'Registration cancelled, the account and its photos deleted' })
+  @ApiResponse({ status: 400, description: 'CANCEL_NOT_ALLOWED: already approved' })
+  @ApiResponse({ status: 401, description: 'Invalid credentials' })
+  @ApiResponse({ status: 409, description: 'ACTIVE_ORDERS (body.orders lists them)' })
+  @ApiResponse({ status: 429, description: 'Too many attempts (shared with login)' })
+  async cancelRegistration(@Body() dto: CancelRegistrationDto) {
+    return this.accountDeletion.cancelRegistration(dto.email, dto.password);
   }
 
   @Post('login')

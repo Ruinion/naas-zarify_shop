@@ -6,10 +6,12 @@ import { ShopPhotosOrphanCleanupService } from './shop-photos-orphan-cleanup.ser
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { RegistryModule } from '../registry/registry.module';
+import { ProfileModule } from '../profile/profile.module';
 
 @Module({
   // Business sign-up re-checks the tax number in the state register.
-  imports: [RegistryModule],
+  // ProfileModule: cancelling a registration erases the account.
+  imports: [RegistryModule, ProfileModule],
   controllers: [AuthController],
   providers: [
     AuthService,

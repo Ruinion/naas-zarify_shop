@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REGISTRATION_ERRORS, SHOP_PHOTOS_MIN } from '@zarify/shared-types';
 import { authApi } from '@/lib/api';
 import { getApiErrorInfo, getUserErrorMessage } from '@/lib/errors';
+import { useCancelRegistration } from '@/lib/useCancelRegistration';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { tracking } from '@/lib/rtl';
 import { PasswordField } from '@/components/PasswordField';
@@ -23,6 +24,8 @@ import { ShopPhotosCapture } from '@/components/register/ShopPhotosCapture';
 import { PendingApprovalView } from '@/components/register/PendingApprovalView';
 
 const FORM_BOTTOM_PADDING = 24;
+
+const goToLogin = () => router.replace('/(auth)/login');
 
 export default function ResubmitScreen() {
   const { t } = useTranslation();
@@ -36,6 +39,7 @@ export default function ResubmitScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const { cancelling, confirmCancel } = useCancelRegistration(goToLogin);
 
   const handleSubmit = async () => {
     const errs: Record<string, string> = {};
@@ -95,7 +99,11 @@ export default function ResubmitScreen() {
         keyboardDismissMode="on-drag"
       >
         {submitted ? (
-          <PendingApprovalView onGoLogin={() => router.replace('/(auth)/login')} />
+          <PendingApprovalView
+            onGoLogin={goToLogin}
+            onCancel={() => confirmCancel({ email, password })}
+            cancelling={cancelling}
+          />
         ) : (
           <>
             <Text style={styles.desc}>{t('auth.resubmitDesc')}</Text>
@@ -142,7 +150,7 @@ export default function ResubmitScreen() {
 
             <TouchableOpacity
               style={styles.linkButton}
-              onPress={() => router.replace('/(auth)/login')}
+              onPress={goToLogin}
               accessibilityRole="link"
             >
               <Text style={styles.link}>{t('auth.goToLogin')}</Text>

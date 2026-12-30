@@ -9,5 +9,7 @@ import { AccountDeletionService } from './account-deletion.service';
   imports: [ChatModule],
   controllers: [ProfileController],
   providers: [ProfileService, AccountDeletionService],
+  // AuthModule: an applicant without a session cancels the registration there.
+  exports: [AccountDeletionService],
 })
 export class ProfileModule {}

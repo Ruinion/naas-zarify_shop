@@ -1,4 +1,4 @@
-export { RegisterDto, ResubmitRegistrationDto } from './register.dto';
+export { RegisterDto, ResubmitRegistrationDto, CancelRegistrationDto } from './register.dto';
 export { LoginDto } from './login.dto';
 export { RefreshTokenDto } from './refresh-token.dto';
 export { ChangePasswordDto } from './change-password.dto';

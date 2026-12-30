@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,13 +9,14 @@ import {
   Platform,
   Alert,
   ScrollView,
+  type AlertButton,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { normalizePostAuthRoute } from '@/lib/authGate';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { REGISTRATION_ERRORS } from '@zarify/shared-types';
+import { REGISTRATION_ERRORS, canCancelRegistration } from '@zarify/shared-types';
 import { PasswordField } from '@/components/PasswordField';
 import { authApi } from '@/lib/api';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/lib/auth';
 import { COLORS, FONTS, RADIUS } from '@/lib/config';
 import { getApiErrorInfo } from '@/lib/errors';
+import { useCancelRegistration } from '@/lib/useCancelRegistration';
 import { tracking } from '@/lib/rtl';
 
 // Same hero height as register.tsx so the logo does not jump between the
@@ -44,6 +46,9 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const passwordRef = useRef<TextInput>(null);
+  const clearPassword = useCallback(() => setPassword(''), []);
+  const { cancelling, confirmCancel } = useCancelRegistration(clearPassword);
+  const busy = loading || cancelling;
 
   // Show biometric button when hardware is ready AND a refresh token exists
   useEffect(() => {
@@ -71,20 +76,27 @@ export default function LoginScreen() {
     } catch (err) {
       const code = getApiErrorInfo(err).code ?? '';
       const known = REGISTRATION_ERRORS[code];
-      if (code === 'REGISTRATION_RESUBMIT') {
-        Alert.alert(t('common.errorTitle'), t('auth.registrationResubmit'), [
-          { text: t('common.cancel'), style: 'cancel' },
-          {
+      if (known?.field === 'account') {
+        // "OK" closes the message; Android shows at most three buttons.
+        const buttons: AlertButton[] = [{ text: t('common.ok'), style: 'cancel' }];
+        if (canCancelRegistration(code)) {
+          buttons.push({
+            text: t(code === 'REGISTRATION_REJECTED' ? 'auth.deleteMyData' : 'auth.cancelRegistration'),
+            style: 'destructive',
+            onPress: () => confirmCancel({ email, password }),
+          });
+        }
+        if (code === 'REGISTRATION_RESUBMIT') {
+          buttons.push({
             text: t('auth.resubmitSubmit'),
             onPress: () =>
               router.push({
                 pathname: '/(auth)/resubmit',
                 params: { email: email.trim() },
               }),
-          },
-        ]);
-      } else if (known?.field === 'account') {
-        Alert.alert(t('common.errorTitle'), t(`auth.${known.textKey}`));
+          });
+        }
+        Alert.alert(t('common.errorTitle'), t(`auth.${known.textKey}`), buttons);
       } else {
         Alert.alert(t('common.errorTitle'), t('auth.loginError'));
       }
@@ -137,13 +149,13 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
         <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
+          style={[styles.button, busy && styles.buttonDisabled]}
           onPress={handleLogin}
-          disabled={loading}
+          disabled={busy}
           accessibilityRole="button"
         >
           <Text style={styles.buttonText} numberOfLines={1}>
-            {loading ? t('common.loading') : t('auth.login')}
+            {busy ? t('common.loading') : t('auth.login')}
           </Text>
         </TouchableOpacity>
 

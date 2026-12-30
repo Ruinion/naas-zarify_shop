@@ -20,6 +20,7 @@ import {
   SHOP_PHOTOS_MAX,
   SHOP_PHOTOS_MIN,
   SIGNUP_COUNTRIES,
+  type CancelRegistrationDto as CancelRegistrationBody,
   type SignupCountry,
 } from '@zarify/shared-types';
 
@@ -141,4 +142,17 @@ export class ResubmitRegistrationDto {
   @ArrayMaxSize(SHOP_PHOTOS_MAX)
   @IsUrl({}, { each: true })
   shopPhotoUrls: string[];
+}
+
+/** Body of POST /auth/cancel-registration — the applicant's own credentials. */
+export class CancelRegistrationDto implements CancelRegistrationBody {
+  @ApiProperty({ example: 'buyer@example.com' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: 'MyPass123' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  password: string;
 }

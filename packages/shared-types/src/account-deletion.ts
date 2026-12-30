@@ -2,6 +2,8 @@
 // shop and the app. App Store guideline 5.1.1(v) and Google Play require that a
 // buyer can delete the account from inside the app; 152-ФЗ requires erasing the
 // personal data once consent is withdrawn, except what accounting law keeps.
+// A buyer who is not approved yet cannot sign in; they do the same by
+// cancelling the registration (POST /auth/cancel-registration).
 
 /** Body of POST /profile/delete-account; the API refuses any other field. */
 export interface DeleteAccountDto {
@@ -53,4 +55,43 @@ export function accountDeletionFailure(status: number | undefined, body: unknown
     : 'unknown';
   const numbers = Array.isArray(orders) ? orders.filter((o): o is string => typeof o === 'string') : [];
   return { problem, orders: problem === 'activeOrders' ? numbers : [] };
+}
+
+/** Login refusals after which the buyer can cancel the registration instead of waiting. */
+const CANCELLABLE_LOGIN_CODES: readonly string[] = [
+  'REGISTRATION_PENDING',
+  'REGISTRATION_REJECTED',
+  'REGISTRATION_RESUBMIT',
+];
+
+/** True when a failed login proves the password and the account is not approved. */
+export function canCancelRegistration(loginErrorCode: string | undefined): boolean {
+  return loginErrorCode !== undefined && CANCELLABLE_LOGIN_CODES.includes(loginErrorCode);
+}
+
+/** Why cancelling was refused, as the clients word it. */
+export type RegistrationCancelProblem =
+  | 'wrongCredentials'
+  /** Approved in the meantime: the account is deleted after signing in. */
+  | 'alreadyApproved'
+  | 'activeOrders'
+  | 'tooManyAttempts'
+  | 'unknown';
+
+export interface RegistrationCancelFailure {
+  problem: RegistrationCancelProblem;
+  /** activeOrders: the numbers of the orders still in progress. */
+  orders: string[];
+}
+
+/** Reads the reason out of a refused POST /auth/cancel-registration. */
+export function registrationCancelFailure(status: number | undefined, body: unknown): RegistrationCancelFailure {
+  if (status === 401) return { problem: 'wrongCredentials', orders: [] };
+  if (typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'CANCEL_NOT_ALLOWED') {
+    return { problem: 'alreadyApproved', orders: [] };
+  }
+  const { problem, orders } = accountDeletionFailure(status, body);
+  return problem === 'activeOrders' || problem === 'tooManyAttempts'
+    ? { problem, orders }
+    : { problem: 'unknown', orders: [] };
 }
