@@ -120,4 +120,23 @@ describe('legal documents', () => {
       expect(labels).toEqual(expect.arrayContaining(['Данные', 'Основания', 'Срок']));
     }
   });
+
+  // What sign-up collects and how to take it back: the stores compare the
+  // policy with the app (App Store 5.1.1, Google Play data safety).
+  it('tells applicants about shop photos and cancelling, in the policy and the consent', () => {
+    for (const slug of ['privacy', 'consent'] as const) {
+      const text = documentTexts(slug).join('\n').toLowerCase();
+      expect(text).toContain('фотографии магазина');
+      expect(text).toContain('фотография профиля');
+      expect(text).toMatch(/отмен(ить|ив) регистрацию/);
+    }
+    expect(documentTexts('terms').join('\n')).toContain('отменить регистрацию');
+  });
+
+  // One text serves every store, and Apple rejects apps that name another (2.3.10).
+  it('names no app store', () => {
+    for (const slug of LEGAL_DOCUMENT_SLUGS) {
+      expect(documentTexts(slug).join('\n')).not.toMatch(/rustore|google play|app store/i);
+    }
+  });
 });
