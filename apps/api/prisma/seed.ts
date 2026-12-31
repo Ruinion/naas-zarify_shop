@@ -246,12 +246,13 @@ async function main() {
     update: {},
     create: { id: 'wh-default', name: 'Основной склад', country: 'CN', city: 'Guangzhou', isDefault: true },
   });
-  const zoneNames: Record<Country, string> = {
+  // Only the countries the shop delivers to; Country has more.
+  const zoneNames = {
     [Country.RU]: 'Вся Россия',
     [Country.BY]: 'Вся Беларусь',
     [Country.TR]: 'Вся Турция',
   };
-  for (const country of [Country.RU, Country.BY, Country.TR]) {
+  for (const country of [Country.RU, Country.BY, Country.TR] as const) {
     await prisma.deliveryZone.upsert({
       where: { id: `zone-${country.toLowerCase()}` },
       update: {},

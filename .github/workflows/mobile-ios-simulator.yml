@@ -1,0 +1,237 @@
+name: Mobile test (iOS simulator)
+
+# Compiles apps/mobile for iOS, starts it on simulated iPhones and walks through
+# it (apps/mobile/e2e). Needs no Apple account: a simulator build is not signed.
+#
+#   demo        against a copy of the API in the runner, with the demo data of
+#               apps/api/prisma/seed.ts. Also tests "Cancel registration".
+#   production  against the live shop, to take the App Store screenshots. Only
+#               looks around and fills the cart; places no order. Needs the
+#               secrets DEMO_BUYER_EMAIL and DEMO_BUYER_PASSWORD: an approved
+#               buyer made for this, never a real customer.
+#
+# The run keeps the screenshots and logs as the artifact `ios-simulator`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which shop to show'
+        type: choice
+        options: [demo, production]
+        default: demo
+      product_id:
+        description: 'Product to open; empty = the newest one with a photo and volume prices'
+        required: false
+        default: ''
+
+concurrency: mobile-ios-simulator-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: iPhone simulator
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      TARGET: ${{ inputs.target }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.target == 'production' && format('https://{0}', vars.API_HOST) || 'http://localhost:3000' }}
+      CI: 1
+      OUT: ${{ github.workspace }}/ios-simulator
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check the settings
+        env:
+          EMAIL: ${{ secrets.DEMO_BUYER_EMAIL }}
+          PASSWORD: ${{ secrets.DEMO_BUYER_PASSWORD }}
+          API_HOST: ${{ vars.API_HOST }}
+        run: |
+          mkdir -p "$OUT"
+          xcodebuild -version
+          if [ "$TARGET" = production ] && { [ -z "$EMAIL" ] || [ -z "$PASSWORD" ] || [ -z "$API_HOST" ]; }; then
+            echo "::error::Set DEMO_BUYER_EMAIL, DEMO_BUYER_PASSWORD (secrets) and API_HOST (variable) in Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared-types
+        run: npm run types:build
+
+      - name: Generate the native iOS project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install the pods
+        working-directory: apps/mobile/ios
+        run: pod install
+
+      # Release, as in the store: the JS is bundled in, no Metro. Signed "to run
+      # locally" (-): without any signature the keychain refuses the app.
+      - name: Build the app
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace NaasZarify.xcworkspace \
+            -scheme NaasZarify \
+            -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- \
+            > "$OUT/xcodebuild.log" 2>&1 || {
+              grep -E "error:|\*\* BUILD FAILED" "$OUT/xcodebuild.log" | sort -u | head -40
+              tail -40 "$OUT/xcodebuild.log"
+              exit 1
+            }
+          app="$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release-iphonesimulator/*.app)"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          du -sh "$app"
+
+      - name: Start the demo shop
+        if: inputs.target == 'demo'
+        run: |
+          brew install --quiet postgresql@16 redis > "$OUT/brew.log" 2>&1 || { tail -30 "$OUT/brew.log"; exit 1; }
+          pg_bin="$(brew --prefix postgresql@16)/bin"
+          export PATH="$pg_bin:$PATH"
+          echo "$pg_bin" >> "$GITHUB_PATH"
+          initdb -D "$RUNNER_TEMP/pg" -U zarify --auth trust --encoding UTF8 --locale C > /dev/null
+          pg_ctl -D "$RUNNER_TEMP/pg" -l "$OUT/postgres.log" -w start
+          createdb -h localhost -U zarify zarify
+          redis-server --port 6379 --daemonize yes --logfile "$OUT/redis.log"
+          cat > "$RUNNER_TEMP/api.env" <<ENV
+          NODE_ENV=development
+          PORT=3000
+          DATABASE_URL=postgresql://zarify@localhost:5432/zarify?schema=public
+          REDIS_URL=redis://localhost:6379
+          JWT_ACCESS_SECRET=simulator-access
+          JWT_REFRESH_SECRET=simulator-refresh
+          JWT_ACCESS_EXPIRES_IN=15m
+          JWT_REFRESH_EXPIRES_IN=7d
+          S3_ENDPOINT=http://localhost:9000
+          S3_BUCKET=zarify-media
+          S3_ACCESS_KEY=none
+          S3_SECRET_KEY=none
+          API_PUBLIC_URL=http://localhost:3000
+          ENV
+          set -a; . "$RUNNER_TEMP/api.env"; set +a
+          cd apps/api
+          npx prisma generate > /dev/null
+          npx prisma migrate deploy | tail -2
+          npx ts-node prisma/seed.ts | tail -4
+          # An applicant who waits for approval, for e2e/cancel-registration.yaml.
+          psql -h localhost -U zarify zarify -v ON_ERROR_STOP=1 -qc "
+            INSERT INTO users (id, email, password, role, full_name, language, currency, registration_status, updated_at)
+            SELECT gen_random_uuid()::text, 'waiting@zarify.test', password, 'BUYER', 'Пётр Новый', 'RU', 'RUB', 'PENDING', now()
+            FROM users WHERE email = 'buyer@zarify.test'"
+          npm run build
+          nohup node dist/main > "$OUT/api.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -sf http://localhost:3000/health && exit 0; sleep 1; done
+          tail -40 "$OUT/api.log"; exit 1
+
+      - name: Start the iPhones
+        run: |
+          # The two sizes App Store Connect asks for: large and medium display.
+          for name in 'iPhone 17 Pro Max' 'iPhone 17 Pro'; do
+            udid="$(xcrun simctl list devices available -j | jq -r --arg n "$name" '[.devices[][] | select(.name == $n)] | last | .udid // empty')"
+            [ -n "$udid" ] || { echo "no simulator '$name'"; xcrun simctl list devices available; exit 1; }
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" > /dev/null
+            # The whole phone in Russian; read at start-up, so start it again.
+            xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array ru
+            xcrun simctl spawn "$udid" defaults write -g AppleLocale -string ru_RU
+            xcrun simctl shutdown "$udid"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" > /dev/null
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
+              --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4
+            xcrun simctl install "$udid" "$APP"
+            case "$name" in *Max) echo "LARGE=$udid" ;; *) echo "MEDIUM=$udid" ;; esac >> "$GITHUB_ENV"
+          done
+
+      # Does it start at all, in each language? Without the flows, so that this
+      # answer does not depend on them.
+      - name: Start the app in every language
+        run: |
+          mkdir -p "$OUT/languages"
+          for lang in ru en tr es fa; do
+            xcrun simctl terminate "$MEDIUM" com.zarify.shop 2> /dev/null || true
+            xcrun simctl launch "$MEDIUM" com.zarify.shop -AppleLanguages "($lang)"
+            sleep 12
+            running="$(xcrun simctl spawn "$MEDIUM" launchctl list)"
+            grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running ($lang)"; exit 1; }
+            xcrun simctl io "$MEDIUM" screenshot "$OUT/languages/$lang.png"
+          done
+          xcrun simctl terminate "$MEDIUM" com.zarify.shop || true
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash > "$OUT/maestro-install.log" 2>&1 || { tail -20 "$OUT/maestro-install.log"; exit 1; }
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Walk through the app
+        env:
+          EMAIL: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_EMAIL || 'buyer@zarify.test' }}
+          PASSWORD: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_PASSWORD || 'Test1234' }}
+          PRODUCT: ${{ inputs.product_id }}
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+        run: |
+          # Only signed-in buyers see the catalog.
+          token="$(jq -n --arg e "$EMAIL" --arg p "$PASSWORD" '{email: $e, password: $p}' |
+            curl -sSf -H 'Content-Type: application/json' -d @- "$EXPO_PUBLIC_API_URL/auth/login" | jq -r .accessToken)"
+          if [ -z "$PRODUCT" ]; then
+            PRODUCT="$(curl -sSf -H "Authorization: Bearer $token" -H 'Accept-Language: ru' \
+              "$EXPO_PUBLIC_API_URL/products?pageSize=50&sortBy=createdAt&sortOrder=desc" |
+              jq -r '([.data[] | select(.thumbnailUrl != null and (.priceTiers | length) > 1)]
+                + [.data[] | select(.thumbnailUrl != null)] + .data)[0].id // empty')"
+          fi
+          echo "product: $PRODUCT"
+          failed=0
+          walk() { # <flow> <device> <folder>
+            mkdir -p "$OUT/$3"
+            (cd "$OUT/$3" && maestro --device "$2" test --no-ansi --debug-output "$OUT/$3/debug" --flatten-debug-output \
+              -e EMAIL="$4" -e PASSWORD="$PASSWORD" -e PRODUCT="$PRODUCT" "$GITHUB_WORKSPACE/apps/mobile/e2e/$1.yaml") || {
+                failed=1
+                echo "::error::$1 failed on $3"
+                xcrun simctl io "$2" screenshot "$OUT/$3/failed.png" || true
+              }
+          }
+          walk buyer "$LARGE" large "$EMAIL"
+          walk buyer "$MEDIUM" medium "$EMAIL"
+          if [ "$TARGET" = demo ]; then
+            walk cancel-registration "$MEDIUM" cancel waiting@zarify.test
+            left="$(psql -h localhost -U zarify zarify -Atc "SELECT count(*) FROM users WHERE email = 'waiting@zarify.test'")"
+            echo "accounts left after cancelling: $left"
+            [ "$left" = 0 ] || { echo "::error::The cancelled account is still there"; failed=1; }
+          fi
+          exit "$failed"
+
+      - name: Crashes
+        if: always()
+        run: |
+          mkdir -p "$OUT/crashes"
+          find "$HOME/Library/Logs/DiagnosticReports" -name 'NaasZarify*' -exec cp {} "$OUT/crashes/" \; 2> /dev/null || true
+          if [ -n "$(ls -A "$OUT/crashes")" ]; then echo "::error::The app crashed"; ls "$OUT/crashes"; exit 1; fi
+          echo "none"
+
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: ios-simulator/
+          retention-days: 14

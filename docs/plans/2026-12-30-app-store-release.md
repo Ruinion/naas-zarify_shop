@@ -153,11 +153,10 @@ The variable `API_HOST` (the API's host name, without `https://`) is needed too.
    itself).
 4. Take the screenshots, fill the card from `app-store-listing.md`, choose
    **manual release**, Submit for Review.
-5. After approval press Release, then give the website its store links. The site
-   supports `NEXT_PUBLIC_APP_STORE_URL`, `NEXT_PUBLIC_PLAY_STORE_URL` and
-   `NEXT_PUBLIC_RUSTORE_URL`, but `apps/web/Dockerfile` and `deploy-prod.yml` do
-   not pass them, so **today the production site cannot show even the Google Play
-   link**. Registration sends web visitors to the app, so this matters.
+5. After approval press Release, then give the website its store links: the
+   repository variables `APP_STORE_URL`, `PLAY_STORE_URL` and `RUSTORE_URL`, then
+   run **Deploy production**. Registration sends web visitors to the app, so this
+   matters; the Google Play one can be set today.
 
 ## TestFlight checklist (first run on iOS ever)
 

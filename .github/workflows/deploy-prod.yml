@@ -15,6 +15,7 @@ name: Deploy production
 # Repository variables (Settings → Secrets and variables → Actions → Variables):
 #   API_HOST SHOP_HOST          required; without them nothing is published
 #   YANDEX_MAPS_JS_KEY          the map in the address form; hidden without it
+#   PLAY_STORE_URL RUSTORE_URL APP_STORE_URL   the app's pages, for web visitors
 #   YANDEX_METRIKA_ID YANDEX_VERIFICATION GOOGLE_SITE_VERIFICATION   optional
 # Not in an environment: a private repository on GitHub Free cannot use those.
 on:
@@ -177,6 +178,9 @@ jobs:
             NEXT_PUBLIC_YANDEX_METRIKA_ID=${{ vars.YANDEX_METRIKA_ID || '113765910' }}
             NEXT_PUBLIC_YANDEX_VERIFICATION=${{ vars.YANDEX_VERIFICATION || '4beeae182059df92' }}
             NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${{ vars.GOOGLE_SITE_VERIFICATION }}
+            NEXT_PUBLIC_PLAY_STORE_URL=${{ vars.PLAY_STORE_URL }}
+            NEXT_PUBLIC_RUSTORE_URL=${{ vars.RUSTORE_URL }}
+            NEXT_PUBLIC_APP_STORE_URL=${{ vars.APP_STORE_URL }}
           tags: ${{ env.REGISTRY }}/zarify-web:${{ env.SHA }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web

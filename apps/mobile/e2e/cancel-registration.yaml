@@ -1,0 +1,30 @@
+# An applicant who waits for approval cannot sign in, but can cancel the
+# registration, which deletes the account (App Store guideline 5.1.1(v)).
+appId: com.zarify.shop
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: 'Войти'
+    timeout: 90000
+- tapOn: 'Электронная почта'
+- inputText: ${EMAIL}
+- tapOn: 'Пароль'
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Отменить регистрацию'
+    timeout: 30000
+- takeScreenshot: cancel-1-waiting
+- tapOn: 'Отменить регистрацию'
+- extendedWaitUntil:
+    visible: 'Да, удалить'
+    timeout: 15000
+- takeScreenshot: cancel-2-sure
+- tapOn: 'Да, удалить'
+- extendedWaitUntil:
+    visible: 'Регистрация отменена.*'
+    timeout: 30000
+- takeScreenshot: cancel-3-done
+- tapOn: 'ОК'
