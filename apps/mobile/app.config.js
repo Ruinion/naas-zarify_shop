@@ -111,6 +111,7 @@ module.exports = {
       ],
       './plugins/withReleaseSigning',
       './plugins/withIosReleaseSigning',
+      './plugins/withIosModulesFromSource',
     ],
     web: {
       bundler: 'metro',
