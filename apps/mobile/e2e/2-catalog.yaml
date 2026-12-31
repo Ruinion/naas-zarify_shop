@@ -1,0 +1,16 @@
+appId: com.zarify.shop
+---
+# Also: the session survives a restart.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Самые свежие товары'
+    timeout: 120000
+- tapOn: 'Категории, tab.*'
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 2-catalog
+- tapOn: 'Главная, tab.*'
+- extendedWaitUntil:
+    visible: 'Самые свежие товары'
+    timeout: 30000

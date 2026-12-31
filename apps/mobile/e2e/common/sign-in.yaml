@@ -1,0 +1,38 @@
+# Fills in the sign-in screen until ${AFTER} appears. Env: EMAIL, PASSWORD, AFTER.
+appId: com.zarify.shop
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: 'Войти'
+    timeout: 120000
+- tapOn: 'Электронная почта'
+- waitForAnimationToEnd:
+    timeout: 10000
+- inputText: ${EMAIL}
+- tapOn: 'Пароль'
+# While a slow simulator changes keyboards, typed letters get lost.
+- waitForAnimationToEnd:
+    timeout: 10000
+- inputText: ${PASSWORD}
+- tapOn: 'Войти'
+- extendedWaitUntil:
+    visible: '${AFTER}|Неверный email или пароль'
+    timeout: 90000
+- repeat:
+    times: 3
+    while:
+      visible: 'Неверный email или пароль'
+    commands:
+      - tapOn: 'ОК|OK'
+      - tapOn: 'Пароль'
+      - waitForAnimationToEnd:
+          timeout: 10000
+      - eraseText: 40
+      - inputText: ${PASSWORD}
+      - tapOn: 'Войти'
+      - extendedWaitUntil:
+          visible: '${AFTER}|Неверный email или пароль'
+          timeout: 90000
+- assertVisible: ${AFTER}

@@ -2,29 +2,19 @@
 # registration, which deletes the account (App Store guideline 5.1.1(v)).
 appId: com.zarify.shop
 ---
-- launchApp:
-    clearState: true
-    clearKeychain: true
-- extendedWaitUntil:
-    visible: 'Войти'
-    timeout: 90000
-- tapOn: 'Электронная почта'
-- inputText: ${EMAIL}
-- tapOn: 'Пароль'
-- inputText: ${PASSWORD}
-- pressKey: Enter
-- extendedWaitUntil:
-    visible: 'Отменить регистрацию'
-    timeout: 30000
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      AFTER: 'Отменить регистрацию'
 - takeScreenshot: cancel-1-waiting
 - tapOn: 'Отменить регистрацию'
 - extendedWaitUntil:
     visible: 'Да, удалить'
-    timeout: 15000
+    timeout: 30000
 - takeScreenshot: cancel-2-sure
 - tapOn: 'Да, удалить'
 - extendedWaitUntil:
     visible: 'Регистрация отменена.*'
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: cancel-3-done
-- tapOn: 'ОК'
+- tapOn: 'ОК|OK'

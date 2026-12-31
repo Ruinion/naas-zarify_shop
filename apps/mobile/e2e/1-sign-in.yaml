@@ -1,0 +1,17 @@
+# A buyer signs in. The other numbered flows go on in the same session. Run by
+# .github/workflows/mobile-ios-simulator.yml; together they also take the App
+# Store screenshots. Maestro matches whole texts as regular expressions; the
+# interface is Russian.
+appId: com.zarify.shop
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      AFTER: 'Самые свежие товары'
+# iOS may offer to keep the password.
+- tapOn:
+    text: 'Не сейчас|Not Now'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 1-home
