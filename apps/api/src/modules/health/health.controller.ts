@@ -14,6 +14,8 @@ export class HealthController {
       status: 'ok',
       service: 'zarify-api',
       version: '0.1.0',
+      // The commit that is running (deploy/prod/compose.yml); null outside production.
+      release: process.env.RELEASE || null,
       timestamp: new Date().toISOString(),
     };
   }

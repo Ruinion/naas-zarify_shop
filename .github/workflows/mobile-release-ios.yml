@@ -10,7 +10,7 @@ name: Mobile release (iOS, TestFlight)
 # API and revoked at its end (.github/scripts/app-store), so no signing files
 # are kept. Apps in the store and uploaded builds are not affected.
 #
-# Secrets (GitHub environment `production`), the same key and the same names as
+# Secrets (Settings → Secrets and variables → Actions), the same key and the same names as
 # in the zarify-food repository, whose Apple account this app uses:
 #   APP_STORE_KEY_ID, APP_STORE_ISSUER_ID   a team key with the role Admin
 #   APP_STORE_KEY                           the text of its AuthKey_<id>.p8
@@ -64,7 +64,7 @@ jobs:
           API_HOST: ${{ vars.API_HOST }}
         run: |
           if [ -z "$API_HOST" ]; then
-            echo "The variable API_HOST is not set in the production environment" >&2
+            echo "The variable API_HOST is not set (Settings → Secrets and variables → Actions → Variables)" >&2
             exit 1
           fi
           if ! [[ "$APP_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then

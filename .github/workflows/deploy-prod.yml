@@ -1,15 +1,22 @@
 name: Deploy production
 
-# Runs after CI passes on main (or by hand). Two jobs:
-#   images  — GitHub-hosted: builds and pushes api/web/admin to the GitHub
-#             Container Registry (ghcr.io), and mirrors the third-party runtime
-#             images there too.
-#   deploy  — the self-hosted runner ON the production server (Selectel, Moscow
-#             pool ru-7) runs deploy.sh.
-# No cloud credentials are needed for images: both jobs use the workflow's own
-# short-lived GITHUB_TOKEN for ghcr.io. The app's runtime secrets live in the
-# GitHub `production` environment and reach only the deploy job, which renders
-# them into the server's .env.
+# Runs after CI passes on main (or by hand, on main).
+#   check   — is this repository set up to deploy, and is this really our main?
+#   images  — builds and pushes api/web/admin/translator to the GitHub Container
+#             Registry (ghcr.io) and mirrors the third-party runtime images there;
+#             its last step publishes the release (zarify-release:production).
+#   live    — waits until the shop reports the new release.
+#
+# Nothing here connects to the production server: it looks for a new release
+# every 5 minutes and deploys it itself (deploy/prod/update.sh). So no code from
+# GitHub Actions runs there, which matters while the repository is public, and
+# the shop's secrets are not on GitHub at all: /etc/zarify/deploy.env.
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   API_HOST SHOP_HOST          required; without them nothing is published
+#   YANDEX_MAPS_JS_KEY          the map in the address form; hidden without it
+#   YANDEX_METRIKA_ID YANDEX_VERIFICATION GOOGLE_SITE_VERIFICATION   optional
+# Not in an environment: a private repository on GitHub Free cannot use those.
 on:
   workflow_run:
     workflows: [CI]
@@ -39,20 +46,66 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   # The commit CI tested (workflow_run) or the branch head (manual run).
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-  REGISTRY: ghcr.io/${{ github.repository_owner }}
 
 jobs:
-  images:
-    name: Build & push images
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+  check:
+    name: Ready to deploy?
+    # `branches: [main]` above also matches a pull request from a fork whose own
+    # branch is called main. Only a push to this repository's main may go on:
+    # the next job builds and publishes whatever commit it is given.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment: production
+    outputs:
+      ready: ${{ steps.settings.outputs.ready }}
     steps:
+      - name: Settings
+        id: settings
+        env:
+          API_HOST: ${{ vars.API_HOST }}
+          SHOP_HOST: ${{ vars.SHOP_HOST }}
+          MAPS_KEY: ${{ vars.YANDEX_MAPS_JS_KEY }}
+        run: |
+          where="Settings → Secrets and variables → Actions → Variables"
+          if [ -z "$API_HOST" ] || [ -z "$SHOP_HOST" ]; then
+            message="Not deployed: set API_HOST and SHOP_HOST in $where"
+            # Asked for by hand: an error. After a push: this repository just does not deploy yet.
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "::error::$message"; exit 1; fi
+            echo "::notice::$message"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ -n "$MAPS_KEY" ] || echo "::warning::YANDEX_MAPS_JS_KEY is not set ($where): the address form will have no map"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Build & publish the release
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # An image name must be lowercase; the owner's name need not be.
+      - name: Registry
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "REGISTRY=ghcr.io/${OWNER,,}" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v5
         with:
@@ -71,8 +124,8 @@ jobs:
       - name: Mirror third-party runtime images
         # The server pulls only from ghcr.io; Docker Hub is unreliable from
         # Russian cloud networks. Each line: <source> <name under mirror/>.
-        # The source annotation links each package to this repository, so the
-        # deploy job's GITHUB_TOKEN may pull it (all three are multi-arch indexes).
+        # The source annotation links each package to this repository (all three
+        # are multi-arch indexes).
         run: |
           while read -r src dst; do
             docker buildx imagetools create \
@@ -84,8 +137,7 @@ jobs:
           redis:7-alpine redis:7-alpine
           EOF
 
-      # The source label links each package to this repository, so the deploy
-      # job's GITHUB_TOKEN may pull it.
+      # The source label links each package to this repository.
       - name: Build & push api
         uses: docker/build-push-action@v6
         with:
@@ -181,51 +233,59 @@ jobs:
           PY
           docker stats --no-stream --format 'translator memory after the test: {{.MemUsage}}' translator-smoke
 
-  deploy:
-    name: Deploy on the server
-    needs: images
-    runs-on: [self-hosted, zarify-prod]
-    environment: production
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Checkout deploy files
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SHA }}
-          sparse-checkout: deploy/prod
-
-      - name: Deploy
+      # Last, so the server never sees a release whose images are not all there.
+      # The files the server needs, plus the tag and what this run was asked to
+      # do. RUN makes every run a new release: running the workflow again on the
+      # same commit deploys it again.
+      - name: Publish the release
         env:
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          API_HOST: ${{ vars.API_HOST }}
-          SHOP_HOST: ${{ vars.SHOP_HOST }}
-          ADMIN_HOST: ${{ vars.ADMIN_HOST }}
-          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
-          S3_REGION: ${{ vars.S3_REGION }}
-          S3_BUCKET: ${{ vars.S3_BUCKET }}
-          S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
-          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
-          OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
-          ADMIN_ALLOW_CIDRS: ${{ vars.ADMIN_ALLOW_CIDRS }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
-          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
-          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
-          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          OWNER_INITIAL_PASSWORD: ${{ secrets.OWNER_INITIAL_PASSWORD }}
-          DADATA_API_KEY: ${{ secrets.DADATA_API_KEY }}
-          # Empty unless a cloud translator is wanted: deploy.sh then uses the
-          # server's own translator container.
-          TRANSLATE_PROVIDER: ${{ vars.TRANSLATE_PROVIDER }}
-          YANDEX_FOLDER_ID: ${{ vars.YANDEX_FOLDER_ID }}
-          TRANSLATE_API_KEY: ${{ secrets.TRANSLATE_API_KEY }}
-          # Empty on the automatic (workflow_run) deploys: no import.
           CATALOG_IMPORT: ${{ inputs.catalog_import || 'none' }}
           TRANSLATE_CHARACTERISTICS: ${{ inputs.translate_characteristics || 'none' }}
           TRANSLATE_CATALOG: ${{ inputs.translate_catalog || 'none' }}
-        run: bash deploy/prod/deploy.sh "$SHA"
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp deploy/prod/{deploy.sh,update.sh,backup.sh,compose.yml,Caddyfile} "$RUNNER_TEMP/release/"
+          cat > "$RUNNER_TEMP/release/release.env" <<EOF
+          TAG=$SHA
+          RUN=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT
+          CATALOG_IMPORT=$CATALOG_IMPORT
+          TRANSLATE_CHARACTERISTICS=$TRANSLATE_CHARACTERISTICS
+          TRANSLATE_CATALOG=$TRANSLATE_CATALOG
+          EOF
+          cat "$RUNNER_TEMP/release/release.env"
+          printf 'FROM scratch\nCOPY . /release/\n' | docker buildx build --push --provenance=false --sbom=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$REGISTRY/zarify-release:production" --file - "$RUNNER_TEMP/release"
+
+  live:
+    name: Is it live?
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions: {}
+    steps:
+      - name: Wait for the server
+        env:
+          API_HOST: ${{ vars.API_HOST }}
+        run: |
+          # The server looks for a release every 5 minutes, then dumps the
+          # database, migrates and starts it.
+          release='' reached=no
+          for _ in $(seq 1 75); do
+            if body="$(curl -sSf --max-time 10 "https://$API_HOST/health" 2>/dev/null)"; then
+              reached=yes
+              release="$(jq -r '.release // empty' <<< "$body" 2>/dev/null || true)"
+              if [ "$release" = "$SHA" ]; then echo "Live: https://$API_HOST runs $SHA"; exit 0; fi
+            fi
+            sleep 20
+          done
+          log="on the server: journalctl -u zarify-update"
+          if [ "$reached" = no ]; then
+            echo "::warning::Published, but GitHub cannot reach https://$API_HOST to see whether it is live ($log)"
+          elif [ -z "$release" ]; then
+            echo "::warning::Published, but the server has not fetched it. Was deploy/prod/setup-updates.sh run there? ($log)"
+          else
+            echo "::error::The shop still runs $release: the server could not deploy this release, or rolled it back ($log)"
+            exit 1
+          fi

@@ -1,4 +1,4 @@
-// App Store Connect API with the team key of the `production` environment:
+// App Store Connect API with the team key from the repository's secrets:
 // APP_STORE_KEY_ID, APP_STORE_ISSUER_ID and APP_STORE_KEY (the text of the
 // .p8 file). The key belongs to the same Apple account as the zarify-food app
 // (docs/plans/2026-12-30-app-store-release.md). Needs the role Admin: a weaker

@@ -65,38 +65,42 @@ Already fine: account deletion for approved buyers, legal documents readable
 before sign-in, bank payment for physical goods (3.1.3(e)), opaque 1024 px icon,
 no tracking SDKs, iOS 16.4+ target.
 
-## First: this repository must be able to build and deploy
+## First: the new repository, public now and private later
 
 The project moved from `nitratum-sys/b2b_shop` to `Ruinion/naas-zarify_shop` on
 2026-12-31 (`Ruinion/zarify_shop` was a private fork, which GitHub deletes together
 with its original). GitHub does not carry settings over, and a saved secret cannot
-be read back, so check these before anything else:
+be read back. The owner's decision: do the Apple build while the repository is
+public, because its GitHub Actions minutes are free, then make it private.
 
-1. **Visibility.** This repository is public. GitHub advises against self-hosted
-   runners on public repositories: a stranger's pull request could run code on the
-   machine. So **do not register the production server's runner here while the
-   repository is public.** Make it private first, or change how the site is deployed.
-2. **Billing.** On 2026-12-31 GitHub refused to start any job in the private fork:
-   "recent account payments have failed or your spending limit needs to be
-   increased". Standard runners are free for public repositories; a private one
-   needs this fixed (Settings → Billing & plans), and its iOS builds use a macOS
-   runner, which costs the most.
-3. **The `production` environment**: every secret and variable named in
-   `deploy-prod.yml` (site), `mobile-release.yml` (Android) and
-   `mobile-release-ios.yml` (iOS). Limit the environment to the `main` branch. For
-   the site use the **current** values, kept on the server in `/opt/zarify/.env`: a
-   new `POSTGRES_PASSWORD` locks the API out of the existing database, and new
-   `JWT_*` secrets sign everybody out.
-4. **The deploy runner** on the server (`/home/runner/actions-runner`, label
-   `zarify-prod`) was registered with the old repository (`cloud-init.yaml`). Remove
-   it there: until then the old repository can still deploy to production.
-   Register it here only once point 1 is settled.
-5. **The Android upload key** (`naas-zarify-upload.jks` and its passwords, see
-   `2026-10-12-rustore-release.md`). Make sure the owner holds a copy: updates of
-   the published app must be signed with it.
+**Where settings go:** Settings → Secrets and variables → Actions → *Repository*
+secrets and variables. Not in an environment: a private repository on GitHub Free
+cannot use those, so they would stop working on the day it becomes private.
 
-A push to `main` deploys only once 1–4 are done. The iOS and Android builds do not
-need the server's runner.
+In this order:
+
+1. **Protect the public repository.** Settings → Actions → General → "Require
+   approval for all external contributors".
+2. **Variables:** `API_HOST` = `api.naas-zarify.shop`, `SHOP_HOST` =
+   `naas-zarify.shop`, and `YANDEX_MAPS_JS_KEY` (step 4 shows it). Then Actions →
+   Deploy production → *Run workflow*.
+3. **Android upload key.** Make sure the owner holds `naas-zarify-upload.jks` and
+   its passwords (`2026-10-12-rustore-release.md`): updates of the published app
+   must be signed with it. The next Android release needs them as secrets.
+4. **Switch the server to its own updates**, while the repository is public:
+   `deploy/prod/README.md`, "Switching the server to its own updates". The script
+   shows the map key, stops the old repository's deploy runner, and puts the
+   current release live, **with the new legal texts**: read them before.
+5. **The iOS build**: "Owner setup" and "Release flow" below. Testers need step 4,
+   because "Cancel registration" calls the new API.
+6. **Make the repository private** when the build for the App Store is uploaded:
+   - fix the GitHub billing first (Settings → Billing & plans). On 2026-12-31
+     GitHub started no job in the private fork: "recent account payments have failed
+     or your spending limit needs to be increased". Without it, checks, site updates
+     and app builds all stop. A rejected iOS build means building again, and macOS
+     minutes are the expensive ones;
+   - give the server a `read:packages` token and check who can see the images:
+     `deploy/prod/README.md`, "When the repository becomes private".
 
 ## Owner setup, once (no Mac needed)
 
@@ -104,7 +108,7 @@ There are no signing files to make or keep: the workflow asks Apple for a
 certificate and a profile, and revokes the certificate when it is done. It also
 registers the bundle ID.
 
-### 1. GitHub → `naas-zarify_shop` → Settings → Environments → `production` → secrets
+### 1. GitHub → `naas-zarify_shop` → Settings → Secrets and variables → Actions → Repository secrets
 
 The same three as in `zarify-food`, with the same values:
 

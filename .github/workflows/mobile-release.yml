@@ -8,7 +8,7 @@ name: Mobile release (Android, RuStore + Google Play)
 # The AAB goes to the Play Console by hand: Play App Signing re-signs it with
 # Google's app signing key, our keystore is the upload key.
 #
-# Secrets (GitHub environment `production`): ANDROID_KEYSTORE_BASE64,
+# Secrets (Settings → Secrets and variables → Actions): ANDROID_KEYSTORE_BASE64,
 # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
 # RUSTORE_KEY_ID, RUSTORE_PRIVATE_KEY. Variables: API_HOST.
 
@@ -100,7 +100,7 @@ jobs:
       - name: Restore the signing key
         run: |
           if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
-            echo "ANDROID_KEYSTORE_BASE64 is not set in the production environment" >&2
+            echo "ANDROID_KEYSTORE_BASE64 is not set (Settings → Secrets and variables → Actions)" >&2
             exit 1
           fi
           # A secret pasted with a trailing newline (or CRLF) must still decode.

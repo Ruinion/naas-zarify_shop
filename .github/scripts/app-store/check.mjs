@@ -84,7 +84,7 @@ async function checkApp(bundleId) {
 say('### App Store check');
 const missing = missingSecrets();
 if (missing.length) {
-  problem(`Not set in the production environment: ${missing.join(', ')} (${PLAN}, “Owner setup”)`);
+  problem(`Not set (Settings → Secrets and variables → Actions): ${missing.join(', ')} (${PLAN}, “Owner setup”)`);
 } else if (await checkKey()) {
   const bundleId = bundleIdentifier();
   await checkBundleId(bundleId).catch((e) =>

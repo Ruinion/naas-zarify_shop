@@ -1,14 +1,13 @@
 #cloud-config
 # First boot of the Zarify production server (Ubuntu 24.04, Selectel cloud
 # server, project NAAS ZARIFY SHOP, pool ru-7). Passed as `user_data` when the
-# server is created; the placeholders __RUNNER_VERSION__ and __RUNNER_TOKEN__
-# are filled in at that moment (the registration token expires one hour after
-# it is issued).
+# server is created. It holds no secrets.
 #
 # Result: Docker + compose and rclone from Ubuntu's own repositories, a
-# `runner` user running the GitHub Actions runner (labels: zarify-prod),
-# /opt/zarify for the app, nightly database dumps, 1 GB swap, rotated
-# container logs, and no container access to the cloud metadata service.
+# `runner` user that deploys the shop, /opt/zarify for the app, nightly
+# database dumps, 1 GB swap, rotated container logs, and no container access to
+# the cloud metadata service. Then put /etc/zarify/deploy.env in place and run
+# setup-updates.sh (README, "Rebuilding the server").
 
 package_update: true
 packages:
@@ -29,7 +28,7 @@ swap:
 users:
   - default
   - name: runner
-    gecos: GitHub Actions runner (deploys Zarify)
+    gecos: Deploys Zarify
     shell: /bin/bash
     lock_passwd: true
 
@@ -43,8 +42,7 @@ write_files:
       [Journal]
       SystemMaxUse=200M
 
-  # The metadata service serves this file (with the runner registration
-  # token in it): only the host itself talks to it, never a container.
+  # Only the host itself talks to the metadata service, never a container.
   - path: /etc/systemd/system/zarify-block-metadata.service
     content: |
       [Unit]
@@ -88,14 +86,3 @@ runcmd:
   - install -d -o runner -g runner -m 0750 /opt/zarify
   - systemctl daemon-reload
   - systemctl enable --now zarify-backup.timer
-  - install -d -o runner -g runner /home/runner/actions-runner
-  - >-
-    su - runner -c 'cd ~/actions-runner &&
-    curl -sSfL -o runner.tgz https://github.com/actions/runner/releases/download/v__RUNNER_VERSION__/actions-runner-linux-x64-__RUNNER_VERSION__.tar.gz &&
-    tar xzf runner.tgz && rm runner.tgz'
-  - cd /home/runner/actions-runner && ./bin/installdependencies.sh
-  - >-
-    su - runner -c 'cd ~/actions-runner &&
-    ./config.sh --unattended --url https://github.com/nitratum-sys/b2b_shop
-    --token __RUNNER_TOKEN__ --name zarify-prod --labels zarify-prod --work _work --replace'
-  - cd /home/runner/actions-runner && ./svc.sh install runner && ./svc.sh start

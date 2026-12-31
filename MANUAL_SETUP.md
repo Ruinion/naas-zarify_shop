@@ -18,8 +18,8 @@ want to use `make`.
 ## 1. Clone & configure
 
 ```bash
-git clone https://github.com/nitratum-sys/b2b_shop.git
-cd b2b_shop
+git clone https://github.com/Ruinion/naas-zarify_shop.git
+cd naas-zarify_shop
 cp .env.example .env
 ```
 
