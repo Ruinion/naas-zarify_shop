@@ -250,8 +250,8 @@ jobs:
             xcrun simctl launch "$MEDIUM" com.zarify.shop -AppleLanguages "($lang)"
             sleep 20
             running="$(xcrun simctl spawn "$MEDIUM" launchctl list)"
-            grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running ($lang)"; exit 1; }
             xcrun simctl io "$MEDIUM" screenshot "$OUT/languages/$lang.png"
+            grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running ($lang)"; exit 1; }
           done
           xcrun simctl terminate "$MEDIUM" com.zarify.shop || true
 
@@ -314,8 +314,25 @@ jobs:
         run: |
           mkdir -p "$OUT/crashes"
           find "$HOME/Library/Logs/DiagnosticReports" -name 'NaasZarify*' -exec cp {} "$OUT/crashes/" \; 2> /dev/null || true
-          if [ -n "$(ls -A "$OUT/crashes")" ]; then echo "::error::The app crashed"; ls "$OUT/crashes"; exit 1; fi
-          echo "none"
+          if [ -z "$(ls -A "$OUT/crashes")" ]; then echo "none"; exit 0; fi
+          python3 .github/scripts/ios-crash.py "$OUT"/crashes/*.ips
+          # What the app itself said, JavaScript errors included.
+          if [ "$TARGET" = demo ]; then
+            xcrun simctl spawn "$MEDIUM" log show --last 60m --style compact --predicate \
+              'process == "NaasZarify" AND (messageType >= 16 OR subsystem BEGINSWITH "com.facebook.react")' |
+              cut -c1-1500 | tail -60
+          fi
+          echo "::error::The app crashed"
+          exit 1
+
+      # To look at without downloading: small copies of the demo pictures.
+      - name: Print the screenshots
+        if: always() && inputs.target == 'demo'
+        run: |
+          find "$OUT" -name '*.png' | sort | while read -r picture; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$picture" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            echo "picture ${picture#"$OUT"/} $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
 
       - name: Keep the screenshots and logs
         if: always()
