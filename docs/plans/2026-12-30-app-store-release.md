@@ -65,6 +65,30 @@ Already fine: account deletion for approved buyers, legal documents readable
 before sign-in, bank payment for physical goods (3.1.3(e)), opaque 1024 px icon,
 no tracking SDKs, iOS 16.4+ target.
 
+## First: this repository must be able to build and deploy
+
+The project moved from `nitratum-sys/b2b_shop` to this repository on 2026-12-30.
+GitHub does not carry settings over, and a saved secret cannot be read back, so
+check these before anything else (seen on 2026-12-31):
+
+1. **Billing.** GitHub refuses to start any job: "recent account payments have
+   failed or your spending limit needs to be increased". Account → Settings →
+   Billing & plans. The iOS build needs a macOS runner, which costs the most.
+2. **The `production` environment**: every secret and variable named in
+   `deploy-prod.yml` (site), `mobile-release.yml` (Android) and
+   `mobile-release-ios.yml` (iOS). For the site use the **current** values, kept
+   on the server in `/opt/zarify/.env`: a new `POSTGRES_PASSWORD` locks the API out
+   of the existing database, and new `JWT_*` secrets sign everybody out.
+3. **The deploy runner** on the server (`/home/runner/actions-runner`, label
+   `zarify-prod`) was registered with the old repository (`cloud-init.yaml`).
+   Register it here, and remove it there: until then the old repository can still
+   deploy to production.
+4. **The Android upload key** (`naas-zarify-upload.jks` and its passwords, see
+   `2026-10-12-rustore-release.md`). Make sure the owner holds a copy: updates of
+   the published app must be signed with it.
+
+Merging to `main` deploys only once 1–3 are done.
+
 ## Owner setup, once (no Mac needed)
 
 There are no signing files to make or keep: the workflow asks Apple for a
@@ -87,7 +111,7 @@ Store Connect API → **Team Keys** → **+**, role **Admin** (a weaker one cann
 make certificates). The file downloads once. Both repositories can use the new
 key. It is **not** the push key (`APPLE_PUSH_KEY`), which is a `.p8` file too.
 
-`API_HOST` is already there for Android.
+The variable `API_HOST` (the API's host name, without `https://`) is needed too.
 
 ### 2. App Store Connect — https://appstoreconnect.apple.com
 
