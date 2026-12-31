@@ -133,7 +133,7 @@ jobs:
     needs: build
     if: '!failure() && !cancelled()'
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       TARGET: ${{ inputs.target }}
       API: ${{ inputs.target == 'production' && format('https://{0}', vars.API_HOST) || 'http://localhost:3000' }}
@@ -322,13 +322,26 @@ jobs:
             grep -oE '"method":"[A-Z]+","url":"[^"]+"|"statusCode":[0-9]+' "$OUT/api.log" | paste - - | grep -v '"statusCode":2' | sort | uniq -c || true
           fi
           # App Store Connect also asks for pictures of a large display.
-          if [ "$TARGET" = production ]; then
-            xcrun simctl shutdown "$MEDIUM"
-            . "$RUNNER_TEMP/phone.sh"
-            phone 'iPhone 17 Pro Max'
-            buyer "$udid" large
-          fi
+          before=$failed failed=0
+          xcrun simctl shutdown "$MEDIUM"
+          . "$RUNNER_TEMP/phone.sh"
+          phone 'iPhone 17 Pro Max'
+          buyer "$udid" large
+          [ "$before" = 0 ] || failed=1
           exit "$failed"
+
+      # The app is for iPhones, but App Review often opens it on an iPad.
+      - name: Start the app on an iPad
+        if: always() && inputs.target == 'demo'
+        run: |
+          xcrun simctl shutdown all
+          . "$RUNNER_TEMP/phone.sh"
+          phone "$(xcrun simctl list devices available -j | jq -r '[.devices[][].name | select(startswith("iPad"))][0]')"
+          xcrun simctl launch "$udid" com.zarify.shop
+          sleep 40
+          xcrun simctl io "$udid" screenshot "$OUT/ipad.png"
+          running="$(xcrun simctl spawn "$udid" launchctl list)"
+          grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running"; exit 1; }
 
       - name: Crashes
         if: always()
@@ -345,6 +358,15 @@ jobs:
           fi
           echo "::error::The app crashed"
           exit 1
+
+      # App Store Connect refuses pictures with transparency, which PNG can have.
+      - name: Make the store pictures
+        if: always()
+        run: |
+          find "$OUT/medium" "$OUT/large" -name '[0-9]*.png' | sort | while read -r picture; do
+            sips -s format jpeg -s formatOptions 95 "$picture" --out "${picture%.png}.jpg" > /dev/null
+            sips -g pixelWidth -g pixelHeight "${picture%.png}.jpg" | tr -s '\n ' ' '; echo
+          done
 
       # To look at without downloading: small copies of the demo pictures.
       - name: Print the screenshots

@@ -4,12 +4,13 @@ Date: 2026-12-30. The Android app is live in Google Play; this plan takes the
 same app (`apps/mobile`, bundle id `com.zarify.shop`) to the App Store. It
 follows `2026-10-12-rustore-release.md`, which stays valid for Android.
 
-**State: the project is configured for iOS, but no iOS build has ever been made
-or run on an iPhone.** The first TestFlight build is the real test. Everything
-marked ✅ below was checked on Linux (generated Xcode project, iOS JS bundle,
-tests, workflow lint, the signing scripts against a stand-in for Apple's API);
-the archive and upload steps need a Mac runner and Apple credentials and have not
-been run.
+**State (31 Dec 2026): the App Store build compiles, and the app runs on a
+simulated iPhone.** The workflow "Mobile test (iOS simulator)" starts it in all
+five languages, signs in, goes through home, catalog, product, cart, orders,
+chat and profile, and cancels a registration, against demo data. Not done yet:
+signing and uploading (needs the Apple key; tried only against a stand-in for
+Apple's API) and a real iPhone, where the camera, Face ID, push and payments have
+to be tried by hand: see the TestFlight checklist.
 
 ## Must be settled before review
 
@@ -152,7 +153,8 @@ The variable `API_HOST` (the API's host name, without `https://`) is needed too.
    the TestFlight app on an iPhone, open the build.
 3. Go through the checklist below; fix and rebuild (the build number grows by
    itself).
-4. Take the screenshots, fill the card from `app-store-listing.md`, choose
+4. Take the screenshots ("Mobile test (iOS simulator)" with `target` =
+   `production` does it), fill the card from `app-store-listing.md`, choose
    **manual release**, Submit for Review.
 5. After approval press Release, then give the website its store links: the
    repository variables `APP_STORE_URL`, `PLAY_STORE_URL` and `RUSTORE_URL`, then

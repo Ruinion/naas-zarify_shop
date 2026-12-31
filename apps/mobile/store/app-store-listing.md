@@ -79,9 +79,13 @@ Help: zashrafi@bk.ru
   1179×2556 or 1206×2622 px portrait. Better to supply the large display too:
   1260×2736, 1290×2796 or 1320×2868. PNG or JPEG without transparency, up to 10
   per size. No iPad set: the app is iPhone-only.
-- Take them on an iPhone from the TestFlight build, signed in, in the language
-  of the store page: 1 Home, 2 Catalog, 3 Product with volume tiers, 4 Cart with
-  the delivery estimate, 5 Orders, 6 Chat.
+- GitHub Actions → "Mobile test (iOS simulator)" → `target` = `production` takes
+  them from the live shop in both sizes, in Russian: 1 Home, 2 Catalog, 3 Product,
+  4 Cart, 5 Orders, 6 Chat (7 Profile is for checking only). It signs in with the
+  secrets `DEMO_BUYER_EMAIL` and `DEMO_BUYER_PASSWORD`; give that buyer an order,
+  or leave picture 5 out. The files are in the run's artifact `ios-simulator`,
+  folders `medium` and `large`, as JPEG. Look through them before uploading.
+- Or take them on an iPhone from the TestFlight build.
 - **Do not reuse the Android screenshots**: another platform's status bar is a
   rejection under 2.3.10. The Android screenshot workflow does not help either:
   it shoots guest screens, and since the login gate a guest sees only sign-in.

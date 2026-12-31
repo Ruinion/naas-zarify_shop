@@ -8,7 +8,11 @@ appId: com.zarify.shop
     file: common/sign-in.yaml
     env:
       AFTER: 'Самые свежие товары'
-# iOS may offer to keep the password.
+# iOS may offer to keep the password, some seconds later.
+- extendedWaitUntil:
+    visible: 'Не сейчас|Not Now'
+    timeout: 20000
+    optional: true
 - tapOn:
     text: 'Не сейчас|Not Now'
     optional: true
