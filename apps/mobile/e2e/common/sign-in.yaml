@@ -7,38 +7,30 @@ appId: com.zarify.shop
 - extendedWaitUntil:
     visible: 'Войти'
     timeout: 120000
-- tapOn: 'Электронная почта'
-- waitForAnimationToEnd:
-    timeout: 10000
-- inputText: ${EMAIL}
-- tapOn: 'Пароль'
-# While a slow simulator changes keyboards, typed letters get lost.
-- waitForAnimationToEnd:
-    timeout: 10000
-- inputText: ${PASSWORD}
-- tapOn: 'Войти'
-- extendedWaitUntil:
-    visible: '${AFTER}|Неверный email или пароль'
-    timeout: 90000
+# A slow simulator loses letters typed by a test, so look at what arrived.
 - repeat:
-    times: 3
+    times: 5
     while:
-      visible: 'Неверный email или пароль'
+      notVisible: ${EMAIL.replace(/[^A-Za-z0-9]/g, '.')}
     commands:
-      - tapOn: 'ОК|OK'
+      - tapOn: 'Электронная почта'
+      - waitForAnimationToEnd:
+          timeout: 10000
+      - eraseText: 40
+      - inputText: ${EMAIL}
+- tapOn: 'Показать пароль'
+- repeat:
+    times: 5
+    while:
+      notVisible: ${PASSWORD.replace(/[^A-Za-z0-9]/g, '.')}
+    commands:
       - tapOn: 'Пароль'
       - waitForAnimationToEnd:
           timeout: 10000
       - eraseText: 40
-      # Test accounts only: shows which letters arrived.
-      - runFlow:
-          when:
-            true: ${EMAIL.endsWith('@zarify.test')}
-          commands:
-            - tapOn: 'Показать пароль|Скрыть пароль'
       - inputText: ${PASSWORD}
-      - tapOn: 'Войти'
-      - extendedWaitUntil:
-          visible: '${AFTER}|Неверный email или пароль'
-          timeout: 90000
-- assertVisible: ${AFTER}
+- tapOn: 'Скрыть пароль'
+- tapOn: 'Войти'
+- extendedWaitUntil:
+    visible: ${AFTER}
+    timeout: 120000

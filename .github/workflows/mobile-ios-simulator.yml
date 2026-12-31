@@ -296,13 +296,18 @@ jobs:
               -e EMAIL="$4" -e PASSWORD="$PASSWORD" -e PRODUCT="$PRODUCT" "apps/mobile/e2e/$1.yaml" || {
                 failed=1
                 echo "::error::$1 failed on $3"
-                xcrun simctl io "$2" screenshot "$OUT/$3/$1-failed.png" || true
-                [ "$TARGET" != demo ] || python3 .github/scripts/maestro-screen.py "$log" || true
+                # Not of the live shop: the password may be on the screen.
+                if [ "$TARGET" = demo ]; then
+                  xcrun simctl io "$2" screenshot "$OUT/$3/$1-failed.png" || true
+                  python3 .github/scripts/maestro-screen.py "$log" || true
+                fi
               }
             find "$log" -path '*/takeScreenshot/*.png' -exec mv {} "$OUT/$3/" \;
           }
           buyer() { # <device> <folder>
-            for flow in 1-sign-in 2-catalog 3-product-and-cart 4-orders-chat-profile; do
+            walk 1-sign-in "$1" "$2" "$EMAIL"
+            [ "$failed" = 0 ] || return 0 # the others need the session
+            for flow in 2-catalog 3-product-and-cart 4-orders-chat-profile; do
               walk "$flow" "$1" "$2" "$EMAIL"
             done
           }
@@ -312,6 +317,7 @@ jobs:
             left="$("$PSQL" -h localhost -U zarify zarify -Atc "SELECT count(*) FROM users WHERE email = 'waiting@zarify.test'")"
             echo "accounts left after cancelling: $left"
             [ "$left" = 0 ] || { echo "::error::The cancelled account is still there"; failed=1; }
+            walk hidden-password "$MEDIUM" hidden-password ''
             echo "answers of the API other than 2xx:"
             grep -oE '"method":"[A-Z]+","url":"[^"]+"|"statusCode":[0-9]+' "$OUT/api.log" | paste - - | grep -v '"statusCode":2' | sort | uniq -c || true
           fi
