@@ -139,6 +139,7 @@ The variable `API_HOST` (the API's host name, without `https://`) is needed too.
 1. The workflow must be on `main` before GitHub offers it. Actions →
    "Mobile release (iOS, TestFlight)" → Run with `action`:
    - `check-only` — the key, the bundle ID and the app record, in a minute on Linux;
+   - `compile-only` — a trial build without signing; needs no Apple account;
    - `artifact-only` — builds and checks the IPA, uploads nothing. For the very
      first run. The IPA is for looking inside only: its certificate is revoked
      after the run, and it cannot be uploaded later;

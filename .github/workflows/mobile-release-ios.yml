@@ -2,7 +2,8 @@ name: Mobile release (iOS, TestFlight)
 
 # Builds the signed App Store IPA of apps/mobile against the production API,
 # checks what Apple will receive, keeps the IPA as a run artifact and, when
-# asked, uploads it to App Store Connect, where it appears in TestFlight. The
+# asked, uploads it to App Store Connect, where it appears in TestFlight.
+# `compile-only` stops before signing and needs no Apple account. The
 # store card and "Submit for Review" are done by hand in App Store Connect:
 # docs/plans/2026-12-30-app-store-release.md.
 #
@@ -24,6 +25,7 @@ on:
         type: choice
         options:
           - check-only
+          - compile-only
           - artifact-only
           - testflight
         default: check-only
@@ -35,6 +37,11 @@ on:
         description: 'iOS build number; leave empty for the run number (must grow with every upload)'
         required: false
         default: ''
+      runner:
+        description: 'Kind of Mac. Apple Silicon ones are faster but were not to be had in December 2026'
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 
 concurrency: mobile-release-ios
 
@@ -84,6 +91,7 @@ jobs:
           package-manager-cache: false
 
       - name: Check the key, the bundle ID and the app's record
+        if: inputs.action != 'compile-only'
         env:
           APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
           APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
@@ -91,14 +99,14 @@ jobs:
         run: node .github/scripts/app-store/check.mjs ${{ inputs.action == 'testflight' && '--upload' || '' }}
 
   ios:
-    name: Signed IPA
+    name: ${{ inputs.action == 'compile-only' && 'Trial build' || 'Signed IPA' }}
     needs: check
     if: inputs.action != 'check-only'
     # App Store Connect takes only Xcode 26+ builds (iOS 26 SDK, since
     # 2026-04-28); Expo SDK 56 needs Xcode 26.4+.
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     environment: production
-    timeout-minutes: 90
+    timeout-minutes: 120
     outputs:
       certificate_id: ${{ steps.signing.outputs.certificate_id }}
 
@@ -139,6 +147,7 @@ jobs:
       # revokes it, whatever happens in between.
       - name: Make the signing certificate and the profile
         id: signing
+        if: inputs.action != 'compile-only'
         env:
           APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
           APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
@@ -146,6 +155,7 @@ jobs:
         run: node .github/scripts/app-store/signing.mjs "$RUNNER_TEMP/signing"
 
       - name: Import the signing certificate
+        if: inputs.action != 'compile-only'
         run: |
           signing="$RUNNER_TEMP/signing"
           keychain="$RUNNER_TEMP/release.keychain-db"
@@ -166,6 +176,7 @@ jobs:
           }
 
       - name: Install the provisioning profile
+        if: inputs.action != 'compile-only'
         run: |
           profile="$RUNNER_TEMP/signing/app-store.mobileprovision"
           plist="$RUNNER_TEMP/app-store.plist"
@@ -211,8 +222,11 @@ jobs:
 
       - name: Archive
         working-directory: apps/mobile/ios
+        env:
+          UNSIGNED: ${{ inputs.action == 'compile-only' && 'CODE_SIGNING_ALLOWED=NO' || '' }}
         run: |
-          xcodebuild archive -quiet \
+          # shellcheck disable=SC2086 # empty or one setting
+          xcodebuild archive -quiet $UNSIGNED \
             -workspace NaasZarify.xcworkspace \
             -scheme NaasZarify \
             -configuration Release \
@@ -221,6 +235,7 @@ jobs:
 
       - name: Export the IPA
         id: ipa
+        if: inputs.action != 'compile-only'
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -252,8 +267,12 @@ jobs:
         env:
           IPA: ${{ steps.ipa.outputs.path }}
         run: |
-          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
-          app="$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app)"
+          if [ -n "$IPA" ]; then
+            unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+            app="$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app)"
+          else
+            app="$(ls -d "$RUNNER_TEMP"/NaasZarify.xcarchive/Products/Applications/*.app)"
+          fi
           info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist" 2> /dev/null; }
           fail() { echo "$1" >&2; exit 1; }
           echo "$(info CFBundleIdentifier) $(info CFBundleShortVersionString) ($(info CFBundleVersion)), SDK $(info DTSDKName), iOS $(info MinimumOSVersion)+"
@@ -274,6 +293,7 @@ jobs:
           [ -f "$app/PrivacyInfo.xcprivacy" ] || fail "No privacy manifest"
           plutil -p "$app/PrivacyInfo.xcprivacy"
           LC_ALL=C grep -q "$EXPO_PUBLIC_API_URL" "$app/main.jsbundle" || fail "The JS bundle does not point at $EXPO_PUBLIC_API_URL"
+          if [ -z "$IPA" ]; then echo "Not signed: compile-only"; exit 0; fi
           codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
           plutil -p "$RUNNER_TEMP/entitlements.plist"
           [ "$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/entitlements.plist")" = "production" ] || fail "Push entitlement is not production"
@@ -282,6 +302,7 @@ jobs:
       # Unlike the APK, an App Store IPA installs only through TestFlight, so it
       # is not published as a GitHub Release.
       - name: Keep the IPA as a run artifact
+        if: inputs.action != 'compile-only'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
