@@ -139,7 +139,8 @@ jobs:
       fail-fast: false
       matrix:
         # Medium and large are the two sizes App Store Connect wants pictures of.
-        # The app is for iPhones, but App Review often opens it on an iPad.
+        # The app is for iPhones, but App Review often opens it on an iPad. There it
+        # is only started: Maestro does not see into an iPhone app's window on iPadOS.
         device: ${{ fromJSON(inputs.target == 'production' && '["medium", "large"]' || '["medium", "large", "ipad"]') }}
     env:
       DEVICE: ${{ matrix.device }}
@@ -165,21 +166,22 @@ jobs:
           echo "APP=$(ls -d "$RUNNER_TEMP"/app/*.app)" >> "$GITHUB_ENV"
 
       - name: Setup Node.js 22
+        if: matrix.device != 'ipad'
         uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
-        if: inputs.target == 'demo'
+        if: inputs.target == 'demo' && matrix.device != 'ipad'
         run: npm ci
 
       - name: Build shared-types
-        if: inputs.target == 'demo'
+        if: inputs.target == 'demo' && matrix.device != 'ipad'
         run: npm run types:build
 
       - name: Start the demo shop
-        if: inputs.target == 'demo'
+        if: inputs.target == 'demo' && matrix.device != 'ipad'
         run: |
           # Ready-made on every Mac; Homebrew has no new Intel ones.
           case "$(uname -m)" in arm64) arch=osx-arm64 ;; *) arch=osx-64 ;; esac
@@ -249,20 +251,33 @@ jobs:
             --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4
           xcrun simctl install "$udid" "$APP"
 
+      # Look at the picture: it has to show the sign-in screen.
+      - name: Start the app on the iPad
+        if: matrix.device == 'ipad'
+        run: |
+          mkdir -p "$OUT/ipad"
+          xcrun simctl launch "$UDID" com.zarify.shop
+          sleep 60
+          xcrun simctl io "$UDID" screenshot "$OUT/ipad/start.png"
+          running="$(xcrun simctl spawn "$UDID" launchctl list)"
+          grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running"; exit 1; }
+
       - name: Install Maestro
+        if: matrix.device != 'ipad'
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash > "$OUT/maestro-install.log" 2>&1 || { tail -20 "$OUT/maestro-install.log"; exit 1; }
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
 
       - name: Walk through the app
+        if: matrix.device != 'ipad'
         env:
           EMAIL: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_EMAIL || 'buyer@zarify.test' }}
           PASSWORD: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_PASSWORD || 'Test1234' }}
           PRODUCT: ${{ inputs.product }}
           MAESTRO_CLI_NO_ANALYTICS: 1
           MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 900000 # a cold Mac took over 4 minutes
         run: |
           # Only signed-in buyers see the catalog.
           token="$(jq -n --arg e "$EMAIL" --arg p "$PASSWORD" '{email: $e, password: $p}' |

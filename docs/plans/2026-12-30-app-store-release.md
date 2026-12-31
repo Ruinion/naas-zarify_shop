@@ -7,7 +7,8 @@ follows `2026-10-12-rustore-release.md`, which stays valid for Android.
 **State (31 Dec 2026): the App Store build compiles, and the app runs on a
 simulated iPhone.** The workflow "Mobile test (iOS simulator)" starts it in all
 five languages, signs in, goes through home, catalog, product, cart, orders,
-chat and profile, and cancels a registration, against demo data. Not done yet:
+chat and profile, and cancels a registration, against demo data. On an iPad, which
+App Review often uses, it opens in an iPhone-sized window. Not done yet:
 signing and uploading (needs the Apple key; tried only against a stand-in for
 Apple's API) and a real iPhone, where the camera, Face ID, push and payments have
 to be tried by hand: see the TestFlight checklist.
