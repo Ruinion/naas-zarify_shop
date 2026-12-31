@@ -1,28 +1,26 @@
 appId: com.zarify.shop
 ---
 - launchApp:
-    stopApp: false
-- runFlow:
-    file: common/open.yaml
-    env:
-      LINK: zarify://orders
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Самые свежие товары'
+    timeout: 120000
+- tapOn: 'Чат, tab.*'
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 6-chat
+- tapOn: 'Профиль, tab.*'
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 7-profile
+- tapOn: 'Главная, tab.*'
+- extendedWaitUntil:
+    visible: 'Самые свежие товары'
+    timeout: 30000
+- tapOn: 'Заказы.*'
 - extendedWaitUntil:
     visible: 'Мои заказы'
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: 5-orders
-- runFlow:
-    file: common/open.yaml
-    env:
-      LINK: zarify://chat
-- waitForAnimationToEnd:
-    timeout: 10000
-- takeScreenshot: 6-chat
-- runFlow:
-    file: common/open.yaml
-    env:
-      LINK: zarify://profile
-- waitForAnimationToEnd:
-    timeout: 10000
-- takeScreenshot: 7-profile

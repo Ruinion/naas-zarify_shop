@@ -1,8 +1,0 @@
-# Opens a screen by its address. Env: LINK.
-appId: com.zarify.shop
----
-- openLink: ${LINK}
-# iOS may ask whether to open the app.
-- tapOn:
-    text: 'Открыть|Open'
-    optional: true

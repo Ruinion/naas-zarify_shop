@@ -21,8 +21,8 @@ on:
         type: choice
         options: [demo, production]
         default: demo
-      product_id:
-        description: 'Product to open; empty = the newest one with a photo and volume prices'
+      product:
+        description: 'Name of the product to open, one near the top of the home screen; empty = the newest with a photo and volume prices'
         required: false
         default: ''
       app_from_run:
@@ -228,6 +228,8 @@ jobs:
             # The language is read at start-up, so start it again.
             xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array ru
             xcrun simctl spawn "$udid" defaults write -g AppleLocale -string ru_RU
+            # With a Russian keyboard, half of a password typed by a test gets lost.
+            xcrun simctl spawn "$udid" defaults write -g AppleKeyboards -array 'en_US@sw=QWERTY;hw=Automatic'
             xcrun simctl shutdown "$udid"
             xcrun simctl boot "$udid"
             xcrun simctl bootstatus "$udid" > /dev/null
@@ -265,7 +267,7 @@ jobs:
         env:
           EMAIL: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_EMAIL || 'buyer@zarify.test' }}
           PASSWORD: ${{ inputs.target == 'production' && secrets.DEMO_BUYER_PASSWORD || 'Test1234' }}
-          PRODUCT: ${{ inputs.product_id }}
+          PRODUCT: ${{ inputs.product }}
           MAESTRO_CLI_NO_ANALYTICS: 1
           MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
@@ -277,8 +279,10 @@ jobs:
             PRODUCT="$(curl -sSf -H "Authorization: Bearer $token" -H 'Accept-Language: ru' \
               "$API/products?pageSize=50&sortBy=createdAt&sortOrder=desc" |
               jq -r '([.data[] | select(.thumbnailUrl != null and (.priceTiers | length) > 1)]
-                + [.data[] | select(.thumbnailUrl != null)] + .data)[0].id // empty')"
+                + [.data[] | select(.thumbnailUrl != null)] + .data)[0].name // empty')"
           fi
+          # Maestro takes it as a regular expression.
+          PRODUCT="$(jq -rn --arg p "$PRODUCT" '$p | gsub("[^\\p{L}\\p{N} ]"; ".")')"
           echo "product: $PRODUCT"
           failed=0
           # The debug output holds the typed password, and anyone can download

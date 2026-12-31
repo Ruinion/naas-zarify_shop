@@ -1,12 +1,17 @@
-# Env: PRODUCT, a product's id.
+# Env: PRODUCT, how the name of a product on the home screen starts.
 appId: com.zarify.shop
 ---
 - launchApp:
-    stopApp: false
-- runFlow:
-    file: common/open.yaml
-    env:
-      LINK: zarify://product/${PRODUCT}
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Самые свежие товары'
+    timeout: 120000
+- scrollUntilVisible:
+    element: '${PRODUCT}.*'
+    direction: DOWN
+    timeout: 90000
+    centerElement: true
+- tapOn: '${PRODUCT}.*'
 - extendedWaitUntil:
     visible: 'В корзину.*'
     timeout: 60000
@@ -14,12 +19,10 @@ appId: com.zarify.shop
     timeout: 10000
 - takeScreenshot: 3-product
 - tapOn: 'В корзину.*'
-- waitForAnimationToEnd:
-    timeout: 5000
-- runFlow:
-    file: common/open.yaml
-    env:
-      LINK: zarify://cart
+- extendedWaitUntil:
+    visible: 'Корзина'
+    timeout: 30000
+- tapOn: 'Корзина'
 - extendedWaitUntil:
     visible: 'Оформить заказ.*'
     timeout: 60000

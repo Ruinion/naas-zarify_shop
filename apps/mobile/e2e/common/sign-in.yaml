@@ -30,6 +30,12 @@ appId: com.zarify.shop
       - waitForAnimationToEnd:
           timeout: 10000
       - eraseText: 40
+      # Test accounts only: shows which letters arrived.
+      - runFlow:
+          when:
+            true: ${EMAIL.endsWith('@zarify.test')}
+          commands:
+            - tapOn: 'Показать пароль|Скрыть пароль'
       - inputText: ${PASSWORD}
       - tapOn: 'Войти'
       - extendedWaitUntil:
