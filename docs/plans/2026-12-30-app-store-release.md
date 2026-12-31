@@ -67,27 +67,36 @@ no tracking SDKs, iOS 16.4+ target.
 
 ## First: this repository must be able to build and deploy
 
-The project moved from `nitratum-sys/b2b_shop` to this repository on 2026-12-30.
-GitHub does not carry settings over, and a saved secret cannot be read back, so
-check these before anything else (seen on 2026-12-31):
+The project moved from `nitratum-sys/b2b_shop` to `Ruinion/naas-zarify_shop` on
+2026-12-31 (`Ruinion/zarify_shop` was a private fork, which GitHub deletes together
+with its original). GitHub does not carry settings over, and a saved secret cannot
+be read back, so check these before anything else:
 
-1. **Billing.** GitHub refuses to start any job: "recent account payments have
-   failed or your spending limit needs to be increased". Account → Settings →
-   Billing & plans. The iOS build needs a macOS runner, which costs the most.
-2. **The `production` environment**: every secret and variable named in
+1. **Visibility.** This repository is public. GitHub advises against self-hosted
+   runners on public repositories: a stranger's pull request could run code on the
+   machine. So **do not register the production server's runner here while the
+   repository is public.** Make it private first, or change how the site is deployed.
+2. **Billing.** On 2026-12-31 GitHub refused to start any job in the private fork:
+   "recent account payments have failed or your spending limit needs to be
+   increased". Standard runners are free for public repositories; a private one
+   needs this fixed (Settings → Billing & plans), and its iOS builds use a macOS
+   runner, which costs the most.
+3. **The `production` environment**: every secret and variable named in
    `deploy-prod.yml` (site), `mobile-release.yml` (Android) and
-   `mobile-release-ios.yml` (iOS). For the site use the **current** values, kept
-   on the server in `/opt/zarify/.env`: a new `POSTGRES_PASSWORD` locks the API out
-   of the existing database, and new `JWT_*` secrets sign everybody out.
-3. **The deploy runner** on the server (`/home/runner/actions-runner`, label
-   `zarify-prod`) was registered with the old repository (`cloud-init.yaml`).
-   Register it here, and remove it there: until then the old repository can still
-   deploy to production.
-4. **The Android upload key** (`naas-zarify-upload.jks` and its passwords, see
+   `mobile-release-ios.yml` (iOS). Limit the environment to the `main` branch. For
+   the site use the **current** values, kept on the server in `/opt/zarify/.env`: a
+   new `POSTGRES_PASSWORD` locks the API out of the existing database, and new
+   `JWT_*` secrets sign everybody out.
+4. **The deploy runner** on the server (`/home/runner/actions-runner`, label
+   `zarify-prod`) was registered with the old repository (`cloud-init.yaml`). Remove
+   it there: until then the old repository can still deploy to production.
+   Register it here only once point 1 is settled.
+5. **The Android upload key** (`naas-zarify-upload.jks` and its passwords, see
    `2026-10-12-rustore-release.md`). Make sure the owner holds a copy: updates of
    the published app must be signed with it.
 
-Merging to `main` deploys only once 1–3 are done.
+A push to `main` deploys only once 1–4 are done. The iOS and Android builds do not
+need the server's runner.
 
 ## Owner setup, once (no Mac needed)
 
@@ -95,7 +104,7 @@ There are no signing files to make or keep: the workflow asks Apple for a
 certificate and a profile, and revokes the certificate when it is done. It also
 registers the bundle ID.
 
-### 1. GitHub → `zarify_shop` → Settings → Environments → `production` → secrets
+### 1. GitHub → `naas-zarify_shop` → Settings → Environments → `production` → secrets
 
 The same three as in `zarify-food`, with the same values:
 
