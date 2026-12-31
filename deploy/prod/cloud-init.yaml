@@ -1,0 +1,101 @@
+#cloud-config
+# First boot of the Zarify production server (Ubuntu 24.04, Selectel cloud
+# server, project NAAS ZARIFY SHOP, pool ru-7). Passed as `user_data` when the
+# server is created; the placeholders __RUNNER_VERSION__ and __RUNNER_TOKEN__
+# are filled in at that moment (the registration token expires one hour after
+# it is issued).
+#
+# Result: Docker + compose and rclone from Ubuntu's own repositories, a
+# `runner` user running the GitHub Actions runner (labels: zarify-prod),
+# /opt/zarify for the app, nightly database dumps, 1 GB swap, rotated
+# container logs, and no container access to the cloud metadata service.
+
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - rclone
+  - jq
+  - curl
+  - git
+  - ca-certificates
+
+swap:
+  filename: /swapfile
+  size: 1073741824
+
+# The docker group is joined in runcmd: here (before packages) cloud-init would
+# create it as a regular group and the docker.io package expects a system one.
+users:
+  - default
+  - name: runner
+    gecos: GitHub Actions runner (deploys Zarify)
+    shell: /bin/bash
+    lock_passwd: true
+
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
+
+  - path: /etc/systemd/journald.conf.d/zarify.conf
+    content: |
+      [Journal]
+      SystemMaxUse=200M
+
+  # The metadata service serves this file (with the runner registration
+  # token in it): only the host itself talks to it, never a container.
+  - path: /etc/systemd/system/zarify-block-metadata.service
+    content: |
+      [Unit]
+      Description=Block container access to the cloud metadata service
+      After=docker.service
+      Requires=docker.service
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/bin/sh -c 'iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null || iptables -I DOCKER-USER -d 169.254.169.254 -j DROP'
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/zarify-backup.service
+    content: |
+      [Unit]
+      Description=Zarify nightly PostgreSQL dump to S3
+      After=docker.service
+      Requires=docker.service
+      [Service]
+      Type=oneshot
+      User=runner
+      WorkingDirectory=/opt/zarify
+      ExecStart=/opt/zarify/backup.sh
+
+  - path: /etc/systemd/system/zarify-backup.timer
+    content: |
+      [Unit]
+      Description=Run the Zarify database dump every night
+      [Timer]
+      OnCalendar=*-*-* 23:30:00 UTC
+      RandomizedDelaySec=10m
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+
+runcmd:
+  - usermod -aG docker runner
+  - systemctl restart docker
+  - systemctl enable --now zarify-block-metadata.service
+  - install -d -o runner -g runner -m 0750 /opt/zarify
+  - systemctl daemon-reload
+  - systemctl enable --now zarify-backup.timer
+  - install -d -o runner -g runner /home/runner/actions-runner
+  - >-
+    su - runner -c 'cd ~/actions-runner &&
+    curl -sSfL -o runner.tgz https://github.com/actions/runner/releases/download/v__RUNNER_VERSION__/actions-runner-linux-x64-__RUNNER_VERSION__.tar.gz &&
+    tar xzf runner.tgz && rm runner.tgz'
+  - cd /home/runner/actions-runner && ./bin/installdependencies.sh
+  - >-
+    su - runner -c 'cd ~/actions-runner &&
+    ./config.sh --unattended --url https://github.com/nitratum-sys/b2b_shop
+    --token __RUNNER_TOKEN__ --name zarify-prod --labels zarify-prod --work _work --replace'
+  - cd /home/runner/actions-runner && ./svc.sh install runner && ./svc.sh start

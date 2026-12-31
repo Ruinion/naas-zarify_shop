@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "برنامه Naas-Zarify هنگام ثبت‌نام از دوربین برای عکس‌برداری از فروشگاه شما استفاده می‌کند تا مدیر حساب شما را تأیید کند.",
+    "NSPhotoLibraryUsageDescription": "برنامه Naas-Zarify عکسی را که انتخاب می‌کنید به‌عنوان تصویر نمایه شما استفاده می‌کند.",
+    "NSFaceIDUsageDescription": "برنامه Naas-Zarify از Face ID استفاده می‌کند تا بدون وارد کردن رمز عبور وارد شوید."
+  }
+}

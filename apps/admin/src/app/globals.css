@@ -1,0 +1,513 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════════════════════════════════════════════════
+   Zarify Shop — shared design tokens (match buyer storefront).
+   Tailwind utilities read these via rgb(var(--color-*) / <alpha>).
+   ═══════════════════════════════════════════════════════════ */
+:root,
+[data-theme='dark'] {
+  --color-primary: 212 175 55;
+  --color-primary-light: 240 208 96;
+  --color-primary-dark: 184 149 42;
+  --color-surface: 31 31 31;
+  --color-surface-deep: 8 8 8;
+  --color-surface-elevated: 44 44 36;
+  --color-cream: 245 242 232;
+  --color-cream-dim: 170 170 170;
+  --color-gold: 212 175 55;
+  --color-gold-light: 240 208 96;
+  --color-ink: 10 10 10;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --color-primary: 154 123 30;
+  --color-primary-light: 184 149 42;
+  --color-primary-dark: 122 96 20;
+  --color-surface: 255 255 255;
+  --color-surface-deep: 230 226 216;
+  --color-surface-elevated: 220 215 203;
+  --color-cream: 28 26 22;
+  --color-cream-dim: 110 104 92;
+  --color-gold: 154 123 30;
+  --color-gold-light: 184 149 42;
+  --color-ink: 17 15 10;
+  color-scheme: light;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Light mode overrides — html[data-theme='light'] wins over :root by specificity
+   ═══════════════════════════════════════════════════════════ */
+html[data-theme='light'] {
+  --brand-primary: #9A7B1E;
+  --brand-primary-hover: #B8962E;
+  --brand-primary-active: #7A601C;
+  --brand-primary-bg: rgba(154, 123, 30, 0.08);
+  --brand-primary-border: #D4C490;
+
+  --text-primary: #1C1A16;
+  --text-secondary: #4A4238;
+  --text-tertiary: #6B6355;
+
+  --bg-page: #F0EDE5;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F5F2EC;
+  --border-color: #DDD8CA;
+  --border-light: #E8E3D8;
+
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.08);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.12);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.15);
+  --shadow-hover: 0 6px 20px rgba(0,0,0,0.18);
+
+  --price-color: #4A4238;
+  --price-original: #6B6355;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3A Dark + Gold — legacy custom-class tokens (Ant + .product-card etc.)
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  --brand-primary: #D4AF37;
+  --brand-primary-hover: #E5C766;
+  --brand-primary-active: #B8962E;
+  --brand-primary-bg: rgba(212, 175, 55, 0.08);
+  --brand-primary-border: #3D3425;
+
+  --price-color: #D4AF37;
+  --price-discount: #F87171;
+  --price-original: #6B6355;
+
+  --text-primary: #F5F2E8;
+  --text-secondary: #C4B99E;
+  --text-tertiary: #8C7F6E;
+
+  --bg-page: #0A0A0A;
+  --bg-card: #111111;
+  --bg-elevated: #1A1A1A;
+  --border-color: #2A2520;
+  --border-light: #1F1B17;
+
+  --sidebar-width: 240px;
+  --header-height: 64px;
+
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font-app), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── Page header ─── */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* ─── Card with hover lift ─── */
+.card-hover {
+  transition: box-shadow 0.2s, transform 0.2s;
+  cursor: pointer;
+}
+.card-hover:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* ─── Price display (Gold) ─── */
+.price-main {
+  color: var(--price-color);
+  font-weight: 300;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.price-currency {
+  font-size: 14px;
+  font-weight: 300;
+  margin-inline-end: 2px;
+}
+
+.price-range {
+  color: var(--price-color);
+  font-weight: 300;
+  font-size: 16px;
+}
+
+.price-original {
+  color: var(--price-original);
+  text-decoration: line-through;
+  font-size: 13px;
+  margin-inline-start: 8px;
+}
+
+.price-per-unit {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* ─── MOQ / Tier badges ─── */
+.moq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--brand-primary-bg);
+  border: 1px solid var(--brand-primary-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--brand-primary);
+  font-weight: 500;
+}
+
+.tier-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.tier-table th {
+  background: #151210;
+  padding: 6px 12px;
+  text-align: start;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-light);
+}
+.tier-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+.tier-table td.tier-price {
+  color: var(--price-color);
+  font-weight: 300;
+}
+.tier-table tr:last-child td {
+  border-bottom: none;
+}
+.tier-table tr.tier-active {
+  background: var(--brand-primary-bg);
+}
+
+/* ─── Product card grid ─── */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.product-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: box-shadow 0.2s, transform 0.15s;
+}
+.product-card:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+.product-card-image {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #1A1A1A;
+}
+
+.product-card-body {
+  padding: 12px;
+}
+
+.product-card-title {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-primary);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.product-card-price {
+  color: var(--price-color);
+  font-size: 18px;
+  font-weight: 300;
+  margin-bottom: 2px;
+}
+
+.product-card-moq {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+/* ─── Status tags (colored pills) ─── */
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ─── Stat cards (dashboard) ─── */
+.stat-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  border: 1px solid var(--border-light);
+}
+.stat-card-value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.stat-card-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.stat-card-trend {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 8px;
+}
+.stat-card-trend.up { color: #4ADE80; }
+.stat-card-trend.down { color: #F87171; }
+
+/* ─── Search bar ─── */
+.search-bar {
+  display: flex;
+  align-items: stretch;
+  border: 2px solid #D4AF37;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+.search-bar input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 8px 16px;
+  font-size: 14px;
+  background: transparent;
+  color: var(--text-primary);
+}
+.search-bar input::placeholder {
+  color: var(--text-tertiary);
+}
+.search-bar button {
+  background: #D4AF37;
+  color: #1A1710;
+  border: none;
+  padding: 8px 24px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.search-bar button:hover {
+  background: #E5C766;
+}
+
+/* ─── Chat bubbles ─── */
+.chat-bubble {
+  max-width: 70%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+.chat-bubble.outgoing {
+  background: var(--brand-primary);
+  color: #0A0A0A;
+  border-bottom-right-radius: 4px;
+}
+.chat-bubble.incoming {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-time {
+  font-size: 10px;
+  opacity: 0.7;
+  text-align: end;
+  margin-top: 2px;
+}
+
+/* ─── Delivery matrix cards ─── */
+.delivery-card {
+  text-align: center;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  transition: border-color 0.2s;
+}
+.delivery-card:hover {
+  border-color: var(--brand-primary-border);
+}
+.delivery-card .rate {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.delivery-card .unit {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* ─── Ant Design dark overrides ─── */
+.ant-layout-sider {
+  background: var(--bg-page) !important;
+  box-shadow: 1px 0 0 var(--border-light) !important;
+}
+
+.ant-layout-header {
+  background: var(--bg-page) !important;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.ant-table-wrapper {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 0;
+}
+
+.ant-table-thead > tr > th {
+  font-weight: 500 !important;
+  text-transform: uppercase;
+  font-size: 12px !important;
+  letter-spacing: 0.5px;
+}
+
+.ant-btn-primary {
+  box-shadow: none !important;
+  color: #0A0A0A !important;
+  font-weight: 600;
+}
+
+.ant-card {
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-light);
+}
+
+.ant-modal-content {
+  border-radius: var(--radius-lg) !important;
+}
+
+.ant-drawer-header {
+  border-bottom: 1px solid var(--border-light) !important;
+}
+
+/* Gold text on primary buttons for contrast */
+.ant-btn-primary:not(:disabled) {
+  color: #0A0A0A !important;
+}
+
+/* ─── Primary button: vivid gold fill in light theme ─── */
+/* Dark mode uses the gold gradient via CSS vars (--color-primary resolves to
+   212 175 55 there). In light mode those vars shift to muted olive #9A7B1E —
+   this override restores the same vivid #D4AF37 gold so it reads as gold,
+   not khaki. hover:brightness-110 / active:brightness-95 from the component
+   still apply naturally via CSS filter on top of the flat gold bg.          */
+html[data-theme='light'] .btn-primary-light {
+  background: #D4AF37;
+  background-image: none;
+  color: #1A1710;
+}
+
+/* Ant Design primary buttons: same vivid gold in light theme */
+html[data-theme='light'] .ant-btn-primary:not(:disabled) {
+  color: #1A1710 !important;
+}
+
+/* Gold Tags in light mode: amber-800 text for WCAG AA contrast (~8.6:1 on tag bg) */
+html[data-theme='light'] .ant-tag-gold {
+  color: #92400E !important;
+  background: #FFFBEB !important;
+  border-color: #FCD34D !important;
+}
+
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-page);
+}
+::-webkit-scrollbar-thumb {
+  background: #2A2520;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3D3425;
+}
+
+/* ─── Utility ─── */
+.text-price { color: var(--price-color); }
+.text-brand { color: var(--brand-primary); }
+.text-muted { color: var(--text-tertiary); }
+.font-bold { font-weight: 600; }
+.font-mono { font-family: 'SF Mono', 'Consolas', monospace; }
+
+/*
+  Filerobot Annotate → Text: react-konva-utils Html mounts #FIE_text-content-editor
+  inside .konvajs-content. Keep the overlay above the canvas, receive pointer/keyboard
+  events inside Ant Design Modal, and grow with typed content (library sizes the div
+  from the drag box via styled width/height px — often too small for fontSize 48).
+*/
+.photo-editor-modal-wrap .konvajs-content > div {
+  z-index: 20 !important;
+  pointer-events: auto !important;
+}
+.photo-editor-modal-wrap #FIE_text-content-editor {
+  min-width: 8ch !important;
+  min-height: 1.4em !important;
+  width: max-content !important;
+  max-width: min(70vw, 640px) !important;
+  height: auto !important;
+  caret-color: currentColor;
+  white-space: pre-wrap !important;
+  overflow: visible !important;
+}
+
+/* Persian (dir=rtl): letter spacing is applied between every glyph and breaks
+   the cursive joining of Persian script, so tracking is off — inline styles too. */
+html[lang='fa'] * { letter-spacing: 0 !important; }
+
+/* Our own direction icons (back/next arrows, month steps) point the other way in
+   Persian. Antd mirrors the icons inside its own components itself. */
+html[dir='rtl'] .rtl-mirror { transform: scaleX(-1); }

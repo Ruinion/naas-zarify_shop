@@ -1,0 +1,218 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Theme color tokens (RGB channels so Tailwind <alpha-value> works) ──
+   Components reference semantic classes (bg-surface, text-cream, …); only
+   these values change between themes, so no component markup changes.
+   Tokens are named by ROLE and mirror apps/mobile/src/lib/config.ts COLORS
+   token for token, so a screen built for the app can be rebuilt here with
+   the same names. */
+:root,
+[data-theme='dark'] {
+  --color-primary: 212 175 55;
+  --color-primary-light: 240 208 96;
+  --color-primary-dark: 184 149 42;
+  --color-surface: 31 31 31;
+  --color-surface-deep: 8 8 8;
+  --color-surface-elevated: 44 44 36;
+  --color-field: 20 20 20;
+  --color-border: 46 46 42;
+  --color-border-strong: 61 61 56;
+  --color-cream: 245 242 232;
+  --color-cream-dim: 170 170 170;
+  --color-text-muted: 107 107 101;
+  --color-gold: 212 175 55;
+  --color-gold-light: 240 208 96;
+  --color-ink: 10 10 10;
+  --color-error: 229 72 77;
+  --color-error-soft: 59 29 31;
+  --color-success: 76 175 80;
+  --color-warning: 245 158 11;
+  --color-info: 96 165 250;
+  --color-accent: 167 139 250;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --color-primary: 154 123 30;
+  --color-primary-light: 184 149 42;
+  --color-primary-dark: 122 96 20;
+  --color-surface: 255 255 255;
+  --color-surface-deep: 230 226 216;
+  --color-surface-elevated: 220 215 203;
+  --color-field: 248 245 238;
+  --color-border: 220 215 203;
+  --color-border-strong: 190 184 170;
+  --color-cream: 28 26 22;
+  --color-cream-dim: 110 104 92;
+  --color-text-muted: 150 144 132;
+  --color-gold: 154 123 30;
+  --color-gold-light: 184 149 42;
+  --color-ink: 17 15 10;
+  --color-error: 211 47 47;
+  --color-error-soft: 253 236 236;
+  --color-success: 56 142 60;
+  --color-warning: 217 119 6;
+  --color-info: 37 99 235;
+  --color-accent: 124 58 237;
+  color-scheme: light;
+}
+
+/* ── Mobile app shell geometry ──
+   --tabbar-h is the bottom tab bar's height while it is on screen (tab roots
+   on phones only); --footer-h is set by StickyFooter from its measured
+   height. Pages pad their bottom by the sum so nothing hides behind either,
+   and the toast pill lifts by the same amount. */
+:root {
+  --tabbar-h: 0px;
+  --footer-h: 0px;
+  /* Height of the on-screen keyboard over the layout viewport (iOS); set by ShellProvider. */
+  --keyboard-h: 0px;
+  --footer-pad: max(env(safe-area-inset-bottom), 12px);
+  --shell-bottom-inset: calc(var(--tabbar-h) + var(--footer-h));
+}
+html[data-shell='mobile'][data-tabbar='1'] {
+  --tabbar-h: calc(56px + max(env(safe-area-inset-bottom), 8px));
+  /* The tab bar already carries the home-indicator inset. */
+  --footer-pad: 12px;
+}
+
+/* ─── Primary button: same gold gradient in both themes ─── */
+html[data-theme='light'] .btn-primary-light {
+  background: linear-gradient(to bottom right, #D4AF37, #F0D060);
+  color: #0A0A0A;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font-app), system-ui, sans-serif;
+  color: rgb(var(--color-cream));
+  background: rgb(var(--color-surface-deep));
+  scrollbar-gutter: stable;
+}
+::selection { background: rgba(212, 175, 55, 0.3); color: rgb(var(--color-cream)); }
+
+/* Persian sessions run in Vazirmatn (src/fonts, exposed as --font-fa) with
+   Inter as the fallback for Latin runs. Tracking is switched off: letter
+   spacing is applied between every glyph and breaks the cursive joining of
+   Persian script, and Vazirmatn's deeper descenders need taller lines. */
+html[lang='fa'] body { font-family: var(--font-fa), var(--font-app), system-ui, sans-serif; }
+html[lang='fa'] .t-hero { letter-spacing: 0; line-height: 40px; }
+html[lang='fa'] .tracking-tight, html[lang='fa'] .tracking-wide, html[lang='fa'] .tracking-wider,
+html[lang='fa'] .tracking-widest { letter-spacing: 0; }
+/* The native-script name "فارسی" in a Latin session's language picker. */
+.font-fa { font-family: var(--font-fa), var(--font-app), system-ui, sans-serif; }
+
+/* Phones: no desktop scrollbar gutter, no rubber-band over the shell, and
+   taps that feel native (no grey flash, no 300 ms double-tap delay). */
+@media (max-width: 767px) {
+  body {
+    scrollbar-gutter: auto;
+    overscroll-behavior-y: none;
+  }
+}
+button, a, [role='button'], input, select, textarea {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@layer components {
+  /* Type scale aliases — one step heavier than the names suggest, like the
+     app's FONTS: on near-black surfaces Inter reads a weight lighter than on
+     white. Body copy stays Regular. */
+  .t-body { font-weight: 400; }
+  .t-label { font-weight: 600; }
+  .t-title { font-weight: 700; }
+  .t-strong { font-weight: 800; }
+  .t-hero { font-weight: 900; font-size: 28px; line-height: 34px; letter-spacing: -0.02em; }
+  /* Prices, totals, amounts: one step lighter than titles, tabular digits,
+     gold text. Override the color with a utility where arithmetic rows are
+     cream. */
+  .t-price {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--color-primary-light));
+  }
+
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+/* Storefront motion — short, tactile; no motion library. */
+.motion-cta {
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease,
+    box-shadow 160ms ease;
+}
+.motion-cta:active:not(:disabled) {
+  transform: scale(0.94);
+  opacity: 0.9;
+  box-shadow: 0 0 0 0 transparent;
+}
+.motion-thumb {
+  transition: border-color 180ms ease, opacity 180ms ease, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-thumb[aria-current='true'],
+.motion-thumb.is-active {
+  transform: scale(1.06);
+}
+.motion-gallery-dot {
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 220ms ease,
+    opacity 220ms ease;
+}
+.motion-card {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease;
+  animation: card-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.motion-card:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+}
+.motion-quick-add {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-quick-add:active:not(:disabled) {
+  transform: scale(0.86);
+}
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-fade-in { animation: fade-in 280ms ease both; }
+.animate-sheet-up { animation: sheet-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-toast-in { animation: toast-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up, .animate-fade-in, .animate-toast-in, .motion-card { animation: none; }
+  .motion-cta,
+  .motion-cta:active:not(:disabled),
+  .motion-thumb,
+  .motion-thumb[aria-current='true'],
+  .motion-thumb.is-active,
+  .motion-gallery-dot,
+  .motion-card,
+  .motion-card:active,
+  .motion-quick-add,
+  .motion-quick-add:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}

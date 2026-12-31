@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zarify — Font Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@300;400;500;600&display=swap&subset=latin,latin-ext,cyrillic" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --obsidian:  #0A0A0A;
+      --gold:      #D4AF37;
+      --gold-dim:  rgba(212,175,55,0.12);
+      --gold-line: rgba(212,175,55,0.28);
+      --cream:     #F5F2E8;
+      --warm-bg:   #FAFAF8;
+      --text:      #1A1A1A;
+      --muted:     #777;
+    }
+
+    body {
+      background: var(--warm-bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    .site-header {
+      background: var(--obsidian);
+      padding: 24px 40px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--gold-line);
+    }
+    .site-logo {
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .site-subtitle {
+      margin-left: auto;
+      font-size: 12px;
+      color: rgba(245,242,232,0.4);
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Page title ── */
+    .page-title {
+      background: var(--obsidian);
+      padding: 40px 40px 36px;
+      text-align: center;
+      border-bottom: 1px solid var(--gold-line);
+    }
+    .page-title h1 {
+      font-size: 10px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 12px;
+    }
+    .page-title p {
+      font-size: 13px;
+      color: rgba(245,242,232,0.4);
+      max-width: 560px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ── Alert: current font issue ── */
+    .alert {
+      margin: 28px 40px 0;
+      padding: 16px 20px;
+      background: rgba(212,175,55,0.06);
+      border: 1px solid var(--gold-line);
+      border-radius: 4px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .alert-badge {
+      background: var(--gold);
+      color: var(--obsidian);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: 3px;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+    .alert-text {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+    .alert-text strong { color: var(--text); }
+    .tag {
+      display: inline-block;
+      background: rgba(212,175,55,0.1);
+      color: var(--gold);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    /* ── Font cards grid ── */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      margin: 24px 40px 0;
+      border: 1px solid var(--gold-line);
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--gold-dim);
+    }
+
+    .card {
+      background: #fff;
+      padding: 28px 24px;
+    }
+
+    /* card header */
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--gold-dim);
+    }
+    .opt-num  { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin-bottom: 4px; }
+    .opt-name { font-size: 15px; font-weight: 600; color: var(--text); }
+    .opt-pair { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .badge-rec {
+      background: var(--gold);
+      color: var(--obsidian);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .badge-cur {
+      background: rgba(212,175,55,0.1);
+      color: var(--gold);
+      border: 1px solid var(--gold-line);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* language block */
+    .lang { margin-bottom: 18px; }
+    .lang-label {
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lang-label::after { content: ''; flex: 1; height: 1px; background: var(--gold-dim); }
+
+    .h1 { font-size: 21px; font-weight: 600; color: var(--text); line-height: 1.2; margin-bottom: 3px; }
+    .h2 { font-size: 13px; font-weight: 400; color: var(--gold); letter-spacing: 0.04em; margin-bottom: 7px; }
+    .body { font-family: 'Inter', sans-serif; font-size: 12px; color: var(--muted); line-height: 1.65; font-weight: 300; }
+
+    /* special chars strip */
+    .chars {
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: var(--warm-bg);
+      border-left: 2px solid var(--gold);
+      border-radius: 0 3px 3px 0;
+    }
+    .chars-label { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+    .chars-row   { font-size: 19px; line-height: 1.4; letter-spacing: 0.05em; color: var(--text); }
+
+    /* font classes */
+    .f1 { font-family: 'Cormorant Garamond', serif; }
+    .f2 { font-family: 'EB Garamond', serif; }
+    .f3 { font-family: 'Spectral', serif; }
+    .f4 { font-family: 'Lora', serif; }
+    .fc { font-family: 'Playfair Display', serif; }
+
+    /* ── Current font row ── */
+    .current-row {
+      margin: 1px 40px 0;
+      background: #fff;
+      border: 1px solid var(--gold-line);
+      border-top: none;
+      border-radius: 0 0 4px 4px;
+      padding: 28px 24px;
+    }
+    .current-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--gold-dim);
+    }
+    .langs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 24px;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      margin: 28px 40px 48px;
+      background: var(--obsidian);
+      border-radius: 4px;
+      padding: 24px 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 28px;
+    }
+    .f-col-title { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
+    .f-col-body  { font-size: 12px; color: rgba(245,242,232,0.45); line-height: 1.75; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="site-header">
+  <div class="site-logo">Zarify &nbsp;·&nbsp; 3A Classic Atelier</div>
+  <div class="site-subtitle">Font Preview &nbsp;·&nbsp; EN · RU · TR</div>
+</div>
+
+<!-- Page title -->
+<div class="page-title">
+  <h1>Serif Heading Font Options</h1>
+  <p>All 4 options shown with real English, Russian, and Turkish text. Each includes the Turkish characters ğ ı İ ş that require <span class="tag">latin-ext</span>. Body text uses Inter throughout.</p>
+</div>
+
+<!-- Alert -->
+<div class="alert">
+  <div class="alert-badge">Current</div>
+  <div class="alert-text">
+    You currently use <strong>Playfair Display + Inter</strong>. Both fonts support all 3 languages —
+    but <span class="tag">latin-ext</span> subset is missing in <span class="tag">layout.tsx</span>,
+    so Turkish letters <strong>ğ, ı, İ, ş</strong> may fall back to the system font.
+    Add <span class="tag">'latin-ext'</span> to the subsets array to fix, or switch to one of the options below.
+  </div>
+</div>
+
+<!-- Cards: 4 options -->
+<div class="cards">
+
+  <!-- Option 1 -->
+  <div class="card">
+    <div class="card-top">
+      <div>
+        <div class="opt-num">Option 1</div>
+        <div class="opt-name">Cormorant Garamond</div>
+        <div class="opt-pair">Heading · Body: Inter</div>
+      </div>
+      <div class="badge-rec">Recommended</div>
+    </div>
+
+    <div class="lang">
+      <div class="lang-label">English</div>
+      <div class="h1 f1">Zarify — Wholesale Atelier</div>
+      <div class="h2 f1">Curated Fashion Collections</div>
+      <div class="body">Premium wholesale fashion delivered at scale. Each piece selected for quality, craftsmanship, and enduring style.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Russian · Кириллица</div>
+      <div class="h1 f1">Зарифи — Оптовый Ателье</div>
+      <div class="h2 f1">Кураторские коллекции мод</div>
+      <div class="body">Премиальная оптовая мода в любом масштабе. Каждая вещь отобрана по качеству и стилю.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Turkish · Türkçe</div>
+      <div class="h1 f1">Zarify — Toptan Atölye</div>
+      <div class="h2 f1">Seçilmiş Moda Koleksiyonları</div>
+      <div class="body">Büyük ölçekte premium toptan moda. Her parça kalite ve şıklık için özenle seçilmiştir.</div>
+    </div>
+    <div class="chars">
+      <div class="chars-label">Turkish special chars</div>
+      <div class="chars-row f1">ğ Ğ &nbsp; ı İ &nbsp; ş Ş &nbsp; ç Ç &nbsp; ö Ö &nbsp; ü Ü</div>
+    </div>
+  </div>
+
+  <!-- Option 2 -->
+  <div class="card">
+    <div class="card-top">
+      <div>
+        <div class="opt-num">Option 2</div>
+        <div class="opt-name">EB Garamond</div>
+        <div class="opt-pair">Heading · Body: Inter</div>
+      </div>
+    </div>
+
+    <div class="lang">
+      <div class="lang-label">English</div>
+      <div class="h1 f2">Zarify — Wholesale Atelier</div>
+      <div class="h2 f2">Curated Fashion Collections</div>
+      <div class="body">Premium wholesale fashion delivered at scale. Each piece selected for quality, craftsmanship, and enduring style.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Russian · Кириллица</div>
+      <div class="h1 f2">Зарифи — Оптовый Ателье</div>
+      <div class="h2 f2">Кураторские коллекции мод</div>
+      <div class="body">Премиальная оптовая мода в любом масштабе. Каждая вещь отобрана по качеству и стилю.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Turkish · Türkçe</div>
+      <div class="h1 f2">Zarify — Toptan Atölye</div>
+      <div class="h2 f2">Seçilmiş Moda Koleksiyonları</div>
+      <div class="body">Büyük ölçekte premium toptan moda. Her parça kalite ve şıklık için özenle seçilmiştir.</div>
+    </div>
+    <div class="chars">
+      <div class="chars-label">Turkish special chars</div>
+      <div class="chars-row f2">ğ Ğ &nbsp; ı İ &nbsp; ş Ş &nbsp; ç Ç &nbsp; ö Ö &nbsp; ü Ü</div>
+    </div>
+  </div>
+
+  <!-- Option 3 -->
+  <div class="card">
+    <div class="card-top">
+      <div>
+        <div class="opt-num">Option 3</div>
+        <div class="opt-name">Spectral</div>
+        <div class="opt-pair">Heading · Body: Inter</div>
+      </div>
+    </div>
+
+    <div class="lang">
+      <div class="lang-label">English</div>
+      <div class="h1 f3">Zarify — Wholesale Atelier</div>
+      <div class="h2 f3">Curated Fashion Collections</div>
+      <div class="body">Premium wholesale fashion delivered at scale. Each piece selected for quality, craftsmanship, and enduring style.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Russian · Кириллица</div>
+      <div class="h1 f3">Зарифи — Оптовый Ателье</div>
+      <div class="h2 f3">Кураторские коллекции мод</div>
+      <div class="body">Премиальная оптовая мода в любом масштабе. Каждая вещь отобрана по качеству и стилю.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Turkish · Türkçe</div>
+      <div class="h1 f3">Zarify — Toptan Atölye</div>
+      <div class="h2 f3">Seçilmiş Moda Koleksiyonları</div>
+      <div class="body">Büyük ölçekte premium toptan moda. Her parça kalite ve şıklık için özenle seçilmiştir.</div>
+    </div>
+    <div class="chars">
+      <div class="chars-label">Turkish special chars</div>
+      <div class="chars-row f3">ğ Ğ &nbsp; ı İ &nbsp; ş Ş &nbsp; ç Ç &nbsp; ö Ö &nbsp; ü Ü</div>
+    </div>
+  </div>
+
+  <!-- Option 4 -->
+  <div class="card">
+    <div class="card-top">
+      <div>
+        <div class="opt-num">Option 4</div>
+        <div class="opt-name">Lora</div>
+        <div class="opt-pair">Heading · Body: Inter</div>
+      </div>
+    </div>
+
+    <div class="lang">
+      <div class="lang-label">English</div>
+      <div class="h1 f4">Zarify — Wholesale Atelier</div>
+      <div class="h2 f4">Curated Fashion Collections</div>
+      <div class="body">Premium wholesale fashion delivered at scale. Each piece selected for quality, craftsmanship, and enduring style.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Russian · Кириллица</div>
+      <div class="h1 f4">Зарифи — Оптовый Ателье</div>
+      <div class="h2 f4">Кураторские коллекции мод</div>
+      <div class="body">Премиальная оптовая мода в любом масштабе. Каждая вещь отобрана по качеству и стилю.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Turkish · Türkçe</div>
+      <div class="h1 f4">Zarify — Toptan Atölye</div>
+      <div class="h2 f4">Seçilmiş Moda Koleksiyonları</div>
+      <div class="body">Büyük ölçekte premium toptan moda. Her parça kalite ve şıklık için özenle seçilmiştir.</div>
+    </div>
+    <div class="chars">
+      <div class="chars-label">Turkish special chars</div>
+      <div class="chars-row f4">ğ Ğ &nbsp; ı İ &nbsp; ş Ş &nbsp; ç Ç &nbsp; ö Ö &nbsp; ü Ü</div>
+    </div>
+  </div>
+
+</div><!-- /cards -->
+
+<!-- Current font comparison -->
+<div class="current-row">
+  <div class="current-top">
+    <div class="badge-cur">In use now</div>
+    <div>
+      <div class="opt-name">Playfair Display</div>
+      <div class="opt-pair">Heading · Body: Inter &nbsp;·&nbsp; <span style="color:#D4AF37">needs <code style="font-family:monospace;font-size:11px">'latin-ext'</code> added to subsets</span></div>
+    </div>
+  </div>
+  <div class="langs-row">
+    <div class="lang">
+      <div class="lang-label">English</div>
+      <div class="h1 fc">Zarify — Wholesale Atelier</div>
+      <div class="h2 fc">Curated Fashion Collections</div>
+      <div class="body">Premium wholesale fashion delivered at scale. Each piece selected for quality, craftsmanship, and enduring style.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Russian · Кириллица</div>
+      <div class="h1 fc">Зарифи — Оптовый Ателье</div>
+      <div class="h2 fc">Кураторские коллекции мод</div>
+      <div class="body">Премиальная оптовая мода в любом масштабе. Каждая вещь отобрана по качеству и стилю.</div>
+    </div>
+    <div class="lang">
+      <div class="lang-label">Turkish · Türkçe &nbsp;<span style="color:#c62828;font-size:9px;letter-spacing:0.05em">may use system font without fix</span></div>
+      <div class="h1 fc">Zarify — Toptan Atölye</div>
+      <div class="h2 fc">Seçilmiş Moda Koleksiyonları</div>
+      <div class="body">Büyük ölçekte premium toptan moda. Her parça kalite ve şıklık için özenle seçilmiştir.</div>
+      <div class="chars" style="margin-top:10px">
+        <div class="chars-label">Watch these — may look different</div>
+        <div class="chars-row fc">ğ Ğ &nbsp; ı İ &nbsp; ş Ş &nbsp; ç Ç &nbsp; ö Ö &nbsp; ü Ü</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div>
+    <div class="f-col-title">Fix current font (1 line)</div>
+    <div class="f-col-body">In <span class="tag">layout.tsx</span> add <span class="tag">'latin-ext'</span> to both font subsets:<br><br><span class="tag">['latin', 'latin-ext', 'cyrillic']</span></div>
+  </div>
+  <div>
+    <div class="f-col-title">Switch to Option 1</div>
+    <div class="f-col-body">Replace <span class="tag">Playfair_Display</span> with <span class="tag">Cormorant_Garamond</span> in <span class="tag">next/font/google</span>. Same variable name, same CSS. One import change.</div>
+  </div>
+  <div>
+    <div class="f-col-title">All options</div>
+    <div class="f-col-body">All 4 fonts are on Google Fonts, free, and support <span class="tag">cyrillic</span> + <span class="tag">latin-ext</span> natively. Zero licensing cost.</div>
+  </div>
+</div>
+
+</body>
+</html>

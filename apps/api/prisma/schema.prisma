@@ -1,0 +1,971 @@
+// ─── Zarify Shop — Prisma Schema ───
+// Sprint 1: User, Role (foundation)
+// Sprint 2: Profile, Address, RefreshToken
+// Sprint 3: Category, Subcategory, Product, ProductMedia, PriceTier, Banner
+// Sprint 4: Cart, CartItem, Order, OrderItem, DeliveryTariff, ChatMessage, Notification
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───
+
+enum Role {
+  BUYER
+  MANAGER
+  OWNER
+}
+
+enum OrderStatus {
+  NEW
+  // Manager accepted the order and fixed its final price; the balance is due.
+  // Reachable only through POST /orders/:id/confirm.
+  CONFIRMED
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum DeliveryType {
+  TRUCK
+  RAILWAY
+  AIR
+}
+
+enum Country {
+  RU
+  BY
+  TR
+  AF
+  CN
+}
+
+enum Language {
+  RU
+  EN
+  TR
+}
+
+enum Currency {
+  CNY  // catalog currency: base prices, volume tiers and variant prices are entered in yuan
+  RUB  // settlement currency: every order total, delivery cost and payment is stored and charged in RUB
+  USD
+  TRY
+}
+
+enum AccountType {
+  INDIVIDUAL
+  LEGAL
+}
+
+/// Buyer sign-up moderation. Staff (MANAGER/OWNER) skip the login gate by role.
+/// Existing rows are backfilled to APPROVED; only new registrations start PENDING.
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RESUBMIT_REQUIRED
+}
+
+// Derived from the payments ledger (payment-state.ts) — never set by hand.
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+// One value per adapter in apps/api/src/modules/payments/providers.
+enum PaymentProvider {
+  TEST           // fake hosted checkout, dev/staging only
+  BANK_TRANSFER  // invoice paid by bank transfer, confirmed by a manager
+  YOOKASSA
+  ALFA_BANK_RU   // Alfa-Bank Russia acquiring (RBS hosted page)
+  ALFA_BANK_BY   // Alfa-Bank Belarus acquiring (RBS hosted page)
+}
+
+enum PaymentPurpose {
+  DEPOSIT  // share of the estimated total, due right after ordering
+  BALANCE  // final total minus everything already paid, due after confirmation
+}
+
+enum PaymentTxStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+// ─── User ───
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String   // bcrypt hash
+  role      Role     @default(BUYER)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Profile fields (Sprint 2)
+  accountType AccountType @default(INDIVIDUAL) @map("account_type")
+  firstName   String?  @map("first_name")
+  lastName    String?  @map("last_name")
+  middleName  String?  @map("middle_name")
+  fullName    String?  @map("full_name")
+  companyName String?  @map("company_name")
+  phone       String?  @unique
+  // Public profile picture URL (S3/MinIO); null = letter avatar on clients.
+  avatarUrl   String?  @map("avatar_url")
+  inn         String?  // Tax ID: ИНН (Russia) or УНП (Belarus), by `country`
+  kpp         String?  // Tax registration reason code
+  legalName   String?  @map("legal_name")
+
+  // Sign-up country (null for accounts created before the country step) and
+  // the company as the state register knows it (legal entities / ИП).
+  country           Country?
+  ogrn              String?   // ОГРН / ОГРНИП (Russia)
+  legalAddress      String?   @map("legal_address")
+  companyStatus     String?   @map("company_status")   // ACTIVE, LIQUIDATED… (CompanyStatus)
+  companySource     String?   @map("company_source")   // DADATA | BY_MNS; null = typed by the user
+  companyVerifiedAt DateTime? @map("company_verified_at") // null = not verified by a register
+  // Soft email verify: null = not confirmed yet; login is never blocked on this.
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  language    Language @default(RU)
+  currency    Currency @default(RUB)
+
+  // Sign-up approval (personal and company buyers). Login issues tokens only
+  // when APPROVED (and not isBlocked). Staff accounts are created APPROVED.
+  registrationStatus     RegistrationStatus @default(PENDING) @map("registration_status")
+  registrationNote       String?            @map("registration_note") // staff feedback (reject / resubmit)
+  registrationReviewedAt DateTime?          @map("registration_reviewed_at")
+  registrationReviewedById String?          @map("registration_reviewed_by_id")
+
+  // Admin management
+  isBlocked Boolean @default(false) @map("is_blocked")
+  // The buyer deleted their account (POST /profile/delete-account). Only an
+  // account with orders keeps its row: personal data erased, a business's
+  // requisites kept for accounting; the rest are removed outright.
+  deletedAt DateTime? @map("deleted_at")
+  // MANAGER only: the countries whose orders, buyers and chats the manager
+  // sees (set by the owner). Empty = nothing. Owners see every country.
+  managedCountries Country[] @default([]) @map("managed_countries")
+
+  // Consent audit (Sprint 5)
+  consentPersonalData Boolean   @default(false) @map("consent_personal_data")
+  consentProcessing   Boolean   @default(false) @map("consent_processing")
+  consentOffer        Boolean   @default(false) @map("consent_offer")
+  consentAt           DateTime? @map("consent_at")
+
+  // Relations
+  addresses     Address[]
+  refreshTokens RefreshToken[]
+  cartItems     CartItem[]
+  orders        Order[]
+  notifications Notification[]
+  ratings       ProductRating[]
+  shopPhotos    ShopPhoto[]
+
+  // Chat — buyer side
+  chatMessages ChatMessage[] @relation("SenderMessages")
+  // Chat — the buyer's own regional conversation with the shop
+  conversation ChatMessage[] @relation("BuyerConversation")
+
+  registrationReviewedBy User?  @relation("RegistrationReviews", fields: [registrationReviewedById], references: [id], onDelete: SetNull)
+  registrationReviews    User[] @relation("RegistrationReviews")
+
+  @@index([registrationStatus, createdAt])
+  @@map("users")
+}
+
+/// Shop exterior / premises photos captured at sign-up (min 2, max 5 in API).
+/// Required for new personal and company registrations; not backfilled for legacy users.
+model ShopPhoto {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("shop_photos")
+}
+
+// ─── Address ───
+
+model Address {
+  id        String  @id @default(uuid())
+  userId    String  @map("user_id")
+  country   Country
+  city      String
+  street    String?
+  building  String?
+  apartment String?
+  zipCode   String? @map("zip_code")
+  label     String? // e.g. "Офис", "Склад"
+  isPrimary Boolean @default(false) @map("is_primary")
+  latitude  Float?
+  longitude Float?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@map("addresses")
+}
+
+// ─── Auth ───
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─── Catalog ───
+
+model Category {
+  id        String   @id @default(uuid())
+  // CAUTION — the catalog and the characteristic tables use OPPOSITE conventions.
+  // Here `name` is the Russian SOURCE string and is never null; the translations
+  // live in the nullable siblings below, and a null one means "not translated
+  // yet" (see i18n/pick.ts). On Characteristic/CharacteristicValue, by contrast,
+  // `name`/`value` hold ENGLISH and Russian lives in `nameRu`/`valueRu`.
+  name      String
+  nameEn    String?  @map("name_en")
+  nameTr    String?  @map("name_tr")
+  nameFa    String?  @map("name_fa")
+  nameEs    String?  @map("name_es")
+  iconUrl   String?  @map("icon_url")
+  sortOrder Int      @default(0) @map("sort_order")
+  // Key of the node in the owner's catalog spreadsheet (prisma/catalog/*.csv):
+  // "01" here, "01.02" on a subcategory, "01.02.03" on a sub-subcategory.
+  // The import matches on it; nodes made in the admin panel have none.
+  code      String?  @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  subcategories Subcategory[]
+
+  @@map("categories")
+}
+
+model Subcategory {
+  id         String   @id @default(uuid())
+  categoryId String   @map("category_id")
+  name       String // Russian source — see the note on Category.name
+  nameEn     String?  @map("name_en")
+  nameTr     String?  @map("name_tr")
+  nameFa     String?  @map("name_fa")
+  nameEs     String?  @map("name_es")
+  iconUrl    String?  @map("icon_url")
+  sortOrder  Int      @default(0) @map("sort_order")
+  code       String?  @unique // spreadsheet key — see the note on Category.code
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subSubcategories SubSubcategory[]
+
+  @@map("subcategories")
+}
+
+model SubSubcategory {
+  id            String   @id @default(uuid())
+  subcategoryId String   @map("subcategory_id")
+  name          String // Russian source — see the note on Category.name
+  nameEn        String?  @map("name_en")
+  nameTr        String?  @map("name_tr")
+  nameFa        String?  @map("name_fa")
+  nameEs        String?  @map("name_es")
+  iconUrl       String?  @map("icon_url")
+  sortOrder     Int      @default(0) @map("sort_order")
+  code          String?  @unique // spreadsheet key — see the note on Category.code
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  subcategory Subcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  products    Product[]
+
+  @@index([subcategoryId])
+  @@map("sub_subcategories")
+}
+
+// ─── Product ───
+
+enum ProductStatus {
+  ACTIVE        // Продается — visible in catalog, addable to cart
+  HIDDEN        // Скрыт — hidden from catalog
+  OUT_OF_STOCK  // Закончился — visible but not purchasable
+  ARCHIVED      // Архив — kept for history, not visible
+}
+
+model Product {
+  id                String         @id @default(uuid())
+  subSubcategoryId  String         @map("sub_subcategory_id")
+  name              String // Russian source — see the note on Category.name
+  nameEn            String?        @map("name_en")
+  nameTr            String?        @map("name_tr")
+  nameFa            String?        @map("name_fa")
+  nameEs            String?        @map("name_es")
+  description       String?        @db.Text
+  descriptionEn     String?        @map("description_en") @db.Text
+  descriptionTr     String?        @map("description_tr") @db.Text
+  descriptionFa     String?        @map("description_fa") @db.Text
+  descriptionEs     String?        @map("description_es") @db.Text
+  sku               String         @unique // артикул
+  keywords          String[] // для полнотекстового поиска
+  // Search fans out over the name columns only, so a product whose name is not
+  // translated yet is unreachable from a non-Russian query without these.
+  keywordsEn        String[]       @default([]) @map("keywords_en")
+  keywordsTr        String[]       @default([]) @map("keywords_tr")
+  keywordsFa        String[]       @default([]) @map("keywords_fa")
+  keywordsEs        String[]       @default([]) @map("keywords_es")
+  minOrderQty       Int            @map("min_order_qty") // минимальная партия: заказ кратен ей (12, 24, 36…)
+  basePrice         Decimal        @map("base_price") @db.Decimal(12, 2) // цена за шт. (CNY)
+  stock             Int            @default(0) // legacy — no longer used in app
+  weightKg          Decimal?       @map("weight_kg") @db.Decimal(8, 3)
+  volumeM3          Decimal?       @map("volume_m3") @db.Decimal(8, 4)
+  isActive          Boolean        @default(true) @map("is_active") // derived from status — kept for buyer/mobile back-compat
+  status            ProductStatus  @default(ACTIVE)
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  // Rating shown to buyers = (ratingBase × 10 + ratingSum) / (10 + ratingCount),
+  // see shared-types rating.ts. The baseline is drawn once per product (4.70–4.90)
+  // by the database default; the sum and count cover real buyer ratings only and
+  // move with product_ratings rows inside the same transaction.
+  ratingBase        Decimal        @default(dbgenerated("round(((4.7 + (random() * 0.2)))::numeric, 2)")) @map("rating_base") @db.Decimal(3, 2)
+  ratingSum         Int            @default(0) @map("rating_sum")
+  ratingCount       Int            @default(0) @map("rating_count")
+
+  // Full-text search vector (managed via migration SQL)
+  // searchVector Unsupported("tsvector")?
+
+  subSubcategory  SubSubcategory         @relation(fields: [subSubcategoryId], references: [id])
+  media           ProductMedia[]
+  priceTiers      PriceTier[]
+  characteristics ProductCharacteristic[]
+  variantAxes     ProductVariantAxis[]
+  variants        ProductVariant[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  warehouses      ProductWarehouse[]
+  ratings         ProductRating[]
+
+  @@index([subSubcategoryId])
+  @@index([sku])
+  @@index([status])
+  @@map("products")
+}
+
+/// A buyer's 1–5 rating of a product, given once an order with it was delivered.
+/// One per buyer per product; changing it updates the row and the product's sum.
+model ProductRating {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  userId    String   @map("user_id")
+  /// The delivered order that made the buyer eligible (audit); null if it was removed.
+  orderId   String?  @map("order_id")
+  value     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, userId])
+  @@index([userId])
+  @@map("product_ratings")
+}
+
+model ProductMedia {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  url       String
+  type      String   // "photo" | "video"
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_media")
+}
+
+model PriceTier {
+  id        String  @id @default(uuid())
+  productId String  @map("product_id")
+  minQty    Int     @map("min_qty") // от N шт.
+  price     Decimal @db.Decimal(12, 2) // цена за шт. при этом пороге (CNY)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, minQty])
+  @@map("price_tiers")
+}
+
+// ─── Characteristics ───
+
+enum CharacteristicType {
+  STATIC   // Fixed product attribute — one value per product (e.g. brand, manufacturer)
+  VARIANT  // Variant-defining axis — can be combined to form variants (e.g. color, size)
+}
+
+model Characteristic {
+  id        String             @id @default(uuid())
+  name      String             // English name (e.g. "Color") — optional in UI, but kept NOT NULL on disk for back-compat; admin form treats RU as primary.
+  nameRu    String?            @map("name_ru") // Russian name (e.g. "Цвет") — primary in admin UI
+  nameTr    String?            @map("name_tr") // Turkish name (e.g. "Renk")
+  nameFa    String?            @map("name_fa") // Persian name (e.g. "رنگ")
+  nameEs    String?            @map("name_es") // Spanish name (e.g. "Color")
+  unit      String?            // optional unit label (e.g. "см", "мм", "кг")
+  type      CharacteristicType @default(STATIC)
+  sortOrder Int                @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  values                 CharacteristicValue[]
+  productCharacteristics ProductCharacteristic[]
+  variantAxes            ProductVariantAxis[]
+  variantValues          ProductVariantValue[]
+
+  @@map("characteristics")
+}
+
+model CharacteristicValue {
+  id               String   @id @default(uuid())
+  characteristicId String   @map("characteristic_id")
+  value            String   // English value (e.g. "Red") — back-compat NOT NULL on disk
+  valueRu          String?  @map("value_ru") // Russian value (e.g. "Красный") — primary in admin UI
+  valueTr          String?  @map("value_tr") // Turkish value (e.g. "Kırmızı")
+  valueFa          String?  @map("value_fa") // Persian value (e.g. "قرمز")
+  valueEs          String?  @map("value_es") // Spanish value (e.g. "Rojo")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  characteristic         Characteristic          @relation(fields: [characteristicId], references: [id], onDelete: Cascade)
+  productCharacteristics ProductCharacteristic[]
+  productVariantValues   ProductVariantValue[]
+
+  @@index([characteristicId])
+  @@map("characteristic_values")
+}
+
+model ProductCharacteristic {
+  id                    String   @id @default(uuid())
+  productId             String   @map("product_id")
+  characteristicId      String   @map("characteristic_id")
+  characteristicValueId String   @map("characteristic_value_id")
+  sortOrder             Int      @default(0) @map("sort_order")
+
+  product             Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  characteristic      Characteristic      @relation(fields: [characteristicId], references: [id])
+  characteristicValue CharacteristicValue @relation(fields: [characteristicValueId], references: [id])
+
+  @@unique([productId, characteristicValueId])
+  @@index([productId])
+  @@map("product_characteristics")
+}
+
+// ─── Product Variants ───
+// A ProductVariantAxis marks a Characteristic as variant-defining for a product.
+// Each ProductVariant represents one cell in the variant matrix (e.g. Red+S).
+// ProductVariantValue joins a variant to the CharacteristicValues it represents.
+
+model ProductVariantAxis {
+  id               String @id @default(uuid())
+  productId        String @map("product_id")
+  characteristicId String @map("characteristic_id")
+  sortOrder        Int    @default(0) @map("sort_order")
+
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  characteristic Characteristic @relation(fields: [characteristicId], references: [id])
+
+  @@unique([productId, characteristicId])
+  @@index([productId])
+  @@map("product_variant_axes")
+}
+
+model ProductVariant {
+  id              String        @id @default(uuid())
+  productId       String        @map("product_id")
+  sku             String        @unique
+  // Overrides — null means "inherit from parent product"
+  priceOverride        Decimal?  @map("price_override") @db.Decimal(12, 2)
+  weightKgOverride     Decimal?  @map("weight_kg_override") @db.Decimal(8, 3)
+  volumeM3Override     Decimal?  @map("volume_m3_override") @db.Decimal(8, 4)
+  minOrderQtyOverride  Int?      @map("min_order_qty_override")
+  thumbnailUrl    String?       @map("thumbnail_url")
+  status          ProductStatus @default(ACTIVE)
+  sortOrder       Int           @default(0) @map("sort_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  product    Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values     ProductVariantValue[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@index([sku])
+  @@index([status])
+  @@map("product_variants")
+}
+
+model ProductVariantValue {
+  id                    String @id @default(uuid())
+  variantId             String @map("variant_id")
+  characteristicId      String @map("characteristic_id")
+  characteristicValueId String @map("characteristic_value_id")
+
+  variant             ProductVariant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  characteristic      Characteristic      @relation(fields: [characteristicId], references: [id])
+  characteristicValue CharacteristicValue @relation(fields: [characteristicValueId], references: [id])
+
+  @@unique([variantId, characteristicId])
+  @@index([variantId])
+  @@map("product_variant_values")
+}
+
+// ─── Banner ───
+
+// The home-screen carousel; the rules live in shared-types/banner.ts.
+model Banner {
+  id             String    @id @default(uuid())
+  // Alt text for screen readers, and the banner's name in the admin.
+  title          String?
+  // The wide desktop picture.
+  imageUrl       String    @map("image_url")
+  // The taller picture for phones and the app; they fall back to imageUrl.
+  mobileImageUrl String?   @map("mobile_image_url")
+  // A store path (/product/…, /catalog/list?…) or an outside web address.
+  linkUrl        String?   @map("link_url")
+  // Content languages that see the banner; empty = everyone.
+  languages      String[]  @default([])
+  startsAt       DateTime? @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  sortOrder      Int       @default(0) @map("sort_order")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("banners")
+}
+
+// ─── Cart ───
+
+model CartItem {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  // Null for products without variants; non-null = a specific variant.
+  // Backwards-compatible: existing rows stay productId-only.
+  variantId String?  @map("variant_id")
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  // A user can have the same product multiple times if it's split across variants,
+  // so uniqueness is on (user, product, variant) — variantId=null still unique.
+  @@unique([userId, productId, variantId])
+  @@map("cart_items")
+}
+
+// ─── Order ───
+
+model Order {
+  id            String      @id @default(uuid())
+  orderNumber   String      @unique @map("order_number") // e.g. ZS-20260525-0001
+  userId        String      @map("user_id")
+  addressId     String?     @map("address_id")
+  status        OrderStatus @default(NEW)
+  country       Country
+  deliveryType  DeliveryType @map("delivery_type")
+  subtotal      Decimal     @db.Decimal(14, 2) // сумма товаров
+  deliveryCost  Decimal     @map("delivery_cost") @db.Decimal(14, 2)
+  total         Decimal     @db.Decimal(14, 2) // итого
+  trackingNumber String?       @map("tracking_number")
+  paymentStatus  PaymentStatus @default(UNPAID) @map("payment_status")
+  paidAt        DateTime?      @map("paid_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  // ─── Money stages (payment-state.ts) ───
+  // Deposit is snapshotted at creation so a later settings change never alters
+  // an existing order. finalTotal stays null until a manager confirms the order.
+  currency          Currency  @default(RUB)
+  // Roubles per yuan the (yuan) catalog prices were converted at when the
+  // order was placed; every amount on the order is roubles. Null on orders
+  // placed before catalog prices were yuan.
+  catalogRate       Decimal?  @map("catalog_rate") @db.Decimal(12, 6)
+  depositPercent    Decimal   @default(0) @map("deposit_percent") @db.Decimal(5, 2)
+  depositAmount     Decimal   @default(0) @map("deposit_amount") @db.Decimal(14, 2)
+  finalDeliveryCost Decimal?  @map("final_delivery_cost") @db.Decimal(14, 2)
+  priceAdjustment   Decimal?  @map("price_adjustment") @db.Decimal(14, 2) // signed: discount < 0 < surcharge
+  adjustmentNote    String?   @map("adjustment_note")
+  finalTotal        Decimal?  @map("final_total") @db.Decimal(14, 2)
+  confirmedAt       DateTime? @map("confirmed_at")
+  confirmedById     String?   @map("confirmed_by_id")
+  // Σ amount of SUCCEEDED payments — recomputed from the ledger, never incremented.
+  paidAmount        Decimal   @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  // How `deliveryCost` was priced at checkout: the destination zone and one
+  // shipment per warehouse with the rates used (DeliveryBreakdown in
+  // shared-types). A snapshot — later tariff edits never change it. Null on
+  // orders placed before warehouses existed.
+  deliveryBreakdown Json?     @map("delivery_breakdown")
+
+  user     User        @relation(fields: [userId], references: [id])
+  address  Address?    @relation(fields: [addressId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+  ratings  ProductRating[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(uuid())
+  orderId     String  @map("order_id")
+  productId   String  @map("product_id")
+  variantId   String? @map("variant_id")
+  name        String  // snapshot — includes variant attrs (e.g. "T-shirt — Red / S")
+  sku         String  // snapshot — variant SKU when present, otherwise product SKU
+  // Snapshot of variant-defining values, e.g. "Color: Red, Size: S" — kept on the
+  // order item so historical orders stay readable even after the variant is renamed/deleted.
+  variantLabel String? @map("variant_label")
+  quantity    Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2) // snapshot, RUB (converted at Order.catalogRate)
+  total       Decimal @db.Decimal(14, 2)
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+// ─── Payments ───
+
+/// What a buyer can pick at checkout. Admin-managed; secrets never live here
+/// (they are env-only). Names follow the catalog's sibling-column convention:
+/// `name` is the Russian source, the siblings are nullable translations.
+model PaymentMethod {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  provider       PaymentProvider
+  // Adapter-specific preselection (e.g. YooKassa 'sbp' | 'bank_card');
+  // null lets the provider's hosted page offer everything it has.
+  providerMethod String?          @map("provider_method")
+  countries      Country[]
+  accountTypes   AccountType[]    @map("account_types") // empty = every account type
+  purposes       PaymentPurpose[] // empty = deposit and balance
+  minAmount      Decimal?         @map("min_amount") @db.Decimal(14, 2)
+  maxAmount      Decimal?         @map("max_amount") @db.Decimal(14, 2)
+  isEnabled      Boolean          @default(false) @map("is_enabled")
+  sortOrder      Int              @default(0) @map("sort_order")
+  name           String
+  nameEn         String?          @map("name_en")
+  nameTr         String?          @map("name_tr")
+  nameFa         String?          @map("name_fa")
+  nameEs         String?          @map("name_es")
+  description    String?
+  descriptionEn  String?          @map("description_en")
+  descriptionTr  String?          @map("description_tr")
+  descriptionFa  String?          @map("description_fa")
+  descriptionEs  String?          @map("description_es")
+  // Non-secret, adapter-validated settings (bank requisites for BANK_TRANSFER).
+  settings       Json?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  payments Payment[]
+
+  @@map("payment_methods")
+}
+
+/// One attempt to move money for one stage of one order. Its id doubles as the
+/// provider idempotency key. Rows are never deleted and are immutable once
+/// they leave PENDING.
+model Payment {
+  id                String          @id @default(uuid())
+  orderId           String          @map("order_id")
+  methodId          String?         @map("method_id") // null = manual record without a method
+  provider          PaymentProvider
+  purpose           PaymentPurpose
+  status            PaymentTxStatus @default(PENDING)
+  amount            Decimal         @db.Decimal(14, 2)
+  currency          Currency
+  providerPaymentId String?         @map("provider_payment_id")
+  providerStatus    String?         @map("provider_status") // raw provider status, for support
+  confirmationUrl   String?         @map("confirmation_url")
+  returnUrl         String?         @map("return_url")
+  failureReason     String?         @map("failure_reason")
+  reference         String? // bank payment-order number and the like
+  createdById       String          @map("created_by_id") // buyer, or the manager who recorded it
+  recordedById      String?         @map("recorded_by_id") // manager who confirmed money arrived
+  expiresAt         DateTime?       @map("expires_at")
+  paidAt            DateTime?       @map("paid_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  order  Order          @relation(fields: [orderId], references: [id])
+  method PaymentMethod? @relation(fields: [methodId], references: [id])
+
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+/// Append-only log of every webhook and provider sync — audit trail and
+/// dispute evidence. Never read on a hot path.
+model PaymentEvent {
+  id               String          @id @default(uuid())
+  provider         PaymentProvider
+  eventType        String          @map("event_type")
+  providerObjectId String?         @map("provider_object_id")
+  paymentId        String?         @map("payment_id")
+  payload          Json
+  error            String?
+  receivedAt       DateTime        @default(now()) @map("received_at")
+
+  @@index([providerObjectId])
+  @@index([paymentId])
+  @@map("payment_events")
+}
+
+/// Singleton (id = 1), OWNER-editable.
+model PaymentSettings {
+  id             Int      @id @default(1)
+  depositPercent Decimal  @default(5) @map("deposit_percent") @db.Decimal(5, 2)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("payment_settings")
+}
+
+// ─── Contacts: chat messengers + public social networks for buyers ───
+
+/// Singleton (id = 1), OWNER-editable; a missing row = nothing filled in.
+/// Canonical values only (shared-types/contacts.ts); null = not offered.
+model ContactSettings {
+  id          Int      @id @default(1)
+  // Chat messengers (Telegram DM, WhatsApp, WeChat).
+  // A username without @, or a phone "+79991234567".
+  telegram    String?
+  // A phone "+79991234567".
+  whatsapp    String?
+  // A WeChat ID or a phone; buyers copy it or scan the QR picture.
+  wechatId    String?  @map("wechat_id")
+  wechatQrUrl String?  @map("wechat_qr_url")
+  // Public social badges («Наши соцсети»): handles / page slugs, no @.
+  instagram        String?
+  facebook         String?
+  telegramChannel  String?  @map("telegram_channel")
+  vkontakte        String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("contact_settings")
+}
+
+// ─── Delivery: warehouses × destination zones × transport ───
+//
+// A product ships from the warehouses it is assigned to, or from the default
+// warehouse when it has none. The buyer's address resolves to a zone of its
+// country (a listed city, else the country's fallback zone). A rate prices
+// one (warehouse, zone, transport) lane; a cart spanning several warehouses
+// becomes one shipment per warehouse, each priced on its own.
+
+model Warehouse {
+  id        String   @id @default(uuid())
+  name      String
+  // ISO 3166-1 alpha-2 of where the goods leave from (CN, TR, RU, …). A plain
+  // string, not the Country enum: that enum is the list of DESTINATIONS every
+  // client offers for addresses, and an origin such as CN must not join it.
+  country   String
+  city      String
+  address   String?
+  isDefault Boolean  @default(false) @map("is_default")
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  products ProductWarehouse[]
+  rates    DeliveryRate[]
+
+  @@map("warehouses")
+}
+
+model ProductWarehouse {
+  productId   String @map("product_id")
+  warehouseId String @map("warehouse_id")
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@id([productId, warehouseId])
+  @@index([warehouseId])
+  @@map("product_warehouses")
+}
+
+model DeliveryZone {
+  id         String   @id @default(uuid())
+  country    Country
+  name       String
+  // City names as buyers type them; matched case-, ё- and "г."-insensitively
+  // (see delivery/zone-match.ts). Empty on a fallback zone.
+  cities     String[]
+  // The zone for every city of `country` that no other zone lists. At most one
+  // per country (partial unique index in the migration).
+  isFallback Boolean  @default(false) @map("is_fallback")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  rates DeliveryRate[]
+
+  @@index([country])
+  @@map("delivery_zones")
+}
+
+model DeliveryRate {
+  id             String       @id @default(uuid())
+  warehouseId    String       @map("warehouse_id")
+  zoneId         String       @map("zone_id")
+  deliveryType   DeliveryType @map("delivery_type")
+  ratePerKg      Decimal      @map("rate_per_kg") @db.Decimal(10, 2)
+  ratePerM3      Decimal      @map("rate_per_m3") @db.Decimal(10, 2)
+  fixedFee       Decimal      @default(0) @map("fixed_fee") @db.Decimal(10, 2)
+  // Floor for the variable (kg / m³) part, so a tiny parcel still pays the lane.
+  minCharge      Decimal      @default(0) @map("min_charge") @db.Decimal(10, 2)
+  transitDaysMin Int?         @map("transit_days_min")
+  transitDaysMax Int?         @map("transit_days_max")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  warehouse Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  zone      DeliveryZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, zoneId, deliveryType])
+  @@index([zoneId])
+  @@map("delivery_rates")
+}
+
+// ─── Chat ───
+
+/// One message of a buyer's regional conversation with the shop. Every message
+/// belongs to exactly one buyer (`buyerId`); staff messages are addressed to
+/// that buyer, a buyer's message has no single receiver (any manager of the
+/// buyer's region may answer). `isRead`: read by the other side.
+model ChatMessage {
+  id         String   @id @default(uuid())
+  senderId   String   @map("sender_id")
+  receiverId String?  @map("receiver_id")
+  buyerId    String   @map("buyer_id")
+  text       String   @db.Text
+  isRead     Boolean  @default(false) @map("is_read")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  sender User @relation("SenderMessages", fields: [senderId], references: [id])
+  buyer  User @relation("BuyerConversation", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, receiverId])
+  @@index([buyerId, createdAt])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+// ─── Notification ───
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  title     String
+  body      String
+  type      String   // "order_status" | "new_order" | "new_message"
+  isRead    Boolean  @default(false) @map("is_read")
+  metadata  Json?    // { orderId, messageId, etc. }
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// ─── Currency Rate ───
+
+model CurrencyRate {
+  id       String   @id @default(uuid())
+  from     Currency
+  to       Currency
+  rate     Decimal  @db.Decimal(12, 6)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([from, to])
+  @@map("currency_rates")
+}
+
+/// A rate the owner set by hand: roubles per ONE unit of `code`. It replaces
+/// the Central Bank's quote for that currency everywhere (GET /currency/cbr and
+/// the stored pairs) and survives the daily sync; "Update from the Central
+/// Bank" in the admin panel deletes every row.
+model CurrencyRateOverride {
+  code        String   @id // ISO 4217 letter code as the Central Bank lists it (USD, EUR…)
+  rateToRub   Decimal  @db.Decimal(12, 6) @map("rate_to_rub")
+  updatedById String?  @map("updated_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("currency_rate_overrides")
+}
+
+// ─── Translation provenance ───
+
+/// Sidecar for the nullable translation columns on the catalog tables. It
+/// carries no content — only where a translation came from and whether the
+/// Russian source has moved since.
+///
+/// Deliberately polymorphic with no FK: it is never joined from a catalog
+/// query, only read by the translations module through the unique key or
+/// scanned by `lang` for coverage. The entity delete paths clear their rows
+/// explicitly; a stray orphan is dead metadata, not a correctness problem.
+model TranslationAudit {
+  id         String    @id @default(uuid())
+  entity     String // 'category' | 'subcategory' | 'sub_subcategory' | 'product' | 'characteristic' | 'characteristic_value'
+  entityId   String    @map("entity_id")
+  lang       String // 'en' | 'tr' | 'fa' | 'es'
+  origin     String // 'MACHINE' | 'HUMAN' | 'IMPORT'
+  /// sha1 of the Russian source at translation time. Makes "the source moved
+  /// under a reviewed translation" a query rather than silent rot.
+  sourceHash String    @map("source_hash")
+  reviewedAt DateTime? @map("reviewed_at")
+  reviewedBy String?   @map("reviewed_by")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@unique([entity, entityId, lang])
+  @@index([lang, origin, reviewedAt])
+  @@map("translation_audit")
+}

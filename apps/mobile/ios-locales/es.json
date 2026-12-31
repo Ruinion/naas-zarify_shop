@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Naas-Zarify usa la cámara para fotografiar su tienda al registrarse, de modo que un gerente pueda aprobar su cuenta.",
+    "NSPhotoLibraryUsageDescription": "Naas-Zarify usa la foto que usted elija como imagen de perfil.",
+    "NSFaceIDUsageDescription": "Naas-Zarify usa Face ID para que pueda iniciar sesión sin escribir la contraseña."
+  }
+}

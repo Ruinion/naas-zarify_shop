@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Камера нужна, чтобы сфотографировать ваш магазин при регистрации: по этим фото менеджер подтвердит учётную запись.",
+    "NSPhotoLibraryUsageDescription": "Выбранное вами фото станет изображением профиля в Naas-Zarify.",
+    "NSFaceIDUsageDescription": "Face ID позволяет входить в Naas-Zarify без ввода пароля."
+  }
+}
