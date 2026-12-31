@@ -10,8 +10,9 @@ name: Mobile test (iOS simulator)
 #               secrets DEMO_BUYER_EMAIL and DEMO_BUYER_PASSWORD: an approved
 #               buyer made for this, never a real customer.
 #
-# The run keeps the screenshots and logs as the artifact `ios-simulator`, and the
-# app itself, so that `app_from_run` can walk through it again without a rebuild.
+# Each device has its own job and keeps its screenshots and logs as the artifact
+# `ios-simulator-<device>`. The app itself is kept too, so that `app_from_run` can
+# walk through it again without a rebuild.
 
 on:
   workflow_dispatch:
@@ -129,12 +130,19 @@ jobs:
           retention-days: 14
 
   walk:
-    name: Walk through the app
+    name: Walk (${{ matrix.device }})
     needs: build
     if: '!failure() && !cancelled()'
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Medium and large are the two sizes App Store Connect wants pictures of.
+        # The app is for iPhones, but App Review often opens it on an iPad.
+        device: ${{ fromJSON(inputs.target == 'production' && '["medium", "large"]' || '["medium", "large", "ipad"]') }}
     env:
+      DEVICE: ${{ matrix.device }}
       TARGET: ${{ inputs.target }}
       API: ${{ inputs.target == 'production' && format('https://{0}', vars.API_HOST) || 'http://localhost:3000' }}
 
@@ -216,46 +224,30 @@ jobs:
           for _ in $(seq 1 60); do curl -sf http://localhost:3000/health && exit 0; sleep 1; done
           tail -40 "$OUT/api.log"; exit 1
 
-      - name: Start the iPhone
+      - name: Start the device
         run: |
-          cat > "$RUNNER_TEMP/phone.sh" <<'PHONE'
-          # phone <name>: starts that simulator with the app on it, in Russian; sets $udid
-          phone() {
-            udid="$(xcrun simctl list devices available -j | jq -r --arg n "$1" '[.devices[][] | select(.name == $n)] | last | .udid // empty')"
-            [ -n "$udid" ] || { echo "no simulator '$1'"; xcrun simctl list devices available; return 1; }
-            xcrun simctl boot "$udid"
-            xcrun simctl bootstatus "$udid" > /dev/null
-            # The language is read at start-up, so start it again.
-            xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array ru
-            xcrun simctl spawn "$udid" defaults write -g AppleLocale -string ru_RU
-            # With a Russian keyboard, half of a password typed by a test gets lost.
-            xcrun simctl spawn "$udid" defaults write -g AppleKeyboards -array 'en_US@sw=QWERTY;hw=Automatic'
-            xcrun simctl shutdown "$udid"
-            xcrun simctl boot "$udid"
-            xcrun simctl bootstatus "$udid" > /dev/null
-            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
-              --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4
-            xcrun simctl install "$udid" "$APP"
-          }
-          PHONE
-          . "$RUNNER_TEMP/phone.sh"
-          phone 'iPhone 17 Pro'
-          echo "MEDIUM=$udid" >> "$GITHUB_ENV"
-
-      # Does it start at all, in each language? Without the flows, so that this
-      # answer does not depend on them.
-      - name: Start the app in every language
-        run: |
-          mkdir -p "$OUT/languages"
-          for lang in ru en tr es fa; do
-            xcrun simctl terminate "$MEDIUM" com.zarify.shop 2> /dev/null || true
-            xcrun simctl launch "$MEDIUM" com.zarify.shop -AppleLanguages "($lang)"
-            sleep 20
-            running="$(xcrun simctl spawn "$MEDIUM" launchctl list)"
-            xcrun simctl io "$MEDIUM" screenshot "$OUT/languages/$lang.png"
-            grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running ($lang)"; exit 1; }
-          done
-          xcrun simctl terminate "$MEDIUM" com.zarify.shop || true
+          case "$DEVICE" in
+            medium) name='iPhone 17 Pro' ;;
+            large) name='iPhone 17 Pro Max' ;;
+            ipad) name="$(xcrun simctl list devices available -j | jq -r '[.devices[][].name | select(startswith("iPad"))][0]')" ;;
+          esac
+          udid="$(xcrun simctl list devices available -j | jq -r --arg n "$name" '[.devices[][] | select(.name == $n)] | last | .udid // empty')"
+          [ -n "$udid" ] || { echo "::error::no simulator '$name'"; xcrun simctl list devices available; exit 1; }
+          echo "$name"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" > /dev/null
+          # The language is read at start-up, so start it again.
+          xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array ru
+          xcrun simctl spawn "$udid" defaults write -g AppleLocale -string ru_RU
+          # With a Russian keyboard, half of a password typed by a test gets lost.
+          xcrun simctl spawn "$udid" defaults write -g AppleKeyboards -array 'en_US@sw=QWERTY;hw=Automatic'
+          xcrun simctl shutdown "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" > /dev/null
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4
+          xcrun simctl install "$udid" "$APP"
 
       - name: Install Maestro
         run: |
@@ -289,59 +281,44 @@ jobs:
           # what a public repository's run keeps.
           debug="$OUT/debug"
           [ "$TARGET" = demo ] || debug="$RUNNER_TEMP/debug"
-          walk() { # <flow> <device> <folder> <email>
-            log="$debug/$3/$1"
-            mkdir -p "$OUT/$3" "$log"
-            maestro --device "$2" test --no-ansi --debug-output "$log" --flatten-debug-output \
-              -e EMAIL="$4" -e PASSWORD="$PASSWORD" -e PRODUCT="$PRODUCT" "apps/mobile/e2e/$1.yaml" || {
+          walk() { # <flow> <folder> <email>
+            log="$debug/$2/$1"
+            mkdir -p "$OUT/$2" "$log"
+            maestro --device "$UDID" test --no-ansi --debug-output "$log" --flatten-debug-output \
+              -e EMAIL="$3" -e PASSWORD="$PASSWORD" -e PRODUCT="$PRODUCT" "apps/mobile/e2e/$1.yaml" || {
                 failed=1
-                echo "::error::$1 failed on $3"
+                echo "::error::$1 failed on $DEVICE"
                 # Not of the live shop: the password may be on the screen.
                 if [ "$TARGET" = demo ]; then
-                  xcrun simctl io "$2" screenshot "$OUT/$3/$1-failed.png" || true
+                  xcrun simctl io "$UDID" screenshot "$OUT/$2/$1-failed.png" || true
                   python3 .github/scripts/maestro-screen.py "$log" || true
                 fi
               }
-            find "$log" -path '*/takeScreenshot/*.png' -exec mv {} "$OUT/$3/" \;
+            find "$log" -path '*/takeScreenshot/*.png' -exec mv {} "$OUT/$2/" \;
           }
-          buyer() { # <device> <folder>
-            walk 1-sign-in "$1" "$2" "$EMAIL"
-            [ "$failed" = 0 ] || return 0 # the others need the session
+          if [ "$TARGET-$DEVICE" = demo-medium ]; then
+            walk languages languages ''
+          fi
+          before=$failed failed=0
+          walk 1-sign-in "$DEVICE" "$EMAIL"
+          if [ "$failed" = 0 ]; then # the others need the session
             for flow in 2-catalog 3-product-and-cart 4-orders-chat-profile; do
-              walk "$flow" "$1" "$2" "$EMAIL"
+              walk "$flow" "$DEVICE" "$EMAIL"
             done
-          }
-          buyer "$MEDIUM" medium
-          if [ "$TARGET" = demo ]; then
-            walk cancel-registration "$MEDIUM" cancel waiting@zarify.test
+          fi
+          if [ "$TARGET-$DEVICE" = demo-medium ]; then
+            walk cancel-registration cancel waiting@zarify.test
             left="$("$PSQL" -h localhost -U zarify zarify -Atc "SELECT count(*) FROM users WHERE email = 'waiting@zarify.test'")"
             echo "accounts left after cancelling: $left"
             [ "$left" = 0 ] || { echo "::error::The cancelled account is still there"; failed=1; }
-            walk hidden-password "$MEDIUM" hidden-password ''
+            walk hidden-password hidden-password ''
+          fi
+          if [ "$TARGET" = demo ]; then
             echo "answers of the API other than 2xx:"
             grep -oE '"method":"[A-Z]+","url":"[^"]+"|"statusCode":[0-9]+' "$OUT/api.log" | paste - - | grep -v '"statusCode":2' | sort | uniq -c || true
           fi
-          # App Store Connect also asks for pictures of a large display.
-          before=$failed failed=0
-          xcrun simctl shutdown "$MEDIUM"
-          . "$RUNNER_TEMP/phone.sh"
-          phone 'iPhone 17 Pro Max'
-          buyer "$udid" large
           [ "$before" = 0 ] || failed=1
           exit "$failed"
-
-      # The app is for iPhones, but App Review often opens it on an iPad.
-      - name: Start the app on an iPad
-        if: always() && inputs.target == 'demo'
-        run: |
-          xcrun simctl shutdown all
-          . "$RUNNER_TEMP/phone.sh"
-          phone "$(xcrun simctl list devices available -j | jq -r '[.devices[][].name | select(startswith("iPad"))][0]')"
-          xcrun simctl launch "$udid" com.zarify.shop
-          sleep 40
-          xcrun simctl io "$udid" screenshot "$OUT/ipad.png"
-          running="$(xcrun simctl spawn "$udid" launchctl list)"
-          grep -q com.zarify.shop <<< "$running" || { echo "::error::The app is not running"; exit 1; }
 
       - name: Crashes
         if: always()
@@ -352,7 +329,7 @@ jobs:
           python3 .github/scripts/ios-crash.py "$OUT"/crashes/*.ips
           # What the app itself said, JavaScript errors included.
           if [ "$TARGET" = demo ]; then
-            xcrun simctl spawn "$MEDIUM" log show --last 60m --style compact --predicate \
+            xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate \
               'process == "NaasZarify" AND (messageType >= 16 OR subsystem BEGINSWITH "com.facebook.react")' |
               cut -c1-1500 | tail -60
           fi
@@ -363,7 +340,8 @@ jobs:
       - name: Make the store pictures
         if: always()
         run: |
-          find "$OUT/medium" "$OUT/large" -name '[0-9]*.png' | sort | while read -r picture; do
+          mkdir -p "$OUT/$DEVICE"
+          find "$OUT/$DEVICE" -name '[0-9]*.png' | sort | while read -r picture; do
             sips -s format jpeg -s formatOptions 95 "$picture" --out "${picture%.png}.jpg" > /dev/null
             sips -g pixelWidth -g pixelHeight "${picture%.png}.jpg" | tr -s '\n ' ' '; echo
           done
@@ -381,6 +359,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-simulator
+          name: ios-simulator-${{ matrix.device }}
           path: ios-simulator/
           retention-days: 14

@@ -83,8 +83,9 @@ Help: zashrafi@bk.ru
   them from the live shop in both sizes, in Russian: 1 Home, 2 Catalog, 3 Product,
   4 Cart, 5 Orders, 6 Chat (7 Profile is for checking only). It signs in with the
   secrets `DEMO_BUYER_EMAIL` and `DEMO_BUYER_PASSWORD`; give that buyer an order,
-  or leave picture 5 out. The files are in the run's artifact `ios-simulator`,
-  folders `medium` and `large`, as JPEG. Look through them before uploading.
+  or leave picture 5 out. The files are in the run's artifacts
+  `ios-simulator-medium` and `ios-simulator-large`, as JPEG. Look through them
+  before uploading.
 - Or take them on an iPhone from the TestFlight build.
 - **Do not reuse the Android screenshots**: another platform's status bar is a
   rejection under 2.3.10. The Android screenshot workflow does not help either:

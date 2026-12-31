@@ -1,0 +1,10 @@
+# Starts the app in ${LANGUAGE} and waits for its sign-in button, ${LOGIN}.
+appId: com.zarify.shop
+---
+- launchApp:
+    arguments:
+      AppleLanguages: (${LANGUAGE})
+- extendedWaitUntil:
+    visible: ${LOGIN}
+    timeout: 120000
+- takeScreenshot: ${LANGUAGE}

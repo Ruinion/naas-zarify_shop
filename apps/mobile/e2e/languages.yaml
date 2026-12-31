@@ -1,0 +1,32 @@
+# Every language reaches its sign-in screen, each time: the app once showed only
+# its opening logo in some of the pictures, which looks the same as a hang.
+appId: com.zarify.shop
+---
+- repeat:
+    times: 3
+    commands:
+      - runFlow:
+          file: common/start-in.yaml
+          env:
+            LANGUAGE: ru
+            LOGIN: 'Войти'
+      - runFlow:
+          file: common/start-in.yaml
+          env:
+            LANGUAGE: en
+            LOGIN: 'Login'
+      - runFlow:
+          file: common/start-in.yaml
+          env:
+            LANGUAGE: tr
+            LOGIN: 'Giriş Yap'
+      - runFlow:
+          file: common/start-in.yaml
+          env:
+            LANGUAGE: es
+            LOGIN: 'Iniciar sesión'
+      - runFlow:
+          file: common/start-in.yaml
+          env:
+            LANGUAGE: fa
+            LOGIN: 'ورود'
