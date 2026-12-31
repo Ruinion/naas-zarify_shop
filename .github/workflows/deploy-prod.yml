@@ -125,12 +125,18 @@ jobs:
         # The server pulls only from ghcr.io; Docker Hub is unreliable from
         # Russian cloud networks. Each line: <source> <name under mirror/>.
         # The source annotation links each package to this repository (all three
-        # are multi-arch indexes).
+        # are multi-arch indexes). Several tries: while ghcr.io creates a new
+        # package, it can refuse part of the first push with "403 denied" (seen on
+        # 2026-12-31, the next try went through).
         run: |
           while read -r src dst; do
-            docker buildx imagetools create \
-              --annotation "index:org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
-              --tag "$REGISTRY/mirror/$dst" "$src"
+            for try in 1 2 3 4; do
+              docker buildx imagetools create \
+                --annotation "index:org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+                --tag "$REGISTRY/mirror/$dst" "$src" && break
+              [ "$try" -lt 4 ] || { echo "::error::Could not copy $src to $REGISTRY/mirror/$dst"; exit 1; }
+              sleep $((try * 10))
+            done
           done <<'EOF'
           caddy:2-alpine caddy:2-alpine
           postgres:16-alpine postgres:16-alpine
@@ -277,6 +283,9 @@ jobs:
               reached=yes
               release="$(jq -r '.release // empty' <<< "$body" 2>/dev/null || true)"
               if [ "$release" = "$SHA" ]; then echo "Live: https://$API_HOST runs $SHA"; exit 0; fi
+              # An API from before this workflow names no release: the server has
+              # not been switched over, so there is nothing to wait for.
+              [ -n "$release" ] || break
             fi
             sleep 20
           done
@@ -284,7 +293,7 @@ jobs:
           if [ "$reached" = no ]; then
             echo "::warning::Published, but GitHub cannot reach https://$API_HOST to see whether it is live ($log)"
           elif [ -z "$release" ]; then
-            echo "::warning::Published, but the server has not fetched it. Was deploy/prod/setup-updates.sh run there? ($log)"
+            echo "::warning::Published, but the server does not fetch its own updates yet: run deploy/prod/setup-updates.sh there (deploy/prod/README.md)"
           else
             echo "::error::The shop still runs $release: the server could not deploy this release, or rolled it back ($log)"
             exit 1
